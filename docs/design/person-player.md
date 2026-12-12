@@ -451,6 +451,7 @@ Choices made while the owner was away, for the owner to confirm.
 - **The seed is written as Players and People, from who is in which group** (`seed-people.ts`). A seed still says, for each person, the groups they are in and how; that is written straight as a Player of each group (the first, by when they joined, keeps their id; any other is `<id>~<group>`) and a Person for each account. It was proved equal to what the fold made of the old seed, row for row and in order, `account` aside.
 - **The live helpers the fold held move out of it**: re-pointing a group's rows (`repoint.ts`, for linking and joining two Players), and starting a Person from a Player (`personFrom`, `recordOfLinked`, in `person-player.ts`). A Person starts unverified.
 - **The web keeps its memberships**, derived from the Players, as a collection of its own (`CollectionName`); what a named query is answered from names the Players instead.
+- **The stored overall's row upgrade (`20261211_stored_overall`) keeps its name and now stores on the Players alone**: the membership rows it also filled are gone, and production ran it on them in release 17.
 - **The store's move from `store_rows` leaves the membership rows behind**, and its digest leaves them out too, so the two digests still agree by construction.
 - **A confirmed phone on an invite link is no account**: the Player it makes is the group's own, linked to no Person. Before P3d it said `claimed`, which nothing read since P3c.
 

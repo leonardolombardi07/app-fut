@@ -6,7 +6,7 @@ import {
   displayName,
   groupValue,
   groupsFor,
-  overallOf,
+  computedOverall,
   sameAbout,
   setDetail,
   setGroup,
@@ -370,7 +370,7 @@ const emptyDraft: Draft = {
 
 function overallOfDraft(draft: Draft, player: Player): SkillScore | null {
   if (!draft.followsAttributes || !draft.withAttributes) return draft.overall
-  return overallOf(draft.attributes, player.position) ?? draft.overall
+  return computedOverall(draft.attributes, player.position) ?? draft.overall
 }
 
 /** The form's shape while its options come, the send button where it will be. */
@@ -435,7 +435,7 @@ function PlayerReview({
   const following =
     draft.withAttributes &&
     draft.followsAttributes &&
-    overallOf(draft.attributes, player.position) !== null
+    computedOverall(draft.attributes, player.position) !== null
 
   async function send() {
     if (overall === null) return

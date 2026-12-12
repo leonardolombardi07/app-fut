@@ -6,6 +6,7 @@
 export * from './backend'
 export * from './db'
 export { visibleRows } from './deletions'
+export { storeOveralls } from './stored-overall'
 export { linkedPlayers, shownPlayer, shownView } from './person-player'
 export * from './http'
 export * from './ids'

@@ -1241,6 +1241,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             ...(group.icon === undefined ? {} : { icon: group.icon }),
             ...(group.avatar === undefined ? {} : { avatar: group.avatar }),
             ...(group.colour === undefined ? {} : { colour: group.colour }),
+            timeZone: groupTimeZone(group),
             role: membership.role,
             open,
             myBalance: balances(ledger).get(membership.playerId) ?? 0,
@@ -1688,6 +1689,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const sessions = new Map(allSessions.map((session) => [session.id, session]))
     const calls = ctx.rows('openCalls')
     const attendances = ctx.rows('attendances')
+    const zones = groupZones(ctx)
     /* The same record `OfferFacts` shows a member: finished peladas, and who was hired for them. */
     const records = new Map<GroupId, { groupDays: number; groupHired: number }>()
     /* Once per group in the request, however many of its calls are asked for. */
@@ -1724,6 +1726,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           callId: call.id,
           sessionId: session.id,
           groupId: session.groupId,
+          timeZone: zones(session.groupId),
           startsAt: session.startsAt,
           status: session.status,
           venueId: session.venueId,
@@ -1854,6 +1857,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const wanted = new Set<string>(input.callIds)
     const competitions = new Map(ctx.rows('competitions').map((row) => [row.id, row]))
     const matches = ctx.rows('matches')
+    const zones = groupZones(ctx)
     /* Field by field: team names and counts, never who plays for them. */
     const answered = ctx.rows('openCalls').flatMap((call) => {
       /* A call nobody lets the asker read is left out as a gone one is. */
@@ -1888,7 +1892,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         {
           callId: call.id,
           competitionId: competition.id,
-          ...(competition.groupId === undefined ? {} : { groupId: competition.groupId }),
+          ...(competition.groupId === undefined
+            ? {}
+            : { groupId: competition.groupId, timeZone: zones(competition.groupId) }),
           name: competition.name,
           status: competition.status,
           format: competition.format,
@@ -2095,6 +2101,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             ...ownAnswer(call),
           },
           groupName: group.name,
+          timeZone: groupTimeZone(group),
           ...venueOf(session.venueId),
           session: {
             sessionId: session.id,
@@ -2124,6 +2131,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               : { mine: { status: own.status, at: own.at, teamName: own.teamName } }),
           },
           groupName: group.name,
+          timeZone: groupTimeZone(group),
           ...venueOf(competition.venueId),
           competition: {
             ...about,
@@ -2144,6 +2152,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           ...ownAnswer(call),
         },
         groupName: group.name,
+        timeZone: groupTimeZone(group),
         ...venueOf(competition.venueId),
         competition: {
           ...about,
@@ -2556,6 +2565,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           : competitionGroup.get(day.occasion.competitionId)
       if (groupId !== undefined) daysIn.set(groupId, (daysIn.get(groupId) ?? 0) + 1)
     }
+    const zones = groupZones(ctx)
     const groups = served.groups
       .filter((label) => daysIn.has(label.groupId))
       .map((label) => ({
@@ -2563,6 +2573,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         name: label.name,
         ...(label.icon === undefined ? {} : { icon: label.icon }),
         ...(label.colour === undefined ? {} : { colour: label.colour }),
+        timeZone: zones(label.groupId),
         days: daysIn.get(label.groupId) ?? 0,
         outside: !mine.has(label.groupId),
         ...(label.joinedAt === undefined ? {} : { joinedAt: label.joinedAt }),
@@ -3058,4 +3069,14 @@ export function answerQuery(
     if (error instanceof Refused) return refusal(error.code, error.message)
     throw error
   }
+}
+
+/**
+ * Each group's clock (`groupTimeZone`), for answers read across groups: a
+ * page that shows another group's pelada or game shows it on that group's
+ * clock (C25.16). The zone is no secret of the group's.
+ */
+function groupZones(ctx: Context): (groupId: GroupId) => string {
+  const byId = new Map(ctx.rows('groups').map((group) => [group.id, group]))
+  return (groupId) => groupTimeZone(byId.get(groupId))
 }

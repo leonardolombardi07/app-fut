@@ -137,8 +137,8 @@ the typed engine (`-Engine`, finding 9).
 1. **Release 18 cannot finish where someone has an account and no group.**
    - The seed has such a person on purpose: Nina, a "newcomer", "what the app is to someone on
      their first day".
-   - Production very likely has them too: anyone who signed in and has not joined or created a
-     group.
+   - Production has none today (2026-12-12: 2 accounts, both with a live membership). The owner
+     confirmed the drop anyway.
    - P2 (r09) makes her Person but leaves her old groupless Player row. `storedPlayerProblem` then
      refuses it in `20261212_person_player_settled`, which writes nothing.
    - Before the release, the plan's own read-only query shows it: `loose_players` 1 in
@@ -152,9 +152,11 @@ the typed engine (`-Engine`, finding 9).
 2. **Release 16 carries a migration the plan does not list:**
    `20261211230000_subject_heads_by_version`. It applied cleanly. Add it to release 16's list and
    to its checks.
-3. **Release 12: "every session with a duration" does not hold.** 0 of 24 sessions on this data
-   have one. The upgrade only rewrites sessions with the old start and end times. Either the
-   plan's line is wrong or the upgrade misses sessions. Settle which before release 12.
+3. **Release 12: "every session with a duration" does not hold, and should not.** 0 of 24 sessions
+   on this data have one. The upgrade only rewrites sessions with the old times; a session with a
+   start alone keeps no duration, which readers accept. Production's 7 sessions are all of that
+   kind, so the upgrade changes none there; 23 of the fixture's 24 are too, so the case is
+   covered. The plan's line now reads "no `old_times`".
 4. **Release 17: "with attributes = with overall" is off by three here.** The three are players
    whose attributes are an empty `{}`, which get no overall:
    - player-leo in two groups;
@@ -170,9 +172,9 @@ the typed engine (`-Engine`, finding 9).
 7. **Release 1's "same count" means the `dropIn` rows move to unset,** not that the count stays.
    Reword it.
 8. **B before 17: the shape reaches 10, not 9.** The plan says 9 for 17 alone.
-9. **The store engine is unknown** (the plan's question 3). A store seeded or imported locally
-   starts on `rows`, where every typed-table query reads empty. The rehearsal moved it to typed.
-   Answer question 3 before reading any plan query against production.
+9. **The store engine: production is `typed`** (answered 2026-12-12). A store seeded or imported
+   locally starts on `rows`, where every typed-table query reads empty; the rehearsal moved it to
+   typed, as production is.
 10. **Release 11's built commit must exist on `main`** before release 12. Release 12's `db:check`
     compares with it (`SHAPE_BASE`). Compared with 45d29759 instead, it fails.
 11. **Rollbacks held everywhere.** Each release's previous API ran healthy and writable on the
@@ -182,6 +184,12 @@ the typed engine (`-Engine`, finding 9).
     with `182bbea8` (11 / 10). P3b must now be merged on top of r17z.
 
 ## How this differs from production
+
+Production's read-only counts (2026-12-12, on the owner's word) beside the fixture: engine typed,
+stored shape 1, 13 migrations, no row upgrade, no `people` table; 2 accounts (none without a
+group); 3 groups (none with a time zone); 85 players (none with `groupId`); 87 memberships, 0
+removed; 0 open polls; 7 sessions, none with old times or a duration.
+
 
 - PGlite instead of Neon, so no Squawk and no Neon branch.
 - `build:development` builds, run with Node, instead of Vercel.

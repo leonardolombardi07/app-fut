@@ -17,7 +17,7 @@ export const create = {
   'create.player.position': 'Posição',
   'create.player.position.placeholder': 'Opcional',
   'create.player.position.help':
-    'Opcional, e dá para mudar depois. Sem posição, o jogador conta como de linha, sem setor, nos times e no geral.',
+    'Opcional, e dá para mudar depois. Sem posição, o jogador conta como de linha, sem setor, nos times.',
   'create.player.role': 'Papel no grupo',
   'create.player.role.help':
     'Membro faz parte do grupo de sempre. Convidado joga só quando é chamado. Organizador também cuida do grupo: peladas, times e caixa. Ninguém precisa de conta para entrar: o perfil pode ser assumido depois.',
@@ -54,7 +54,7 @@ export const create = {
   'create.player.from.member': 'Jogador do grupo',
   'create.player.from.pro': 'Profissional',
   'create.player.from.pro.help':
-    'Um profissional dá o formato do jogador, não o nível: onde ele é mais forte e mais fraco. Copiar tudo traz a posição e os atributos dele; depois desça o geral até o lugar dele no grupo. As notas são do EA FC 25.',
+    'Um profissional dá o formato do jogador, não o nível: onde ele é mais forte e mais fraco. Copiar tudo traz a posição e os atributos dele; depois ajuste o geral ao lugar dele no grupo. As notas são do EA FC 25.',
   'create.player.from.help':
     'Escolha alguém do grupo que joga parecido. Copiar tudo traz o jeito de jogar: posição, pé, talento e, para quem avalia, habilidades e atributos. Nome, foto, nascimento, altura, peso, país e time ficam de fora. Ou copie só uma parte, em cada seção.',
   'create.player.from.placeholder': 'Busque alguém parecido no grupo',

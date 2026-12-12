@@ -24,7 +24,7 @@ import { GameFormat } from './game-format'
 import { Centavos } from './money'
 import { SkillScore } from './score'
 import { ContactLink } from './contact'
-import { GroupColour, GroupIcon, InviteRequirement, UsualSlot } from './group'
+import { GroupColour, GroupIcon, GroupTimeZone, InviteRequirement, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
 import {
   CallRole,
@@ -284,6 +284,8 @@ const feedItem = z.object({
     }),
   ]),
   groupName: z.string(),
+  /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+  timeZone: GroupTimeZone.optional(),
   venue: z.object({ venueId: VenueId, name: z.string(), neighborhood: z.string() }).optional(),
   /** On a call for a pelada. */
   session: z
@@ -791,9 +793,10 @@ export const queries = {
         subjectKey('history', group),
       ]),
     ],
-    revision: 2,
+    /* 3: each group's clock (C25.16). */
+    revision: 3,
     description:
-      "The asker's groups, in the order they joined: each one's face, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
+      "The asker's groups, in the order they joined: each one's face and clock, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
     input: z.object({}),
     output: z.object({
       groups: z.array(
@@ -804,6 +807,8 @@ export const queries = {
           icon: GroupIcon.optional(),
           avatar: MediaFileId.optional(),
           colour: GroupColour.optional(),
+          /** The group's clock (`groupTimeZone`): its days are shown on it. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
           role: MemberRole,
           /**
            * Every session still to play or being played, earliest first: which is
@@ -1295,6 +1300,8 @@ export const queries = {
           callId: OpenCallId,
           sessionId: SessionId,
           groupId: GroupId,
+          /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
           startsAt: Instant,
           status: Session.shape.status,
           venueId: VenueId,
@@ -1389,6 +1396,8 @@ export const queries = {
           callId: OpenCallId,
           competitionId: CompetitionId,
           groupId: GroupId.optional(),
+          /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
           name: z.string(),
           status: Competition.shape.status,
           format: GameFormat,
@@ -1601,7 +1610,8 @@ export const queries = {
       ]),
     unopened: (input, reader) =>
       input.playerId === undefined || input.playerId === reader.person ? 'own' : 'skip',
-    revision: 2,
+    /* 3: each group's clock (C25.16). */
+    revision: 3,
     days: true,
     description:
       "A person's career: the days and championship games they played in every group, their numbers over them, the groups with how many days in each (most first), and the years they played. The asker's own by default, whole: their groups, the groups they left (up to the day they left, then only the days they played) and those they played in as a guest. Another person's ('playerId'): only what happened in groups both are in now, and nothing at all of someone who shares none (the same answer as for someone who does not exist). 'from' and 'to' (local days in 'zone') and 'groupId' cut the days and the numbers; the groups and years are always the whole career's. Days are served as `careerOutside` serves them: the score, the team labels and their own lines, never anyone else's.",
@@ -1621,6 +1631,8 @@ export const queries = {
           name: z.string(),
           icon: GroupIcon.optional(),
           colour: GroupColour.optional(),
+          /** The group's clock (`groupTimeZone`): its days are shown on it. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
           /** Days played there, in the whole career. */
           days: z.number().int(),
           /** Not in it now: no page of it opens. */
