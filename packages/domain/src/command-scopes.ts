@@ -46,14 +46,27 @@ export const scopeProbes = [
   'courtsHeld',
   /** [f] Who may edit a venue: the groups the actor runs, the clubs they manage. */
   'venueReach',
-  /** [h] An outsider's network card: their own attendances and vouches across groups. */
-  'networkCard',
   /** [k] The days the actor was hired for, from the open calls. */
   'hiredDays',
   /** [n] The championships of a series. */
   'seriesCups',
 ] as const
 export type ScopeProbe = (typeof scopeProbes)[number]
+
+/**
+ * An answer a command asks by name instead of reading rows (decision 15):
+ * computed from a narrow query with the same `@repo/domain` function, and
+ * never handed over as rows (section 8, "Facts").
+ */
+export const scopeFacts = [
+  /** [s] What an entry policy asks about one person in one group: games, show-up rate, vouch, debt. */
+  'trustProfile',
+  /** [r] Everyone who ever answered a day of the group: with its members, who may be a party in its caixa. */
+  'attendees',
+  /** [h] What the network may know about someone, across groups. */
+  'networkCard',
+] as const
+export type ScopeFact = (typeof scopeFacts)[number]
 
 export type ScopeAsk = {
   /** Groups whose core is read: the group, its Players and memberships, invites, ties, pools, series, vouches, open calls, competitions, open sessions. */
@@ -69,6 +82,7 @@ export type ScopeAsk = {
   /** Other people (Persons or Players of any group, or a membership's Player), read by key with their own rows. */
   readonly people?: readonly (string | ScopeRef)[]
   readonly probes?: readonly ScopeProbe[]
+  readonly facts?: readonly ScopeFact[]
 }
 
 function group(id: string): ScopeRef {
@@ -176,8 +190,7 @@ export const commandScopes = {
   answerInvitation: (input) => gameOf(call(input.callId)),
   applyToCall: (input) => ({
     ...gameOf(call(input.callId)),
-    history: [{ of: call(input.callId), parts: ['record', 'money'] }],
-    probes: ['networkCard'],
+    facts: ['trustProfile', 'networkCard'],
   }),
   /* A Player folded into another: the one honest whole-group write ([j]) */
   linkPlayer: (input) => ({ whole: [row('players', input.playerId)], people: [input.playerId] }),
@@ -336,26 +349,36 @@ export const commandScopes = {
   /* A group's core and its money */
   refusePaymentClaim: (input) => historyOf(row('paymentClaims', input.claimId), 'money'),
   withdrawPaymentClaim: (input) => historyOf(row('paymentClaims', input.claimId), 'money'),
-  /* + everyone who ever played in the group ([r]) */
+  /* + who may be a party: the group's members and everyone who ever answered a day ([r], a fact) */
   registerPayment: (input) => ({
-    ...historyOf(group(input.groupId), 'money', 'record'),
+    ...historyOf(group(input.groupId), 'money'),
     game: refs(optional('competitions', input.competitionId)),
+    facts: ['attendees'],
   }),
   claimPayment: (input) => ({
-    ...historyOf(group(input.groupId), 'money', 'record'),
+    ...historyOf(group(input.groupId), 'money'),
     game: refs(optional('competitions', input.competitionId)),
+    facts: ['attendees'],
   }),
-  confirmPaymentClaim: (input) => historyOf(row('paymentClaims', input.claimId), 'money', 'record'),
+  confirmPaymentClaim: (input) => ({
+    ...historyOf(row('paymentClaims', input.claimId), 'money'),
+    facts: ['attendees'],
+  }),
   addCharge: (input) => ({
-    ...historyOf(group(input.groupId), 'money', 'record'),
+    ...historyOf(group(input.groupId), 'money'),
     game: refs(optional('competitions', input.competitionId)),
+    facts: ['attendees'],
   }),
   recordExpense: (input) => ({
-    ...historyOf(group(input.groupId), 'money', 'record'),
+    ...historyOf(group(input.groupId), 'money'),
     game: refs(optional('competitions', input.competitionId)),
+    facts: ['attendees'],
   }),
-  createPool: (input) => historyOf(group(input.groupId), 'money', 'record'),
-  editPool: (input) => historyOf(row('pools', input.poolId), 'money', 'record'),
+  createPool: (input) => ({ ...historyOf(group(input.groupId), 'money'), facts: ['attendees'] }),
+  editPool: (input) => ({
+    ...historyOf(row('pools', input.poolId), 'money'),
+    facts: ['attendees'],
+  }),
   reverseEntry: (input) => historyOf(row('ledger', input.targetId), 'money'),
   chargeMonthly: (input) => historyOf(group(input.groupId), 'money'),
   /* + one day */
@@ -394,10 +417,7 @@ export const commandScopes = {
   }),
 
   /* A group's core and its record */
-  answerSession: (input) => ({
-    ...historyOf(session(input.sessionId), 'record', 'money'),
-    game: [session(input.sessionId)],
-  }),
+  answerSession: (input) => ({ ...gameOf(session(input.sessionId)), facts: ['trustProfile'] }),
   reviewPlayer: (input) => ({
     ...historyOf(group(input.groupId), 'record'),
     game: refs(reviewed(input.about)),

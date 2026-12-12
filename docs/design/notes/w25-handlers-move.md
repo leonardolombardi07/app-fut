@@ -266,7 +266,7 @@ Bruno taps "vou" for Thursday. To apply the entry policy the handler reads his g
 
 The alternative is that such a handler asks for a *fact* ("Bruno's trust profile", "everyone who ever played here") that the loader computes with the same `@repo/domain` function from a narrow query, remembered until the history version moves, as the named queries already do. Then "vou" loads about 50 rows always. But it changes the handlers' shape, so it cannot be a no-behaviour-change step.
 
-**Recommendation: ship with `record`**, the same code and the same answers, and reopen facts by name when a cold "vou" passes 300 ms or a group's record passes 5 MB. The declarations do not change when that day comes; three helpers do.
+(Decided otherwise: decision 15, facts by name; section 8, "Facts".) **Recommendation was: ship with `record`**, the same code and the same answers, and reopen facts by name when a cold "vou" passes 300 ms or a group's record passes 5 MB. The declarations do not change when that day comes; three helpers do.
 
 ### 4. `backend.ts` and the branches in flight
 
@@ -317,7 +317,7 @@ P3b to P3d took away the `memberships` resource, the membership archive and `upd
   - [e] `venueInUse(venue)`, `courtInUse(court)`: yes or no, never rows (`deleteVenue`, `removeCourt`).
   - [f] `venueReach(actor)`: the groups the actor runs and the clubs they manage (`reachOf`).
   - [g] `bookingsFor({ sessions, competitions, group })`: what `releaseCourts` gives back.
-  - [h] `networkOf(player)`: one person's attendances, those days and the vouches for them (`callDecision` for an outsider); the facts step replaces it with the card itself.
+  - [h] `networkOf(player)`: one person's attendances, those days and the vouches for them (`callDecision` for an outsider); the facts step replaced it with the card itself.
   - [n] `seriesCups(series)`: a league's championships (`startSeason`).
 - **Rows a probe returns are read by key**: the guard admits them, read only, except the bookings `releaseCourts` changes (admitted to be written). A yes-or-no probe admits nothing.
 - **Narrowed without a probe**:
@@ -335,6 +335,22 @@ P3b to P3d took away the `memberships` resource, the membership archive and `upd
 - **Shipped like stage B's tables**: the migration and the code that writes it go in one release, the migration first (`release.yml` migrates before it deploys), so a build that writes `scopes_seq` never meets a database without it. Previews and `pnpm local` migrate before they start. The release plan has its row.
 - **Proven on PGlite only** (a folder made for it and deleted): after the seed, every scope a typed table holds has a head, and each head equals that scope's newest write in `store_changes`; a write to one group moves only `g:<group>`; after a write that kept no heads, the next write raises `scopes_floor` (and `subjects_floor`) to it and `scopes_seq` is the head again.
 - Nothing reads it yet: the scoped runner (step 5) does.
+
+### Facts: the three heavy readers ask by name (decision 15)
+
+Bruno taps "vou" for Thursday. Before, the handler read his games, his show-up rate and his debt from the group's every session, match, event, tally and attendance and its whole ledger, so the command declared the group's `record` and `money`: a cold "vou" would load a year of the group. Now it asks one fact, `trustProfile(group, Bruno)`, and declares only that it asks it. Carla registers a payment from a visitor who played once in March: the caixa asked "who ever played here" by reading every attendance of the group; now it asks `attendees(group)`. Ana, from another group, applies to a call: her network card was built from every attendance, session and vouch of every group; now it is `networkCard(Ana, today)`, which finds her Person and every Player linked to it (P3) inside the fact.
+
+- **The port** (`packages/rules/src/facts.ts`): `Facts = { trustProfile, attendees, networkCard }`; `networkCard` answers `unknown`, `minor` or the card (`NetworkFact`), so the handler keeps its two refusals. A fact returns an answer, never rows: the guard admits nothing and a command cannot write through one.
+- **Declared like a probe**: `ScopeAsk.facts` names the facts a command may ask. The guard is told of each ask (`declaredFacts`) and reports (observe) or refuses (strict) one not declared.
+- **Same answers**: `memoryFacts` in `@repo/mocks` is the helpers' own code moved behind the port, over the store unwatched; each fact is computed with the same `@repo/domain` function (`trustProfileOf`, `networkCardOf`). The suite's entry-policy, caixa and call specs pass unedited.
+- **What each command now declares**:
+  - `answerSession`: its day (`game`) and the `trustProfile` fact; no `record`, no `money`.
+  - `applyToCall`: its call's day or championship and the `trustProfile` and `networkCard` facts.
+  - The seven caixa commands of [r]: `money` and the `attendees` fact; no `record`.
+- **Kept until the group moves, not the history**: the note's sketch said a fact is remembered "until the history version moves". It is not true of these: `attendees` counts answers to open days, and `trustProfile` counts the matches of unfinished days and a vouch (the group's core). So the scoped loader keeps `trustProfile` and `attendees` of a group while the group's `scope_heads` row (`g:<group>`, step 4) has not moved and the floor is below it, and computes them again otherwise. The account (phone, identity) is the Person's since P3 and is not kept: it is read by key each time, beside the kept counts. `networkCard` is a person across groups: never kept, one indexed query by its ids (`attendances_by_player`) each time.
+- **The narrow queries** (step 5's SQL, measured under decision 17): `trustProfile` reads the group's sessions, those days' matches, events and tallies, the person's attendances in the group, the group's vouches for them and the group's ledger rows naming them; `attendees` is `SELECT DISTINCT player_id` over the attendances of the group's sessions; `networkCard` the person's attendances, those sessions by key, and the vouches for them.
+- **Left on `record`**: `reviewPlayer` (whether two played together, and what a linked review is about) reads finished days; it is rare and stays on `record`.
+- **Proven**: the suite unedited except `command-scopes.spec.ts` (its [r] and entry-policy assertions now ask for the facts and refuse `record` and `money`); strict and observe by hand, all pass and nothing outside; and with `answerSession`'s fact taken out, strict refuses 17 of the suite's tests with `fact trustProfile`, so the guard sees every ask.
 
 ### Decision 17: the probes measured
 
