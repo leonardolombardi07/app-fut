@@ -12,11 +12,13 @@ import { operate, read } from './store'
  * (docs/backend.md, "Where the API runs"), and a GitHub schedule is late,
  * dropped at busy hours and spends the Actions minutes the releases need
  * (docs/operations.md). So the request path writes it: before answering, an
- * instance looks at most once a minute for an open poll past its deadline and
- * writes the closes as one operator write when it finds one (`closeDuePolls`,
- * the mock's own code, under the write lock). A poll nobody's request reaches
- * stays open in the store; votes on it are refused all the same
- * (`pollTakesVotes`), and the next request of anyone closes it.
+ * instance looks at most once a minute per reader for an open poll past its
+ * deadline in that reader's own groups, and writes the closes as one operator
+ * write when it finds one (`closeDuePolls`, the mock's own code, under the
+ * write lock). A request never closes a poll of a group its reader may not
+ * see. A poll no reader of its group reaches stays open in the store; votes on
+ * it are refused all the same (`pollTakesVotes`), and the next request of one
+ * of its group closes it.
  *
  * The look is one statement on the typed tables, never the instance's whole
  * cache: a request that reads by subject alone would otherwise wait for the
@@ -28,18 +30,29 @@ import { operate, read } from './store'
  */
 
 const everyMs = 60_000
-let lookedAt = Number.NEGATIVE_INFINITY
+/** When each reader last looked, on this instance; cleared whole when it grows past a bound. */
+const lookedAt = new Map<string, number>()
 
-/** Close the polls past their deadline, at most once a minute here. Never fails the request. */
-export async function closeDuePollsSoon(): Promise<void> {
+/**
+ * Close the polls past their deadline in the reader's own groups, at most
+ * once a minute per reader here. Never for nobody signed in, never in a group
+ * the reader may not see (`readerOf`, under the write lock), and never fails
+ * the request. Idempotent and safe when requests race: the write lock orders
+ * the closes and the second finds the polls closed, writing nothing.
+ */
+export async function closeDuePollsSoon(actor: string | null): Promise<void> {
+  if (actor === null) return
   const now = Date.now()
-  if (now - lookedAt < everyMs) return
-  lookedAt = now
+  if (now - (lookedAt.get(actor) ?? Number.NEGATIVE_INFINITY) < everyMs) return
+  if (lookedAt.size >= 10_000) lookedAt.clear()
+  lookedAt.set(actor, now)
   const at = Instant.parse(new Date(now).toISOString())
   try {
-    if (!(await anyDue(at))) return
-    const { closeDuePolls } = await import('@repo/mocks')
-    await operate((db) => (closeDuePolls(db, at) > 0 ? ['polls'] : []))
+    if (!(await anyDue(actor, at))) return
+    const { closeDuePolls, readerOf } = await import('@repo/mocks')
+    await operate((db) =>
+      closeDuePolls(db, at, { groups: readerOf(db, actor).groups }) > 0 ? ['polls'] : [],
+    )
   } catch (error) {
     /* A store that cannot be written now (read-only, importing, behind): the next minute tries again, and the request goes on. */
     writeLine({
@@ -50,19 +63,34 @@ export async function closeDuePollsSoon(): Promise<void> {
   }
 }
 
-/** Whether an open poll's day finished past its deadline: one statement, the engine's with it. */
-async function anyDue(at: Instant): Promise<boolean> {
+/**
+ * Whether an open poll's day in one of the reader's groups finished past its
+ * deadline: one statement, the engine's with it. Its groups are those any
+ * Player or membership of the reader names (as `readerFrom` in `subjects.ts`
+ * starts from), a bound from above: the write itself keeps to `readerOf`.
+ */
+async function anyDue(actor: string, at: Instant): Promise<boolean> {
   const found: Row[] = await database().query(
-    `SELECT m.engine, s.body #>> '{startsAt}' AS starts_at, s.body #>> '{durationMinutes}' AS minutes
+    `WITH mine AS (
+       SELECT key, body FROM players WHERE NOT gone AND ((body #>> '{personId}') = $1 OR key = $1)),
+     selves AS (SELECT $1 AS id UNION SELECT key FROM mine),
+     theirs AS (
+       SELECT body #>> '{groupId}' AS g FROM mine
+       UNION SELECT group_id FROM memberships WHERE NOT gone AND player_id IN (SELECT id FROM selves))
+     SELECT m.engine, s.body #>> '{startsAt}' AS starts_at, s.body #>> '{durationMinutes}' AS minutes
      FROM store_meta m
      LEFT JOIN (polls p JOIN sessions s ON s.key = p.session_id
-       AND NOT s.gone AND (s.body #>> '{status}') = 'finished')
+       AND NOT s.gone AND (s.body #>> '{status}') = 'finished'
+       AND s.group_id IN (SELECT g FROM theirs WHERE g IS NOT NULL))
        ON NOT p.gone AND (p.body #>> '{status}') = 'open'
      WHERE m.id = 1`,
+    [actor],
   )
   if (textOrNull(found[0] ?? {}, 'engine') !== 'typed') {
-    const { hasDuePolls } = await import('@repo/mocks')
-    return (await read((_backend, db) => hasDuePolls(db, at))).result
+    const { hasDuePolls, readerOf } = await import('@repo/mocks')
+    return (
+      await read((_backend, db) => hasDuePolls(db, at, { groups: readerOf(db, actor).groups }))
+    ).result
   }
   return found.some((row) => {
     const startsAt = Instant.safeParse(row.starts_at)

@@ -3423,7 +3423,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       })
     }
     /* Finished past its deadline (48 hours after the day ends): its polls close in this same write. */
-    closeDuePolls(ctx.db, ctx.now, session.id)
+    closeDuePolls(ctx.db, ctx.now, { sessionId: session.id })
   },
 
   changeTeams(ctx, input) {
@@ -6560,11 +6560,12 @@ export type MockBackend = {
   /** `GET /api/v1/{resource}` */
   list: (resource: string) => ApiResponse
   /**
-   * Close the polls past their deadline (`closeDuePolls`), as the server does
-   * before answering: the mock's HTTP layer calls it on each request. Returns
-   * how many it closed.
+   * Close the polls past their deadline (`closeDuePolls`) in the groups the
+   * reader belongs to, as the server does before answering: the mock's HTTP
+   * layer calls it on each request. Nobody signed in, or a reader in no group,
+   * closes nothing. Returns how many it closed.
    */
-  closeDuePolls: () => number
+  closeDuePolls: (actorId: string | null) => number
   /** `POST /api/v1/commands/{name}` */
   execute: (name: string, body: unknown, actorId: string | null) => ApiResponse
   /** `POST /api/v1/queries/{name}`: a named query, scoped to its caller (`queries.ts`). */
@@ -7010,10 +7011,12 @@ export function createMockBackend(options: {
       )
     },
 
-    closeDuePolls() {
+    closeDuePolls(actorId) {
+      if (actorId === null) return 0
       db.sync()
-      if (!hasDuePolls(db, at())) return 0
-      const closed = closeDuePolls(db, at())
+      const scope = { groups: readerOf(db, actorId).groups }
+      if (!hasDuePolls(db, at(), scope)) return 0
+      const closed = closeDuePolls(db, at(), scope)
       db.commit()
       options.signals?.publish(['polls'])
       return closed

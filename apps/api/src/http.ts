@@ -185,7 +185,7 @@ async function answer(request: Request): Promise<Response> {
   /* Before any read or write of the store: the polls past their deadline close (`polls.ts`). */
   if (first !== 'telemetry') {
     const { closeDuePollsSoon } = await import('./polls')
-    await closeDuePollsSoon()
+    await closeDuePollsSoon(actor)
   }
 
   if (first === 'telemetry' && second === undefined && method === 'POST') {

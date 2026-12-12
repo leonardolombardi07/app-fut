@@ -2049,13 +2049,18 @@ describe('group facts by subject', () => {
       pages += 1
       if (page.next === null) break
       /* A page holds its own tag: held, it is not sent again. */
-      expect((await facts(world, 'member', tagOf(answer), { limit: 1, ...(before ? { before } : {}) })).status).toBe(304)
+      expect(
+        (await facts(world, 'member', tagOf(answer), { limit: 1, ...(before ? { before } : {}) }))
+          .status,
+      ).toBe(304)
       before = page.next
     }
     expect(seen).toEqual(whole.days.map((day) => day.session.id))
     expect(pages).toBe(4)
     for (const forged of ['nope', JSON.stringify({ at: '' }), JSON.stringify({ key: 'x' })]) {
-      expect(world.query('groupFacts', { groupId: ids.group, before: forged }, 'member').status).toBe(400)
+      expect(
+        world.query('groupFacts', { groupId: ids.group, before: forged }, 'member').status,
+      ).toBe(400)
     }
   })
 
@@ -2181,21 +2186,40 @@ describe('a day poll closes by itself (C25.15)', () => {
     expect(crownsOf(held)).toBe(0)
     const tag = held.etag ?? null
     world.at(justBefore)
-    expect(world.backend.closeDuePolls()).toBe(0)
+    expect(world.backend.closeDuePolls(people.admin)).toBe(0)
     expect((await stats(world, tag)).status).toBe(304)
     world.at(deadline)
-    expect(world.backend.closeDuePolls()).toBe(1)
+    expect(world.backend.closeDuePolls(people.admin)).toBe(1)
     expect(world.db.get('polls', 'poll-z')?.status).toBe('closed')
     const moved = await stats(world, tag)
     expect(moved.status).toBe(200)
     expect(crownsOf(moved)).toBe(1)
     /* Closed once: nothing more to write, and the new answer holds. */
-    expect(world.backend.closeDuePolls()).toBe(0)
+    expect(world.backend.closeDuePolls(people.admin)).toBe(0)
     expect((await stats(world, moved.etag ?? null)).status).toBe(304)
     /* What the subjects answer is what the whole store answers. */
     expect({ status: moved.status, body: moved.body }).toEqual(
       world.query('groupStats', { groupId: ids.group, detail: 'players' }, 'admin'),
     )
+  })
+
+  it("closes on a request only in its reader's groups, once, whoever comes second writing nothing", () => {
+    const world = voted()
+    world.at(deadline)
+    /* Nobody signed in, someone in no group of ours, another group's organizer: no write. */
+    const untouched = world.snapshot()
+    expect(world.backend.closeDuePolls(null)).toBe(0)
+    for (const as of ['outsider', 'otherAdmin'] as const) {
+      expect(world.backend.closeDuePolls(people[as]), as).toBe(0)
+    }
+    expect(world.snapshot()).toBe(untouched)
+    expect(world.db.get('polls', 'poll-z')?.status).toBe('open')
+    /* A member of the group closes it; the next request, racing or not, finds it closed and writes nothing. */
+    expect(world.backend.closeDuePolls(people.member)).toBe(1)
+    const closed = world.snapshot()
+    expect(world.backend.closeDuePolls(people.admin)).toBe(0)
+    expect(world.backend.closeDuePolls(people.member)).toBe(0)
+    expect(world.snapshot()).toBe(closed)
   })
 
   it('refuses a best-goal vote past the deadline too', () => {
@@ -2215,7 +2239,7 @@ describe('a day poll closes by itself (C25.15)', () => {
     world.at(deadline)
     world.refused('castVote', { pollId: 'poll-goal', choiceId: people.admin }, 'member', 'conflict')
     /* Both of the day's polls close together. */
-    expect(world.backend.closeDuePolls()).toBe(2)
+    expect(world.backend.closeDuePolls(people.admin)).toBe(2)
   })
 
   it("moves an open poll's deadline with the day's times, and never reopens a closed one", () => {
@@ -2231,14 +2255,14 @@ describe('a day poll closes by itself (C25.15)', () => {
       'admin',
     )
     world.at('2026-12-12T23:00:00.000Z')
-    expect(world.backend.closeDuePolls()).toBe(0)
+    expect(world.backend.closeDuePolls(people.admin)).toBe(0)
     world.ok(
       'submitBallot',
       { sessionId: ids.live, pollId: 'poll-z', ranking: [people.monthly] },
       'dropIn',
     )
     world.at('2026-12-13T00:00:00.000Z')
-    expect(world.backend.closeDuePolls()).toBe(1)
+    expect(world.backend.closeDuePolls(people.admin)).toBe(1)
     /* Pushed later again, the closed poll stays closed. */
     world.ok(
       'setSessionTiming',
