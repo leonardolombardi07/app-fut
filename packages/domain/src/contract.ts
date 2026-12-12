@@ -608,11 +608,12 @@ export const commands = {
   /**
    * The time zone the group's days are kept in (`Group.timeZone`): its caixa's
    * days and months, schedules, calendars and statistics, and the clock its
-   * times are shown on. An IANA name the runtime knows.
+   * times are shown on. An IANA name the runtime knows. A day still scheduled
+   * keeps the day and time it was set for, now on the new clock.
    */
   setGroupTimeZone: command({
     input: z.object({ groupId: GroupId, timeZone: GroupTimeZone }),
-    touches: ['groups'],
+    touches: ['groups', 'sessions'],
   }),
   /** Logged as an `AttributeChange` (id from the caller), so the overall's rise or fall is known. */
   setAttributes: command({

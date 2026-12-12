@@ -1,6 +1,7 @@
 import {
   defaultTimeZone,
   groupTimeZone,
+  sameWallClock,
   Moved,
   heardBy,
   readerChannels,
@@ -2571,7 +2572,23 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setGroupTimeZone(ctx, input) {
     allow(ctx, input.groupId, 'group.edit')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    const was = groupTimeZone(group)
     ctx.db.put('groups', { ...group, timeZone: input.timeZone })
+    if (was === input.timeZone) return
+    /*
+     * A day still to come was set for a day and time on the group's clock
+     * (its usual day, or what was typed): it keeps them on the new one, or a
+     * 09:00 slot would read 08:00 beside its own usual day. A day begun or
+     * past keeps its instant, as every entry of the caixa does.
+     */
+    for (const session of ctx.db.rows('sessions')) {
+      if (session.groupId !== group.id || session.status !== 'scheduled') continue
+      const startsAt = sameWallClock(Date.parse(session.startsAt), was, input.timeZone)
+      ctx.db.put('sessions', {
+        ...session,
+        startsAt: Instant.parse(new Date(startsAt).toISOString()),
+      })
+    }
   },
 
   setAttributes(ctx, input) {
