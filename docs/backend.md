@@ -657,8 +657,16 @@ nothing and its pages keep polling.
   new token and a removed member hears a group's versions until then; and a phone's browser
   drops the socket in the background (1006), so the page reconnects when it returns and asks
   "since". The bill (whether keep-alives and handler runs count) is read a day later.
-- **Not yet**: the web client (D2: `lib/data/signals.ts` keeps polling every 1.5 s until then),
-  publishing from an outbox worker (none exists), the public championship channel, and Expo.
+- **The web's socket** (`lib/data/live-socket.ts`, 2026-12-11): signed in, the page asks
+  `GET /api/v1/signals`; with `appsync` it connects with the token, subscribes to exactly the
+  channels it names, and on each signal not its own (`origin`) calls `heard` and asks the change
+  feed at once (signals within 60 ms are one ask), so today's lists catch up too. Every new token
+  is a new connection, a minute before the old one ends and when the person's own `me:` subject
+  moves; a refused subscribe or a missed keep-alive reconnects with backoff (doubling, at most a
+  minute); a socket closed while the page is hidden waits for it to come back, then reconnects and
+  asks the feed. While it is open the poll is the 60 s fallback. `none` and `fake` open nothing.
+  Not tried against a real Event API (no AWS resources since the trial).
+- **Not yet**: publishing from an outbox worker (none exists), the public championship channel, and Expo.
 
 ### Moving the data, and going back
 

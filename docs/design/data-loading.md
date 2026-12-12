@@ -629,7 +629,7 @@ Small first, each its own batch with `pnpm check` and a proof that needs no AWS:
 | 8 | Prefetch on intent and when idle; public pages on named queries only; the production counters | the web | The counters in the logs | 4 |
 | 9 | **The switch**: every live read and write moves; `preloadAll`, `warm`, the read barrier and every whole-list hook go; AGENTS.md and docs/backend.md "Reading" rewritten | the web, docs | The row's "done when" | Everything above; the remaining queries (groupFacts, career, reviews) and C22.5's screens |
 
-The vendor adapter (AppSync's WebSocket) is built last, after the trial's first check, since that check may change how a token reaches AppSync. Until then the vendor answers `none` and the poll carries everything at today's pace.
+The vendor adapter (AppSync's WebSocket) is built last, after the trial's first check, since that check may change how a token reaches AppSync. Until then the vendor answers `none` and the poll carries everything at today's pace. Built on 2026-12-11 after the trial passed (`lib/data/live-socket.ts`, docs/backend.md "Signals"): a new connection for every new token, a reconnect when the page comes back, and the feed asked at once after each (re)subscribe and each signal.
 
 ### What is shared with other sessions
 

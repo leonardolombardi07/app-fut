@@ -2,6 +2,7 @@ import { ChangeFeed, resourceNames, type ResourceName } from '@repo/domain'
 import { z } from 'zod'
 import { refresh } from './collections'
 import { heard as heardMoved, heardEverything, liveSocketOpen } from './live'
+import { startLiveSocket } from './live-socket'
 import { prototypeEnabled } from './prototype'
 import { apiFetch, changeCursor, moveCursor, signedIn } from './real-api'
 import { changesPath } from '@repo/domain/wire'
@@ -30,6 +31,9 @@ function openChannel(): BroadcastChannel {
 export function publishSignal(changed: readonly ResourceName[]): void {
   openChannel().postMessage(changed)
 }
+
+/** Signals this close together are one refresh, and one ask of the feed. */
+const gatherFor = 60
 
 /** How often the feed is asked: someone signed in may be at a game; a visitor reads a table. */
 const signedInEvery = 1_500
@@ -79,10 +83,13 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
   let failures = 0
   /** When the feed was last asked: with a socket open, the next turn waits for `fallbackEvery`. */
   let askedAt = 0
+  /** A signal came while the feed was being asked: that answer may predate it, so ask once more. */
+  let askAfter = false
   const every = signedIn() ? signedInEvery : visitorEvery
   async function ask(forced = false): Promise<void> {
     /* Nothing until a first list says where the store was; nothing while nobody looks. */
     const since = changeCursor()
+    if (asking && forced) askAfter = true
     if (asking || stopped || document.hidden || since === undefined) return
     if (Date.now() < quietUntil) return
     if (!forced && liveSocketOpen() && Date.now() - askedAt < fallbackEvery) return
@@ -119,6 +126,10 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
     } finally {
       asking = false
     }
+    if (askAfter) {
+      askAfter = false
+      again = true
+    }
     if (again) await ask(true)
   }
   function failed() {
@@ -133,6 +144,15 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
     if (!document.hidden && failures > 0) quietUntil = 0
     void ask(true)
   }
+  /* Signals within `gatherFor` of each other are one ask. */
+  let signalTimer: number | undefined
+  function askOnSignal() {
+    signalTimer ??= window.setTimeout(() => {
+      signalTimer = undefined
+      void ask(true)
+    }, gatherFor)
+  }
+  startLiveSocket(askOnSignal)
   const timer = window.setInterval(askNow, every)
   /* Back on screen: at once, not at the next turn. */
   document.addEventListener('visibilitychange', backOnScreen)
@@ -160,9 +180,6 @@ function subscribe(onChange: (changed: readonly ResourceName[]) => void): () => 
     shared.removeEventListener('message', receive)
   }
 }
-
-/** Signals this close together are one refresh. */
-const gatherFor = 60
 
 let listening = false
 
