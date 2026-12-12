@@ -460,7 +460,13 @@ function build(config: Configured) {
       magicLink({
         expiresIn: linkSeconds,
         storeToken: 'hashed',
-        rateLimit: { window: 60, max: 5 },
+        /*
+         * Asks from one connection, an hour: a field's Wi-Fi signs a whole day's
+         * players in, but one script cannot spend the deployment's hourly cap
+         * (`AUTH_EMAILS_PER_HOUR`) alone (C26.2). One window per route, so this
+         * replaces the five a minute it had.
+         */
+        rateLimit: { window: 3600, max: 30 },
         async sendMagicLink({ email, token }) {
           /*
            * Whatever happens here, the answer is the same: whether the address
