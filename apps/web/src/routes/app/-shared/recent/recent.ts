@@ -75,8 +75,8 @@ export type RecentItem = RecentSession | RecentCompetition
 /**
  * Running with a game played or under way: ongoing. Running with none: still
  * to come. Finished: history. The games are counted by the server
- * (`groupFacts`); which one is next is picked here, with the clock. Without
- * its facts (their question failed) a championship has no games to speak of.
+ * (`groupFacts`); which one is next is picked here, with the clock. One the
+ * answer does not hold yet (created since) has no games to speak of.
  */
 export function competitionOf(
   competition: Competition,
@@ -145,7 +145,8 @@ export type Recent =
       competitions: readonly RecentCompetition[]
       /**
        * For the facts of the rows, so they need no second query of their own;
-       * `undefined` when the question failed, and the rows count what they can here.
+       * `undefined` when the question failed: the peladas count what they can
+       * here, and the championships, whose phase needs their games, are not shown.
        */
       served: ServedFacts | undefined
     }

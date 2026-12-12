@@ -155,7 +155,10 @@ export function CompetitionsMenu({ groupId }: { groupId: GroupId }) {
           </li>
         </>
       }
-      items={recent.status === 'ready' ? recent.competitions : undefined}
+      /* Without the served games a running championship cannot be told from one to come: wait. */
+      items={
+        recent.status === 'ready' && recent.served !== undefined ? recent.competitions : undefined
+      }
       served={recent.status === 'ready' ? recent.served : undefined}
       empty="recent.competitions.empty"
       all={
