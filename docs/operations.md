@@ -114,7 +114,7 @@ project `app-fut-api` (Production) and in GitHub (Actions secret `ADMIN_TOKEN`),
 | Database | Neon, project `raspy-fog-38365807`, branch `production` (Free plan: 6 hours of history) |
 | Hosting | Vercel, projects `app-fut` (web) and `app-fut-api` (API) |
 | Google sign-in | console.cloud.google.com, project "App Fut", client "Joga Bonito web" (status "Testing") |
-| Releases | Every push to `main` runs the "Release" workflow on GitHub |
+| Releases | The owner runs the "Release" workflow on `main` by hand on GitHub |
 | What is still open | `docs/roadmap.md`, "Open items" |
 | Who may sign up and create groups | `SIGN_UP=invite` and `FOUNDERS` on `app-fut-api` ("Sign-in", step 8, below) |
 
@@ -346,7 +346,12 @@ What it cannot do, honestly:
 
 ## Deploying
 
-Every push to `main` is a production release by `.github/workflows/release.yml`, one at a time,
+A production release is `.github/workflows/release.yml`, started by hand: "Run workflow" on
+`main` in GitHub's Actions tab (the owner, 2026-12-11; a run from another branch does nothing).
+A push to `main` releases nothing by itself, so unattended sessions, some in the cloud, cannot
+release by mistake; branch protection would be the other guard, and it is not on GitHub's free
+plan for a private repository. The release that first carries this trigger is still started by
+its push. Releases run one at a time,
 never cancelled (Vercel's own deploy of `main` is off, `apps/web/vercel.json`). The API goes
 first and the web app after it. Before anything is installed, every secret and variable it uses
 must be set (the list is in "Switch-over and what is set up where"): one that is not fails the

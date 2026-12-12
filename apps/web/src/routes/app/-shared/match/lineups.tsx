@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { Tooltip } from '@/components/ui/tooltip'
-import { correctLineups, type GroupInsights } from '@/lib/data'
+import { correctLineups, type GroupForm } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { KeptFormations } from '../lineup-editor/kept-formations'
 import { LineupEditor } from '../lineup-editor/lineup-editor'
@@ -73,7 +73,7 @@ export function Lineups({
   events,
   squad,
   bonds,
-  insights,
+  form,
   teams,
   onTeamEdit,
   editable,
@@ -87,7 +87,7 @@ export function Lineups({
   events: readonly MatchEvent[]
   squad: Squad
   bonds: Bonds
-  insights: GroupInsights
+  form: Pick<GroupForm, 'records'>
   /** The teams now, whose formations a correction picks from. */
   teams: readonly BoardTeam[]
   /** Live. */
@@ -110,7 +110,7 @@ export function Lineups({
   const [measured, flat, turn] = useOrientation()
   const [saving, setSaving] = useState(false)
   const performances = useMemo(() => matchPerformances(match, events), [match, events])
-  const read = useLens(lens, squad, insights, performances)
+  const read = useLens(lens, squad, form, performances)
 
   const startHome = sideStart(match, events, 'home')
   const startAway = sideStart(match, events, 'away')
@@ -144,7 +144,7 @@ export function Lineups({
           teams={draft}
           squad={squad}
           bonds={bonds}
-          insights={insights}
+          form={form}
           shapes
           teamShape={(side, change) => {
             const team = teams.find((row) => row.id === side.id)

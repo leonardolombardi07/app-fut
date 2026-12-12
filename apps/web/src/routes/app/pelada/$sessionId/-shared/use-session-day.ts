@@ -1,32 +1,38 @@
 import { type Session } from '@repo/domain'
 import {
-  useBonds,
-  useGroupInsights,
+  useAskGroupFormAndBonds,
+  useGroupBonds,
+  useGroupForm,
   useRoster,
   useStanding,
   useViewer,
-  type GroupInsights,
 } from '@/lib/data'
 import { useSessionPlay } from './use-session-play'
 import { useSquad } from '../../../-shared/use-squad'
 
-/** A screen calls it once and passes the result down, so the group's insights are computed once. */
+/**
+ * A screen calls it once and passes the result down. The served form and
+ * bonds of the group's finished days, with tonight's games counted on the
+ * device as they end (`useGroupForm`, `useGroupBonds`).
+ */
 export function useSessionDay(session: Session) {
+  /* Form and bonds travel together, not one after the other. */
+  useAskGroupFormAndBonds(session.groupId)
   const viewer = useViewer()
   const { standing, can } = useStanding(session.groupId, viewer.playerId)
-  const insights: GroupInsights = useGroupInsights(session.groupId)
+  const form = useGroupForm(session.groupId)
   const roster = useRoster(session.id, session.capacity)
-  const squad = useSquad(session, roster, insights)
-  const bonds = useBonds(session.groupId, insights, can('ties.view'))
+  const squad = useSquad(session, roster, form)
+  const bonds = useGroupBonds(session.groupId, can('ties.view'))
   const play = useSessionPlay(session.id)
-  return { session, viewer, standing, can, insights, roster, squad, bonds, play }
+  return { session, viewer, standing, can, form, roster, squad, bonds, play }
 }
 
 export type SessionDay = ReturnType<typeof useSessionDay>
 
-/** For a screen that needs nothing else of the day: its one read of the group's insights. */
+/** For a screen that needs nothing else of the day: the group's form, for the ratings. */
 export function useSessionSquad(session: Session) {
-  const insights = useGroupInsights(session.groupId)
+  const form = useGroupForm(session.groupId)
   const roster = useRoster(session.id, session.capacity)
-  return useSquad(session, roster, insights)
+  return useSquad(session, roster, form)
 }

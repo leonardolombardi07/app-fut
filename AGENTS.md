@@ -2,9 +2,9 @@
 
 Read `docs/architecture.md` before any technical work: it is the source of truth and wins over the product spec on technical matters. Open items are in `docs/roadmap.md`; update it in the same commit as the work. The brand's visual reference is `docs/design-reference/landing-page.html`.
 
-## A push to `main` is a production release
+## `main` is what production runs
 
-`https://app-fut-beta.vercel.app` is the real app on real people's data, and every push to `main` runs `.github/workflows/release.yml` (`docs/operations.md`, "Deploying"). Push `main` only on the owner's word, saying first that it is a release and what it carries. Look at screens with `pnpm dev` or on a pull request's preview.
+`https://app-fut-beta.vercel.app` is the real app on real people's data. A release is `.github/workflows/release.yml`, which the owner starts by hand ("Run workflow" on `main`, `docs/operations.md`, "Deploying"); a push to `main` releases nothing by itself once that trigger is on `main` (until then a push still releases). Push or merge `main` only on the owner's word, saying first what it carries; never start the release workflow yourself. Look at screens with `pnpm dev` or on a pull request's preview.
 
 ## Tests: money and trust only
 
