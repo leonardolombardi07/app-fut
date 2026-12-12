@@ -256,6 +256,14 @@ export function setEntryPolicy(input: { groupId: string; policy: EntryRule }): P
   return send('setEntryPolicy', { groupId: GroupId.parse(input.groupId), policy: input.policy })
 }
 
+/** Confirmed first: it moves the days the caixa counts on. */
+export function setGroupTimeZone(input: { groupId: string; timeZone: string }): Promise<boolean> {
+  return send('setGroupTimeZone', {
+    groupId: GroupId.parse(input.groupId),
+    timeZone: input.timeZone,
+  })
+}
+
 export function setKeeperView(input: {
   groupId: string
   keeperView: KeeperView

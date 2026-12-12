@@ -529,7 +529,6 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
         <StartFrom
           members={members}
-          position={position}
           rates={rates}
           sourceId={sourceId}
           onSourceChange={(id) => {

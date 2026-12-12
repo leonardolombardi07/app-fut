@@ -562,8 +562,9 @@ export type HistoryFilterKey = (typeof historyFilterKeys)[number]
 /**
  * A day range, on the ledger only: `from` and `to` are calendar days
  * ("YYYY-MM-DD", inclusive), and `zone` the time zone a recorded instant is
- * read in (the caixa's: the reader's, São Paulo when unsaid). An entry
- * counts on an expense's own date, else on the day it was recorded.
+ * read in (the asker's, else the group's own: `answerHistoryPage` fills it;
+ * `historyDayZone` only where no group is known). An entry counts on an
+ * expense's own date, else on the day it was recorded.
  */
 export const historyRangeKeys = ['from', 'to', 'zone'] as const
 export type HistoryRangeKey = (typeof historyRangeKeys)[number]
@@ -672,7 +673,7 @@ export function historyFilterOf(
   if (from !== undefined && !calendarDate.test(from)) return undefined
   if (to !== undefined && !calendarDate.test(to)) return undefined
   if (zone !== undefined && !isTimeZone(zone)) return undefined
-  return { ...filter, zone: zone ?? historyDayZone }
+  return filter
 }
 
 function fieldAt(row: unknown, path: readonly string[]): unknown {

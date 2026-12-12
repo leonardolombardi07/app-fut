@@ -8,7 +8,6 @@ import {
   SignalsConnection,
   SubjectsRequest,
   historyPageLimit,
-  historyDayZone,
   historyFilterPaths,
   historyRanged,
   historyResources,
@@ -32,7 +31,7 @@ import {
   queries,
   queryNames,
   photoWidths,
-  resourceNames,
+  servedResourceNames,
   resources,
 } from '@repo/domain'
 import { z } from 'zod'
@@ -58,7 +57,7 @@ const errorResponse = {
 export function buildOpenApi(): JsonSchema {
   const paths: Record<string, unknown> = {}
 
-  for (const resource of resourceNames) {
+  for (const resource of servedResourceNames) {
     paths[apiPaths.resource(resource)] = {
       get: {
         operationId: `list_${resource}`,
@@ -528,7 +527,7 @@ export function buildOpenApi(): JsonSchema {
               name: 'zone',
               in: 'query',
               required: false,
-              description: `With from or to: the IANA time zone a recorded instant is read in (${historyDayZone} when absent).`,
+              description: `With from or to: the IANA time zone a recorded instant is read in (the group's own when absent).`,
               schema: { type: 'string' },
             },
           ]

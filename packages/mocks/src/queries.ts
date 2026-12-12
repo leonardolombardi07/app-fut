@@ -67,6 +67,7 @@ import {
   startFromCandidates,
   groupStats,
   availabilityOpen,
+  fitsRole,
   isMinorOn,
   isPublicResource,
   isPublished,
@@ -146,7 +147,7 @@ import {
   visibleMembershipsOf,
   type Actor,
 } from './standing'
-import { shownView } from './person-player'
+import { networkSubjectOf, shownView } from './person-player'
 import { venueUsed, venueUsedBesidesBookings } from './venue-use'
 
 /*
@@ -1236,6 +1237,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             ...(group.icon === undefined ? {} : { icon: group.icon }),
             ...(group.avatar === undefined ? {} : { avatar: group.avatar }),
             ...(group.colour === undefined ? {} : { colour: group.colour }),
+            timeZone: groupTimeZone(group),
             role: membership.role,
             open,
             myBalance: balances(ledger).get(membership.playerId) ?? 0,
@@ -1631,23 +1633,26 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
     const posted = new Set<string>(ctx.rows('availabilities').map((row) => row.playerId))
     const none: ReadonlySet<string> = new Set()
-    function readsCard(player: Player): boolean {
-      /* Rows outside a group name a linked Player by its Person (`namedOutside`). */
-      const ids = player.personId === undefined ? [player.id] : [player.id, player.personId]
-      return readsNetworkCard(reader, player, {
+    /* Whoever knows any of their Players, or the Person the network names, reads the card. */
+    function readsCard(subject: { ids: ReadonlySet<string> }): boolean {
+      const ids = [...subject.ids]
+      const facts = {
         appliedTo: new Set(ids.flatMap((id) => [...(appliedTo.get(id) ?? none)])),
         posted: ids.some((id) => posted.has(id)),
-      })
+      }
+      return ids.some((id) => readsNetworkCard(reader, { id }, facts))
     }
     const data = {
-      attendances: ctx.rows('attendances').filter((row) => wanted.has(row.playerId)),
+      attendances: ctx.rows('attendances'),
       sessions: ctx.rows('sessions'),
       vouches: ctx.rows('vouches'),
     }
-    const cards = ctx.rows('players').flatMap((player) => {
+    const cards = [...wanted].flatMap((id) => {
+      /* A Person, with every Player linked to them, or a group's own record (`networkSubjectOf`). */
+      const subject = networkSubjectOf(ctx.db, id)
       /* A card nobody lets the asker read is left out as an unknown id is. */
-      if (!wanted.has(player.id) || !readsCard(player)) return []
-      const card = networkCardOf(player, data, ctx.now)
+      if (subject === undefined || !readsCard(subject)) return []
+      const card = networkCardOf(subject.player, data, ctx.now, subject.ids)
       if (!card) return []
       /* Field by field: what a player shares with the network (`contact`) is not given to whoever asks by id. */
       return [
@@ -1677,6 +1682,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const sessions = new Map(allSessions.map((session) => [session.id, session]))
     const calls = ctx.rows('openCalls')
     const attendances = ctx.rows('attendances')
+    const zones = groupZones(ctx)
     /* The same record `OfferFacts` shows a member: finished peladas, and who was hired for them. */
     const records = new Map<GroupId, { groupDays: number; groupHired: number }>()
     /* Once per group in the request, however many of its calls are asked for. */
@@ -1713,6 +1719,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           callId: call.id,
           sessionId: session.id,
           groupId: session.groupId,
+          timeZone: zones(session.groupId),
           startsAt: session.startsAt,
           status: session.status,
           venueId: session.venueId,
@@ -1843,6 +1850,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const wanted = new Set<string>(input.callIds)
     const competitions = new Map(ctx.rows('competitions').map((row) => [row.id, row]))
     const matches = ctx.rows('matches')
+    const zones = groupZones(ctx)
     /* Field by field: team names and counts, never who plays for them. */
     const answered = ctx.rows('openCalls').flatMap((call) => {
       /* A call nobody lets the asker read is left out as a gone one is. */
@@ -1877,7 +1885,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         {
           callId: call.id,
           competitionId: competition.id,
-          ...(competition.groupId === undefined ? {} : { groupId: competition.groupId }),
+          ...(competition.groupId === undefined
+            ? {}
+            : { groupId: competition.groupId, timeZone: zones(competition.groupId) }),
           name: competition.name,
           status: competition.status,
           format: competition.format,
@@ -1905,15 +1915,35 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   },
 
   freePlayers(ctx, input) {
-    signedIn(ctx)
+    const actor = signedIn(ctx)
     if (input.playerIds !== undefined && input.cursor !== undefined) {
       refuse('invalid', 'playerIds: asked alone, without a cursor')
     }
     const after = input.cursor === undefined ? undefined : postCursorOf(input.cursor)
     const reader = ctx.reader()
     /* Only whoever runs a group's calls has someone to invite: the rest get an empty page. */
-    if (!reader.calls) return { posts: [], nextCursor: null }
-    const players = new Map(ctx.rows('players').map((row) => [row.id, row]))
+    if (!reader.calls) return { posts: [], total: 0, nextCursor: null }
+    /* Leaving a group's own players out says who they are: only for whoever runs its calls. */
+    if (
+      input.outside !== undefined &&
+      !can(standingIn(ctx.db, input.outside, actor), 'call.manage')
+    ) {
+      refuse('forbidden', "outside: only whoever runs that group's calls")
+    }
+    const outside = input.outside
+    /* A post names a Person: a member is known by their Player there and the Person it is linked to. */
+    const inGroup = new Set<string>(
+      outside === undefined
+        ? []
+        : ctx
+            .rows('memberships')
+            .filter((row) => row.groupId === outside)
+            .flatMap((row) => {
+              const personId = ctx.db.get('players', row.playerId)?.personId
+              return personId === undefined ? [row.playerId] : [row.playerId, personId]
+            }),
+    )
+    const role = input.role
     const wanted = input.playerIds === undefined ? undefined : new Set<string>(input.playerIds)
     const all = ctx.rows('availabilities')
     /* Posts are withdrawn, never deleted, and keep their `postedAt`: a cursor naming none was not given here. */
@@ -1929,7 +1959,10 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         /* The asker's own post is theirs in `me`, not someone to invite. */
         if (names(ctx, post.playerId)) return []
         if (wanted !== undefined && !wanted.has(post.playerId)) return []
-        const player = players.get(post.playerId)
+        if (role !== undefined && !fitsRole(post.role, role)) return []
+        if (inGroup.has(post.playerId)) return []
+        /* Who posted: their Person, who may have no Player anywhere (`networkSubjectOf`). */
+        const player = networkSubjectOf(ctx.db, post.playerId)?.player
         /* Never a minor, who never plays across groups. */
         if (player === undefined || isMinorOn(player, ctx.now)) return []
         return [{ post, player }]
@@ -1963,6 +1996,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           ...(player.photo === undefined ? {} : { photo: player.photo }),
         },
       })),
+      total: open.length,
       nextCursor: more && last !== undefined ? `${last.post.postedAt}~${last.post.id}` : null,
     }
   },
@@ -2060,6 +2094,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             ...ownAnswer(call),
           },
           groupName: group.name,
+          timeZone: groupTimeZone(group),
           ...venueOf(session.venueId),
           session: {
             sessionId: session.id,
@@ -2089,6 +2124,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               : { mine: { status: own.status, at: own.at, teamName: own.teamName } }),
           },
           groupName: group.name,
+          timeZone: groupTimeZone(group),
           ...venueOf(competition.venueId),
           competition: {
             ...about,
@@ -2109,6 +2145,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           ...ownAnswer(call),
         },
         groupName: group.name,
+        timeZone: groupTimeZone(group),
         ...venueOf(competition.venueId),
         competition: {
           ...about,
@@ -2519,6 +2556,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           : competitionGroup.get(day.occasion.competitionId)
       if (groupId !== undefined) daysIn.set(groupId, (daysIn.get(groupId) ?? 0) + 1)
     }
+    const zones = groupZones(ctx)
     const groups = served.groups
       .filter((label) => daysIn.has(label.groupId))
       .map((label) => ({
@@ -2526,6 +2564,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         name: label.name,
         ...(label.icon === undefined ? {} : { icon: label.icon }),
         ...(label.colour === undefined ? {} : { colour: label.colour }),
+        timeZone: zones(label.groupId),
         days: daysIn.get(label.groupId) ?? 0,
         outside: !mine.has(label.groupId),
         ...(label.joinedAt === undefined ? {} : { joinedAt: label.joinedAt }),
@@ -2990,7 +3029,7 @@ export function answerQuery(
     rows<Resource extends ResourceName>(resource: Resource): Row<Resource>[] {
       let rows = read.get(resource)
       if (!rows) {
-        /* Memberships of both shapes (`standing.ts`): a member Player of P2's counts as one. */
+        /* Memberships as member Players have them (`standing.ts`). */
         rows = resource === 'memberships' ? visibleMembershipsOf(db) : visibleRows(db, resource)
         read.set(resource, rows)
       }
@@ -3017,4 +3056,14 @@ export function answerQuery(
     if (error instanceof Refused) return refusal(error.code, error.message)
     throw error
   }
+}
+
+/**
+ * Each group's clock (`groupTimeZone`), for answers read across groups: a
+ * page that shows another group's pelada or game shows it on that group's
+ * clock (C25.16). The zone is no secret of the group's.
+ */
+function groupZones(ctx: Context): (groupId: GroupId) => string {
+  const byId = new Map(ctx.rows('groups').map((group) => [group.id, group]))
+  return (groupId) => groupTimeZone(byId.get(groupId))
 }

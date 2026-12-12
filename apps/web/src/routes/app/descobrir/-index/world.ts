@@ -1,6 +1,7 @@
 import {
   can,
   competitionTeamLabel,
+  groupTimeZone,
   evaluateEntry,
   outsiderProfile,
   ruleForStanding,
@@ -32,9 +33,7 @@ import {
   type CallCompetition,
   type CallCompetitionTeam,
   type CallSession,
-  type FreePlayer,
 } from '@/lib/data'
-import { type CandidateFace } from '../../-shared/hiring/candidate-table'
 import { shownPolicy } from '../../-shared/shown-policy'
 
 /* Read once for the whole screen instead of once per card. */
@@ -75,18 +74,6 @@ export function useWorld(calls: readonly OpenCall[]): World {
     }),
     [groups, sessions, venues, competitions],
   )
-}
-
-/** A free player's face as `freePlayers` sends it: adults only, so no age to check. */
-export function faceOfFree({ player }: FreePlayer): CandidateFace {
-  return {
-    id: player.playerId,
-    firstName: player.firstName,
-    ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
-    ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
-    ...(player.photo === undefined ? {} : { photo: player.photo }),
-    ageBand: 'adult',
-  }
 }
 
 /** `undefined` if a row it points at is gone. */
@@ -136,6 +123,8 @@ export function subjectOf(call: OpenCall, world: World): Subject | undefined {
  */
 export type CallLabels = {
   groupName: string
+  /** Its group's clock (C25.16); absent from an API before it was served. */
+  timeZone: string | undefined
   venue: { id: VenueId; name: string; neighborhood: string } | undefined
   about:
     | { kind: 'session'; startsAt: Instant; playersPerTeam: number }
@@ -155,6 +144,7 @@ export function labelsOf(subject: Subject): CallLabels {
   const venue = subject.venue
   const base = {
     groupName: subject.group.name,
+    timeZone: groupTimeZone(subject.group),
     venue:
       venue === undefined
         ? undefined
@@ -191,6 +181,7 @@ export function labelsOf(subject: Subject): CallLabels {
 export function labelsOfItem(item: DiscoverFeedItem): CallLabels | undefined {
   const base = {
     groupName: item.groupName,
+    timeZone: item.timeZone,
     venue:
       item.venue === undefined
         ? undefined

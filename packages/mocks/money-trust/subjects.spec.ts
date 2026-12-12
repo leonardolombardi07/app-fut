@@ -115,7 +115,7 @@ function payment(entryId: string, from: string, amount: number) {
 
 describe('opening a subject', () => {
   it('opens a group to its members and nobody else, as if it were not there', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     for (const as of ['admin', 'member', 'guest'] as const) {
       const answer = await read(world, as, [{ key: core }, { key: history }, { key: day }])
       expect(
@@ -181,7 +181,7 @@ describe('opening a subject', () => {
   }
 
   it('opens a day to an outsider hired to play it, its polls too, with no money or media of the group', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     playing(world, { role: 'outfield' })
     const played = await whole(world, 'outsider', day)
     expect(played.rows.sessions?.map((row) => (row as { courtCost: number }).courtCost)).toEqual([
@@ -202,12 +202,12 @@ describe('opening a subject', () => {
   })
 
   it('opens no day to an answer alone, nor to a keeper hired for his job alone, until the group opens it', async () => {
-    const answered = harness({ subjects: true, folded: true })
+    const answered = harness({ subjects: true, shared: true })
     playing(answered)
     expect((await read(answered, 'outsider', [{ key: day }])).subjects).toEqual([
       { kind: 'missing', key: day },
     ])
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     playing(world, { role: 'goalkeeper', pays: 5000 })
     /* The switch off (the default): his job alone, by query; the day is not there for him. */
     expect((await read(world, 'outsider', [{ key: day }])).subjects).toEqual([
@@ -224,7 +224,7 @@ describe('opening a subject', () => {
   })
 
   it("answers someone's own subject to them alone", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     expect((await whole(world, 'teen', `me:${people.teen}`)).rows.players).toBeDefined()
     const other = await read(world, 'member', [{ key: `me:${people.teen}` }])
     expect(other.subjects).toEqual([{ kind: 'missing', key: `me:${people.teen}` }])
@@ -233,7 +233,7 @@ describe('opening a subject', () => {
 
 describe('what travels', () => {
   it("keeps a minor's date for themself and takes it off for everyone else", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const stored = world.db.get('people', people.teen)
     expect(stored?.adultFrom).toBeDefined()
     expect((await whole(world, 'teen', `me:${people.teen}`)).rows.people).toEqual([stored])
@@ -250,7 +250,7 @@ describe('what travels', () => {
   })
 
   it('travels a Person by the read rules: their code to them alone, a contact to its audience', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const stored = world.db.get('people', people.member)
     if (stored === undefined) throw new Error('fixture: no member Person')
     world.db.put('people', {
@@ -272,7 +272,7 @@ describe('what travels', () => {
   })
 
   it('shows the caixa as its visibility says: everything to organizers, the rest their own and the spending', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.ok('registerPayment', payment('pay-member', people.member, 2400), 'admin')
     world.ok('registerPayment', payment('pay-drop-in', people.dropIn, 2500), 'admin')
     const admin = keysOf('ledger', (await whole(world, 'admin', history)).rows.ledger)
@@ -283,7 +283,7 @@ describe('what travels', () => {
   })
 
   it('sends ties to organizers only, and the key of a tie gone to nobody else', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const before = {
       admin: await whole(world, 'admin', core),
       member: await whole(world, 'member', core),
@@ -307,7 +307,7 @@ describe('what travels', () => {
 
 describe('since', () => {
   it('brings what a device holds to what reading it whole answers, for every reader', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const readers = ['admin', 'member', 'dropIn'] as const
     const held = new Map<Person, Map<string, { version: number; access: string; rows: Held }>>()
     for (const as of readers) {
@@ -356,13 +356,9 @@ describe('since', () => {
   })
 
   it('answers whole when what the reader may see changed, or the epoch is another', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const before = await whole(world, 'member', history)
-    world.ok(
-      'updateMember',
-      { membershipId: `m-${people.member}-${ids.group}`, role: 'admin' },
-      'admin',
-    )
+    world.ok('updatePlayer', { playerId: people.member, role: 'admin' }, 'admin')
     const [promoted] = (
       await read(world, 'member', [{ key: history, since: before.version, access: before.access }])
     ).subjects
@@ -377,7 +373,7 @@ describe('since', () => {
 
 describe('what a command wrote', () => {
   it("answers each command's rows to its sender, cut as a read, and a repeat as nothing", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const answered = await world.backend.executeBatch(
       {
         commands: [
@@ -461,7 +457,7 @@ describe('named queries by subject', () => {
   }
 
   it('answers from its subjects what the whole store answers, to every reader', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.ok('registerPayment', payment('pay-1', people.member, 2400), 'admin')
     world.ok('reverseEntry', { entryId: 'rev-1', targetId: 'pay-1' }, 'admin')
     for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider'] as const) {
@@ -474,7 +470,7 @@ describe('named queries by subject', () => {
   })
 
   it('tells a device that holds the answer so, until something it is made of moves', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const first = tagOf(await money(world, 'admin'))
     expect(await money(world, 'admin', first)).toMatchObject({ status: 304, etag: first })
     /* Another reader holds another answer: never theirs. */
@@ -525,7 +521,7 @@ describe('named queries by subject', () => {
   }
 
   it("answers a group's form from its subjects and finished days as the whole store does", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     tally(world, 'tally-1', 0, 2)
     world.ok(
       'finishSession',
@@ -546,7 +542,7 @@ describe('named queries by subject', () => {
   })
 
   it('tells who was at each finished day, by answer or on the pitch, to every reader alike', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     function presentOf(answer: TaggedQueryResponse): Map<string, string[] | undefined> {
       if (answer.status !== 200 || !('result' in answer.body))
         throw new Error(String(answer.status))
@@ -597,7 +593,7 @@ describe('named queries by subject', () => {
   })
 
   it("moves a group's form when a day finishes or is corrected after, never on tonight's taps", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const before = tagOf(await bySubject(world, 'admin', 'groupForm'))
     /* Tonight's tally is the day's: the form counts finished days only. */
     tally(world, 'tally-1', 0, 2)
@@ -627,7 +623,7 @@ describe('named queries by subject', () => {
 
   /** Tonight finished with two goals, and a championship of the group with one game played. */
   function stats(): Harness {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     tally(world, 'tally-s', 0, 2)
     world.ok(
       'finishSession',
@@ -738,7 +734,7 @@ describe('named queries by subject', () => {
   })
 
   it("answers a person's groups from their subjects as the whole store does", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.ok('registerPayment', payment('pay-g', people.member, 2400), 'admin')
     for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider', 'otherAdmin'] as const) {
       const answer = await bySubject(world, as, 'myGroups', null, {})
@@ -748,7 +744,7 @@ describe('named queries by subject', () => {
   })
 
   it("moves a person's groups when a day is set or money moves, not on a day's taps", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const first = tagOf(await bySubject(world, 'member', 'myGroups', null, {}))
     world.ok(
       'answerSession',
@@ -762,7 +758,7 @@ describe('named queries by subject', () => {
 
   /** Tonight played and finished: the member scored twice in `ids.group`. */
   function played(): Harness {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     tally(world, 'tally-c', 0, 2)
     world.ok(
       'finishSession',
@@ -834,7 +830,7 @@ describe('named queries by subject', () => {
   })
 
   it("moves no held history answer while a finished day's poll takes votes", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.ok(
       'finishSession',
       { sessionId: ids.live, pollId: 'poll-c', courtEntryId: 'court-c' },
@@ -934,7 +930,7 @@ describe('reviews and trust by subject', () => {
 
   /** The live day finished: everyone who came played together. */
   function played(): Harness {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.ok(
       'finishSession',
       { sessionId: ids.live, pollId: 'poll-1', courtEntryId: 'court-1' },
@@ -1086,7 +1082,7 @@ describe('reviews and trust by subject', () => {
   })
 
   it('names the day and the game a review is about, as served, to whoever may read that review', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     function side(id: string, players: string[]) {
       return { id, lineup: { formation: [players.length - 1], slots: players, bench: [] } }
     }
@@ -1284,7 +1280,7 @@ describe("the caixa's views", () => {
 
   /** A day's caixa: a fee settled later, a fee still open, and a fee taken back by a reversal of no day. */
   function day(): Harness {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const fee = { groupId: ids.group, reason: 'other', sessionId: ids.live }
     world.ok(
       'addCharge',
@@ -1317,8 +1313,10 @@ describe("the caixa's views", () => {
     if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
     return answer.body.result as {
       monthlyDue?: boolean
+      myBalance: number
       inView?: {
         entries: number
+        positions: { party: string; amount: number }[]
         balances: { playerId: string; balance: number }[]
         pairwiseDebts: { from: string; to: string }[]
         fees?: { count: number; paid: number; amount: number }
@@ -1383,6 +1381,24 @@ describe("the caixa's views", () => {
     }
     expect(owesDropIn('member')).toBe(false)
     expect(owesDropIn('admin')).toBe(true)
+  })
+
+  /*
+   * The caixa shows a member's own place ("Sua situação") in the view they
+   * chose, beside the view's entries: never what they carry elsewhere
+   * (2026-12-12, a Copa view showed the whole caixa's debts).
+   */
+  it("counts a member's own place in a view by the view alone, the whole caixa's apart", () => {
+    const world = day()
+    /* The monthly paid the pot 900 for nothing of the day. */
+    expect(viewOf(world, 'monthly', {}).myBalance).toBe(-900)
+    const elsewhere = viewOf(world, 'monthly', { view: live }).inView
+    expect(elsewhere?.positions).toEqual([])
+    expect(elsewhere?.pairwiseDebts).toEqual([])
+    /* The drop-in owes the day's fee: their place in the day says so, and only theirs. */
+    expect(viewOf(world, 'dropIn', { view: live }).inView?.positions).toEqual([
+      { party: people.dropIn, amount: 1500 },
+    ])
   })
 
   it('refuses a time zone it does not know, rather than failing on the first day it reads', () => {
@@ -1457,7 +1473,7 @@ describe('a page of history, narrowed', () => {
   }
 
   it("answers a player's money with the reversals of it, cut as the history is", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.ok('registerPayment', payment('pay-member', people.member, 2400), 'admin')
     world.ok('registerPayment', payment('pay-drop-in', people.dropIn, 2500), 'admin')
     world.ok('reverseEntry', { entryId: 'rev-member', targetId: 'pay-member' }, 'admin')
@@ -1471,14 +1487,14 @@ describe('a page of history, narrowed', () => {
   })
 
   it('refuses a filter the history does not take, never answering it unfiltered', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     expect((await page(world, 'admin', 'ledger', 'reviewer=x')).status).toBe(400)
     expect((await page(world, 'admin', 'ledger', 'player=a&player=b')).status).toBe(400)
     expect((await page(world, 'admin', 'overrides', 'player=x')).status).toBe(200)
   })
 
   it("counts a payment of a fee in the fee's day, as the caixa does", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const fee = { groupId: ids.group, playerId: people.member, amount: 2400, reason: 'dropIn' }
     world.ok('addCharge', { ...fee, entryId: 'fee-live', sessionId: ids.live }, 'admin')
     world.ok('addCharge', { ...fee, entryId: 'fee-other' }, 'admin')
@@ -1499,8 +1515,46 @@ describe('a page of history, narrowed', () => {
     expect(ahead).toEqual(['pay-loose'])
   })
 
+  /*
+   * A championship's page holds what a player paid for it and split, beside
+   * what the pot paid (2026-12-12: the Copa's trophy seemed missing from the
+   * caixa's list; the page had it, the list drew it only once scrolled to).
+   */
+  it("answers a championship's spending, whoever paid it", async () => {
+    const world = harness({ subjects: true, shared: true })
+    const [cup] = createSeed(new Date(start)).competitions
+    if (cup === undefined) throw new Error('The seed has no championship')
+    world.db.put('competitions', {
+      ...cup,
+      id: CompetitionId.parse('cup-page'),
+      groupId: GroupId.parse(ids.group),
+    })
+    const spend = {
+      groupId: ids.group,
+      category: 'equipment',
+      amount: 24000,
+      date: '2026-11-30',
+      split: { method: 'equal', among: [people.admin, people.member, people.dropIn] },
+    }
+    world.ok(
+      'recordExpense',
+      { ...spend, entryId: 'trophy', paidBy: people.admin, competitionId: 'cup-page' },
+      'admin',
+    )
+    world.ok(
+      'recordExpense',
+      { ...spend, entryId: 'referee', paidBy: 'pot', competitionId: 'cup-page' },
+      'admin',
+    )
+    world.ok('recordExpense', { ...spend, entryId: 'elsewhere', paidBy: people.admin }, 'admin')
+    expect(idsOf(await page(world, 'admin', 'ledger', 'competition=cup-page'))).toEqual([
+      'referee',
+      'trophy',
+    ])
+  })
+
   it("answers a rateio's own spending and payments, never a fee", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.ok(
       'createPool',
       { poolId: 'pool-bbq', groupId: ids.group, name: 'Churrasco', members: [people.member] },
@@ -1541,7 +1595,7 @@ describe('a page of history, narrowed', () => {
   })
 
   it('answers an edited entry where it is now, never where it was', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     for (const poolId of ['pool-a', 'pool-b']) {
       world.ok(
         'createPool',
@@ -1574,7 +1628,7 @@ describe('a page of history, narrowed', () => {
 
   it("cuts by calendar day in the group's zone, an expense on its own date", async () => {
     /* 01:00 UTC on the 11th is still the evening of the 10th in Sao Paulo. */
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.at('2026-12-11T01:00:00.000Z')
     world.ok('registerPayment', payment('pay-night', people.member, 2400), 'admin')
     world.ok(
@@ -1597,8 +1651,24 @@ describe('a page of history, narrowed', () => {
     expect(idsOf(await page(world, 'admin', 'ledger', 'to=2026-12-05'))).toEqual(['court-early'])
   })
 
+  it("reads a day range with no zone on the group's own clock (C25.14)", async () => {
+    /* 01:00 UTC on the 11th: the evening of the 10th in Sao Paulo, the morning of the 11th in Tokyo. */
+    const world = harness({ subjects: true, shared: true })
+    const group = world.db.get('groups', ids.group)
+    if (group === undefined) throw new Error('No group')
+    /* Kept on the row as the release that writes it will keep it (shape 11). */
+    world.db.put('groups', { ...group, timeZone: 'Asia/Tokyo' })
+    world.at('2026-12-11T01:00:00.000Z')
+    world.ok('registerPayment', payment('pay-night', people.member, 2400), 'admin')
+    const day = 'from=2026-12-11&to=2026-12-11'
+    expect(idsOf(await page(world, 'admin', 'ledger', day))).toEqual(['pay-night'])
+    expect(idsOf(await page(world, 'admin', 'ledger', `${day}&zone=America/Sao_Paulo`))).toEqual([])
+    /* A page with no day range takes no zone at all. */
+    expect(idsOf(await page(world, 'admin', 'ledger', ''))).toContain('pay-night')
+  })
+
   it('refuses a day range that is not one, or on a history it does not cut', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     for (const query of [
       'from=2026-13-01',
       'to=yesterday',
@@ -1620,7 +1690,7 @@ describe("the caixa's places, month and monthly fee", () => {
    * rateio a member paid for, and the month's spending on two days.
    */
   function caixa(): Harness {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     /* Any championship will do: the prototype's, made this group's. */
     const [cup] = createSeed(new Date(start)).competitions
     if (cup === undefined) throw new Error('The seed has no championship')
@@ -1968,7 +2038,7 @@ describe('group bonds by subject', () => {
   }
 
   it("answers a group's bonds from its subjects as the whole store does, for every reader", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     played(world)
     for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider'] as const) {
       const answer = await bonds(world, as)
@@ -1996,7 +2066,7 @@ describe('group bonds by subject', () => {
   })
 
   it('tells a tie only to whom may see ties: a pair known by its tie alone is not there for the rest', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     played(world)
     /* A tie on a pair that also played on one side: the pair stays for everyone, its tie does not. */
     world.ok(
@@ -2025,7 +2095,7 @@ describe('group bonds by subject', () => {
   })
 
   it("moves a group's bonds when a day finishes or a tie is set, not on another day's answers", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const before = tagOf(await bonds(world, 'admin'))
     expect((await bonds(world, 'admin', before)).status).toBe(304)
     world.ok(
@@ -2132,7 +2202,7 @@ describe('what the poll tells', () => {
   })
 
   it('tells someone hired for a day of that day, and of nothing else of its group', () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.db.put(
       'openCalls',
       OpenCall.parse({
@@ -2342,7 +2412,7 @@ describe('group facts by subject', () => {
   }
 
   it("answers a group's facts from its subjects as the whole store does, for every reader", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     played(world)
     for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider'] as const) {
       const answer = await facts(world, as)
@@ -2366,7 +2436,7 @@ describe('group facts by subject', () => {
   })
 
   it("names a decided championship's champion from the slice as the whole store does", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     played(world)
     /* The other semi, then the final it makes. */
     for (let round = 0; round < 3; round += 1) for (const id of ready(world)) win(world, id)
@@ -2381,7 +2451,7 @@ describe('group facts by subject', () => {
   })
 
   it('pages older days by a history cursor: every day once, the championships on the first page, a forged cursor refused', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     played(world)
     /* Older finished days, two of them at the same hour: the id breaks the tie. */
     const base = world.db.get('sessions', ids.live)
@@ -2440,7 +2510,7 @@ describe('group facts by subject', () => {
   })
 
   it("moves a group's facts with a finished day and a championship's games and rulings, not another day's answers", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const log = world.subjectLog
     if (log === undefined) throw new Error('This world keeps no subjects')
     const before = tagOf(await facts(world, 'admin'))
@@ -2481,9 +2551,10 @@ describe('a day poll closes by itself (C25.15)', () => {
   const deadline = '2026-12-12T22:00:00.000Z'
   const justBefore = '2026-12-12T21:59:00.000Z'
 
-  /** Tonight finished, and two ballots naming the monthly member the best of the day. */
+  /** Tonight finished as it ends, and two ballots naming the monthly member the best of the day. */
   function voted() {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
+    world.at('2026-12-10T22:00:00.000Z')
     world.ok(
       'finishSession',
       { sessionId: ids.live, pollId: 'poll-z', courtEntryId: 'court-z' },
@@ -2642,6 +2713,10 @@ describe('a day poll closes by itself (C25.15)', () => {
 
   it("moves an open poll's deadline with the day's times, and never reopens a closed one", () => {
     const world = voted()
+    /* A poll opened before deadlines were stored: its deadline is its day's. */
+    const opened = world.db.get('polls', 'poll-z')
+    if (opened === undefined) throw new Error('The day has no poll')
+    world.db.put('polls', { ...opened, closesAt: undefined })
     /* Two hours long: it ends at midnight, so its poll closes two hours later than before. */
     world.ok(
       'setSessionTiming',
@@ -2680,21 +2755,37 @@ describe('a day poll closes by itself (C25.15)', () => {
     )
   })
 
-  it('is closed from the start when the day is finished after its deadline', () => {
-    const world = harness({ subjects: true, folded: true })
-    world.at('2026-12-14T10:00:00.000Z')
+  it('gives a day finished 3 days late its 48 hours from the finish', () => {
+    const world = harness({ subjects: true, shared: true })
+    world.at('2026-12-13T22:00:00.000Z')
     world.ok(
       'finishSession',
       { sessionId: ids.live, pollId: 'poll-late', courtEntryId: 'court-late' },
       'admin',
     )
-    expect(world.db.get('polls', 'poll-late')?.status).toBe('closed')
-    world.refused(
+    const poll = world.db.get('polls', 'poll-late')
+    expect(poll?.status).toBe('open')
+    expect(poll?.closesAt).toBe('2026-12-15T22:00:00.000Z')
+    world.at('2026-12-15T21:59:00.000Z')
+    expect(world.backend.closeDuePolls(people.member)).toBe(0)
+    world.ok(
       'submitBallot',
       { sessionId: ids.live, pollId: 'poll-late', ranking: [people.monthly] },
       'member',
+    )
+    world.at('2026-12-15T22:00:00.000Z')
+    world.refused(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-late', ranking: [people.member] },
+      'monthly',
       'conflict',
     )
+    expect(world.backend.closeDuePolls(people.member)).toBe(1)
+  })
+
+  it('stores 48 hours after the day ends for a day finished on time', () => {
+    const world = voted()
+    expect(world.db.get('polls', 'poll-z')?.closesAt).toBe(deadline)
   })
 })
 
@@ -2702,12 +2793,8 @@ describe('who may start a Player from whose (Person and Player, decision 6)', ()
   const other = ids.otherGroup
   /** The member, an organizer of the other group, made an organizer here too: someone who runs both. */
   function bothRun(): Harness {
-    const world = harness({ subjects: true, folded: true })
-    world.ok(
-      'updateMember',
-      { membershipId: `m-${people.member}-${ids.group}`, role: 'admin' },
-      'admin',
-    )
+    const world = harness({ subjects: true, shared: true })
+    world.ok('updatePlayer', { playerId: people.member, role: 'admin' }, 'admin')
     return world
   }
 
@@ -2756,7 +2843,7 @@ describe('who may start a Player from whose (Person and Player, decision 6)', ()
   })
 
   it('offers nothing of a group the asker only plays in', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     /* An organizer of Domingo who is a member of Quinta: Quinta's Players are not theirs to copy. */
     expect(found(await ask(world, 'member', other, 'edu'))).toEqual([])
     /* Quinta's organizer, in no other group, has no one to start from. */
@@ -2779,6 +2866,7 @@ describe('who may start a Player from whose (Person and Player, decision 6)', ()
 describe('who is free to play', () => {
   type FreeAnswer = {
     posts: { post: { playerId: string }; player: Record<string, unknown> }[]
+    total: number
     nextCursor: string | null
   }
 
@@ -2796,7 +2884,7 @@ describe('who is free to play', () => {
 
   /** Free now: a member (who runs the other group's calls), then the outsider; a lapsed and a withdrawn post too. */
   function world() {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.at('2026-11-20T12:00:00.000Z')
     world.ok('postAvailability', post('post-hired'), 'hired')
     world.at(start)
@@ -2824,7 +2912,7 @@ describe('who is free to play', () => {
   it('gives anyone who runs no calls an empty page', () => {
     const free = world()
     for (const as of ['monthly', 'guest', 'outsider', 'teen'] as const) {
-      expect(freeOf(free, as), as).toEqual({ posts: [], nextCursor: null })
+      expect(freeOf(free, as), as).toEqual({ posts: [], total: 0, nextCursor: null })
     }
   })
 
@@ -2839,7 +2927,9 @@ describe('who is free to play', () => {
     expect(one.posts.map((row) => row.post.playerId)).toEqual([people.member])
     expect(one.nextCursor).not.toBeNull()
     const two = freeOf(free, 'admin', { limit: 1, cursor: one.nextCursor })
-    expect(two).toMatchObject({ nextCursor: null })
+    /* The count is the whole list's on every page, never the page's. */
+    expect(one.total).toBe(2)
+    expect(two).toMatchObject({ nextCursor: null, total: 2 })
     expect(two.posts.map((row) => row.post.playerId)).toEqual([people.outsider])
     expect(
       freeOf(free, 'admin', { playerIds: [people.outsider, people.guest] }).posts.map(
@@ -2848,6 +2938,44 @@ describe('who is free to play', () => {
     ).toEqual([people.outsider])
     expect(free.query('freePlayers', { cursor: 'nope' }, 'admin').body).toMatchObject({
       error: { code: 'invalid' },
+    })
+  })
+
+  it('lists a post of someone with a Person and no Player, as every sign-up from P3b is', () => {
+    const free = world()
+    /* The outsider is settled (`foldedSeed`): a Person, no Player anywhere. */
+    expect(free.db.get('players', people.outsider)).toBeUndefined()
+    const [row] = freeOf(free, 'admin', { playerIds: [people.outsider] }).posts
+    expect(row?.player).toEqual({ playerId: people.outsider, firstName: 'Hugo' })
+  })
+
+  it('leaves out a member whose Player there has another id than the Person the post names', () => {
+    const free = world()
+    /* In Domingo the member is a Player derived from his Person's id; his post names the Person. */
+    const there = `${people.member}~${ids.otherGroup}`
+    expect(free.db.get('players', there)?.personId).toBe(people.member)
+    const hiring = freeOf(free, 'otherAdmin', { outside: ids.otherGroup })
+    expect(hiring.posts.map((row) => row.post.playerId)).toEqual([people.outsider])
+  })
+
+  it("narrows to a role and leaves a group's own players out for whoever runs its calls", () => {
+    const free = world()
+    function who(answer: FreeAnswer) {
+      return answer.posts.map((row) => row.post.playerId)
+    }
+    /* Free for either fits both roles. */
+    expect(who(freeOf(free, 'admin', { role: 'goalkeeper' }))).toEqual([
+      people.member,
+      people.outsider,
+    ])
+    expect(freeOf(free, 'admin', { role: 'outfield' })).toMatchObject({ total: 1 })
+    expect(who(freeOf(free, 'admin', { role: 'outfield' }))).toEqual([people.member])
+    const hiring = freeOf(free, 'admin', { role: 'goalkeeper', outside: ids.group })
+    expect(who(hiring)).toEqual([people.outsider])
+    expect(hiring.total).toBe(1)
+    /* Who is in a group is not told to whoever runs another group's calls. */
+    expect(free.query('freePlayers', { outside: ids.group }, 'otherAdmin').body).toMatchObject({
+      error: { code: 'forbidden' },
     })
   })
 })
@@ -2878,7 +3006,7 @@ describe("a person's coming championship games by subject", () => {
 
   /** A knockout of four in `ids.group`, nobody on a team yet. */
   function cup(): Harness {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const fit = presetFor('knockout', 4, stageNames)
     if (!fit.fits) throw new Error('A knockout of four does not fit')
     world.ok(

@@ -66,7 +66,6 @@ import {
   reconcile,
   setDetail,
   setGroup,
-  setOverall,
   skillScore,
   startersOf,
   PlayerId,
@@ -90,7 +89,8 @@ import { createMacacosSeed } from './macacos/seed'
 import { createMediaSeed } from './media-seed'
 import { createVenueSeed } from './venue-seed'
 import { createDb } from './db'
-import { planFold } from './fold'
+import { planFold, planSettle } from './fold'
+import { spreadOverall, storeOveralls } from './stored-overall'
 
 /*
  * One seed scenario: a Thursday pelada in Rio with history, money, a small
@@ -561,7 +561,7 @@ function attributesOf(person: Person): Attributes {
     if (groupValue(attributes, group) === null) continue
     attributes = setDetail(attributes, group, name, skillScore(value))
   }
-  return setOverall(attributes, person.position, overall)
+  return spreadOverall(attributes, person.position, overall)
 }
 
 export function createSeed(now: Date): Seed {
@@ -740,7 +740,7 @@ export function createSeed(now: Date): Seed {
       playerId: organizer,
       role: 'member' as const,
       billing: 'dropIn' as const,
-      attributes: setOverall({}, 'centralMidfielder', skillScore(76)),
+      attributes: spreadOverall({}, 'centralMidfielder', skillScore(76)),
       joinedAt: iso(kickoff - 90 * day),
     },
     {
@@ -790,7 +790,7 @@ export function createSeed(now: Date): Seed {
         groupId: seedIds.group,
         membershipId: membership.id,
         playerId: pid(key),
-        before: setOverall(after, person.position, skillScore(overall - delta)),
+        before: spreadOverall(after, person.position, skillScore(overall - delta)),
         after,
         /* Saved together from the squad's table: one snapshot each, dated alike. */
         batchId: 'attribute-batch-last-update',
@@ -2538,8 +2538,10 @@ export function createSeed(now: Date): Seed {
 }
 
 /**
- * A seed of today's shape in P2's: a Person for each account holder, a Player
- * per group (`planFold`). A seed the fold cannot resolve is a mistake in it.
+ * A seed of today's shape in P3b's: a Person for each account holder, a Player
+ * per group (`planFold`), and no Player without its group (`planSettle`). A
+ * seed the fold or the settling cannot resolve is a mistake in it. Then, as
+ * the row upgrades in release order, each player's overall stored.
  */
 export function foldedSeed(seed: Seed): Seed {
   const db = createDb({ seed: () => seed })
@@ -2547,6 +2549,11 @@ export function foldedSeed(seed: Seed): Seed {
   if (plan.problems.length > 0)
     throw new Error(`The seed does not fold: ${plan.problems.join('; ')}`)
   plan.apply()
+  const settle = planSettle(db)
+  if (settle.problems.length > 0)
+    throw new Error(`The seed does not settle: ${settle.problems.join('; ')}`)
+  for (const id of settle.drop) db.remove('players', id)
+  storeOveralls(db)
   return Seed.parse(Object.fromEntries(resourceNames.map((name) => [name, db.rows(name)])))
 }
 

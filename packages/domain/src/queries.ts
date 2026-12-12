@@ -24,7 +24,7 @@ import { GameFormat } from './game-format'
 import { Centavos } from './money'
 import { SkillScore } from './score'
 import { ContactLink } from './contact'
-import { GroupColour, GroupIcon, InviteRequirement, UsualSlot } from './group'
+import { GroupColour, GroupIcon, GroupTimeZone, InviteRequirement, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
 import {
   CallRole,
@@ -284,6 +284,8 @@ const feedItem = z.object({
     }),
   ]),
   groupName: z.string(),
+  /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+  timeZone: GroupTimeZone.optional(),
   venue: z.object({ venueId: VenueId, name: z.string(), neighborhood: z.string() }).optional(),
   /** On a call for a pelada. */
   session: z
@@ -454,7 +456,7 @@ export const queries = {
 
   groupPlayers: query({
     description:
-      "The people of a group with their playerId and membershipId, role and position, optionally only those whose name contains 'search'. Use it to turn a name into the ids a command needs (answerSession, addCharge, updateMember).",
+      "The people of a group with their playerId and membershipId, role and position, optionally only those whose name contains 'search'. Use it to turn a name into the ids a command needs (answerSession, addCharge, updatePlayer).",
     input: z.object({
       groupId: GroupId,
       search: z.string().trim().min(1).max(60).optional(),
@@ -791,9 +793,10 @@ export const queries = {
         subjectKey('history', group),
       ]),
     ],
-    revision: 2,
+    /* 3: each group's clock (C25.16). */
+    revision: 3,
     description:
-      "The asker's groups, in the order they joined: each one's face, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
+      "The asker's groups, in the order they joined: each one's face and clock, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
     input: z.object({}),
     output: z.object({
       groups: z.array(
@@ -804,6 +807,8 @@ export const queries = {
           icon: GroupIcon.optional(),
           avatar: MediaFileId.optional(),
           colour: GroupColour.optional(),
+          /** The group's clock (`groupTimeZone`): its days are shown on it. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
           role: MemberRole,
           /**
            * Every session still to play or being played, earliest first: which is
@@ -1168,7 +1173,7 @@ export const queries = {
 
   findPeople: query({
     description:
-      "People not yet in a group whom one of its organizers may bring in (then addExistingPlayer or inviteToGroup): by a name, those who share another group with the caller; by a person's code, the one person it belongs to. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
+      "People not yet in a group whom one of its organizers may bring in (then inviteToGroup): by a name, those who share another group with the caller; by a person's code, the one person it belongs to. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
     input: z.object({ groupId: GroupId, text: z.string().trim().min(2).max(80) }),
     output: z.object({
       people: z.array(
@@ -1245,7 +1250,7 @@ export const queries = {
 
   freePlayers: query({
     description:
-      "One page of the players who posted that they are free to play, for whoever runs the calls of a group (they invite them to a call): each open post (role, weekdays, periods, area, note, when posted and until when) with what recognises its player (names and photo), newest first (by when posted, then by id). Never the asker's own post (it is theirs in `me`), a minor's, a withdrawn or lapsed one, and never contact. Anyone who runs no calls gets an empty page. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'playerIds' (at most 100), it answers those players' open posts alone, no cursor with it: what a panel opened by its address reads.",
+      "One page of the players who posted that they are free to play, for whoever runs the calls of a group (they invite them to a call): each open post (role, weekdays, periods, area, note, when posted and until when) with what recognises its player (names and photo), newest first (by when posted, then by id). Never the asker's own post (it is theirs in `me`), a minor's, a withdrawn or lapsed one, and never contact. Anyone who runs no calls gets an empty page. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'playerIds' (at most 100), it answers those players' open posts alone, no cursor with it: what a panel opened by its address reads. 'role' keeps the posts that fit it (one free for either fits both). 'outside' leaves out the players of that group, for whoever runs its calls (a group's own hiring); anyone else is refused as forbidden. 'total' is how many posts the whole list holds under the same filters, the same on every page.",
     input: z.object({
       /** Opaque: as the last answer gave it. */
       cursor: z.string().min(1).max(200).optional(),
@@ -1255,6 +1260,8 @@ export const queries = {
         .max(100)
         .refine((ids) => new Set(ids).size === ids.length, 'An id is listed once')
         .optional(),
+      role: CallRole.optional(),
+      outside: GroupId.optional(),
       limit,
     }),
     output: z.object({
@@ -1270,6 +1277,8 @@ export const queries = {
           }),
         }),
       ),
+      /** Every post the list holds, not the page: what a count shows. */
+      total: z.number().int().nonnegative(),
       nextCursor: z.string().nullable(),
     }),
     forPages: true,
@@ -1291,6 +1300,8 @@ export const queries = {
           callId: OpenCallId,
           sessionId: SessionId,
           groupId: GroupId,
+          /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
           startsAt: Instant,
           status: Session.shape.status,
           venueId: VenueId,
@@ -1385,6 +1396,8 @@ export const queries = {
           callId: OpenCallId,
           competitionId: CompetitionId,
           groupId: GroupId.optional(),
+          /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
           name: z.string(),
           status: Competition.shape.status,
           format: GameFormat,
@@ -1597,7 +1610,8 @@ export const queries = {
       ]),
     unopened: (input, reader) =>
       input.playerId === undefined || input.playerId === reader.person ? 'own' : 'skip',
-    revision: 2,
+    /* 3: each group's clock (C25.16). */
+    revision: 3,
     days: true,
     description:
       "A person's career: the days and championship games they played in every group, their numbers over them, the groups with how many days in each (most first), and the years they played. The asker's own by default, whole: their groups, the groups they left (up to the day they left, then only the days they played) and those they played in as a guest. Another person's ('playerId'): only what happened in groups both are in now, and nothing at all of someone who shares none (the same answer as for someone who does not exist). 'from' and 'to' (local days in 'zone') and 'groupId' cut the days and the numbers; the groups and years are always the whole career's. Days are served as `careerOutside` serves them: the score, the team labels and their own lines, never anyone else's.",
@@ -1617,6 +1631,8 @@ export const queries = {
           name: z.string(),
           icon: GroupIcon.optional(),
           colour: GroupColour.optional(),
+          /** The group's clock (`groupTimeZone`): its days are shown on it. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
           /** Days played there, in the whole career. */
           days: z.number().int(),
           /** Not in it now: no page of it opens. */

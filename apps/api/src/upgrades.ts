@@ -1,6 +1,8 @@
 import {
+  defaultTimeZone,
   resourceNames,
   sessionTimesOf,
+  storedPlayerProblem,
   timingOfTimes,
   type Membership,
   type Player,
@@ -8,7 +10,7 @@ import {
   type ResourceName,
   type Session,
 } from '@repo/domain'
-import { planFold, type Db } from '@repo/mocks'
+import { planFold, planSettle, storeOveralls, type Db } from '@repo/mocks'
 
 /*
  * Row upgrades (docs/backend.md, "Migrations and rollback", rule 3): filling a
@@ -26,7 +28,8 @@ import { planFold, type Db } from '@repo/mocks'
  *
  * To add one: append to `upgrades` (never reorder, rename or remove an entry
  * that has shipped) and name it `<yyyymmdd>_<what>`. `run` changes rows with
- * `db.put` and returns the resources it touched. It belongs to the release
+ * `db.put` (or drops one with `db.remove`, a tombstone the feed carries like
+ * any write) and returns the resources it touched. It belongs to the release
  * that starts writing a field (the one that raises `rowShape.writes`), never
  * to the one that only learns it.
  *
@@ -158,6 +161,63 @@ export const upgrades: readonly Upgrade[] = [
         db.put('polls', next)
       }
       return ['polls']
+    },
+  },
+  {
+    /*
+     * C25.3, "One scale" (docs/architecture.md): the overall is stored, one
+     * number per player whatever the position. Each player's is stored as
+     * what their groups add up to at their position today, so nothing
+     * visibly changes; after the fold above, on the Players. A stored one is
+     * kept, so a second run changes nothing.
+     */
+    name: '20261211_stored_overall',
+    run: storeOveralls,
+  },
+  {
+    /*
+     * C25.14: a group keeps its days in its own time zone. Every group stored
+     * before had none, and was read in Sao Paulo's: it now says so, which
+     * changes nothing a reader sees. A group that has one keeps it, so a
+     * second run finds none left.
+     */
+    name: '20261211_group_time_zone',
+    run(db) {
+      for (const row of db.rows('groups')) {
+        if (row.timeZone !== undefined) continue
+        db.put('groups', { ...row, timeZone: defaultTimeZone })
+      }
+      return ['groups']
+    },
+  },
+  {
+    /*
+     * C24.16, Person and Player P3b: from this release nothing reads a
+     * membership row, the archive or a Player without its group and standing
+     * (docs/design/person-player.md, section 6.3). Anything of the old shape
+     * left is folded once more. An account holder in no group keeps their
+     * Person, and the groupless Player P2 left beside it is dropped when
+     * nothing names it (`planSettle`). A Player still without either stops
+     * the release before it is promoted, writing nothing. With the second
+     * fold recorded it finds nothing and writes no row.
+     */
+    name: '20261212_person_player_settled',
+    run(db) {
+      const touched = fold(db)
+      const settle = planSettle(db)
+      if (settle.problems.length > 0) {
+        throw new Error(
+          `Person and Player: players without a group remain, writing nothing: ${settle.problems.join('; ')}`,
+        )
+      }
+      for (const id of settle.drop) db.remove('players', id)
+      const problems = db.rows('players').flatMap((player) => storedPlayerProblem(player) ?? [])
+      if (problems.length > 0) {
+        throw new Error(
+          `Person and Player: players of the old shape remain, writing nothing: ${problems.join('; ')}`,
+        )
+      }
+      return touched
     },
   },
 ]
