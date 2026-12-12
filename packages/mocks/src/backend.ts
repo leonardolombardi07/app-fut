@@ -197,6 +197,7 @@ import {
   type Action,
   actionsChecked,
   commandPermissions,
+  type CommandPermission,
   ApiError,
   type ApiErrorCode,
   type LedgerAccess,
@@ -472,6 +473,23 @@ function allow(ctx: Context, groupId: GroupId, action: Action): PlayerId {
     refuse('forbidden', `Not allowed: ${action}`)
   }
   return actingIn(ctx, groupId)
+}
+
+/**
+ * Refuse unless the actor holds the command's `source` action in the group of
+ * a Player it copies from (`addPlayers` `from`). A group they do not run is
+ * answered as no such Player, so nothing is learnt by asking.
+ */
+function allowSource(ctx: Context, groupId: GroupId): void {
+  let action: Action = 'roster.edit'
+  if (ctx.command !== undefined) {
+    const permission: CommandPermission = commandPermissions[ctx.command]
+    if (permission.kind !== 'group' || permission.source === undefined) {
+      throw new Error(`${ctx.command} copies from another group, which its entry does not name`)
+    }
+    action = permission.source
+  }
+  if (!can(standingOf(ctx, groupId, signedIn(ctx)), action)) refuse('notFound', 'Player not found')
 }
 
 /** The group whose admins may operate a match: the session's, or the competition's. */
@@ -1731,10 +1749,7 @@ function copiedFrom(
     membershipsOf(ctx.db).find((row) => row.playerId === source.id)?.groupId ??
     refuse('notFound', 'Player not found')
   if (sourceGroup === groupId) refuse('invalid', 'Started from another group')
-  /* The same answer for a group the actor does not run: nothing is learnt by asking. */
-  if (!can(standingOf(ctx, sourceGroup, signedIn(ctx)), 'roster.edit')) {
-    refuse('notFound', 'Player not found')
-  }
+  allowSource(ctx, sourceGroup)
   const take = new Set(from.take)
   const record = Object.fromEntries(
     PersonTrait.options.flatMap((trait) =>

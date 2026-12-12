@@ -47,7 +47,6 @@ import {
   useAskGroupFormAndBonds,
   useGroupBonds,
   useGroupForm,
-  useGroupInsights,
   useMediaOfMatch,
   useMemberships,
   useStanding,
@@ -75,7 +74,7 @@ import { Timeline } from '../../../../-shared/match/timeline'
 import { useLineMedia, type AttachMedia } from '../../../../-shared/media/line-media'
 import { MediaHighlights } from '../../../../-shared/media/media-highlights'
 import { type MediaScope } from '../../../../-shared/media/scope'
-import { useAboutHistory } from '../../../../-shared/reviews/eligibility'
+import { championshipAbout } from '../../../../-shared/reviews/eligibility'
 import { ReviewsCard } from '../../../../-shared/reviews/session-reviews-card'
 import { useGroupSquad, type Squad } from '../../../../-shared/use-squad'
 import { useCourts } from '../../-shared/championship-hub'
@@ -560,7 +559,7 @@ function Game({
           ) : null}
 
           {group && member && match.status === 'finished' && walkover === undefined ? (
-            <GameReviews groupId={group.id} matchId={match.id} />
+            <GameReviews groupId={group.id} matchId={match.id} championship={championship} />
           ) : null}
 
           {media ? (
@@ -771,20 +770,20 @@ function Game({
   )
 }
 
-/** Its own component, so the championships' history it reads is read only here. */
-function GameReviews({ groupId, matchId }: { groupId: GroupId; matchId: Match['id'] }) {
-  /* Who may review whom reads the group's whole history: only here, never for the game itself. */
-  const insights = useGroupInsights(groupId)
-  const history = useAboutHistory(groupId, insights)
+/** Its own component: who played the game is read from the championship's own games. */
+function GameReviews({
+  groupId,
+  matchId,
+  championship,
+}: {
+  groupId: GroupId
+  matchId: Match['id']
+  championship: Championship
+}) {
+  const history = useMemo(() => championshipAbout(championship), [championship])
   const about = useMemo<ReviewAbout>(() => ({ kind: 'match', matchId }), [matchId])
   return (
-    <ReviewsCard
-      groupId={groupId}
-      about={about}
-      insights={insights}
-      history={history}
-      allDone="review.game.allDone"
-    />
+    <ReviewsCard groupId={groupId} about={about} history={history} allDone="review.game.allDone" />
   )
 }
 

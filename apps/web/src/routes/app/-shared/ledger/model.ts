@@ -82,6 +82,15 @@ export type FeedItem =
   | ChargeBatch
   | PaymentBatch
 
+/**
+ * A fee still to pay, as the lists show it and marking it paid needs it: a
+ * charge from the ledger, or one the caixa's answer names (`unpaidCharges`).
+ */
+export type Fee = Pick<
+  ChargeEntry,
+  'id' | 'groupId' | 'playerId' | 'amount' | 'reason' | 'period' | 'sessionId' | 'competitionId'
+>
+
 /** The day an instant falls on, in the app's time zone. */
 export type DayOf = (instant: string) => string
 

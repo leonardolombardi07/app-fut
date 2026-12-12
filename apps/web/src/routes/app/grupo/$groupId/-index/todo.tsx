@@ -33,12 +33,13 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { now, useCompetitions, useMatches, useMyCalls, useOpenCalls } from '@/lib/data'
+import { now, useGroupCompetitions, useMyCalls, useOpenCalls } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { headerLinkClass } from './header-links'
 import { Section } from '../../../-shared/screen'
 import { homeSections } from '../../../-shared/home-sections'
+import { type ServedFacts } from '../../../-shared/recent/recent'
 import { useMonthName } from '../../../-shared/ledger/describe'
 
 type Todo = {
@@ -70,6 +71,7 @@ export function useTodos({
   lastPoll,
   lastSession,
   keeper,
+  served,
 }: {
   group: Group
   viewerId: PlayerId
@@ -86,6 +88,8 @@ export function useTodos({
   lastSession: Session | undefined
   /** A goalkeeper's own card lists offers for the goal: they are not repeated here. */
   keeper: boolean
+  /** The championships as the server counted them; none while asked or when it failed. */
+  served: ServedFacts | undefined
 }): Todo[] {
   const intl = useIntl()
   const format = useFormat()
@@ -93,8 +97,7 @@ export function useTodos({
   /* This group's calls, for who answers them; the viewer's own invitations come from every group, by query. */
   const calls = useOpenCalls()
   const mine = useMyCalls().calls
-  const competitions = useCompetitions()
-  const matches = useMatches()
+  const competitions = useGroupCompetitions(group.id)
 
   return useMemo(() => {
     const todos: Todo[] = []
@@ -230,22 +233,17 @@ export function useTodos({
 
     /* Championship games whose time has passed with no result: the table waits on them. */
     if (can('competition.manage')) {
-      const running = new Map(
-        competitions
-          .filter(
-            (competition) => competition.groupId === groupId && competition.status === 'running',
-          )
-          .map((competition) => [competition.id, competition]),
-      )
-      const late = matches.filter((match) => {
-        if (match.context.kind !== 'competition') return false
-        if (!running.has(match.context.competitionId)) return false
-        if (match.context.shelved === true || match.context.postponed !== undefined) return false
-        if (match.status !== 'scheduled' && match.status !== 'live') return false
-        return match.scheduledAt !== undefined && Date.parse(match.scheduledAt) < at - day / 12
-      })
-      const first = late[0]
-      if (first?.context.kind === 'competition') {
+      /* By planned time, so the link opens the championship with the oldest wait. */
+      const late = competitions
+        .filter((competition) => competition.status === 'running')
+        .flatMap((competition) =>
+          (served?.championships.get(competition.id)?.awaiting ?? [])
+            .filter((planned) => Date.parse(planned) < at - day / 12)
+            .map((planned) => ({ competitionId: competition.id, planned })),
+        )
+        .sort((a, b) => a.planned.localeCompare(b.planned))
+      const [first] = late
+      if (first !== undefined) {
         todos.push({
           id: 'results',
           icon: CompetitionsIcon,
@@ -253,7 +251,7 @@ export function useTodos({
           action: 'home.todo.results.action',
           link: {
             to: '/app/campeonatos/$competitionId/jogos',
-            params: { competitionId: first.context.competitionId },
+            params: { competitionId: first.competitionId },
           },
           tone: 'plain',
         })
@@ -290,7 +288,7 @@ export function useTodos({
     calls,
     mine,
     competitions,
-    matches,
+    served,
     intl,
     format,
     monthName,

@@ -3,6 +3,10 @@ import {
   calendarDay,
   ledgerEntriesIn,
   ledgerSeenBy,
+  debtsAsRead,
+  monthlyStates,
+  monthSpending,
+  moneyPlaces,
   pairwiseDebts,
   positions,
   type LedgerAccess,
@@ -50,6 +54,7 @@ import {
   spotsLeft,
   effectiveEntries,
   findPeople,
+  startFromCandidates,
   groupStats,
   isMinorOn,
   isPublicResource,
@@ -302,10 +307,12 @@ function moneyInView(
   function shown(party: string): boolean {
     return everything || party === me
   }
-  const debts = pairwiseDebts(whole).filter(
-    (debt) =>
-      (person === undefined || debt.from === person || debt.to === person) &&
-      (everything || debt.from === me || debt.to === me),
+  const debts = debtsAsRead(
+    me,
+    everything,
+    pairwiseDebts(whole).filter(
+      (debt) => person === undefined || debt.from === person || debt.to === person,
+    ),
   )
   return {
     entries: seen.length,
@@ -1047,16 +1054,20 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   groupFacts(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
     const before = daysCursorOf(input.before)
-    const facts = groupFactsOf(group.id, { limit: input.limit, before }, {
-      sessions: ctx.rows('sessions'),
-      attendances: ctx.rows('attendances'),
-      matches: ctx.rows('matches'),
-      matchEvents: ctx.rows('matchEvents'),
-      tallies: ctx.rows('tallies'),
-      polls: ctx.rows('polls'),
-      competitions: ctx.rows('competitions'),
-      rulings: ctx.rows('rulings'),
-    })
+    const facts = groupFactsOf(
+      group.id,
+      { limit: input.limit, before },
+      {
+        sessions: ctx.rows('sessions'),
+        attendances: ctx.rows('attendances'),
+        matches: ctx.rows('matches'),
+        matchEvents: ctx.rows('matchEvents'),
+        tallies: ctx.rows('tallies'),
+        polls: ctx.rows('polls'),
+        competitions: ctx.rows('competitions'),
+        rulings: ctx.rows('rulings'),
+      },
+    )
     const last = facts.days.at(-1)
     return {
       groupId: group.id,
@@ -1159,11 +1170,18 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               reason: entry.reason,
               ...(entry.period === undefined ? {} : { period: entry.period }),
               ...(entry.sessionId === undefined ? {} : { sessionId: entry.sessionId }),
+              ...(entry.competitionId === undefined ? {} : { competitionId: entry.competitionId }),
             },
           ]
         : [],
     )
     const me = playerIn(ctx.db, group.id, actor)
+    const seen = ledgerSeenBy(me, access)
+    /* The asker's zone, else the group's own (C25.14). */
+    const zone = input.zone ?? groupTimeZone(group)
+    function dayOf(instant: string): string {
+      return calendarDay(Date.parse(instant), zone)
+    }
     return {
       groupId: group.id,
       sees: access.sees,
@@ -1177,16 +1195,17 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
                 .some((row) => row.groupId === group.id && billingOf(row) === 'monthly') &&
               !chargedPeriods(entries).has(input.month),
           }),
+      ...(input.month === undefined || !access.manage || group.monthlyFee <= 0
+        ? {}
+        : { monthly: monthlyStates(entries, input.month) }),
+      ...(input.month === undefined
+        ? {}
+        : { monthSpent: monthSpending(entries, seen, input.month, dayOf) }),
+      places: moneyPlaces(entries, seen, everything),
       ...(input.view === undefined
         ? {}
         : {
-            inView: moneyInView(
-              entries,
-              input.view,
-              input.zone ?? groupTimeZone(group),
-              me,
-              access,
-            ),
+            inView: moneyInView(entries, input.view, zone, me, access),
           }),
       myBalance: owed.get(me) ?? 0,
       ...(everything || access.sees === 'spending'
@@ -1459,6 +1478,33 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       at: ctx.now,
     })
     return { people }
+  },
+
+  startFromCandidates(ctx, input) {
+    const actor = signedIn(ctx)
+    const { group, standing } = groupFor(ctx, input.groupId)
+    if (!can(standing, 'roster.edit')) refuse('forbidden', 'Only organizers add players')
+    /* Where they run the roster: the same check `addPlayers` makes of the group copied from. */
+    const organizes = new Set(
+      ctx
+        .rows('groups')
+        .filter((row) => can(standingIn(ctx.db, row.id, actor), 'roster.edit'))
+        .map((row) => row.id),
+    )
+    const groupOf = new Map<PlayerId, GroupId>()
+    for (const row of ctx.rows('memberships')) {
+      if (!groupOf.has(row.playerId)) groupOf.set(row.playerId, row.groupId)
+    }
+    return {
+      players: startFromCandidates({
+        query: input.text,
+        groupId: group.id,
+        organizes,
+        players: ctx.rows('players'),
+        groupOf,
+        at: ctx.now,
+      }),
+    }
   },
 
   networkCards(ctx, input) {

@@ -8,7 +8,7 @@ import {
   usePlayers,
   useStanding,
   useViewer,
-  type GroupInsights,
+  type GroupForm,
 } from '@/lib/data'
 import { absoluteUrl } from '@/lib/share'
 import { PlayerAvatar } from '../player-avatar'
@@ -104,7 +104,7 @@ export function ManoAMano({
   onFocusChange,
 }: {
   groupId: GroupId
-  insights: GroupInsights
+  insights: GroupForm
   a: PlayerId | undefined
   b: PlayerId | undefined
   onChange: (side: 'a' | 'b', playerId: PlayerId | undefined) => void

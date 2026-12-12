@@ -520,3 +520,20 @@ export function groupAsRead(reader: Reader, row: Group): Group {
     createdAt: row.createdAt,
   }
 }
+
+/**
+ * Who owes whom in the caixa, as the reader gets it: every line to who sees
+ * everyone's money (`sees: everything`), and to anyone else only the lines
+ * they are in. Someone else's debt to a third player is not theirs to read
+ * (rule 1 gives the group, not each other's accounts); the device works the
+ * simplified plan out only from a whole list.
+ */
+export function debtsAsRead<Debt extends { from: string; to: string }>(
+  viewer: string,
+  seesEverything: boolean,
+  debts: readonly Debt[],
+): Debt[] {
+  return seesEverything
+    ? [...debts]
+    : debts.filter((debt) => debt.from === viewer || debt.to === viewer)
+}

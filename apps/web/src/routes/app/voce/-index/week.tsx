@@ -20,7 +20,7 @@ import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/sheet'
 import {
   now,
-  useAllSessions,
+  useOpenSessions,
   useAttendancesOfSessions,
   useCompetitions,
   useGroups,
@@ -80,7 +80,7 @@ export function Week({
   const { playerInGroup } = useViewer()
   const groups = useGroups()
   const memberships = useMembershipsOf(viewerId)
-  const sessions = useAllSessions()
+  const sessions = useOpenSessions()
   const competitions = useCompetitions()
   const matches = useMatches()
   const [answering, setAnswering] = useState<SessionId>()
