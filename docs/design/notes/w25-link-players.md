@@ -125,15 +125,35 @@ Recommended: give the entry what the command reaches, **`{ kind: 'group', action
 - **The log of links** (`person-player.md` 2.3: who linked or unlinked which Player and when, and the person told). The contract has no row for it yet. Recommended: an append-only `playerLinks` row in the group's scope, written by `linkPlayer`, `answerGroupInvitation`, the claim and `unlinkPlayer`, shown on the Player's profile to organizers. The person is told of an organizer's unlink from the same row: rule 2 lets them read a row naming them, and Você shows it once ("Quinta undid the link to Hugo Lima"). There is no general notice channel today (the only notices are a championship's log), so nothing else is needed.
 - **The doors** that keep duplicates rare (`person-player.md` 3.9: "may be Fabio" when someone similar is added or joins). They are not part of these screens and stay a follow-up.
 
-## 3. Questions for the owner
+## 3. Questions for the owner, and the answers
+
+The owner answered all four on 2026-12-12, each as recommended. They are built on `claude/w25-link-players-screens` (section 5).
 
 1. **What the person sees before accepting a link.** Rule 2 opens a Player's rows to the person only while linked, yet the design (2.3) shows the days and balance before they accept. Recommended: the invitation and the claim link carry a summary served by the API: the group, the name the group uses, the count of days, and the balance. Nothing else of the rows. The invitee may not be a member yet, so the summary is the one read rule 2 makes before the link, cut to those four facts.
 2. **Joining when one Player is linked.** The design (3.9) lets an organizer join with the person confirming. P2 built it the other way: the organizer cannot join a linked Player and instead offers the other one, and the person's acceptance joins them. Recommended: keep P2's way. It is the same confirmation with no new kind of request, and the person sees the summary first (1.2).
 3. **The photo when starting from another group's.** The design lists the photo among what may be copied; the contract leaves it out (`CopiedPart` excludes it, since a photo is a file owned by one Player). Recommended: copy it as a new photo of the new Player, an independent copy of the file, so that removing one group's picture never removes the other's. It is a small upload-side change. If the owner prefers, the photo stays out and the new Player shows initials until an organizer adds one.
 4. **Who is told of a join.** A join is final and moves money. Recommended: it asks first, is written to the group's log, and tells no one else. The members see one Player as if it had always been one, and the Caixa's totals do not change. A linked Player is never joined by an organizer alone (question 2), so no person is surprised.
 
+**Answers (2026-12-12):**
+
+1. **A summary served by the API, and nothing more.** Before accepting, the person reads the group, the name the group uses, the count of days and the balance. They read nothing else of the Player until linked.
+2. **P2's way stays.** An organizer cannot join a linked Player. They offer the other one, and the person's acceptance joins them.
+3. **The photo is copied** as an independent file of the new Player.
+4. **A join asks first, is written to the group's log, and tells no one else.**
+
 ## 4. Differences from `person-player.md`, for the record
 
-- Joining a linked Player goes through the person's acceptance (P2, section 10b), not an organizer's join confirmed by them (3.9). Question 2.
-- The photo is not copied when starting from another group's (3.10 lists it). Question 3.
-- The log of links (2.3) is not built yet. Section 2.4.
+- Joining a linked Player goes through the person's acceptance (P2, section 10b), not an organizer's join confirmed by them (3.9). This is the owner's answer 2.
+- The photo is copied as a new file, never shared between the two Players (3.10 lists it with no word on how). This is the owner's answer 3.
+- **What the person may take on accepting is shown by name only.** The tick list names what their own profile lacks; it never shows the group's values, which the person may not read before linking (answer 1). Ticking a part the group never recorded changes nothing. A list with the group's values is a follow-up that needs a fifth fact in the summary, a new rule of who may read what, for the owner.
+
+## 5. What was built (2026-12-12)
+
+- **The log of links.** A new append-only resource, one line per link (by invitation or claim), undoing (by the person, or by an organizer, who is named) and join (the record joined in, by name, and who joined it). The organizers read their group's lines; the person a line names reads it in their own subject, so an organizer's undoing reaches them after they lost the link. A refusal writes no line. It is a new table with its own migration, which only adds and was proven on a throwaway PGlite.
+- **The offer's summary**, as a named query for the invitee alone, and in the claim page's preview. The days are counted as the person's career counts them, so the number is the same before and after accepting.
+- **The join's preview**, as a named query for the organizers: each side's days, each balance to who reads the whole caixa, and the first day both were there, which refuses the join.
+- **The photo copy**: a separate upload step before `addPlayers`, refused as "not found" for a group the organizer does not run, and never for a minor's face.
+- **Screens.** On a member's profile, the organizers' "..." menu holds "send the profile", "undo the link" (with the days left), "join with..." and the log; a person's own record in a group holds "this is not me". Você shows the summary on an invitation that offers a record, and for 30 days an organizer's undoing of their link. The add sheet starts from a Player of another group the organizer runs.
+- **The money and trust suite** pins each line written and each refusal, who reads the lines, the summary cut to the invitee, the preview cut to organizers, and the photo copy.
+
+"This is not me" sits on the person's own record in the group, not on Você's group rows: those rows show no balance, and the record is where the balance and the history are.

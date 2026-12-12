@@ -788,7 +788,8 @@ function subjectLookup(
  * release before, which reads the list (`*`, told to everyone; a deleted
  * group's members no longer read its scope, so they hear of it this way); an
  * invitation by the person invited; a membership by its person, who after a
- * removal is no longer in the group the row belongs to. Tombstones count too.
+ * removal is no longer in the group the row belongs to, and a line of the log
+ * of links by the person it names, for the same reason after an unlink. Tombstones count too.
  * The feed tells these, or their screens would keep what is gone. A person is
  * named `to:<player>`, told to that reader only (`feedScopes`), not `p:`,
  * which is a row's scope and told to everyone. A day's own row is also told
@@ -798,6 +799,11 @@ function audienceOf(resource: string, row: unknown, lookup: Lookup): string[] {
   if (resource === 'groups' || resource === 'openCalls') return ['*']
   if (resource === 'groupInvitations') {
     const person = field(row, 'playerId')
+    return person === undefined ? [] : [`to:${person}`]
+  }
+  /* A line of the log of links, to the person it names: an unlinked person is no longer in the group. */
+  if (resource === 'playerLinks') {
+    const person = field(row, 'personId')
     return person === undefined ? [] : [`to:${person}`]
   }
   const day = sessionOfRow(resource, row, lookup)

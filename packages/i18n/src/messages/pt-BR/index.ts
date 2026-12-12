@@ -17,6 +17,7 @@ import { home } from './home'
 import { hiring } from './hiring'
 import { history } from './history'
 import { league } from './league'
+import { links } from './links'
 import { matchEvents } from './match-events'
 import { matchPlay } from './match-play'
 import { meta } from './meta'
@@ -74,6 +75,7 @@ export const ptBR = {
   ...hiring,
   ...history,
   ...league,
+  ...links,
   ...matchEvents,
   ...matchPlay,
   ...meta,

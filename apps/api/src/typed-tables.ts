@@ -150,6 +150,13 @@ export const tables = {
     owner: 'group',
     derived: [groupId, playerId],
   },
+  /* A log: a line is never changed, except re-pointed by a join (`app.rewrite`). */
+  playerLinks: {
+    table: 'player_links',
+    owner: 'group',
+    appendOnly: true,
+    derived: [groupId, playerId, text('person_id', 'personId')],
+  },
 } as const satisfies Record<ResourceName, TableSpec>
 
 /*

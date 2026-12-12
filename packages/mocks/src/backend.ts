@@ -228,7 +228,11 @@ import {
   Person,
   PersonTrait,
   type Playstyles,
-  organizerUnlinkDays,
+  organizerMayUnlink,
+  displayName,
+  type PersonId,
+  PlayerLink,
+  PlayerLinkId,
   type Row,
   type UploadDeclaration,
   type SessionId,
@@ -1766,7 +1770,13 @@ function copiedFrom(
  * on one day. `keep` keeps the better standing of the two (a member over one
  * who left over a visitor) and its own view.
  */
-function joinPlayers(ctx: Context, groupId: GroupId, keep: Player, merge: Player): Player {
+function joinPlayers(
+  ctx: Context,
+  groupId: GroupId,
+  keep: Player,
+  merge: Player,
+  who: { by: PlayerId } | { personId: PersonId },
+): Player {
   if (meetOnADay(ctx.db, groupId, keep.id, merge.id)) {
     refuse('conflict', 'Both were there on one day: correct that day first')
   }
@@ -1789,7 +1799,30 @@ function joinPlayers(ctx: Context, groupId: GroupId, keep: Player, merge: Player
       : kept
   ctx.db.put('players', next)
   ctx.db.remove('players', merge.id)
+  /* After the repoint, which would otherwise rename the line's `merged` too. */
+  logLink(ctx, {
+    kind: 'joined',
+    groupId,
+    playerId: next.id,
+    merged: merge.id,
+    mergedName: displayName(merge),
+    ...who,
+  })
   return next
+}
+
+/** One line of a group's log of links, by the command that made the change (`player-link.ts`). */
+type LinkLine = PlayerLink extends infer Line
+  ? Line extends PlayerLink
+    ? Omit<Line, 'id' | 'at'>
+    : never
+  : never
+
+function logLink(ctx: Context, line: LinkLine): void {
+  ctx.db.put(
+    'playerLinks',
+    PlayerLink.parse({ ...line, id: PlayerLinkId.parse(ctx.newId()), at: ctx.now }),
+  )
 }
 
 /**
@@ -1799,7 +1832,13 @@ function joinPlayers(ctx: Context, groupId: GroupId, keep: Player, merge: Player
  * accepting. The Person's empty fields among `take` are filled from the
  * Player's record.
  */
-function linkTo(ctx: Context, person: Person, player: Player, take: readonly PersonTrait[]): void {
+function linkTo(
+  ctx: Context,
+  person: Person,
+  player: Player,
+  take: readonly PersonTrait[],
+  via: 'invitation' | 'claim',
+): void {
   const groupId = player.groupId ?? refuse('notFound', 'Player not found')
   if (player.personId !== undefined) refuse('conflict', 'Someone is linked to this player')
   const mine = ownPlayerIn(ctx.db, groupId, person.id)
@@ -1807,10 +1846,11 @@ function linkTo(ctx: Context, person: Person, player: Player, take: readonly Per
   if (mine !== undefined && mine.id !== player.id) {
     /* The account's own profile keeps its id, which is its Person's (section 2.5). */
     const [keep, merge] = sameId(mine.id, person.id) ? [mine, player] : [player, mine]
-    const joined = joinPlayers(ctx, groupId, keep, merge)
+    const joined = joinPlayers(ctx, groupId, keep, merge, { personId: person.id })
     linked = { ...joined, personId: person.id, linkedAt: ctx.now }
   }
   ctx.db.put('players', linked)
+  logLink(ctx, { kind: 'linked', groupId, playerId: linked.id, personId: person.id, via })
   const filled = Object.fromEntries(
     take.flatMap((trait) =>
       person[trait] === undefined && player[trait] !== undefined ? [[trait, player[trait]]] : [],
@@ -2433,7 +2473,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       )
     /* Both sides agree: the group by inviting, the person by linking (a claim link is `claimProfile`). */
     if (invitation === undefined) refuse('forbidden', 'Nobody offered this player')
-    linkTo(ctx, person, player, input.take ?? [])
+    linkTo(ctx, person, player, input.take ?? [], 'invitation')
     ctx.db.put('groupInvitations', { ...invitation, status: 'accepted', closedAt: ctx.now })
   },
 
@@ -2449,22 +2489,26 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
      * section 2.5). Leaving the group is how that ends.
      */
     if (sameId(player.id, player.personId)) refuse('conflict', 'This is their own profile')
-    if (player.personId !== actor) {
-      allow(ctx, groupId, 'roster.edit')
-      const linkedAt = player.linkedAt
-      const window = organizerUnlinkDays * day
-      if (linkedAt === undefined || Date.parse(ctx.now) - Date.parse(linkedAt) > window) {
-        refuse('forbidden', 'Only the person may end a link after 30 days')
-      }
+    const personId = player.personId
+    const by = personId === actor ? undefined : allow(ctx, groupId, 'roster.edit')
+    if (by !== undefined && !organizerMayUnlink(player.linkedAt, ctx.now)) {
+      refuse('forbidden', 'Only the person may end a link after 30 days')
     }
     if (player.standing?.kind === 'member' && player.standing.role === 'admin') {
       if (adminCount(ctx, groupId) === 1) refuse('conflict', 'A group needs at least one organizer')
     }
     ctx.db.put('players', without(player, ['personId', 'linkedAt']))
+    logLink(ctx, {
+      kind: 'unlinked',
+      groupId,
+      playerId: player.id,
+      personId,
+      ...(by === undefined ? {} : { by }),
+    })
   },
 
   mergePlayers(ctx, input) {
-    allow(ctx, input.groupId, 'roster.edit')
+    const by = allow(ctx, input.groupId, 'roster.edit')
     const keep = found(ctx.db.get('players', input.keep), 'Player')
     const merge = found(ctx.db.get('players', input.merge), 'Player')
     if (keep.id === merge.id) refuse('invalid', 'A join is of two players')
@@ -2474,7 +2518,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (keep.personId !== undefined || merge.personId !== undefined) {
       refuse('forbidden', 'A linked player is joined by the person: offer them the other one')
     }
-    joinPlayers(ctx, input.groupId, keep, merge)
+    joinPlayers(ctx, input.groupId, keep, merge, { by })
   },
 
   setPersonCode(ctx, input) {
@@ -4655,6 +4699,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       personId: person.id,
       linkedAt: ctx.now,
     })
+    logLink(ctx, {
+      kind: 'linked',
+      groupId: player.groupId,
+      playerId: player.id,
+      personId: person.id,
+      via: 'claim',
+    })
   },
 
   verifyIdentity(ctx, input) {
@@ -5710,7 +5761,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (input.accept && invitation.linkPlayerId !== undefined) {
       if (person === undefined) refuse('forbidden', 'This needs a person')
       const offered = found(ctx.db.get('players', invitation.linkPlayerId), 'Player')
-      linkTo(ctx, person, offered, input.take ?? [])
+      linkTo(ctx, person, offered, input.take ?? [], 'invitation')
       const linked = found(ctx.db.get('players', offered.id), 'Player')
       if (linked.standing?.kind !== 'member') {
         playerForPerson(ctx, invitation.groupId, person.id, {
@@ -6552,6 +6603,24 @@ export type MockBackend = {
   ) => Promise<ApiResponse>
   /** `GET /api/v1/photos/{id}`. Photos and files share one store: their ids never collide. */
   downloadPhoto: (id: string) => Promise<StoredFile | undefined>
+  /**
+   * `POST /api/v1/photos/{id}/copy`: another group's picture of a Player,
+   * copied as a new photo `id` of the Player `playerId` about to be started
+   * from it (`addPlayers` `from`), its bytes copied in `files`. Idempotent on
+   * the id, like an upload.
+   */
+  copyPhoto: (copy: PhotoCopy, actorId: string | null) => Promise<ApiResponse>
+  /**
+   * The checks of a copy, writing nothing: the photo whose bytes to copy, a
+   * repeat, or why not. For the API's file store, which copies the bytes
+   * itself and then asks `recordPhotoCopy`.
+   */
+  admitPhotoCopy: (
+    copy: PhotoCopy,
+    actorId: string | null,
+  ) => { refused: ApiResponse } | { repeated: true } | { source: string; contentType: string }
+  /** The row of a copy whose bytes the API's file store already holds under the new id. */
+  recordPhotoCopy: (copy: PhotoCopy, actorId: string | null) => ApiResponse
   /** `PUT /api/v1/media/{id}` */
   uploadMedia: (
     file: {
@@ -6618,6 +6687,9 @@ export type MockBackend = {
 type Admitted<Row> = { refused: ApiResponse } | { repeated: true } | { row: Row }
 
 export type StoredFile = { bytes: ArrayBuffer; contentType: string }
+
+/** A copy of a photo (`copyPhoto`): the new photo's id, whose it will be, and whose to copy. */
+export type PhotoCopy = { id: string; playerId: string | null; from: string | null }
 
 /**
  * Where uploaded bytes are kept, apart from the rows: IndexedDB in the browser,
@@ -6786,6 +6858,70 @@ export function createMockBackend(options: {
     return { row: { ...declared.data, id: id.data, size, uploadedBy: uploader, at: at() } }
   }
 
+  /*
+   * Another group's picture of a Player, for one about to be added from it
+   * (`addPlayers` `from`; owner's decision 6, 2026-12-12): a new photo of its
+   * own, the same bytes under a new id, so that removing either group's
+   * picture never removes the other's. By who runs the roster of the group
+   * copied from, as `from` is; never a minor's face.
+   */
+  function admitCopy(
+    copy: PhotoCopy,
+    actorId: string | null,
+  ): { refused: ApiResponse } | { repeated: true } | { row: Row<'photos'>; source: Row<'photos'> } {
+    const actor = signedIn(actorId)
+    if (actor === undefined) {
+      return { refused: refusal('unauthenticated', 'Copying a photo needs a signed-in player') }
+    }
+    const id = PhotoId.safeParse(copy.id)
+    const playerId = PlayerId.safeParse(copy.playerId)
+    const from = PlayerId.safeParse(copy.from)
+    if (!id.success || !playerId.success || !from.success) {
+      return { refused: refusal('invalid', 'Not a copy we accept') }
+    }
+    const source = db.get('players', from.data)
+    const sourceGroup =
+      source === undefined
+        ? undefined
+        : (source.groupId ?? membershipsOf(db).find((row) => row.playerId === source.id)?.groupId)
+    /* A group they do not run is answered as no such Player, as `addPlayers` answers it. */
+    if (
+      source === undefined ||
+      sourceGroup === undefined ||
+      !can(standingIn(db, sourceGroup, actor), 'roster.edit')
+    ) {
+      return { refused: refusal('notFound', 'Player not found') }
+    }
+    const person = source.personId === undefined ? undefined : db.get('people', source.personId)
+    if (isMinorOn(source, at()) || (person !== undefined && isMinorOn(person, at()))) {
+      return { refused: refusal('invalid', 'No photos of a minor') }
+    }
+    const original = source.photo === undefined ? undefined : db.get('photos', source.photo)
+    if (original === undefined) return { refused: refusal('notFound', 'No photo to copy') }
+    const uploader = namedOutside(actor)
+    /* Idempotent on the id, like an upload: the same copy twice is one photo. */
+    const existing = db.get('photos', id.data)
+    if (existing) {
+      return existing.uploadedBy === uploader && existing.playerId === playerId.data
+        ? { repeated: true }
+        : { refused: refusal('conflict', 'This photo id is taken') }
+    }
+    if (db.get('players', playerId.data) !== undefined) {
+      return { refused: refusal('invalid', 'A copy is for a player about to be added') }
+    }
+    return {
+      source: original,
+      row: {
+        id: id.data,
+        playerId: playerId.data,
+        contentType: original.contentType,
+        size: original.size,
+        uploadedBy: uploader,
+        at: at(),
+      },
+    }
+  }
+
   function admitMedia(
     file: {
       id: string
@@ -6893,6 +7029,39 @@ export function createMockBackend(options: {
     },
 
     downloadPhoto: (id) => files.get(id),
+
+    async copyPhoto(copy, actorId) {
+      db.sync()
+      const admitted = admitCopy(copy, actorId)
+      if ('refused' in admitted) return admitted.refused
+      if ('repeated' in admitted) return { status: 204 }
+      const bytes = await files.get(admitted.source.id)
+      if (bytes === undefined) return refusal('notFound', 'No photo to copy')
+      await files.put(admitted.row.id, {
+        bytes: bytes.bytes,
+        contentType: admitted.row.contentType,
+      })
+      return record(['photos'], () => {
+        db.put('photos', admitted.row)
+      })
+    },
+
+    admitPhotoCopy(copy, actorId) {
+      db.sync()
+      const admitted = admitCopy(copy, actorId)
+      if ('refused' in admitted || 'repeated' in admitted) return admitted
+      return { source: admitted.source.id, contentType: admitted.source.contentType }
+    },
+
+    recordPhotoCopy(copy, actorId) {
+      db.sync()
+      const admitted = admitCopy(copy, actorId)
+      if ('refused' in admitted) return admitted.refused
+      if ('repeated' in admitted) return { status: 204 }
+      return record(['photos'], () => {
+        db.put('photos', admitted.row)
+      })
+    },
 
     async uploadMedia(file, actorId) {
       db.sync()

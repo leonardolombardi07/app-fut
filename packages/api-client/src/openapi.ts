@@ -304,6 +304,34 @@ export function buildOpenApi(): JsonSchema {
     },
   }
 
+  paths[apiPaths.photoCopy('{id}')] = {
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    post: {
+      operationId: 'copyPhoto',
+      tags: ['photos'],
+      description:
+        "Copies another group's picture of a Player (from) as a new photo with this id of the Player about to be started from it (playerId; then addPlayers with from and this photo). The bytes are copied, so removing either picture leaves the other. Only who may edit the roster of the group copied from, and never a minor's photo. Idempotent on the id.",
+      parameters: [
+        { name: 'playerId', in: 'query', required: true, schema: { type: 'string' } },
+        { name: 'from', in: 'query', required: true, schema: { type: 'string' } },
+        {
+          name: actorHeader,
+          in: 'header',
+          required: true,
+          description: 'Mock-phase stand-in for the authenticated session.',
+          schema: { type: 'string' },
+        },
+      ],
+      responses: {
+        204: { description: 'Copied, or already copied under the same id' },
+        400: errorResponse,
+        401: errorResponse,
+        404: errorResponse,
+        409: errorResponse,
+      },
+    },
+  }
+
   paths[apiPaths.mediaFile('{id}')] = {
     parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
     put: {

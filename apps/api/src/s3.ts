@@ -310,6 +310,14 @@ export async function firstBytes(place: S3Place, key: string, count: number): Pr
   return new Uint8Array(await response.arrayBuffer()).slice(0, count)
 }
 
+/** An object's bytes, whole; `undefined` when nothing is there. */
+export async function getObject(place: S3Place, key: string): Promise<Uint8Array | undefined> {
+  const response = await s3Fetch(place, { method: 'GET', key })
+  if (response.status === 404) return undefined
+  if (!response.ok) throw new FileStoreFailed(`GET answered ${String(response.status)}`)
+  return new Uint8Array(await response.arrayBuffer())
+}
+
 /** Drops every tag, `pending` among them: the lifecycle rule no longer expires the object. */
 export async function keepObject(place: S3Place, key: string): Promise<void> {
   const response = await s3Fetch(place, { method: 'DELETE', key, query: { tagging: '' } })

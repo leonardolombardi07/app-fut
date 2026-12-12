@@ -16,6 +16,7 @@ import { useMyGroups } from '../-shared/my-groups'
 import { Screen, Section } from '../-shared/screen'
 import { Beyond } from './-index/beyond'
 import { Invitations } from './-index/invitations'
+import { UnlinkNotices } from './-index/unlink-notices'
 import { Numbers } from './-index/numbers'
 import { Reviews } from './-index/reviews'
 import { Week } from './-index/week'
@@ -70,7 +71,8 @@ function YouScreen() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           {/* A group asking them in comes before everything: it waits on their answer. */}
-          <Invitations viewerId={viewer.playerId} />
+          <Invitations accountId={viewer.accountId} />
+          <UnlinkNotices accountId={viewer.accountId} />
           {mine.length === 0 ? (
             <EmptyState
               title={intl.formatMessage({ id: 'home.noGroup.title' })}

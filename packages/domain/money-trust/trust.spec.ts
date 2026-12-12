@@ -26,6 +26,7 @@ import {
   publicRows,
   trialCompetition,
   networkCardOf,
+  organizerMayUnlink,
   playerForOthers,
   reachOf,
   reliabilityOf,
@@ -35,6 +36,7 @@ import {
   shownAge,
   signUpAgeOf,
   trustProfileOf,
+  unlinkDaysLeft,
   visibleContact,
   type EntryRule,
   type Player,
@@ -386,5 +388,21 @@ describe('invite links', () => {
     expect(inviteState({ maxUses: 2, uses: 2, expiresAt }, today)).toBe('exhausted')
     expect(inviteState({ maxUses: 2, uses: 0, expiresAt }, expiresAt)).toBe('expired')
     expect(inviteState({ maxUses: null, uses: 999, expiresAt }, today)).toBe('open')
+  })
+})
+
+describe("undoing a link (Person and Player; owner's decisions of 2026-12-12)", () => {
+  const linkedAt = Instant.parse('2026-12-01T12:00:00.000Z')
+
+  it("is an organizer's for 30 days, counted in whole days left, then the person's alone", () => {
+    expect(organizerMayUnlink(linkedAt, Instant.parse('2026-12-01T12:00:00.000Z'))).toBe(true)
+    expect(unlinkDaysLeft(linkedAt, Instant.parse('2026-12-01T12:00:00.000Z'))).toBe(30)
+    expect(unlinkDaysLeft(linkedAt, Instant.parse('2026-12-19T13:00:00.000Z'))).toBe(12)
+    expect(organizerMayUnlink(linkedAt, Instant.parse('2026-12-31T12:00:00.000Z'))).toBe(true)
+    expect(organizerMayUnlink(linkedAt, Instant.parse('2026-12-31T12:00:01.000Z'))).toBe(false)
+    expect(unlinkDaysLeft(linkedAt, Instant.parse('2027-01-05T12:00:00.000Z'))).toBe(0)
+    /* No date kept: an organizer may not undo it. */
+    expect(organizerMayUnlink(undefined, linkedAt)).toBe(false)
+    expect(unlinkDaysLeft(undefined, linkedAt)).toBeUndefined()
   })
 })
