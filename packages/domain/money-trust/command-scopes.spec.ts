@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import {
+  commandNames,
+  commandPermissions,
+  commandScopes,
+  commands,
+  type CommandName,
+  type HistoryPart,
+  type ScopeAsk,
+} from '../src'
+
+/*
+ * What each command reads (C22.8 part 2): the declarations the scope guard
+ * and the API's loader follow. A command that moves money must read the
+ * group's money; a command of the match day must never load a group's
+ * history.
+ */
+
+/** A declaration for an input that names everything by placeholder ids. */
+function declared(name: CommandName): ScopeAsk {
+  const entry = commandScopes[name] as (input: unknown) => ScopeAsk
+  return entry(sampleInput(name))
+}
+
+/**
+ * An input shaped enough for an entry to read its ids: every field an entry
+ * reads is an id, an array of ids or a small object of them.
+ */
+function sampleInput(name: CommandName): unknown {
+  const base: Record<string, unknown> = {
+    groupId: 'g',
+    sessionId: 's',
+    competitionId: 'k',
+    matchId: 'm',
+    membershipId: 'ms',
+    playerId: 'p',
+    claimId: 'c',
+    poolId: 'pl',
+    targetId: 't',
+    mediaId: 'md',
+    noteId: 'n',
+    reviewId: 'r',
+    callId: 'oc',
+    draftId: 'd',
+    inviteId: 'i',
+    invitationId: 'gi',
+    pollId: 'po',
+    attendanceId: 'a',
+    venueId: 'v',
+    clubId: 'cl',
+    bookingId: 'b',
+    seriesId: 'se',
+    players: [{ playerId: 'p' }],
+    divisions: name === 'startSeason' ? [{ competitionId: 'k' }] : ['k'],
+    context: { kind: 'session', sessionId: 's' },
+    about: { kind: 'session', sessionId: 's' },
+    kind: 'session',
+  }
+  return base
+}
+
+function partsOf(ask: ScopeAsk): Set<HistoryPart> {
+  return new Set((ask.history ?? []).flatMap((part) => part.parts))
+}
+
+describe('what each command reads', () => {
+  it('names every command of the contract, and nothing else', () => {
+    expect(Object.keys(commandScopes).sort()).toEqual([...commandNames].sort())
+  })
+
+  it('reads the money of the group for every command that writes money', () => {
+    for (const name of commandNames) {
+      const touches: readonly string[] = commands[name].touches
+      if (!touches.includes('ledger') && !touches.includes('paymentClaims')) continue
+      const ask = declared(name)
+      const whole = (ask.whole ?? []).length > 0
+      expect(whole || partsOf(ask).has('money'), name).toBe(true)
+    }
+  })
+
+  it('reads who may be a party in the caixa from the record, where a payment names a person', () => {
+    for (const name of [
+      'registerPayment',
+      'claimPayment',
+      'confirmPaymentClaim',
+      'addCharge',
+      'recordExpense',
+      'createPool',
+      'editPool',
+    ] as const) {
+      expect(partsOf(declared(name)).has('record'), name).toBe(true)
+    }
+  })
+
+  it('applies the entry policy from the record and the money', () => {
+    for (const name of ['answerSession', 'applyToCall'] as const) {
+      const parts = partsOf(declared(name))
+      expect(parts.has('record') && parts.has('money'), name).toBe(true)
+    }
+  })
+
+  it('never loads a history on the match day', () => {
+    for (const name of commandNames) {
+      if (commandPermissions[name].kind !== 'match') continue
+      const ask = declared(name)
+      expect(ask.history ?? [], name).toEqual([])
+      expect(ask.whole ?? [], name).toEqual([])
+    }
+  })
+
+  it('reads a whole group only where a Player is folded into another, or a group is deleted or restored', () => {
+    const whole = commandNames.filter((name) => (declared(name).whole ?? []).length > 0)
+    expect(whole.sort()).toEqual(
+      ['answerGroupInvitation', 'deleteGroup', 'linkPlayer', 'mergePlayers', 'restoreGroup'].sort(),
+    )
+  })
+})

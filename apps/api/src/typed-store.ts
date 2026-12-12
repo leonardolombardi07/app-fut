@@ -23,6 +23,7 @@ import {
 } from '@repo/mocks'
 import { currentRequest, elapsed, note, noteCacheWait, noteLockWait, writeLine } from './context'
 import { newEntityId } from './entity-id'
+import { scopeWatch } from './scope-watch'
 import { database, text, textOrNull, whole, type Queryable, type Row as Record_ } from './sql'
 import {
   EffectChanged,
@@ -1290,6 +1291,7 @@ export async function typedWrite(
             files: filesIn(tx),
             simulatedChecks: simulatedChecks(),
             open: openAreas(),
+            scopeGuard: scopeWatch,
           })
           const response = await work(backend, db, publish)
           if (response.status !== 204) return { kind: 'answered' as const, response }

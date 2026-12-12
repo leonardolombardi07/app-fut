@@ -115,6 +115,16 @@ async function startMockServer(): Promise<void> {
     ),
     /* Subjects and versions as the API keeps them; each tab is its own epoch, so a reload reads whole. */
     subjectLog: mocks.createSubjectLog(newId()),
+    /*
+     * Each command's reads against what it declares (`commandScopes`, C22.8),
+     * as the API watches them: observing, told in the console.
+     */
+    scopeGuard: {
+      mode: 'observe',
+      outside(read) {
+        console.error('scope.outside', read)
+      },
+    },
   })
   const worker = setupWorker(
     ...mocks.createHttpHandlers(backend, {

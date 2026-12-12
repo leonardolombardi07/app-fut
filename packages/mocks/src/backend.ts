@@ -197,6 +197,7 @@ import {
   type Action,
   actionsChecked,
   commandPermissions,
+  scopeOf,
   type CommandPermission,
   ApiError,
   type ApiErrorCode,
@@ -275,6 +276,7 @@ import {
   isHistoryResource,
   pollTakesVotes,
 } from '@repo/domain'
+import { guardStore, type ScopeGuardOptions } from '@repo/rules'
 import { closeDuePolls, hasDuePolls } from './poll-close'
 import { z } from 'zod'
 import { type Db } from './db'
@@ -370,6 +372,8 @@ type Context = {
   open: OpenAreas
   /** The command being run, whose entry in `commandPermissions` bounds what `allow` may check. */
   command?: CommandName
+  /** Watch the command's reads against its entry in `commandScopes` (`@repo/rules` `guardStore`). Absent: not watched. */
+  guard?: ScopeGuardOptions
 }
 
 /**
@@ -6566,11 +6570,26 @@ const restores: ReadonlySet<CommandName> = new Set([
 ])
 
 /**
+ * The command's context with its store watched against what it declares it
+ * reads (`commandScopes`), when the backend was asked to watch. The cast is
+ * sound for the same reason as `run`'s: `name` selected the schema that
+ * produced `data`.
+ */
+function watched(name: CommandName, ctx: Context, data: unknown): Context {
+  if (ctx.guard === undefined) return ctx
+  const selves = new Set<string>(ctx.actor === undefined ? [] : playersOf(ctx.db, ctx.actor))
+  if (ctx.actor !== undefined) selves.add(ctx.actor)
+  const ask = scopeOf(name, data as never)
+  return { ...ctx, db: guardStore(ctx.db, name, ask, data, selves, ctx.guard) }
+}
+
+/**
  * Run one validated command, then bring every championship it touched up to
  * date. Returns what else changed. The handler cast is sound: `name` selected
  * the schema that produced `data`, and it selects the matching handler here.
  */
-function run(name: CommandName, ctx: Context, data: unknown): ResourceName[] {
+function run(name: CommandName, given: Context, data: unknown): ResourceName[] {
+  const ctx = watched(name, given, data)
   const competitions = competitionsTouched(ctx, data)
   const before: Before = {
     competitions: new Map(
@@ -6752,6 +6771,11 @@ export function createMockBackend(options: {
   open?: Partial<OpenAreas>
   /** Keep subjects and versions in this log, and answer `subjects` and command batches from it. */
   subjectLog?: SubjectLog
+  /**
+   * Watch every command's reads against its entry in `commandScopes`
+   * (`@repo/rules` `guardStore`, C22.8). Absent: not watched.
+   */
+  scopeGuard?: ScopeGuardOptions
 }): MockBackend {
   const recorder =
     options.subjectLog === undefined ? undefined : recordingDb(options.db, options.subjectLog)
@@ -7092,6 +7116,7 @@ export function createMockBackend(options: {
             newId: options.newId,
             simulatedChecks,
             open,
+            ...(options.scopeGuard === undefined ? {} : { guard: options.scopeGuard }),
           },
           input.data,
         )

@@ -284,3 +284,23 @@ Steps 2 and 3 edit small parts of a file most branches touch; step 8 moves it. *
 - 99 of 170 commands need a group's core and at most one day or championship. 21 cross a person and a group or a venue and a group. Three helpers read a group's whole record.
 - The mock keeps no rules and runs the same handlers under the same guard.
 - Ten steps, none changing behaviour; the guard observes before it enforces; a shadow week before the switch.
+
+## 8. As built (2026-12-12, while the owner was away)
+
+The owner's decisions of 2026-12-12: 13 (option B: a package of the API's rules, `@repo/rules`), 14 (loud everywhere, money included, only after the observing and shadow periods), 15 (the three heavy readers read named facts, as their own step after the no-behaviour-change ones), 16 (`backend.ts` moves whole in a quiet hour, then is split by area), 17 (`scope_heads` is taken; every probe is measured at ten times today's data and gets every index the measurement asks for).
+
+### Steps 1 and 2: the declarations and the guard
+
+- **`commandScopes`** (`packages/domain/src/command-scopes.ts`): one entry per command (170), a function of the parsed input. The shape moved from section 2's sketch:
+  - `me` is not a field: every command reads who acts, so the guard always holds the actor's Person and Players.
+  - A `ScopeRef` is a group id or any row by resource and key (`{ row: 'matches', id }`); the loader resolves it through the row's parents. So `day` and `cup` are one field, `game`: a match, draft, poll, call or attendance resolves to its day or its championship.
+  - `whole` names the groups read and written whole: `linkPlayer`, `mergePlayers`, `answerGroupInvitation` (the fold, [j]), `deleteGroup` and `restoreGroup`.
+  - `people` takes ids or refs (a membership's Player): a group command that edits a Player of P1's shape (no group) writes a person's scope.
+  - Any row whose key is in the input is read by key, fresh, whatever its scope. That covers [c] (a new id is free) and every venue, photo or session an input names, so they are not declared.
+  - A ledger command naming a championship declares it: the runner settles every championship an input names ([o]), today's behaviour.
+- **The guard** (`packages/rules/src/scope-guard.ts`, `guardStore`): wraps the store `run` hands the handler and the runner. Inside is the actor's own subjects, keys the input names, named rows (Players, people, photos, venues) that a row read names, and the declared parts by `placementOf`. Writes are checked by stored scope (the lock): the row's group, championship, venue or person must be one the entry holds.
+  - `observe`: answers as today. It tells `get` misses on keys nobody looked for, `rows` of a resource no declared part holds, writes outside, the whole tombstone list, another person's archive. It does no work per row: a `get` hit outside is told only in `strict`, because an observing scan answers whole and the guard cannot tell a key the scan gave from one the handler should not have had.
+  - `strict`: throws `OutsideScope`, and `rows` answers only what is inside the declared parts, as the scoped loader will. A declaration too narrow for a scan shows as a different answer, so the money and trust suite in strict mode is the proof that the declarations hold for what it drives.
+- **Where it runs.** The API (both engines) observes, one `scope.outside` line per finding (`apps/api/src/scope-watch.ts`); no alert while observing. The prototype observes and tells the console. The suite runs strict from step 3 (its fixture), once the vote helper is narrowed.
+- **What strict found on the suite before any narrowing:** a membership of P2's shape (held on its Player) had to resolve to its group (the loader reads `players.membership_id`), and `castVote`/`submitBallot` read every tombstone through `readerOf` ([k]). Nothing else: the suite's commands read inside their declarations.
+- **Not proven by this step:** commands the suite does not drive (venues, bookings, most of the match day, media). A clean observing log cannot prove a scan's declaration; step 5's dual run and step 6's shadow do.
