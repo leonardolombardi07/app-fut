@@ -2795,6 +2795,7 @@ describe('who may start a Player from whose (Person and Player, decision 6)', ()
 describe('who is free to play', () => {
   type FreeAnswer = {
     posts: { post: { playerId: string }; player: Record<string, unknown> }[]
+    total: number
     nextCursor: string | null
   }
 
@@ -2840,7 +2841,7 @@ describe('who is free to play', () => {
   it('gives anyone who runs no calls an empty page', () => {
     const free = world()
     for (const as of ['monthly', 'guest', 'outsider', 'teen'] as const) {
-      expect(freeOf(free, as), as).toEqual({ posts: [], nextCursor: null })
+      expect(freeOf(free, as), as).toEqual({ posts: [], total: 0, nextCursor: null })
     }
   })
 
@@ -2855,7 +2856,9 @@ describe('who is free to play', () => {
     expect(one.posts.map((row) => row.post.playerId)).toEqual([people.member])
     expect(one.nextCursor).not.toBeNull()
     const two = freeOf(free, 'admin', { limit: 1, cursor: one.nextCursor })
-    expect(two).toMatchObject({ nextCursor: null })
+    /* The count is the whole list's on every page, never the page's. */
+    expect(one.total).toBe(2)
+    expect(two).toMatchObject({ nextCursor: null, total: 2 })
     expect(two.posts.map((row) => row.post.playerId)).toEqual([people.outsider])
     expect(
       freeOf(free, 'admin', { playerIds: [people.outsider, people.guest] }).posts.map(
@@ -2864,6 +2867,27 @@ describe('who is free to play', () => {
     ).toEqual([people.outsider])
     expect(free.query('freePlayers', { cursor: 'nope' }, 'admin').body).toMatchObject({
       error: { code: 'invalid' },
+    })
+  })
+
+  it("narrows to a role and leaves a group's own players out for whoever runs its calls", () => {
+    const free = world()
+    function who(answer: FreeAnswer) {
+      return answer.posts.map((row) => row.post.playerId)
+    }
+    /* Free for either fits both roles. */
+    expect(who(freeOf(free, 'admin', { role: 'goalkeeper' }))).toEqual([
+      people.member,
+      people.outsider,
+    ])
+    expect(freeOf(free, 'admin', { role: 'outfield' })).toMatchObject({ total: 1 })
+    expect(who(freeOf(free, 'admin', { role: 'outfield' }))).toEqual([people.member])
+    const hiring = freeOf(free, 'admin', { role: 'goalkeeper', outside: ids.group })
+    expect(who(hiring)).toEqual([people.outsider])
+    expect(hiring.total).toBe(1)
+    /* Who is in a group is not told to whoever runs another group's calls. */
+    expect(free.query('freePlayers', { outside: ids.group }, 'otherAdmin').body).toMatchObject({
+      error: { code: 'forbidden' },
     })
   })
 })

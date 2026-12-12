@@ -67,6 +67,7 @@ import {
   startFromCandidates,
   groupStats,
   availabilityOpen,
+  fitsRole,
   isMinorOn,
   isPublicResource,
   isPublished,
@@ -1905,14 +1906,31 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   },
 
   freePlayers(ctx, input) {
-    signedIn(ctx)
+    const actor = signedIn(ctx)
     if (input.playerIds !== undefined && input.cursor !== undefined) {
       refuse('invalid', 'playerIds: asked alone, without a cursor')
     }
     const after = input.cursor === undefined ? undefined : postCursorOf(input.cursor)
     const reader = ctx.reader()
     /* Only whoever runs a group's calls has someone to invite: the rest get an empty page. */
-    if (!reader.calls) return { posts: [], nextCursor: null }
+    if (!reader.calls) return { posts: [], total: 0, nextCursor: null }
+    /* Leaving a group's own players out says who they are: only for whoever runs its calls. */
+    if (
+      input.outside !== undefined &&
+      !can(standingIn(ctx.db, input.outside, actor), 'call.manage')
+    ) {
+      refuse('forbidden', "outside: only whoever runs that group's calls")
+    }
+    const outside = input.outside
+    const inGroup = new Set<string>(
+      outside === undefined
+        ? []
+        : ctx
+            .rows('memberships')
+            .filter((row) => row.groupId === outside)
+            .map((row) => row.playerId),
+    )
+    const role = input.role
     const players = new Map(ctx.rows('players').map((row) => [row.id, row]))
     const wanted = input.playerIds === undefined ? undefined : new Set<string>(input.playerIds)
     const all = ctx.rows('availabilities')
@@ -1929,6 +1947,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         /* The asker's own post is theirs in `me`, not someone to invite. */
         if (names(ctx, post.playerId)) return []
         if (wanted !== undefined && !wanted.has(post.playerId)) return []
+        if (role !== undefined && !fitsRole(post.role, role)) return []
+        if (inGroup.has(post.playerId)) return []
         const player = players.get(post.playerId)
         /* Never a minor, who never plays across groups. */
         if (player === undefined || isMinorOn(player, ctx.now)) return []
@@ -1963,6 +1983,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           ...(player.photo === undefined ? {} : { photo: player.photo }),
         },
       })),
+      total: open.length,
       nextCursor: more && last !== undefined ? `${last.post.postedAt}~${last.post.id}` : null,
     }
   },

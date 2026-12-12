@@ -32,9 +32,7 @@ import {
   type CallCompetition,
   type CallCompetitionTeam,
   type CallSession,
-  type FreePlayer,
 } from '@/lib/data'
-import { type CandidateFace } from '../../-shared/hiring/candidate-table'
 import { shownPolicy } from '../../-shared/shown-policy'
 
 /* Read once for the whole screen instead of once per card. */
@@ -75,18 +73,6 @@ export function useWorld(calls: readonly OpenCall[]): World {
     }),
     [groups, sessions, venues, competitions],
   )
-}
-
-/** A free player's face as `freePlayers` sends it: adults only, so no age to check. */
-export function faceOfFree({ player }: FreePlayer): CandidateFace {
-  return {
-    id: player.playerId,
-    firstName: player.firstName,
-    ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
-    ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
-    ...(player.photo === undefined ? {} : { photo: player.photo }),
-    ageBand: 'adult',
-  }
 }
 
 /** `undefined` if a row it points at is gone. */
