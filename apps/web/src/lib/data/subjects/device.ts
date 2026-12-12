@@ -2,6 +2,7 @@ import {
   type PersistedCollectionPersistence,
   type persistedCollectionOptions,
 } from '@tanstack/browser-db-sqlite-persistence'
+import { keptFormat } from '@repo/domain'
 import { reportCaught } from '@/lib/telemetry'
 import { tabProtocol } from './leader'
 
@@ -26,13 +27,17 @@ export type Device =
     }
   | { kind: 'memory'; account: string; why: string }
 
-/** Files of this app's subjects, of any build: one per account and protocol. */
+/**
+ * Files of this app's subjects, of any build: one per account, protocol and
+ * kept format (`keptFormat` in `@repo/domain`). A file of another protocol or
+ * format is removed at start (`forgetFiles`), so its subjects are read whole.
+ */
 const filePrefix = 'subjects-'
 const poolPrefix = '.ahp-'
 
 function fileOf(account: string): string {
   /* An id is plain text today; whatever it holds, the name stays a safe file name. */
-  return `${filePrefix}v${String(tabProtocol)}-${account.replace(/[^A-Za-z0-9-]/g, '_')}`
+  return `${filePrefix}v${String(tabProtocol)}-k${keptFormat}-${account.replace(/[^A-Za-z0-9-]/g, '_')}`
 }
 
 let reportedMemory = false

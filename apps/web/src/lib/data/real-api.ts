@@ -133,8 +133,12 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   }
   lastRequest = response.headers.get(requestIdHeader) ?? requestId
   if ((init.method ?? 'GET') === 'GET' && response.status === 401) sessionLost()
-  /* A list or a subjects answer (a POST) says how far the store had got. */
+  /*
+   * A list, a subjects answer (a POST) or a named query says how far the store
+   * had got; a query's "not modified" too, since what the page kept is as
+   * current as that.
+   */
   const seq = response.headers.get(changeSeqHeader)
-  if (response.ok && seq !== null) lowerCursor(Number(seq))
+  if ((response.ok || response.status === 304) && seq !== null) lowerCursor(Number(seq))
   return response
 }

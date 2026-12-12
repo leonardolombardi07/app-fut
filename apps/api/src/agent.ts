@@ -37,7 +37,16 @@ export async function runQuery(
   input: unknown,
   actor: string | null,
 ): Promise<QueryResponse> {
-  return (await read((backend) => backend.query(name, input, actor))).result
+  return (await runQueryAt(name, input, actor)).result
+}
+
+/** The same, with how far the store had got when it was read (`changeSeqHeader`). */
+export async function runQueryAt(
+  name: string,
+  input: unknown,
+  actor: string | null,
+): Promise<{ result: QueryResponse; seq: number }> {
+  return await read((backend) => backend.query(name, input, actor))
 }
 
 /**

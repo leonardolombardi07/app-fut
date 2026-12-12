@@ -791,11 +791,11 @@ export async function readQuery(
   input: unknown,
   actor: string,
   ifNoneMatch: string | null,
-): Promise<TaggedQueryResponse> {
+): Promise<TaggedQueryResponse & { seq: number }> {
   return await snapshot(async (tx, meta, hidden) => {
     const at = nowInstant()
     const reader = await readerFrom(tx, actor, hidden, at)
-    return await answerQueryBySubject(
+    const answered = await answerQueryBySubject(
       sqlSource(tx, meta, hidden),
       reader,
       name,
@@ -803,6 +803,8 @@ export async function readQuery(
       ifNoneMatch,
       new Date(at),
     )
+    /* How far the store had got: the page's change cursor starts no later (`changeSeqHeader`). */
+    return { ...answered, seq: meta.seq }
   })
 }
 

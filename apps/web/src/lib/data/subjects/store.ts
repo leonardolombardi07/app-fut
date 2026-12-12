@@ -241,6 +241,14 @@ async function openStore(): Promise<void> {
     if (mode === 'follower') becomeLeader()
   })
   watchPage()
+  /*
+   * Every tab with the store runs the outbox, not only one that queued a
+   * command: the leader sends what any tab queued, so a leader on a page that
+   * never writes must still send. Dynamic: the outbox imports this module.
+   */
+  void import('./outbox').then(({ startOutbox }) => {
+    startOutbox()
+  }, reportCaught)
   /* Changed while the device was opening. */
   sameAccount()
   restoreMs = Math.round(performance.now() - began)
@@ -302,6 +310,18 @@ async function forgetSignedOut(): Promise<void> {
   /* Dynamic: the outbox imports this module. */
   const { forgetAccount } = await import('./outbox')
   await Promise.all([forgetDevice(), forgetAccount(account)]).catch(reportCaught)
+}
+
+/**
+ * Everything the subject layer keeps on this device, for every account: the
+ * files of rows (every tab first closes its handle on them) and every waiting
+ * command. For the prototype's "Zerar dados", which starts the mock data over:
+ * kept subjects of the old data must not survive it.
+ */
+export async function forgetEverything(): Promise<void> {
+  tell({ kind: 'forget' })
+  const { forgetAllWaiting } = await import('./outbox-storage')
+  await Promise.all([forgetDevice(), forgetAllWaiting()]).catch(reportCaught)
 }
 
 /**

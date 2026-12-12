@@ -69,6 +69,21 @@ function database(): Promise<IDBDatabase> {
   return opening
 }
 
+/** Every waiting command of every account, gone: the prototype's "Zerar dados" (`resetMockData`). */
+export async function forgetAllWaiting(): Promise<void> {
+  const db = await database()
+  const transaction = db.transaction(storeName, 'readwrite')
+  transaction.objectStore(storeName).clear()
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => {
+      resolve()
+    }
+    transaction.onerror = () => {
+      reject(transaction.error ?? new Error('IndexedDB clear failed'))
+    }
+  })
+}
+
 /** Keep a command; resolves once it is stored, so a tab closed after this keeps it. */
 export async function keep(waiting: Waiting): Promise<void> {
   const db = await database()
