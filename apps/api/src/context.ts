@@ -65,7 +65,7 @@ export type Facts = {
   signIn?: 'asked' | 'succeeded' | 'failed'
   provider?: string
   /** Which store served (docs/backend.md, "Typed store"). */
-  engine?: 'rows' | 'typed'
+  engine?: 'rows' | 'typed' | 'scoped'
   /** A file declared for a direct upload, or sent through the API (`files.ts`), and its size in bytes. */
   upload?: 'file' | 'photo' | 'media'
   size?: number
@@ -80,6 +80,8 @@ export type Facts = {
   /** How many times a write ran, and why it ran again (`version`, `scope`, `unique`, `deadlock`, `behind`). */
   attempts?: number
   retried?: string
+  /** The scoped runner: how many times the command ran before it had all it asked for. */
+  passes?: number
   /** Rows the typed tables took in from `store_rows` before answering. */
   syncedRows?: number
   /** Who read: `member` with how many groups, `visitor`, `operator`. */

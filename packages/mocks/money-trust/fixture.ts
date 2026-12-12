@@ -1,5 +1,6 @@
 import {
   resourceNames,
+  rowKey,
   type CommandName,
   type Membership,
   type Player,
@@ -8,6 +9,8 @@ import {
 import { type z } from 'zod'
 import { expect } from 'vitest'
 import { createMockBackend, type ApiResponse } from '../src/backend'
+import { memoryAnswers } from '../src/memory-answers'
+import { runScopedSync, ScopedCopy, type Pass } from '../src/scoped-run'
 import { createSubjectLog } from '../src/subjects'
 import { createDb } from '../src/db'
 import { Seed } from '../src/seed'
@@ -199,6 +202,46 @@ function world(shared = false): Seed {
 
 type Refusal = { status: number; code: string }
 
+/** A value as text with its keys sorted: two rows equal as data compare equal. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner === null || typeof inner !== 'object' || Array.isArray(inner)
+      ? inner
+      : Object.fromEntries(Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : 1))),
+  )
+}
+
+/** Every row and tombstone of the store, by resource and key, as text. */
+function stateOf(db: ReturnType<typeof createDb>): Map<string, string> {
+  const state = new Map<string, string>()
+  for (const name of resourceNames) {
+    for (const row of db.rows(name)) state.set(`${name}\u0000${rowKey(name, row)}`, canonical(row))
+  }
+  for (const deletion of db.deletions()) {
+    state.set(`tombstone\u0000${deletion.kind}\u0000${deletion.id}`, canonical(deletion))
+  }
+  return state
+}
+
+/** What a scoped pass leaves the store as, over the store before it. */
+function afterPass(
+  before: ReadonlyMap<string, string>,
+  pass: Pass,
+): Map<string, string | undefined> {
+  const after = new Map<string, string | undefined>()
+  for (const [name, puts] of pass.puts) {
+    for (const [key, put] of puts) {
+      after.set(`${name}\u0000${key}`, 'row' in put ? canonical(put.row) : undefined)
+    }
+  }
+  for (const [tag, deletion] of pass.deletions) {
+    after.set(`tombstone\u0000${tag}`, deletion === null ? undefined : canonical(deletion))
+  }
+  for (const key of after.keys())
+    if (!before.has(key) && after.get(key) === undefined) after.delete(key)
+  return after
+}
+
 /**
  * The backend over a fresh copy of the world, with a clock the test moves.
  * `shared`: the member is in both groups too, a Person with a Player in each.
@@ -209,6 +252,8 @@ export function harness(
   let clock = Date.parse(start)
   let minted = 0
   let sent = 0
+  /* Ids the scoped runner took for the command being sent, handed out again to the old runner. */
+  const again: string[] = []
   const db = createDb({
     seed: () => world(options.shared === true),
   })
@@ -217,7 +262,7 @@ export function harness(
   const backend = createMockBackend({
     db,
     now: () => new Date(clock),
-    newId: () => `minted-${String(++minted)}`,
+    newId: () => again.shift() ?? `minted-${String(++minted)}`,
     simulatedChecks: options.simulatedChecks === true,
     ...(subjectLog === undefined ? {} : { subjectLog }),
   })
@@ -231,13 +276,57 @@ export function harness(
     return `command-${String(++sent)}`
   }
 
+  /**
+   * Every command runs through both runners (C22.8 part 2, step 5): first the
+   * scoped one, over a copy holding only what it asked for, with its
+   * declaration enforced; then the old one, over the whole store, given the
+   * ids the scoped one took. Both must answer the same and leave the same
+   * rows, tombstones and command ids; only the old one's writes are kept.
+   */
   function send(
     name: CommandName,
     input: object,
     as: Person | null,
     commandId: string = nextCommandId(),
   ): ApiResponse {
-    return backend.execute(name, { commandId, input }, as === null ? null : people[as])
+    const body = { commandId, input }
+    const actorId = as === null ? null : people[as]
+    const scoped = runScopedSync(
+      {
+        name,
+        body,
+        actorId,
+        at: new Date(clock),
+        mint: () => `minted-${String(++minted)}`,
+        simulatedChecks: options.simulatedChecks === true,
+      },
+      new ScopedCopy(),
+      memoryAnswers(db),
+    )
+    const before = stateOf(db)
+    const processedBefore = db.wasProcessed(commandId)
+    again.push(...scoped.minted)
+    const response = backend.execute(name, body, actorId)
+    expect(again, `${name}: the old runner took fewer ids than the scoped one`).toEqual([])
+    expect(scoped.response, `${name}: the scoped runner answered otherwise`).toEqual(response)
+    const after = stateOf(db)
+    const changed = new Map<string, string | undefined>()
+    for (const [key, value] of after) if (before.get(key) !== value) changed.set(key, value)
+    for (const key of before.keys()) if (!after.has(key)) changed.set(key, undefined)
+    const wrote =
+      response.status === 204
+        ? afterPass(before, scoped.pass)
+        : new Map<string, string | undefined>()
+    for (const [key, value] of wrote) if (before.get(key) === value) wrote.delete(key)
+    expect(
+      [...wrote].sort(([a], [b]) => (a < b ? -1 : 1)),
+      `${name}: the scoped runner wrote other rows`,
+    ).toEqual([...changed].sort(([a], [b]) => (a < b ? -1 : 1)))
+    expect(
+      response.status === 204 ? scoped.pass.processed.has(commandId) : false,
+      `${name}: the scoped runner kept the command id otherwise`,
+    ).toBe(db.wasProcessed(commandId) && !processedBefore)
+    return response
   }
 
   /** Send and expect it done. */

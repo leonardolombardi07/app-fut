@@ -429,11 +429,17 @@ function mayWrite(raw: Raw, reach: Reach, resource: ResourceName, row: object): 
 
 /**
  * A watched store, and how a probe's answer is let in as read by key: only
- * read, unless the probe hands back rows the command changes (`write`).
+ * read, unless the probe hands back rows the command changes (`write`), or
+ * championships the command reads whole and never writes (`whole`: a
+ * series' last season, whose final tables start the next one).
  */
 export type Guarded<Store> = {
   store: Store
-  admit: (resource: ResourceName, rows: readonly { id: string }[], use: 'read' | 'write') => void
+  admit: (
+    resource: ResourceName,
+    rows: readonly { id: string }[],
+    use: 'read' | 'write' | 'whole',
+  ) => void
   /** Tells the guard a fact was asked: one the declaration does not name is outside. */
   asked: (fact: ScopeFact) => void
 }
@@ -550,6 +556,9 @@ export function guardStore<Store extends GuardedStore>(
       for (const row of rows) {
         admitted.add(`${resource}\u0000${row.id}`)
         if (use === 'write') writable.add(`${resource}\u0000${row.id}`)
+        if (use === 'whole' && resource === 'competitions') {
+          reach.subjects.add(subjectKey('cup', row.id))
+        }
         saw(row)
       }
     },

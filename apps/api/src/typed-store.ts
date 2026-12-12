@@ -83,7 +83,7 @@ export class EngineSwitched extends Error {
 }
 
 /** The previous build wrote after this engine last did: take its rows in first. */
-class Behind extends Error {
+export class Behind extends Error {
   constructor() {
     super('The typed tables are behind store_rows')
     this.name = 'TypedBehind'
@@ -91,7 +91,7 @@ class Behind extends Error {
 }
 
 /** Why an attempt is run again. */
-class Again extends Error {
+export class Again extends Error {
   constructor(
     readonly reason: 'version' | 'scope' | 'unique' | 'deadlock' | 'behind',
     readonly scopes: readonly string[] = [],
@@ -101,7 +101,7 @@ class Again extends Error {
   }
 }
 
-type Entry = {
+export type Entry = {
   /** The row, or `undefined` when it is gone. */
   row: unknown
   /** The row as stored, with sorted keys, to tell whether a write changes it. */
@@ -149,6 +149,30 @@ function dropCache(): void {
   cache.generation = undefined
   cache.whole = false
   reader = undefined
+}
+
+/**
+ * What a write's rows were read from, with the version and scope of each:
+ * this instance's cache, or the copy a scoped run asked for
+ * (`scoped-runner.ts`). A scoped base throws for a key it never read, so a
+ * plan never takes an unread row for an absent one.
+ */
+export type Base = {
+  entry: (resource: string, key: string) => Entry | undefined
+  entries: (resource: string) => Iterable<[string, Entry]>
+  processed: (commandId: string) => boolean
+  /**
+   * Before a scan of `entries` that must be whole for one group or person
+   * (a group's ledger, a person's Players): a scoped base asks for it, or
+   * throws. The cache holds everything and needs no hook.
+   */
+  whole?: (part: { kind: 'group' | 'person'; id: string }) => void
+}
+
+const cacheBase: Base = {
+  entry: (resource, key) => cache.rows.get(resource)?.get(key),
+  entries: (resource) => cache.rows.get(resource) ?? [],
+  processed: (commandId) => cache.processed.has(commandId),
 }
 
 /* One request at a time reads or changes the cache; never held while waiting for a lock or writing. */
@@ -392,7 +416,7 @@ function groupIdOf(scope: string): string | null {
 }
 
 /** A 32-bit lock key for a scope; a collision only makes two scopes wait for each other. */
-function lockKey(scope: string): number {
+export function lockKey(scope: string): number {
   let hash = 0x811c9dc5
   for (let index = 0; index < scope.length; index += 1) {
     hash ^= scope.charCodeAt(index)
@@ -418,9 +442,9 @@ function parsedOrNull(body: string): unknown {
  * A write that adds such a row or changes an address holds it, so two such
  * writes never run at once and the second sees the first.
  */
-const addressScope = 'a:addresses'
+export const addressScope = 'a:addresses'
 
-function changesAddress(resource: string, body: unknown, before: unknown): boolean {
+export function changesAddress(resource: string, body: unknown, before: unknown): boolean {
   if (resource !== 'sessions' && resource !== 'competitions') return false
   if (before === undefined) return true
   return (
@@ -468,7 +492,7 @@ const deletable = new Map<string, DeletionKind>(
   Object.entries(deletionTables).map(([kind, resource]) => [resource, kind as DeletionKind]),
 )
 
-function deletionOf(resource: string, key: string, record: Record_): Deletion | undefined {
+export function deletionOf(resource: string, key: string, record: Record_): Deletion | undefined {
   const kind = deletable.get(resource)
   const by = textOrNull(record, 'deleted_by')
   if (kind === undefined || by === null) return undefined
@@ -477,13 +501,13 @@ function deletionOf(resource: string, key: string, record: Record_): Deletion | 
   return { kind, id: key, by, at: instant } as Deletion
 }
 
-function columnsOf(resource: string): string {
+export function columnsOf(resource: string): string {
   return deletable.has(resource)
     ? 'key, version, gone, scope, body::text AS body, deleted_by, deleted_at'
     : 'key, version, gone, scope, body::text AS body'
 }
 
-function tableName(resource: string): string {
+export function tableName(resource: string): string {
   if (!isResource(resource)) throw new Error(`Not a resource: ${resource}`)
   return specOf(resource).table
 }
@@ -614,11 +638,13 @@ async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
 
 type Put = { row: unknown } | { gone: true }
 
-/** A copy-on-write view of the cache: only what a handler puts or removes is its own. */
-class Overlay {
+/** A copy-on-write view of a base (the cache, by default): only what a handler puts or removes is its own. */
+export class Overlay {
   readonly puts = new Map<string, Map<string, Put>>()
   readonly processed = new Set<string>()
   readonly deletions = new Map<string, Deletion | null>()
+
+  constructor(readonly base: Base = cacheBase) {}
 
   private own(resource: string): Map<string, Put> {
     let table = this.puts.get(resource)
@@ -629,13 +655,13 @@ class Overlay {
   get(resource: string, key: string): unknown {
     const put = this.puts.get(resource)?.get(key)
     if (put !== undefined) return 'row' in put ? put.row : undefined
-    return cache.rows.get(resource)?.get(key)?.row
+    return this.base.entry(resource, key)?.row
   }
 
   rows(resource: string): unknown[] {
     const own = this.puts.get(resource)
     const result: unknown[] = []
-    for (const [key, entry] of cache.rows.get(resource) ?? []) {
+    for (const [key, entry] of this.base.entries(resource)) {
       if (own?.has(key) || entry.row === undefined) continue
       result.push(entry.row)
     }
@@ -646,7 +672,7 @@ class Overlay {
   deletion(kind: DeletionKind, id: string): Deletion | undefined {
     const mine = this.deletions.get(`${kind}:${id}`)
     if (mine !== undefined) return mine ?? undefined
-    return cache.rows.get(deletionTables[kind])?.get(id)?.deletion
+    return this.base.entry(deletionTables[kind], id)?.deletion
   }
 
   db(): Db {
@@ -660,14 +686,14 @@ class Overlay {
       remove: (name, key) => {
         this.own(name).set(key, { gone: true })
       },
-      wasProcessed: (commandId) => cache.processed.has(commandId) || this.processed.has(commandId),
+      wasProcessed: (commandId) => this.base.processed(commandId) || this.processed.has(commandId),
       markProcessed: (commandId) => {
         this.processed.add(commandId)
       },
       deletions: () => {
         const all: Deletion[] = []
         for (const [kind, resource] of Object.entries(deletionTables)) {
-          for (const [id, entry] of cache.rows.get(resource) ?? []) {
+          for (const [id, entry] of this.base.entries(resource)) {
             const mine = this.deletions.get(`${kind}:${id}`)
             const deletion = mine === undefined ? entry.deletion : (mine ?? undefined)
             if (deletion !== undefined) all.push(deletion)
@@ -676,7 +702,7 @@ class Overlay {
         for (const [key, deletion] of this.deletions) {
           const [kind = '', id = ''] = key.split(/:(.*)/s)
           const resource = deletionTables[kind as DeletionKind]
-          if (deletion !== null && !cache.rows.get(resource)?.has(id)) all.push(deletion)
+          if (deletion !== null && this.base.entry(resource, id) === undefined) all.push(deletion)
         }
         return all
       },
@@ -721,7 +747,7 @@ type SubjectPlan = ReturnType<typeof subjectWrites> & {
   channels: Map<SubjectKey, SignalChannel[]>
 }
 
-type Plan = {
+export type Plan = {
   writes: RowWrite[]
   processed: string[]
   /** `store_rows` exactly as the rows engine would write it. */
@@ -735,12 +761,16 @@ type Plan = {
 }
 
 /** A lookup for placing rows into subjects, over what a write sees. */
-function subjectLookup(get: (resource: ResourceName, key: string) => unknown): SubjectLookup {
+function subjectLookup(
+  get: (resource: ResourceName, key: string) => unknown,
+  base: Base,
+): SubjectLookup {
   return {
     get: ((name: ResourceName, key: string) => get(name, key)) as SubjectLookup['get'],
     playersOfPerson(personId) {
+      base.whole?.({ kind: 'person', id: personId })
       const found: Row<'players'>[] = []
-      for (const entry of cache.rows.get('players')?.values() ?? []) {
+      for (const [, entry] of base.entries('players')) {
         const row = get('players', field(entry.row, 'id') ?? '') as Row<'players'> | undefined
         if (row?.personId === personId) found.push(row)
       }
@@ -784,7 +814,8 @@ function lookupThrough(overlay: Overlay): Lookup {
   return (resource, key) => overlay.get(resource, key)
 }
 
-function changesOf(overlay: Overlay): Plan {
+export function changesOf(overlay: Overlay): Plan {
+  const { base } = overlay
   const lookup = lookupThrough(overlay)
   const writes = new Map<string, RowWrite>()
   const mirror: Plan['mirror'] = []
@@ -792,7 +823,7 @@ function changesOf(overlay: Overlay): Plan {
   let addresses = false
   for (const [resource, puts] of overlay.puts) {
     for (const [key, put] of puts) {
-      const entry = cache.rows.get(resource)?.get(key)
+      const entry = base.entry(resource, key)
       for (const reader of audienceOf(resource, 'row' in put ? put.row : entry?.row, lookup))
         audience.add(reader)
       if ('gone' in put) {
@@ -830,7 +861,7 @@ function changesOf(overlay: Overlay): Plan {
   for (const [name, deletion] of overlay.deletions) {
     const [kind = '', id = ''] = name.split(/:(.*)/s)
     const resource = deletionTables[kind as DeletionKind]
-    const entry = cache.rows.get(resource)?.get(id)
+    const entry = base.entry(resource, id)
     const before = entry?.deletion
     for (const reader of audienceOf(resource, entry?.row, lookup)) audience.add(reader)
     if (
@@ -862,7 +893,7 @@ function changesOf(overlay: Overlay): Plan {
       d: deletion === null ? null : JSON.stringify(deletion),
     })
   }
-  const processed = [...overlay.processed].filter((id) => !cache.processed.has(id))
+  const processed = [...overlay.processed].filter((id) => !base.processed(id))
   for (const id of processed) mirror.push({ r: processedRows, k: id, d: JSON.stringify({}) })
   const sorted = [...writes.values()].sort((a, b) =>
     a.resource === b.resource ? (a.key < b.key ? -1 : 1) : a.resource < b.resource ? -1 : 1,
@@ -880,7 +911,7 @@ function changesOf(overlay: Overlay): Plan {
   ]
   return {
     writes: sorted,
-    subjects: subjectPlanOf(sorted, lookup),
+    subjects: subjectPlanOf(sorted, lookup, base),
     processed,
     mirror,
     keys,
@@ -900,12 +931,13 @@ function changesOf(overlay: Overlay): Plan {
 function subjectPlanOf(
   writes: readonly RowWrite[],
   lookup: (resource: ResourceName, key: string) => unknown,
+  base: Base,
 ): SubjectPlan {
   const written: WrittenRow[] = []
   const after = new Map<string, unknown>()
   for (const write of writes) {
     if (!isResource(write.resource)) continue
-    const entry = cache.rows.get(write.resource)?.get(write.key)
+    const entry = base.entry(write.resource, write.key)
     const before = entry?.deletion === undefined ? entry?.row : undefined
     const deleted =
       write.deletion === undefined ? entry?.deletion !== undefined : write.deletion !== null
@@ -914,7 +946,7 @@ function subjectPlanOf(
     written.push({ resource: write.resource, key: write.key, before, after: now })
     after.set(`${write.resource}\u0000${write.key}`, now)
   }
-  const placing = subjectLookup(lookup)
+  const placing = subjectLookup(lookup, base)
   const placed = subjectWrites(written, placing)
   /* Where each moved subject's signal goes, read while the write's rows are at hand. */
   const channels = new Map<SubjectKey, SignalChannel[]>(
@@ -1002,7 +1034,8 @@ function ledgerOf(rows: readonly unknown[], groupId: string): LedgerEntry[] {
   return entries
 }
 
-function effectOf(plan: Plan, overlay: Overlay, ids: number): Effect {
+export function effectOf(plan: Plan, overlay: Overlay, ids: number): Effect {
+  const { base } = overlay
   const byResource = new Map<ResourceName, ResourceEffect>()
   let deleted = 0
   let restored = 0
@@ -1011,7 +1044,7 @@ function effectOf(plan: Plan, overlay: Overlay, ids: number): Effect {
   for (const write of plan.writes) {
     if (write.deletion !== undefined) {
       if (write.deletion === null) restored += 1
-      else if (cache.rows.get(write.resource)?.get(write.key)?.deletion === undefined) deleted += 1
+      else if (base.entry(write.resource, write.key)?.deletion === undefined) deleted += 1
     }
     if (!isResource(write.resource) || (write.body === undefined && !write.gone)) continue
     rows += 1
@@ -1021,7 +1054,7 @@ function effectOf(plan: Plan, overlay: Overlay, ids: number): Effect {
       changed: 0,
       removed: 0,
     }
-    const existed = cache.rows.get(write.resource)?.get(write.key)?.row !== undefined
+    const existed = base.entry(write.resource, write.key)?.row !== undefined
     if (write.gone) counts.removed += 1
     else if (existed) counts.changed += 1
     else counts.created += 1
@@ -1035,7 +1068,8 @@ function effectOf(plan: Plan, overlay: Overlay, ids: number): Effect {
       }
     }
   }
-  const before = [...(cache.rows.get('ledger')?.values() ?? [])].map((entry) => entry.row)
+  for (const groupId of added.keys()) base.whole?.({ kind: 'group', id: groupId })
+  const before = [...base.entries('ledger')].map(([, entry]) => entry.row)
   const after = overlay.rows('ledger')
   const money = [...added].map(([groupId, entries]) => {
     const was = positions(ledgerOf(before, groupId))
@@ -1065,7 +1099,7 @@ function effectOf(plan: Plan, overlay: Overlay, ids: number): Effect {
 
 /* ------------------------------- Storing ---------------------------------- */
 
-function pgArray(values: readonly string[]): string {
+export function pgArray(values: readonly string[]): string {
   return `{${values.map((value) => JSON.stringify(value)).join(',')}}`
 }
 
@@ -1147,13 +1181,13 @@ async function storeRows(tx: Queryable, writes: readonly RowWrite[]): Promise<vo
   }
 }
 
-function sqlState(error: unknown): string | undefined {
+export function sqlState(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null) return undefined
   const code: unknown = 'code' in error ? error.code : undefined
   return typeof code === 'string' ? code : undefined
 }
 
-async function takeLocks(
+export async function takeLocks(
   tx: Queryable,
   exclusive: boolean,
   scopes: readonly string[],
@@ -1178,7 +1212,7 @@ async function takeLocks(
 
 /* ------------------------------- Writing ---------------------------------- */
 
-const maxAttempts = 4
+export const maxAttempts = 4
 
 /*
  * The commands that may join two Players of a group into one (Person and
@@ -1207,9 +1241,8 @@ export async function typedWrite(
     publish: (names: readonly ResourceName[]) => void,
   ) => ApiResponse | Promise<ApiResponse>,
 ): Promise<Written> {
-  const { arrival, upgrade, replay, dryRun, confirmed } = options
+  const { arrival, upgrade, replay, dryRun } = options
   const { createMockBackend } = await rules()
-  const request = currentRequest()
   /* Operator changes, upgrades and replays hold everything: they are rare and touch anything. */
   let exclusive = upgrade !== undefined || arrival === undefined || replay !== undefined
   let held: string[] = arrival === undefined ? [] : guessScopes(parsedOrNull(arrival.body))
@@ -1301,116 +1334,9 @@ export async function typedWrite(
         })
         const { response } = planned
         if (planned.kind === 'answered' || dryRun) return response
-        const { plan, changed, minted, at } = planned
-        if (confirmed !== undefined && !written.repeated && written.effect !== undefined) {
-          if (effectDigest(written.effect) !== confirmed.effect) throw new EffectChanged()
-        }
-        if (plan.writes.length === 0 && plan.processed.length === 0) {
-          if (upgrade !== undefined) {
-            await tx.query('INSERT INTO store_upgrades (name) VALUES ($1)', [upgrade])
-          }
-          return response
-        }
-        if (upgrade !== undefined) await tx.query(`SET LOCAL app.rewrite = 'upgrade'`)
-        else if (arrival !== undefined && joining.has(arrival.name)) {
-          await tx.query(`SET LOCAL app.rewrite = 'merge'`)
-        }
-        await storeRows(tx, plan.writes)
-        if (plan.processed.length > 0) {
-          const taken = await tx.query(
-            `INSERT INTO ${processedTable} (command_id) SELECT unnest($1::text[])
-             ON CONFLICT (command_id) DO NOTHING RETURNING command_id`,
-            [pgArray(plan.processed)],
-          )
-          if (taken.length !== plan.processed.length) throw new Again('version')
-        }
-        /* The tail: the head last, so two scopes wait on each other only from here to the commit. */
-        const tail = performance.now()
-        const [moved] = await tx.query(
-          /*
-           * The subject log is whole up to `subjects_seq`. Anything that moved
-           * the head without logging (the previous build during a release or
-           * after a rollback, the rows engine) leaves it behind: everything up
-           * to here is then read whole, by raising the floor to it.
-           */
-          `UPDATE store_meta SET seq = seq + 1, typed_seq = seq + 1, shape = GREATEST(shape, $1::integer),
-             subjects_floor = CASE WHEN subjects_seq = seq THEN subjects_floor
-                                   ELSE GREATEST(subjects_floor, seq) END,
-             subjects_seq = seq + 1,
-             scopes_floor = CASE WHEN scopes_seq = seq THEN scopes_floor
-                                 ELSE GREATEST(scopes_floor, seq) END,
-             scopes_seq = seq + 1
-           WHERE id = 1 AND typed_seq = seq AND engine = 'typed' RETURNING seq, subjects_floor`,
-          [rowShape.writes],
-        )
-        waited = { ...waited, head: waited.head + (performance.now() - tail) }
-        if (!moved) throw new Again('behind')
-        const seq = whole(moved, 'seq')
-        written.seq = seq
-        written.rows = plan.writes.length
-        await tx.query(
-          `INSERT INTO store_rows (resource, key, data, gone, seq)
-           SELECT x.r, x.k, x.d, x.d IS NULL, $2::bigint
-           FROM json_to_recordset(($1::text)::json) AS x(r text, k text, d text)
-           ON CONFLICT (resource, key)
-           DO UPDATE SET data = EXCLUDED.data, gone = EXCLUDED.gone, seq = EXCLUDED.seq`,
-          [JSON.stringify(plan.mirror), seq],
-        )
-        const heads = await recordChanges(
-          tx,
-          seq,
-          {
-            origin,
-            resources: JSON.stringify([...changed]),
-            keys: JSON.stringify(plan.keys),
-            audience: pgArray(plan.audience),
-          },
-          plan.subjects,
-          [...new Set(plan.writes.map((write) => write.scope))],
-        )
-        /* A subject's version is never below the floor: as a read reports it. */
-        const floor = whole(moved, 'subjects_floor')
-        const from = new Map(
-          plan.subjects.moved.map((subject) => [subject, Math.max(heads.get(subject) ?? 0, floor)]),
-        )
-        written.wrote = wroteOf(
-          plan.subjects.entries,
-          plan.subjects.moved,
-          from,
-          seq,
-          (resource, key) => plan.subjects.after.get(`${resource}\u0000${key}`),
-        )
-        written.signals = written.wrote.map((entry) => ({
-          subject: entry.subject,
-          version: entry.version,
-          channels: plan.subjects.channels.get(entry.subject) ?? [],
-        }))
-        if (arrival) {
-          await tx.query(
-            `INSERT INTO store_commands
-               (seq, command_id, name, actor, at, body, minted, request_id, duration_ms, channel, client)
-             VALUES ($1::bigint, $2, $3, $4, $5::timestamptz, $6, $7, $8, $9::integer, $10, $11)`,
-            [
-              seq,
-              arrival.commandId,
-              arrival.name,
-              arrival.actor,
-              at.toISOString(),
-              arrival.body,
-              JSON.stringify(minted),
-              request?.requestId ?? null,
-              request === undefined ? null : elapsed(request),
-              arrival.channel.kind,
-              arrival.channel.kind === 'agent' ? arrival.channel.client.slice(0, 100) : null,
-            ],
-          )
-        }
-        if (upgrade !== undefined) {
-          await tx.query('INSERT INTO store_upgrades (name, seq) VALUES ($1, $2::bigint)', [
-            upgrade,
-            seq,
-          ])
-        }
+        await storePlan(tx, origin, options, planned, written, (ms) => {
+          waited = { ...waited, head: waited.head + ms }
+        })
         return response
       })
       note({
@@ -1448,6 +1374,138 @@ export async function typedWrite(
       }
       throw error
     }
+  }
+}
+
+/** What a write planned: the rows, the resources it changed, the ids it made, its clock. */
+export type Planned = {
+  plan: Plan
+  changed: ReadonlySet<ResourceName>
+  minted: readonly string[]
+  at: Date
+}
+
+/**
+ * Store a planned write in `tx`, which holds its locks: the rows (each only
+ * if its version is still the one read), the command id, the head, the
+ * mirror in `store_rows`, the change feed, subjects and scope heads, and
+ * the command's log line. Shared by the typed engine's write and the scoped
+ * runner (`scoped-runner.ts`). Throws `Again` when a row or the head moved;
+ * fills `written`.
+ */
+export async function storePlan(
+  tx: Queryable,
+  origin: string | null,
+  options: WriteOptions,
+  planned: Planned,
+  written: Omit<Written, 'response'>,
+  /** Told how long the write waited for the head, as soon as it has it. */
+  onHeadWait: (ms: number) => void,
+): Promise<void> {
+  const { arrival, upgrade, confirmed } = options
+  const { plan, changed, minted, at } = planned
+  const request = currentRequest()
+  if (confirmed !== undefined && !written.repeated && written.effect !== undefined) {
+    if (effectDigest(written.effect) !== confirmed.effect) throw new EffectChanged()
+  }
+  if (plan.writes.length === 0 && plan.processed.length === 0) {
+    if (upgrade !== undefined) {
+      await tx.query('INSERT INTO store_upgrades (name) VALUES ($1)', [upgrade])
+    }
+    return
+  }
+  if (upgrade !== undefined) await tx.query(`SET LOCAL app.rewrite = 'upgrade'`)
+  else if (arrival !== undefined && joining.has(arrival.name)) {
+    await tx.query(`SET LOCAL app.rewrite = 'merge'`)
+  }
+  await storeRows(tx, plan.writes)
+  if (plan.processed.length > 0) {
+    const taken = await tx.query(
+      `INSERT INTO ${processedTable} (command_id) SELECT unnest($1::text[])
+       ON CONFLICT (command_id) DO NOTHING RETURNING command_id`,
+      [pgArray(plan.processed)],
+    )
+    if (taken.length !== plan.processed.length) throw new Again('version')
+  }
+  /* The tail: the head last, so two scopes wait on each other only from here to the commit. */
+  const tail = performance.now()
+  const [moved] = await tx.query(
+    /*
+     * The subject log is whole up to `subjects_seq`. Anything that moved
+     * the head without logging (the previous build during a release or
+     * after a rollback, the rows engine) leaves it behind: everything up
+     * to here is then read whole, by raising the floor to it.
+     */
+    `UPDATE store_meta SET seq = seq + 1, typed_seq = seq + 1, shape = GREATEST(shape, $1::integer),
+       subjects_floor = CASE WHEN subjects_seq = seq THEN subjects_floor
+                             ELSE GREATEST(subjects_floor, seq) END,
+       subjects_seq = seq + 1,
+       scopes_floor = CASE WHEN scopes_seq = seq THEN scopes_floor
+                           ELSE GREATEST(scopes_floor, seq) END,
+       scopes_seq = seq + 1
+     WHERE id = 1 AND typed_seq = seq AND engine = 'typed' RETURNING seq, subjects_floor`,
+    [rowShape.writes],
+  )
+  onHeadWait(performance.now() - tail)
+  if (!moved) throw new Again('behind')
+  const seq = whole(moved, 'seq')
+  written.seq = seq
+  written.rows = plan.writes.length
+  await tx.query(
+    `INSERT INTO store_rows (resource, key, data, gone, seq)
+     SELECT x.r, x.k, x.d, x.d IS NULL, $2::bigint
+     FROM json_to_recordset(($1::text)::json) AS x(r text, k text, d text)
+     ON CONFLICT (resource, key)
+     DO UPDATE SET data = EXCLUDED.data, gone = EXCLUDED.gone, seq = EXCLUDED.seq`,
+    [JSON.stringify(plan.mirror), seq],
+  )
+  const heads = await recordChanges(
+    tx,
+    seq,
+    {
+      origin,
+      resources: JSON.stringify([...changed]),
+      keys: JSON.stringify(plan.keys),
+      audience: pgArray(plan.audience),
+    },
+    plan.subjects,
+    [...new Set(plan.writes.map((write) => write.scope))],
+  )
+  /* A subject's version is never below the floor: as a read reports it. */
+  const floor = whole(moved, 'subjects_floor')
+  const from = new Map(
+    plan.subjects.moved.map((subject) => [subject, Math.max(heads.get(subject) ?? 0, floor)]),
+  )
+  written.wrote = wroteOf(plan.subjects.entries, plan.subjects.moved, from, seq, (resource, key) =>
+    plan.subjects.after.get(`${resource}\u0000${key}`),
+  )
+  written.signals = written.wrote.map((entry) => ({
+    subject: entry.subject,
+    version: entry.version,
+    channels: plan.subjects.channels.get(entry.subject) ?? [],
+  }))
+  if (arrival) {
+    await tx.query(
+      `INSERT INTO store_commands
+         (seq, command_id, name, actor, at, body, minted, request_id, duration_ms, channel, client)
+       VALUES ($1::bigint, $2, $3, $4, $5::timestamptz, $6, $7, $8, $9::integer, $10, $11)`,
+      [
+        seq,
+        arrival.commandId,
+        arrival.name,
+        arrival.actor,
+        at.toISOString(),
+        arrival.body,
+        JSON.stringify(minted),
+        request?.requestId ?? null,
+        request === undefined ? null : elapsed(request),
+        arrival.channel.kind,
+        arrival.channel.kind === 'agent' ? arrival.channel.client.slice(0, 100) : null,
+      ],
+    )
+  }
+  if (upgrade !== undefined) {
+    await tx.query('INSERT INTO store_upgrades (name, seq) VALUES ($1, $2::bigint)', [upgrade, seq])
   }
 }
 
