@@ -11,6 +11,7 @@ import {
 } from '@repo/domain'
 import { useDeferredValue, useMemo } from 'react'
 import { useNamedQueries } from './named-queries'
+import { useReady } from './ready'
 
 /**
  * A group's statistics as the server counts them from its finished days
@@ -72,10 +73,16 @@ function readAnswer(answer: Answer): ServedStats {
  * Asked again when a pelada is finished; what else moves them shows within
  * the half minute (`answeredFrom` in `named-queries.ts`). A new pick keeps the
  * numbers drawn until its answer comes, rather than dropping the screen back
- * to its skeleton.
+ * to its skeleton; another player or group waits for its own.
  */
 export function useGroupStats(input: QueryInput<'groupStats'>): ServedStats {
-  const asked = useDeferredValue(input)
+  useReady('memberships')
+  const deferred = useDeferredValue(input)
+  /* Another group, player or cut is another question: its screen waits rather than drawing the last one's numbers. */
+  const asked =
+    deferred.groupId === input.groupId && deferred.playerId === input.playerId && deferred.detail === input.detail
+      ? deferred
+      : input
   const inputs = useMemo(() => [asked], [asked])
   const [answer] = useNamedQueries('groupStats', inputs)
   if (answer === undefined) throw new Error('groupStats: no answer')
