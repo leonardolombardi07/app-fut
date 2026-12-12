@@ -8,7 +8,8 @@ import { type MessageKey } from '@repo/i18n'
  *
  * A card wears the register of the screen it opens: the celebration register
  * for the scoreboard, recaps, rankings, media and championship tables, the
- * calm one for everything else, and always for money, people and sign-in.
+ * calm one for everything else, and always where money, people (a player may
+ * be a minor), discipline or sign-in are near.
  *
  * Plain data, small enough for the first script: the head of every page reads
  * it. The pictures are files (`public/og`, listed in `cards.gen.ts`), drawn by
@@ -83,7 +84,15 @@ export const cards = {
     register: 'celebration',
     title: 'meta.competition.overview.title',
     headline: 'meta.card.competition.headline',
-    description: 'meta.competition.description',
+    /* The public page's words: no discipline on the celebration card. */
+    description: 'meta.public.competition.description',
+  },
+  /* A championship's calm side: its teams, players, rules and discipline. */
+  teams: {
+    register: 'calm',
+    title: 'meta.competition.overview.title',
+    headline: 'meta.card.teams.headline',
+    description: 'meta.card.teams.description',
   },
   group: {
     register: 'calm',
@@ -135,7 +144,8 @@ export function isSiteCard(name: CardName): boolean {
 /*
  * The signed-in area's addresses, by what each screen is. Its screens render
  * in the browser only, so the server answers a chat app with the area's own
- * head: this is how that head tells a scoreboard from a caixa. First match wins.
+ * head: this is how that head tells a scoreboard from a caixa. First match
+ * wins; an address none names gets the calm `plain` card, never volt.
  */
 const appCards: readonly (readonly [RegExp, CardName])[] = [
   [/^\/app\/(pelada|grupo|campeonatos)\/[^/]+\/caixa(\/|$)/, 'ledger'],
@@ -143,13 +153,16 @@ const appCards: readonly (readonly [RegExp, CardName])[] = [
   [/^\/app\/pelada\/[^/]+\/resenha(\/|$)/, 'recap'],
   [/^\/app\/(pelada|campeonatos|campo)\/[^/]+\/midia(\/|$)/, 'media'],
   [/^\/app\/pelada\/[^/]+\/goleiro(\/|$)/, 'keeper'],
+  [/^\/app\/pelada\/[^/]+\/estatisticas(\/|$)/, 'stats'],
   [/^\/app\/pelada\//, 'session'],
   [
     /^\/app\/grupo\/[^/]+\/(estatisticas|ranking|comparar|habilidades|jogadores\/evolucao)(\/|$)/,
     'stats',
   ],
   [/^\/app\/grupo\//, 'group'],
-  [/^\/app\/(campeonatos|ligas)\//, 'competition'],
+  [/^\/app\/campeonatos\/[^/]+\/(disciplina|regras|formato|times|jogadores)(\/|$)/, 'teams'],
+  /* Not the form that makes one: nothing of a championship is there yet. */
+  [/^\/app\/(campeonatos|ligas)\/(?!novo(\/|$))[^/]+/, 'competition'],
   [/^\/app\/campo\//, 'venue'],
   [/^\/app\/goleiro(\/|$)/, 'keeper'],
   [/^\/app\/descobrir(\/|$)/, 'discover'],
@@ -160,5 +173,5 @@ const appCards: readonly (readonly [RegExp, CardName])[] = [
 
 /** The card of a signed-in screen, by its address. */
 export function appCard(pathname: string): CardName {
-  return appCards.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'brand'
+  return appCards.find(([pattern]) => pattern.test(pathname))?.[1] ?? 'plain'
 }

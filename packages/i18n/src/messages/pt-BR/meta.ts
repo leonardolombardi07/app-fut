@@ -115,11 +115,14 @@ export const meta = {
   'meta.card.media.description': 'As fotos e os vídeos do jogo, para quem estava lá.',
   'meta.card.media.headline': 'Os melhores lances',
   'meta.card.competition.headline': 'Tabela e jogos',
+  'meta.card.teams.description':
+    'Os times, os jogadores, as regras e a disciplina do campeonato. Entre para ver.',
+  'meta.card.teams.headline': 'Times e regras',
   'meta.card.group.title': 'Grupo',
   'meta.card.group.headline': 'Nosso fut',
   'meta.card.ledger.title': 'Caixa',
   'meta.card.ledger.description':
-    'Quem pagou, quem falta e para onde foi o dinheiro. Só quem é do grupo vê.',
+    'Quem pagou, quem falta e para onde foi o dinheiro. Só quem participa vê.',
   'meta.card.ledger.headline': 'Contas em dia',
   'meta.card.player.description':
     'Jogos, gols e a trajetória de quem joga com você. Entre para ver o perfil.',

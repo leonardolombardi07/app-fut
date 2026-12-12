@@ -6,10 +6,13 @@ import {
   type QueryResult,
   type Session,
 } from '@repo/domain'
+import { defaultLocale } from '@repo/i18n'
 import { siteHref, type SharedPreview, type StructuredData } from '@/lib/head'
 import { messageText as text } from '@/lib/messages'
 import { dot } from '@/lib/punctuation'
 import { askQuery } from '@/lib/api-link/ask'
+import { cardNames, type CardName } from './cards'
+import { drawing } from './cards.gen'
 import { type Picture } from './share-image'
 
 /*
@@ -33,9 +36,12 @@ import { type Picture } from './share-image'
 /** The text and picture of one page's preview, ready to place in the head. */
 export type Preview = SharedPreview
 
-/** A championship's address as the server answers it: its page, or the address it has now. */
+/**
+ * A championship's address as the server answers it: its page, the address
+ * it has now, or no championship a stranger may see (kept out of search).
+ */
 export type CompetitionPage =
-  { kind: 'shown'; preview: Preview } | { kind: 'moved'; address: string }
+  { kind: 'shown'; preview: Preview } | { kind: 'moved'; address: string } | { kind: 'missing' }
 
 /** A pelada's address as the API answers it for the visitor (`sessionAt`). */
 export type SessionLanding =
@@ -46,25 +52,25 @@ export type SessionLanding =
 
 type Championship = QueryResult<'championship'>
 
-/** Bumped when the pictures' layout changes, so every one gets a new address. */
-const layoutVersion = 2
-
 /** A championship's dates in words, on its own clock, as its pages show them. */
 function datesText(championship: Championship): string {
   const { timeZone } = championship
   const startsAt = LocalDateTime.parse(championship.startsAt)
   const endsAt = LocalDateTime.parse(championship.endsAt)
   const whole = wholeDays({ startsAt, endsAt })
-  const format = new Intl.DateTimeFormat('pt-BR', {
+  const format = new Intl.DateTimeFormat(defaultLocale, {
     timeZone,
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     ...(whole ? {} : { hour: '2-digit', minute: '2-digit' }),
   })
-  const range = format.formatRange(localInstant(startsAt, timeZone), localInstant(endsAt, timeZone))
-  /* Thin and narrow spaces and the en dash are not in the scoreboard type. */
-  return range.replace(/[\u2009\u202f]/g, ' ').replace(/\u2013/g, '-')
+  return format.formatRange(localInstant(startsAt, timeZone), localInstant(endsAt, timeZone))
+}
+
+/** Text for the scoreboard type, which has no thin or narrow space and no en dash. */
+function inScoreboardType(said: string): string {
+  return said.replace(/[\u2009\u202f]/g, ' ').replace(/\u2013/g, '-')
 }
 
 /** Its page's name, and that it is over once it is. */
@@ -85,7 +91,7 @@ function competitionPicture(championship: Championship): Picture {
       champion === null
         ? undefined
         : { label: text('meta.share.competition.champion'), value: champion.name },
-    detail: datesText(championship),
+    detail: inScoreboardType(datesText(championship)),
     line: championship.venueName ?? undefined,
     signed: true,
   }
@@ -114,10 +120,14 @@ function altOf(picture: Picture): string {
     .join(dot)
 }
 
-/** The picture's version: changes with anything drawn on it. */
+/**
+ * The picture's version: changes with anything drawn on it, and with how it
+ * is drawn (`drawing`, a hash of the templates' output that `pnpm check`
+ * keeps current), so a picture whose drawing changed gets a new address.
+ */
 function versionOf(picture: Picture): string {
   return createHash('sha256')
-    .update(JSON.stringify([layoutVersion, picture]))
+    .update(JSON.stringify([drawing, picture]))
     .digest('base64url')
     .slice(0, 12)
 }
@@ -175,7 +185,7 @@ function competitionData(championship: Championship, preview: Preview): Structur
  */
 export async function competitionPage(address: string): Promise<CompetitionPage | undefined> {
   const asked = await askQuery('championship', { competition: address })
-  if (asked.kind !== 'answered') return undefined
+  if (asked.kind !== 'answered') return asked.status === 404 ? { kind: 'missing' } : undefined
   const championship = asked.result
   if (championship.formerAddress) {
     return { kind: 'moved', address: championship.address ?? championship.competitionId }
@@ -188,7 +198,7 @@ export async function competitionPage(address: string): Promise<CompetitionPage 
       champion === null
         ? undefined
         : `${text('meta.share.competition.champion')}: ${champion.name}`,
-      picture.detail,
+      datesText(championship),
       picture.line,
       text('meta.share.competition.description'),
     ]
@@ -224,42 +234,74 @@ export async function sessionLanding(address: string): Promise<SessionLanding> {
 }
 
 /*
- * Drawn and kept per instance, by address (`{kind}/{key}/{version}.png`): an
- * address names one version for ever, so a kept picture is right for it.
- * Whether its subject is still shown is the API's to say, and a kept picture
- * is served without asking only for a minute after the API last said so: a
- * crawler fetching it again and again then costs one query a minute, and a
- * championship taken down stops being drawn within that minute.
+ * Kept per instance, by subject (`{kind}/{key}`): its current picture, or
+ * that a stranger is shown nothing of it. Whether its subject is still shown
+ * is the API's to say, and what is kept is trusted only for a minute after
+ * the API last said so: a crawler fetching a picture again and again, at its
+ * own address, an older one or one made up, then costs one query a minute,
+ * and a championship taken down stops being drawn within that minute.
  */
-const drawn = new Map<string, { png: Promise<Uint8Array>; confirmedAt: number }>()
+type Kept = { file: string; png: Promise<Uint8Array>; confirmedAt: number }
+const drawn = new Map<string, Kept>()
 const keepDrawn = 64
-const trustDrawnFor = 60_000
+const hidden = new Map<string, number>()
+const keepHidden = 1024
+const trustFor = 60_000
+
+/** A picture's address ends in its version: twelve characters of base64url. */
+const fileShape = /^[\w-]{12}\.png$/
 
 /**
  * How long the CDN in front of the server may hand a picture out without
  * asking: the longest a picture outlives what it shows being taken down.
  */
 const cdnKeepsFor = 3600
+/** An older version's address, and an address with nothing behind it. */
+const briefly = 300
+const goneFor = 60
 
 /** What a picture's address shows now, as a stranger is told. */
 type Found = { kind: 'shown'; picture: Picture } | { kind: 'gone' } | { kind: 'down' }
 
+function keep<Value>(map: Map<string, Value>, key: string, value: Value, most: number): void {
+  map.delete(key)
+  map.set(key, value)
+  if (map.size > most) map.delete(map.keys().next().value ?? key)
+}
+
 function pictureResponse(bytes: Uint8Array, current: boolean): Response {
+  /*
+   * The address names one version, so the picture never changes under it:
+   * whoever holds it keeps it. An older version's address is answered with
+   * the current picture (some chat apps follow no redirect for a picture),
+   * briefly, since the page already names the new address.
+   */
+  const keptFor = current ? cdnKeepsFor : briefly
   return new Response(Buffer.from(bytes), {
     status: 200,
     headers: {
       'content-type': 'image/png',
       'content-length': String(bytes.byteLength),
-      /*
-       * The address names one version, so the picture never changes under it:
-       * whoever holds it keeps it. An older version's address is answered
-       * with the current picture (some chat apps follow no redirect for a
-       * picture), briefly, since the page already names the new address.
-       */
-      'cache-control': current ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
-      ...(current ? { 'cdn-cache-control': `public, max-age=${String(cdnKeepsFor)}` } : {}),
+      'cache-control': current
+        ? 'public, max-age=31536000, immutable'
+        : `public, max-age=${String(briefly)}`,
+      'cdn-cache-control': `public, max-age=${String(keptFor)}`,
     },
   })
+}
+
+/** Nothing a stranger may see, here: said for a minute, by the CDN too. */
+function goneResponse(): Response {
+  const keptFor = `public, max-age=${String(goneFor)}`
+  return new Response(null, {
+    status: 404,
+    headers: { 'cache-control': keptFor, 'cdn-cache-control': keptFor },
+  })
+}
+
+/** The API is down, or the picture could not be drawn: the reader shows the text alone. */
+function unavailableResponse(): Response {
+  return new Response(null, { status: 503, headers: { 'cache-control': 'no-store' } })
 }
 
 async function pictureAt(
@@ -268,36 +310,39 @@ async function pictureAt(
   file: string,
   find: () => Promise<Found>,
 ): Promise<Response> {
-  const asked = `${kind}/${key}/${file}`
-  const kept = drawn.get(asked)
-  if (kept !== undefined && Date.now() - kept.confirmedAt < trustDrawnFor) {
-    return pictureResponse(await kept.png, true)
+  /* No address of ours looks otherwise: answered without asking the API. */
+  if (!fileShape.test(file)) return goneResponse()
+  const subject = `${kind}/${key}`
+  const now = Date.now()
+  const hiddenAt = hidden.get(subject)
+  if (hiddenAt !== undefined && now - hiddenAt < trustFor) return goneResponse()
+  let entry = drawn.get(subject)
+  if (entry === undefined || now - entry.confirmedAt >= trustFor) {
+    const found = await find()
+    if (found.kind === 'down') return unavailableResponse()
+    if (found.kind === 'gone') {
+      drawn.delete(subject)
+      keep(hidden, subject, now, keepHidden)
+      return goneResponse()
+    }
+    hidden.delete(subject)
+    const currentFile = `${versionOf(found.picture)}.png`
+    if (entry?.file === currentFile) {
+      entry.confirmedAt = now
+    } else {
+      const { renderPicture } = await import('./share-image')
+      entry = { file: currentFile, png: renderPicture(found.picture), confirmedAt: now }
+      keep(drawn, subject, entry, keepDrawn)
+    }
   }
-  const found = await find()
-  if (found.kind !== 'shown') {
-    const gone = found.kind === 'gone'
-    if (gone) drawn.delete(asked)
-    return new Response(null, {
-      status: gone ? 404 : 503,
-      headers: { 'cache-control': gone ? 'public, max-age=60' : 'no-store' },
-    })
+  try {
+    return pictureResponse(await entry.png, file === entry.file)
+  } catch {
+    /* Not kept: the next request draws it again. Satori names what it could not draw in the log. */
+    if (drawn.get(subject) === entry) drawn.delete(subject)
+    return unavailableResponse()
   }
-  const currentFile = `${versionOf(found.picture)}.png`
-  const current = `${kind}/${key}/${currentFile}`
-  let entry = drawn.get(current)
-  if (entry === undefined) {
-    const { renderPicture } = await import('./share-image')
-    const png = renderPicture(found.picture)
-    entry = { png, confirmedAt: Date.now() }
-    drawn.set(current, entry)
-    if (drawn.size > keepDrawn) drawn.delete(drawn.keys().next().value ?? current)
-    png.catch(() => drawn.delete(current))
-  } else {
-    entry.confirmedAt = Date.now()
-  }
-  return pictureResponse(await entry.png, file === currentFile)
 }
-
 /** `/og/c/{id}/{version}.png`: a published championship's picture. */
 export function competitionPictureResponse(id: string, file: string): Promise<Response> {
   return pictureAt('c', id, file, async () => {
@@ -318,4 +363,36 @@ export function sessionPictureResponse(address: string, file: string): Promise<R
     if (landing.kind !== 'visitor' || landing.title === null) return { kind: 'gone' }
     return { kind: 'shown', picture: sessionPicture(landing.title) }
   })
+}
+
+/*
+ * The share cards are files (`public/og/{card}-{hash}.png`), served before
+ * any route. When a card is drawn again its file gets a new name and the old
+ * one is gone, but a page a chat app keeps may still name it, and Facebook,
+ * LinkedIn or Discord fetch it again later: that address reaches this route,
+ * which answers with the card as it is now, drawn once per instance. No
+ * redirect, which some readers do not follow for a picture.
+ */
+const oldCard = /^([a-z]+)-[0-9a-f]{8}\.png$/
+const cardsDrawn = new Map<CardName, Promise<Uint8Array>>()
+
+/** `/og/{card}-{hash}.png` whose file is gone: the card it was, as it is now. */
+export async function oldCardResponse(file: string): Promise<Response> {
+  const name = cardNames.find((card) => card === oldCard.exec(file)?.[1])
+  if (name === undefined) return goneResponse()
+  let png = cardsDrawn.get(name)
+  if (png === undefined) {
+    const [{ renderPicture }, { cardPicture }] = await Promise.all([
+      import('./share-image'),
+      import('./card-picture'),
+    ])
+    png = renderPicture(cardPicture(name))
+    cardsDrawn.set(name, png)
+  }
+  try {
+    return pictureResponse(await png, false)
+  } catch {
+    cardsDrawn.delete(name)
+    return unavailableResponse()
+  }
 }

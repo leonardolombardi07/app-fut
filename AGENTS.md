@@ -23,6 +23,7 @@ Read `docs/architecture.md` before any technical work: it is the source of truth
 - `pnpm format` - Prettier (it skips markdown)
 - `pnpm --filter @repo/api-client generate` - the typed client and `openapi.json`, after changing the contract
 - `pnpm --filter @repo/design-tokens generate` - `tokens.css`, after editing `tokens/tokens.json`
+- `node apps/web/scripts/share-cards.ts` - the share cards in `apps/web/public/og` and `cards.gen.ts`, after changing a card, its texts, the tokens or the templates; `pnpm check` refuses stale ones
 - `pnpm db:check`, `db:generate`, `db:migrate`, `db:status` - the migrations, in `apps/api`
 
 ## Principles

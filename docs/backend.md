@@ -975,14 +975,15 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
   there. A published championship has its own at `/og/c/{id}/{version}.png` (name, dates,
   place, the champion once decided) and a pelada with a name and a chosen address at
   `/og/p/{address}/{version}.png` (its name alone), the version a hash of what is drawn
-  (`layoutVersion` in `preview.ts`: bump it when the drawing changes). A picture is asked of
+  (`drawing` in `cards.gen.ts`, a hash of what draws the pictures; `pnpm check` runs `share-cards.ts --check`, which refuses stale cards). A picture is asked of
   the API as no one (`askQuery(..., 'anyone')`), whoever asks for it. A kept picture is served
   for one minute after the API last confirmed its subject is still shown, and the CDN keeps
   it for an hour (`CDN-Cache-Control`). Another version's address answers with the current
   picture for five minutes, not a redirect; the picture itself is `immutable` for a year and
   kept in memory (64 per instance).
-- `robots.txt` and `sitemap.xml` are routes: only `/api/` is closed, since private pages say
-  `noindex` themselves and the crawlers that draw previews obey the file.
+- `robots.txt` and `sitemap.xml` are routes. Only `VITE_SITE_URL`'s host is indexed: there only
+  `/api/` is closed, since private pages say `noindex` themselves and the crawlers that draw
+  previews obey the file; any other host is `noindex` and closed to search engines.
 
 ## Rate limits
 

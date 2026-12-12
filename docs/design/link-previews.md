@@ -73,7 +73,7 @@ It emits `<title>`, the description, Open Graph (`og:title`, `og:description`, `
 
 ### Share cards
 
-A card is a kind of page (`link-preview/cards.ts`): its register, its page's name, a headline and a sentence. The same three texts are the picture, its alt text and the preview's words, so they cannot disagree. Fifteen cards:
+A card is a kind of page (`link-preview/cards.ts`): its register, its page's name, a headline and a sentence. The same three texts are the picture, its alt text and the preview's words, so they cannot disagree. Sixteen cards:
 
 | Card | Register | For |
 |---|---|---|
@@ -85,7 +85,8 @@ A card is a kind of page (`link-preview/cards.ts`): its register, its page's nam
 | `recap` | celebration | The resenha |
 | `stats` | celebration | Statistics, rankings, comparisons |
 | `media` | celebration | Photos and videos |
-| `competition` | celebration | A championship or a league |
+| `competition` | celebration | A championship or a league: its tables, games and scorers |
+| `teams` | calm | A championship's teams, players, rules and discipline |
 | `group` | calm | A group's pages |
 | `ledger` | calm | Any caixa: a group's, a pelada's, a championship's |
 | `player` | calm | A player's profile |
@@ -93,7 +94,9 @@ A card is a kind of page (`link-preview/cards.ts`): its register, its page's nam
 | `keeper` | calm | The goalkeeper's agenda and a pelada's keeper |
 | `discover` | calm | Descobrir |
 
-**A card wears the register of the screen it opens.** The celebration register (ink, volt, the scoreboard's type) only where the app itself uses it: the scoreboard, recaps, rankings, media and championship tables. Everything else is calm (paper and ink, no volt), and always money, people and sign-in: a caixa's card or a player's never carries volt, because a player may be a minor and a caixa is money.
+A signed-in screen whose address no pattern names gets `plain`, never `brand`: an unknown screen may be near money or a minor.
+
+**A card wears the register of the screen it opens.** The celebration register (ink, volt, the scoreboard's type) only where the app itself uses it: the scoreboard, recaps, rankings, media and championship tables. Everything else is calm (paper and ink, no volt), and always where money, people, discipline or sign-in are near: a caixa's card, a player's or a championship's discipline never carries volt, because a player may be a minor, a caixa is money and discipline is moderation.
 
 For the signed-in area, `appCard(pathname)` tells the kind from the address, in the `/app` route's head, which is the only head the server runs there. In the browser each screen's own head still names it in the tab.
 
@@ -137,7 +140,9 @@ Only where a search engine may index, since Google ignores data on a `noindex` p
 
 **Two kinds of picture, one set of templates** (`link-preview/share-image.tsx`: Satori lays out, resvg draws, with the brand's fonts inside the bundle).
 
-- **The fifteen cards are files**, drawn before the build by `node apps/web/scripts/share-cards.ts` into `apps/web/public/og/{card}-{hash}.png` and committed, with `cards.gen.ts` naming them. A file is served by the CDN in milliseconds, costs no function time and cannot fail, which matters most for the links pasted most; WhatsApp's fetch is impatient. The hash is of the file's bytes, so a redrawn card has a new address.
+- **The sixteen cards are files**, drawn before the build by `node apps/web/scripts/share-cards.ts` into `apps/web/public/og/{card}-{hash}.png` and committed, with `cards.gen.ts` naming them. A file is served by the CDN in milliseconds, costs no function time and cannot fail, which matters most for the links pasted most; WhatsApp's fetch is impatient.
+- **What draws a card names it.** The hash is of the card's SVG and the PNG engine's version. Satori outlines the text from the fonts inside the bundle and resvg is told to load no font of the machine, so the SVG is the same on Windows and on Linux; hashing it rather than the PNG keeps the name independent of how a platform encodes the PNG. `cards.gen.ts` also carries `drawing`, a hash of every card's name and of sample pictures with every part of the layout (a badge, a date, a long name, both registers).
+- **`pnpm check` refuses stale pictures.** `share-cards.ts --check` draws the SVGs again and fails when `cards.gen.ts` or the files in `public/og` differ from what it would write: a changed text, token, font, mark or template, a card added, a file left over. The fix is to run the script and commit what it writes. CI and the release run it too, on Linux; the cards were drawn on Windows, so the first CI run of this check is what proves the two agree. If they ever disagree, the check fails on every change, which is loud rather than silent.
 - **A picture made from data is drawn on request by the web app's server**: `/og/c/{id}/{version}.png` and `/og/p/{address}/{version}.png`, the version a hash of everything drawn.
 
 The options, and why the others lose:
@@ -154,9 +159,10 @@ The options, and why the others lose:
 
 ### Kept, and thrown away
 
-- **The address is the version.** Rename a championship, move its dates, decide its champion, change the layout (`layoutVersion`): the page names a new address at once. So a picture is `immutable` for a year to whoever holds it. This is the only invalidation that works on WhatsApp.
-- **An older version's address is answered with the current picture**, for five minutes, not with a redirect: some readers follow none for a picture.
-- **The server keeps 64 drawn pictures in memory** and serves one without asking the API for a minute after the API last confirmed it; after that one small query decides. Taken down or never public: 404.
+- **The address is the version.** Rename a championship, move its dates, decide its champion, or change how pictures are drawn (`drawing`, kept current by `pnpm check`, so nobody has to remember to bump a number): the page names a new address at once. So a picture is `immutable` for a year to whoever holds it. This is the only invalidation that works on WhatsApp.
+- **An older version's address is answered with the current picture**, for five minutes (the CDN too), not with a redirect: some readers follow none for a picture.
+- **An old card's address is answered with the card as it is now.** Redrawing a card removes its old file, but Facebook, LinkedIn or Discord may fetch a page they kept, naming it, again. `/og/{card}-{hash}.png` with no file behind it reaches a route that draws the current card once per instance and answers it for five minutes. Keeping every old file instead would grow the repository with each redraw, and a redirect is not followed by every reader.
+- **The server keeps, per subject, its current picture (64) or that it shows nothing (1024)**, and trusts either for a minute after the API last said so; after that one small query decides. An older version, a made-up version, or a subject taken down or never public all cost at most one query a minute. An address that is not shaped like ours is answered 404 without asking. A 404 is kept by the CDN for a minute.
 - **The CDN keeps a current picture for an hour** (`CDN-Cache-Control`, the standard header, so no host's API is used). An hour is the longest a picture outlives a championship being taken down, and it holds only what was public.
 - **The page itself is never cached**: it is rendered for each request from the API's answer, so its words are right at once.
 - The subject versions and `ETag`s of the named queries are not used: `championship` and `sessionAt` declare no `reads`, so they carry no tag, and the address already changes with the content. If `championship` gains one, the one-minute trust becomes a conditional request with no other change.
@@ -165,7 +171,7 @@ The options, and why the others lose:
 
 - The API answers with no result (not found, limited, down for a migration): the page keeps its card.
 - The API cannot be reached: the page fails with 503, as before, rather than hang.
-- A picture cannot be drawn: 503 for that picture, and the reader shows the text alone.
+- A picture cannot be drawn: 503 `no-store` for that picture, and the reader shows the text alone. It is not kept, so the next request draws it again.
 - Every picture has alt text: the words drawn on it.
 
 ### Cost on Vercel
@@ -177,8 +183,10 @@ The options, and why the others lose:
 
 ## 7. Search engines
 
-- `robots.txt` (a route, since the sitemap's address is absolute) closes only `/api/`. Private pages say `noindex` themselves, which a crawler must be let in to read; closing `/app` there would also blind the preview crawlers that obey the file.
+- **Only the site's own host is indexed**: the one `VITE_SITE_URL` names, set in production only. On any other host (staging, a preview, a deployment's own `*.vercel.app` address, a build without the variable) every page says `noindex`, carries no JSON-LD, `robots.txt` closes everything to search engines while leaving the preview crawlers in (so a link can still be tried there), and there is no sitemap. The real championships are then never found twice, under a host that calls itself canonical.
+- On the site's host, `robots.txt` (a route, since it depends on the host and the sitemap's address is absolute) closes only `/api/`. Private pages say `noindex` themselves, which a crawler must be let in to read; closing `/app` there would also blind the preview crawlers that obey the file.
 - `sitemap.xml` lists the three pages that are the same for everyone. Published championships are found by their links: no query lists them to someone signed out.
+- A championship address with nothing a stranger may see (never published, taken down, unknown) says `noindex`.
 - Canonical links on public pages; a championship's former address redirects to the current one, which is the canonical one.
 
 ## 8. What only a public address proves, and how to prove it
@@ -194,6 +202,12 @@ Vercel's previews will not do either: they are behind Vercel Authentication, and
 5. Tools: Facebook's Sharing Debugger and LinkedIn's Post Inspector show the tags they read and the picture; Google's Rich Results Test on `/` and on a championship shows the JSON-LD; Telegram's `@WebpageBot` refreshes its copy.
 6. From a computer: `curl -A "WhatsApp/2.23.20.0" -s https://<address>/app/pelada/x/placar | grep -o '<meta property="og:[^>]*>'`.
 
+**After each release, that production is indexed.** Only the host `VITE_SITE_URL` names is indexed, decided by the host the server sees and that build-time variable. If either is off, production quietly tells search engines to leave. Check, signed out:
+
+- `https://<production>/robots.txt` says `Allow: /` and names the sitemap;
+- `/` has no `<meta name="robots">` and carries the `WebSite` JSON-LD;
+- `/sitemap.xml` answers 200.
+
 **Refreshing WhatsApp.** There is no button. It keeps a preview per exact address, on the sender's phone. To see a change, add a query that means nothing, `?v=2`, and next time `?v=3`. Pictures need none of it, since their addresses change by themselves; the query is only for text that changed under the same page address. Old messages never change: the preview was sent with them.
 
 What to look for, since WhatsApp documents so little: whether the picture shows large on both Android and iPhone, and whether a cold function (the first picture of a championship after a release) answers inside its timeout. If the first share of a new championship shows no picture and the second does, the timeout is the cause, and the fix is to draw the picture when the page is rendered rather than when the picture is asked for.
@@ -203,5 +217,5 @@ What to look for, since WhatsApp documents so little: whether the picture shows 
 1. **An invite that names the pelada.** The link pasted to bring people in is the one where a preview matters most, and today it can only say "Você foi chamado para a pelada". Showing "Pelada de Quinta, qui 20h, 9 de 14" needs a public slice of the `invite` query, read signed out. That is a change to who reads what, against the 2026-12-10 decision that the invite will require an account, so it was not built. If yes: which of group name, day and time, place, and places left.
 2. **A public page for a game of a published championship.** `match` is already public for those games, but no address shows one. With `/c/{address}/jogo/{id}` the final's link would preview its score on the scoreboard card.
 3. **A public venue page.** The venue directory is public by rule 3 and has no public page (section 25, "not built"). It would carry `Place` data and the venue's own card.
-4. **`VITE_SITE_URL` in production.** Without it, absolute addresses follow the request's host, which is right today. Once the app has its own domain it must be set, or two hosts will each call themselves canonical.
-5. **`/og.png` is gone.** The site's picture is now `/og/brand-{hash}.png`. Nothing in the repository named the old address; a preview already sent keeps its copy.
+4. **`VITE_SITE_URL` stays the production address**, and only production's (`docs/operations.md`, "Vercel"). It is set today. It decides the one host that is indexed: changing the domain means changing it in the same release.
+5. **`/og.png` is gone.** The site's picture is now `/og/brand-{hash}.png`. Nothing in the repository named the old address; a preview already sent keeps its copy. Old card addresses of this new form are answered (section 6); `/og.png` is not, since nothing names it.

@@ -25,6 +25,7 @@ import { Route as DevIndexRouteImport } from './routes/dev/index'
 import { Route as EntrarIndexRouteImport } from './routes/entrar/index'
 import { Route as EntrarPassoRouteImport } from './routes/entrar/$passo'
 import { Route as EntrarProntoRouteImport } from './routes/entrar/pronto'
+import { Route as OgFileRouteImport } from './routes/og/$file'
 import { Route as PrivacidadeIndexRouteImport } from './routes/privacidade/index'
 import { Route as TermosIndexRouteImport } from './routes/termos/index'
 import { Route as AppCampeonatosCompetitionIdRouteRouteImport } from './routes/app/campeonatos/$competitionId/route'
@@ -172,6 +173,11 @@ const EntrarPassoRoute = EntrarPassoRouteImport.update({
 const EntrarProntoRoute = EntrarProntoRouteImport.update({
   id: '/entrar/pronto',
   path: '/entrar/pronto',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OgFileRoute = OgFileRouteImport.update({
+  id: '/og/$file',
+  path: '/og/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacidadeIndexRoute = PrivacidadeIndexRouteImport.update({
@@ -574,6 +580,7 @@ export interface FileRoutesByFullPath {
   '/conectar/entrar': typeof ConectarEntrarRoute
   '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
+  '/og/$file': typeof OgFileRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/conectar/': typeof ConectarIndexRoute
@@ -659,6 +666,7 @@ export interface FileRoutesByTo {
   '/conectar/entrar': typeof ConectarEntrarRoute
   '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
+  '/og/$file': typeof OgFileRoute
   '/app': typeof AppIndexRoute
   '/catalog': typeof CatalogIndexRoute
   '/conectar': typeof ConectarIndexRoute
@@ -742,6 +750,7 @@ export interface FileRoutesById {
   '/conectar/entrar': typeof ConectarEntrarRoute
   '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
+  '/og/$file': typeof OgFileRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/conectar/': typeof ConectarIndexRoute
@@ -830,6 +839,7 @@ export interface FileRouteTypes {
     | '/conectar/entrar'
     | '/entrar/$passo'
     | '/entrar/pronto'
+    | '/og/$file'
     | '/app/'
     | '/catalog/'
     | '/conectar/'
@@ -915,6 +925,7 @@ export interface FileRouteTypes {
     | '/conectar/entrar'
     | '/entrar/$passo'
     | '/entrar/pronto'
+    | '/og/$file'
     | '/app'
     | '/catalog'
     | '/conectar'
@@ -997,6 +1008,7 @@ export interface FileRouteTypes {
     | '/conectar/entrar'
     | '/entrar/$passo'
     | '/entrar/pronto'
+    | '/og/$file'
     | '/app/'
     | '/catalog/'
     | '/conectar/'
@@ -1084,6 +1096,7 @@ export interface RootRouteChildren {
   ConectarEntrarRoute: typeof ConectarEntrarRoute
   EntrarPassoRoute: typeof EntrarPassoRoute
   EntrarProntoRoute: typeof EntrarProntoRoute
+  OgFileRoute: typeof OgFileRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
   ConectarIndexRoute: typeof ConectarIndexRoute
   DevIndexRoute: typeof DevIndexRoute
@@ -1209,6 +1222,13 @@ declare module '@tanstack/react-router' {
       path: '/entrar/pronto'
       fullPath: '/entrar/pronto'
       preLoaderRoute: typeof EntrarProntoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og/$file': {
+      id: '/og/$file'
+      path: '/og/$file'
+      fullPath: '/og/$file'
+      preLoaderRoute: typeof OgFileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacidade/': {
@@ -1901,6 +1921,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConectarEntrarRoute: ConectarEntrarRoute,
   EntrarPassoRoute: EntrarPassoRoute,
   EntrarProntoRoute: EntrarProntoRoute,
+  OgFileRoute: OgFileRoute,
   CatalogIndexRoute: CatalogIndexRoute,
   ConectarIndexRoute: ConectarIndexRoute,
   DevIndexRoute: DevIndexRoute,

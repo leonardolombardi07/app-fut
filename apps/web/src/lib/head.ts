@@ -48,10 +48,26 @@ const servedOrigin = createIsomorphicFn()
  * previews need an absolute image and URL. `VITE_SITE_URL` names it; without
  * it, a deployment or a preview is named by the request that reached it.
  */
-function siteOrigin(): string {
+function configuredSite(): string | undefined {
   const configured: unknown = import.meta.env.VITE_SITE_URL
-  if (typeof configured === 'string' && configured !== '') return configured
-  return servedOrigin() ?? 'http://localhost:3000'
+  return typeof configured === 'string' && configured !== '' ? configured : undefined
+}
+
+function siteOrigin(): string {
+  return configuredSite() ?? servedOrigin() ?? 'http://localhost:3000'
+}
+
+/**
+ * Whether a search engine may index what this host serves: only the site
+ * `VITE_SITE_URL` names (production's). Staging, a preview, a deployment's own
+ * address and a build without the variable are kept out, so the real
+ * championships are never found twice under another host.
+ */
+export function indexable(): boolean {
+  const site = configuredSite()
+  const served = servedOrigin()
+  if (site === undefined || served === undefined) return false
+  return new URL(served).host === new URL(site).host
 }
 
 /** Absolute URL of a path on the site, usable on the server. */
@@ -166,7 +182,8 @@ export function pageHead({
       { name: 'twitter:description', content: said },
     )
   }
-  if (hidden) meta.push({ name: 'robots', content: 'noindex, nofollow' })
+  const kept = hidden || !indexable()
+  if (kept) meta.push({ name: 'robots', content: 'noindex, nofollow' })
   const links: Link[] = []
   const at = shared ? shared.path : path
   if (at !== undefined) {
@@ -185,8 +202,8 @@ export function pageHead({
       { name: 'twitter:image:alt', content: image.alt },
     )
   }
-  /* Data is for an index: a hidden page carries none. */
-  const scripts = hidden ? [] : (shared?.data ?? data ?? []).map(dataScript)
+  /* Data is for an index: a page kept out of it carries none. */
+  const scripts = kept ? [] : (shared?.data ?? data ?? []).map(dataScript)
   return { meta, links, scripts }
 }
 

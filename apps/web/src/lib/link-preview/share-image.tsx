@@ -1,4 +1,5 @@
 import { resolveFixed, resolveTheme } from '@repo/design-tokens'
+import { defaultLocale } from '@repo/i18n'
 import { Resvg, initWasm } from '@resvg/resvg-wasm'
 /*
  * The wasm and the fonts travel inside the server bundle as data: read from
@@ -223,7 +224,7 @@ const headlineTop = 184
 
 function Layout({ picture }: { picture: Picture }) {
   const palette = palettes[picture.register]
-  const kicker = picture.kicker.toLocaleUpperCase('pt-BR')
+  const kicker = picture.kicker.toLocaleUpperCase(defaultLocale)
   const { line, detail, badge } = picture
   /* A sentence may take two lines; beside the product's name it has less room. */
   const lineWidth = picture.signed ? width - 260 : width
@@ -235,7 +236,7 @@ function Layout({ picture }: { picture: Picture }) {
   ].filter((height) => height > 0)
   const footHeight = blocks.reduce((sum, height) => sum + height, 0) + gap * (blocks.length - 1)
   const band = shareHeight - edge - footHeight - 28 - headlineTop
-  const fitted = fitHeadline(picture.headline.toLocaleUpperCase('pt-BR'), band)
+  const fitted = fitHeadline(picture.headline.toLocaleUpperCase(defaultLocale), band)
   return (
     <div
       style={{
@@ -323,7 +324,7 @@ function Layout({ picture }: { picture: Picture }) {
                 letterSpacing: 2,
               }}
             >
-              <span style={{ opacity: 0.7 }}>{badge.label.toLocaleUpperCase('pt-BR')}</span>
+              <span style={{ opacity: 0.7 }}>{badge.label.toLocaleUpperCase(defaultLocale)}</span>
               <span
                 style={{
                   display: 'block',
@@ -333,7 +334,7 @@ function Layout({ picture }: { picture: Picture }) {
                   textOverflow: 'ellipsis',
                 }}
               >
-                {badge.value.toLocaleUpperCase('pt-BR')}
+                {badge.value.toLocaleUpperCase(defaultLocale)}
               </span>
             </div>
           </div>
@@ -384,7 +385,7 @@ function Layout({ picture }: { picture: Picture }) {
                 letterSpacing: 2,
               }}
             >
-              {text('app.name').toLocaleUpperCase('pt-BR')}
+              {text('app.name').toLocaleUpperCase(defaultLocale)}
             </div>
           ) : null}
         </div>
@@ -393,10 +394,13 @@ function Layout({ picture }: { picture: Picture }) {
   )
 }
 
-/** A share picture, as PNG bytes. */
-export async function renderPicture(picture: Picture): Promise<Uint8Array> {
-  await ensureReady()
-  const svg = await satori(<Layout picture={picture} />, {
+/**
+ * A share picture as SVG, with its text as outlines from the bundled fonts:
+ * no system font is read, so the same picture gives the same SVG on any
+ * machine. It is what a picture's address is made from (`share-cards.ts`).
+ */
+export function renderSvg(picture: Picture): Promise<string> {
+  return satori(<Layout picture={picture} />, {
     width: shareWidth,
     height: shareHeight,
     fonts: [
@@ -405,5 +409,21 @@ export async function renderPicture(picture: Picture): Promise<Uint8Array> {
       { name: 'Teletext', data: bytesOf(teletext), weight: 400, style: 'normal' },
     ],
   })
-  return new Resvg(svg, { fitTo: { mode: 'width', value: shareWidth } }).render().asPng()
+}
+
+/** An SVG from `renderSvg` as PNG bytes. */
+export async function drawPng(svg: string): Promise<Uint8Array> {
+  await ensureReady()
+  return new Resvg(svg, {
+    fitTo: { mode: 'width', value: shareWidth },
+    /* Only the outlines in the SVG: never a font of the machine drawing it. */
+    font: { loadSystemFonts: false },
+  })
+    .render()
+    .asPng()
+}
+
+/** A share picture, as PNG bytes. */
+export async function renderPicture(picture: Picture): Promise<Uint8Array> {
+  return drawPng(await renderSvg(picture))
 }

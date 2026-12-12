@@ -55,14 +55,18 @@ export const Route = createFileRoute('/c/$address/')({
      * within the app keeps the championship's card; the page itself names
      * the championship.
      */
-    if (!import.meta.env.SSR || import.meta.env.VITE_PROTOTYPE !== '0') return { preview: null }
+    if (!import.meta.env.SSR || import.meta.env.VITE_PROTOTYPE !== '0') {
+      return { preview: null, missing: false }
+    }
     const { competitionPage } = await import('@/lib/link-preview/preview')
     const page = await competitionPage(params.address)
     /* Not permanent: the championship may take its old address back. */
     if (page?.kind === 'moved') {
       throw redirect({ to: '/c/$address', params: { address: page.address } })
     }
-    return { preview: page?.preview ?? null }
+    /* No championship a stranger may see: its address is kept out of search. */
+    if (page?.kind === 'missing') return { preview: null, missing: true }
+    return { preview: page?.preview ?? null, missing: false }
   },
   head: ({ params, loaderData }) =>
     pageHead({
@@ -70,6 +74,7 @@ export const Route = createFileRoute('/c/$address/')({
       description: 'meta.public.competition.description',
       path: `/c/${params.address}`,
       card: 'competition',
+      hidden: loaderData?.missing === true,
       shared: loaderData?.preview,
     }),
   component: GatedCompetition,
