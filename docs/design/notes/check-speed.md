@@ -219,7 +219,7 @@ Then:
 | Lint, nothing changed | 160-179 s | 0.3 s |
 | Lint, web changed only | 160-179 s | about 145 s (web alone, measured 143 s) |
 | Lint peak | 4.8 GB | 3.9-4.1 GB |
-| Full `pnpm check`, cold, every task a miss | about 330 s | 352 s (lint 158 s, build and type-check 117 s, tests, guard) |
+| Full `pnpm check`, cold, every task a miss | about 340 s (lint 166 s, turbo 169 s, tests 5 s; 2026-12-11) | 352 s (lint 158 s, build and type-check 117 s, tests, guard) |
 
 **The check's peak is now the turbo phase, not lint:** 5.1 GB.
 - That is `vite build` (3.2 GB in this run, 2.3 GB on 2026-12-11) overlapping the web `tsc` (1.9 GB), since the type-check no longer waits for the build.
