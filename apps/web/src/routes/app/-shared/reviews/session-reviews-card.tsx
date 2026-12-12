@@ -11,27 +11,30 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FieldHelp } from '@/components/ui/field'
-import { type GroupInsights, useMyReviews, usePlayers, useViewer } from '@/lib/data'
-import { useReviewRefusal } from './eligibility'
+import { useAttendances, useMyReviews, usePlayers, useViewer } from '@/lib/data'
+import { dayAbout, useRefusalWith } from './eligibility'
 import { reviewSheet } from './lazy-review-sheet'
 
 /** After a pelada: the quickest moment to review, while the game is fresh. */
 export function SessionReviewsCard({
   session,
-  insights,
+  play,
 }: {
   session: Session
-  insights: GroupInsights
+  /** The day's games as its screen holds them (`useSessionPlay`). */
+  play: Parameters<typeof dayAbout>[2]
 }) {
   const about = useMemo<ReviewAbout>(
     () => ({ kind: 'session', sessionId: session.id }),
     [session.id],
   )
+  const attendances = useAttendances(session.id)
+  const history = useMemo(() => dayAbout(session, attendances, play), [attendances, play, session])
   return (
     <ReviewsCard
       groupId={session.groupId}
       about={about}
-      insights={insights}
+      history={history}
       allDone="review.session.allDone"
     />
   )
@@ -41,16 +44,14 @@ export function SessionReviewsCard({
 export function ReviewsCard({
   groupId,
   about,
-  insights,
   history,
   allDone,
   empty,
 }: {
   groupId: GroupId
   about: ReviewAbout
-  insights: GroupInsights
-  /** Championship links need it (`useAboutHistory`); a pelada's are read without. */
-  history?: AboutHistory | undefined
+  /** What the card is about, as its screen holds it: `dayAbout` for a pelada, `championshipAbout` for a championship. */
+  history: AboutHistory
   allDone: 'review.session.allDone' | 'review.game.allDone' | 'review.competition.allDone'
   /** Said while there is nobody to review, where the card keeps its place. Absent: no card then. */
   empty?: ReactNode
@@ -58,7 +59,7 @@ export function ReviewsCard({
   const intl = useIntl()
   const viewer = useViewer()
   const players = usePlayers()
-  const refusal = useReviewRefusal(groupId, insights, history)
+  const refusal = useRefusalWith(groupId, history)
   const mine = useMyReviews(groupId, viewer.playerId)
   const [open, setOpen] = useState(false)
 

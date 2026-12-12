@@ -15,7 +15,7 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
-import { usePlayer, type GroupInsights } from '@/lib/data'
+import { usePlayer, type GroupForm } from '@/lib/data'
 import { defaultFocus, focusParam, type CompareFocus } from '../compare/focus'
 import { ManoAMano } from '../compare/mano-a-mano'
 import { CompareIcon } from '../compare-icon'
@@ -86,7 +86,7 @@ function PanelCompare({
   onFocusChange,
 }: {
   groupId: GroupId
-  insights: GroupInsights
+  insights: GroupForm
   playerId: PlayerId
   other: PlayerId | undefined
   sessionId: SessionId | undefined
@@ -126,7 +126,7 @@ export function Panel({
   forceFull = false,
 }: {
   groupId: GroupId
-  insights: GroupInsights
+  insights: GroupForm
   playerId: Player['id']
   view: PanelView
   onViewChange: (view: PanelView) => void
@@ -223,12 +223,7 @@ export function Panel({
     ) : view.kind === 'history' ? (
       <AttributeHistoryView groupId={groupId} playerId={player.id} />
     ) : view.kind === 'games' ? (
-      <PlayerGames
-        groupId={groupId}
-        insights={insights}
-        playerId={player.id}
-        filter={view.filter}
-      />
+      <PlayerGames groupId={groupId} playerId={player.id} filter={view.filter} />
     ) : (
       <PlayerView
         player={player}

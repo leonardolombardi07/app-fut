@@ -1,4 +1,4 @@
-import { Membership, Player } from '@repo/domain'
+import { Membership, Player, resourceNames } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { createDb } from '../src/db'
 import { planFold } from '../src/fold'
@@ -305,5 +305,85 @@ describe('an invite link', () => {
         .rows('attendances')
         .filter((row) => row.sessionId === ids.ahead && row.playerId === people.member),
     ).toHaveLength(1)
+  })
+})
+
+describe("starting a Player from another group's (decision 6)", () => {
+  /** A new Player of `groupId`, started from `from`, the parts in `take` copied. */
+  function startFrom(groupId: string, playerId: string, from: string, take: string[]) {
+    return {
+      groupId,
+      players: [
+        {
+          playerId,
+          membershipId: `m-${playerId}`,
+          firstName: 'Novo',
+          from: { playerId: from, take },
+        },
+      ],
+    }
+  }
+
+  /** The member, an organizer of the other group, made an organizer here too. */
+  function bothRun(): Harness {
+    const world = harness({ folded: true })
+    world.ok(
+      'updateMember',
+      { membershipId: `m-${people.member}-${group}`, role: 'admin' },
+      'admin',
+    )
+    return world
+  }
+
+  function tables(world: Harness): Map<string, string> {
+    return new Map(resourceNames.map((name) => [name, JSON.stringify(world.db.rows(name))]))
+  }
+
+  it('copies only what is ticked, and nothing but the record: no history, money, reviews or ties', () => {
+    const world = bothRun()
+    world.ok('addCharge', charge('fee-davi', group, people.hired, 2500), 'admin')
+    world.ok(
+      'updateMember',
+      { membershipId: `m-${people.hired}-${group}`, nickname: 'Paredao' },
+      'admin',
+    )
+    const before = tables(world)
+    world.ok('addPlayers', startFrom(other, 'p-new', people.hired, ['firstName']), 'member')
+    /* The name, ticked, is Quinta's Davi's; his nickname, not ticked, stays there. */
+    const started = world.db.get('players', 'p-new')
+    expect(started).toMatchObject({ firstName: 'Davi', groupId: other })
+    expect(started?.nickname).toBeUndefined()
+    const after = tables(world)
+    const changed = resourceNames.filter((name) => before.get(name) !== after.get(name))
+    expect(changed.every((name) => name === 'players' || name === 'memberships')).toBe(true)
+    expect(world.ledger().some((row) => JSON.stringify(row).includes('p-new'))).toBe(false)
+  })
+
+  it('is refused, as if there were no such Player, from a group the actor does not run', () => {
+    /* The member runs Domingo and only plays in Quinta. */
+    const world = harness({ folded: true })
+    world.refused(
+      'addPlayers',
+      startFrom(other, 'p-new', people.dropIn, ['firstName']),
+      'member',
+      'notFound',
+    )
+    /* Quinta's organizer, who does not run Domingo, may not copy its Iara. */
+    world.refused(
+      'addPlayers',
+      startFrom(group, 'p-new', people.otherAdmin, ['firstName']),
+      'admin',
+      'notFound',
+    )
+  })
+
+  it('is refused from the same group: that is the add sheet\'s own "start from"', () => {
+    const world = bothRun()
+    world.refused(
+      'addPlayers',
+      startFrom(group, 'p-new', people.dropIn, ['firstName']),
+      'member',
+      'invalid',
+    )
   })
 })

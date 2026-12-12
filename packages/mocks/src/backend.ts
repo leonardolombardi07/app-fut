@@ -194,6 +194,9 @@ import {
   type PlayerCall,
   type TeamApplication,
   type Action,
+  actionsChecked,
+  commandPermissions,
+  type CommandPermission,
   ApiError,
   type ApiErrorCode,
   type LedgerAccess,
@@ -269,7 +272,9 @@ import {
   type ShootoutStyle,
   historyFilterOf,
   isHistoryResource,
+  pollTakesVotes,
 } from '@repo/domain'
+import { closeDuePolls, hasDuePolls } from './poll-close'
 import { z } from 'zod'
 import { type Db } from './db'
 import { hiddenOf, isHidden, namesHidden } from './deletions'
@@ -362,6 +367,8 @@ type Context = {
   simulatedChecks: boolean
   /** The areas open here (`OpenAreas`); a command of a closed one is refused with `unavailable`. */
   open: OpenAreas
+  /** The command being run, whose entry in `commandPermissions` bounds what `allow` may check. */
+  command?: CommandName
 }
 
 /**
@@ -451,11 +458,37 @@ function standingOf(ctx: Context, groupId: GroupId, actor: Actor | undefined): S
 
 /** Refuse unless the actor may perform `action` in the group. Answers with their Player there. */
 function allow(ctx: Context, groupId: GroupId, action: Action): PlayerId {
+  /* The map in `@repo/domain` says what each command checks; a handler that strays from it is a bug, not a refusal. */
+  if (
+    ctx.command !== undefined &&
+    !actionsChecked(commandPermissions[ctx.command]).includes(action)
+  ) {
+    throw new Error(
+      `${ctx.command} checks ${action}, which its entry in commandPermissions does not name`,
+    )
+  }
   const actor = signedIn(ctx)
   if (!can(standingOf(ctx, groupId, actor), action)) {
     refuse('forbidden', `Not allowed: ${action}`)
   }
   return actingIn(ctx, groupId)
+}
+
+/**
+ * Refuse unless the actor holds the command's `source` action in the group of
+ * a Player it copies from (`addPlayers` `from`). A group they do not run is
+ * answered as no such Player, so nothing is learnt by asking.
+ */
+function allowSource(ctx: Context, groupId: GroupId): void {
+  let action: Action = 'roster.edit'
+  if (ctx.command !== undefined) {
+    const permission: CommandPermission = commandPermissions[ctx.command]
+    if (permission.kind !== 'group' || permission.source === undefined) {
+      throw new Error(`${ctx.command} copies from another group, which its entry does not name`)
+    }
+    action = permission.source
+  }
+  if (!can(standingOf(ctx, groupId, signedIn(ctx)), action)) refuse('notFound', 'Player not found')
 }
 
 /** The group whose admins may operate a match: the session's, or the competition's. */
@@ -1712,10 +1745,7 @@ function copiedFrom(
     membershipsOf(ctx.db).find((row) => row.playerId === source.id)?.groupId ??
     refuse('notFound', 'Player not found')
   if (sourceGroup === groupId) refuse('invalid', 'Started from another group')
-  /* The same answer for a group the actor does not run: nothing is learnt by asking. */
-  if (!can(standingOf(ctx, sourceGroup, signedIn(ctx)), 'roster.edit')) {
-    refuse('notFound', 'Player not found')
-  }
+  allowSource(ctx, sourceGroup)
   const take = new Set(from.take)
   const record = Object.fromEntries(
     PersonTrait.options.flatMap((trait) =>
@@ -3420,6 +3450,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         ballots: [],
       })
     }
+    /* Finished past its deadline (48 hours after the day ends): its polls close in this same write. */
+    closeDuePolls(ctx.db, ctx.now, { sessionId: session.id })
   },
 
   changeTeams(ctx, input) {
@@ -4507,8 +4539,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   castVote(ctx, input) {
     const poll = found(ctx.db.get('polls', input.pollId), 'Poll')
     if (poll.kind !== 'bestGoal') refuse('invalid', 'This poll takes a ranking')
-    if (poll.status !== 'open') refuse('conflict', 'This poll is closed')
     const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
+    if (!pollTakesVotes(poll, session, ctx.now)) refuse('conflict', 'This poll is closed')
     const voter = actingIn(ctx, session.groupId)
     if (!votesOnDay(ctx, session))
       refuse('forbidden', 'Only the group and who was hired for the day vote')
@@ -4545,7 +4577,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
             status: 'open' as const,
             ballots: [],
           }
-    if (poll.status !== 'open') refuse('conflict', 'This poll is closed')
+    /* Past its deadline it is closed, whether or not the close is written yet. */
+    if (!pollTakesVotes(poll, session, ctx.now)) refuse('conflict', 'This poll is closed')
 
     const there = whoWasThere(ctx, session.id)
 
@@ -4568,6 +4601,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           ? others
           : [...others, { voterId: voter, voice, ranking: input.ranking, at: ctx.now }],
     })
+  },
+
+  closePoll(ctx, input) {
+    const poll = found(ctx.db.get('polls', input.pollId), 'Poll')
+    const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status !== 'finished') refuse('conflict', 'The session has not finished')
+    if (poll.status === 'closed') return
+    ctx.db.put('polls', { ...poll, status: 'closed' })
   },
 
   reviewPlayer(ctx, input) {
@@ -6531,7 +6573,7 @@ function run(name: CommandName, ctx: Context, data: unknown): ResourceName[] {
     matches: new Map(),
   }
   const handler = handlers[name] as (ctx: Context, input: unknown) => void
-  handler(ctx, data)
+  handler({ ...ctx, command: name }, data)
   const settled = [...new Set([...competitions, ...competitionsTouched(ctx, data)])]
     .map((id) => settleCompetition(ctx, id))
     .some(Boolean)
@@ -6545,6 +6587,13 @@ function run(name: CommandName, ctx: Context, data: unknown): ResourceName[] {
 export type MockBackend = {
   /** `GET /api/v1/{resource}` */
   list: (resource: string) => ApiResponse
+  /**
+   * Close the polls past their deadline (`closeDuePolls`) in the groups the
+   * reader belongs to, as the server does before answering: the mock's HTTP
+   * layer calls it on each request. Nobody signed in, or a reader in no group,
+   * closes nothing. Returns how many it closed.
+   */
+  closeDuePolls: (actorId: string | null) => number
   /** `POST /api/v1/commands/{name}` */
   execute: (name: string, body: unknown, actorId: string | null) => ApiResponse
   /** `POST /api/v1/queries/{name}`: a named query, scoped to its caller (`queries.ts`). */
@@ -6988,6 +7037,17 @@ export function createMockBackend(options: {
         now,
         db,
       )
+    },
+
+    closeDuePolls(actorId) {
+      if (actorId === null) return 0
+      db.sync()
+      const scope = { groups: readerOf(db, actorId).groups }
+      if (!hasDuePolls(db, at(), scope)) return 0
+      const closed = closeDuePolls(db, at(), scope)
+      db.commit()
+      options.signals?.publish(['polls'])
+      return closed
     },
 
     execute(name, body, actorId) {

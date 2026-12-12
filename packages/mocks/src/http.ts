@@ -51,6 +51,14 @@ export function createHttpHandlers(
   /* A derived square never changes either: made once per photo and width. */
   const derived = new Map<string, Promise<StoredFile>>()
   return [
+    /*
+     * Before any answer, as the API does: the polls past their deadline close
+     * (`closeDuePolls`), so a read counts them closed. Answering nothing, it
+     * passes the request on to the handler of its path.
+     */
+    http.all('*/api/v1/*', ({ request }) => {
+      backend.closeDuePolls(request.headers.get(actorHeader))
+    }),
     http.post('*/api/v1/subjects', async ({ request }) =>
       answerOf(await backend.subjects(await bodyOf(request), request.headers.get(actorHeader))),
     ),

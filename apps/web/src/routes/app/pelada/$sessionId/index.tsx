@@ -6,9 +6,10 @@ import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import {
   answerSession,
+  useAskDayLedger,
+  useViewer,
   setSessionDescription,
   useGroup,
-  useGroupInsights,
   useInvites,
   useMemberships,
   usePlayers,
@@ -56,6 +57,9 @@ function SessionScreen() {
 
 function SessionLoading({ session }: { session: Session }) {
   const group = useGroup(session.groupId)
+  const viewer = useViewer()
+  /* The day's money travels beside the day's other reads, not after them. */
+  useAskDayLedger(session.groupId, session.id, viewer.playerId)
   return (
     <Suspense fallback={<SessionSkeleton session={session} group={group} />}>
       <SessionDetail session={session} />
@@ -196,7 +200,7 @@ function SessionDetail({ session }: { session: Session }) {
   /* Right after the day is when people remember how everyone played. */
   const reviews =
     member && session.status === 'finished' ? (
-      <DayReviewsCard key="reviews" session={session} />
+      <SessionReviewsCard key="reviews" session={session} play={play} />
     ) : null
   /* Organizers see it empty too, as the place to write it; a called-off day takes no more words. */
   const writesAbout = manages
@@ -319,13 +323,4 @@ function DayMedia({
       offerWhenEmpty={offerWhenEmpty}
     />
   )
-}
-
-/*
- * The reviews read the group's whole history (who may review whom): only a
- * finished day shows them, so a day being played never derives it.
- */
-function DayReviewsCard({ session }: { session: Session }) {
-  const insights = useGroupInsights(session.groupId)
-  return <SessionReviewsCard session={session} insights={insights} />
 }

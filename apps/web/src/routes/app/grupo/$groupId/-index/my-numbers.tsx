@@ -1,10 +1,10 @@
-import { playerHistory, pointsRate, sharedPlaces, type GroupId, type PlayerId } from '@repo/domain'
+import { pointsRate, sharedPlaces, type GroupId, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { Flame } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { type GroupInsights, useNow } from '@/lib/data'
+import { useNow } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
 import { useOpenSide } from '../../../-shared/player-peek'
@@ -42,17 +42,16 @@ function Figure({ label, value, onOpen }: { label: string; value: string; onOpen
 export function MyNumbers({
   groupId,
   viewerId,
-  insights,
 }: {
   groupId: GroupId
   viewerId: PlayerId
-  insights: GroupInsights
 }) {
   const intl = useIntl()
   const format = useFormat()
   const year = new Date(useNow()).getFullYear()
   const period: Period = useMemo(() => ({ kind: 'year', year }), [year])
-  const { stats, input } = useStats(groupId, insights, period, allSources, 'players')
+  /* Their own games come with the rows: each number opens them. */
+  const { stats, history } = useStats(groupId, period, allSources, 'players', viewerId)
   const row = stats.players.get(viewerId)
   const place = useMemo(() => {
     if (!row || row.goals === 0) return undefined
@@ -69,7 +68,9 @@ export function MyNumbers({
     filter: HistoryFilter,
     testId: string,
   ): { onOpen: () => void } | Record<string, never> {
-    if (openSide === undefined || row === undefined || row.games === 0) return {}
+    if (openSide === undefined || row === undefined || row.games === 0 || history === undefined) {
+      return {}
+    }
     const label = intl.formatMessage({ id: `home.mine.${key}` })
     return {
       onOpen: () => {
@@ -77,7 +78,7 @@ export function MyNumbers({
           <GamesPanel
             title={label}
             kicker={String(year)}
-            days={playerHistory(input, row)}
+            days={history}
             filter={filter}
             onClose={close}
           />

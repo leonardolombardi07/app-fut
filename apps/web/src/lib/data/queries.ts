@@ -204,6 +204,16 @@ export function useSessions(groupId: GroupId) {
   ).data
 }
 
+/** Every day still to play or being played, of every group read: never a finished one. */
+export function useOpenSessions() {
+  useReady('sessions')
+  return useLiveQuery((q) =>
+    q.from({ row: collections().sessions }).where(({ row }) => inArray(row.status, openStatuses)),
+  ).data
+}
+
+const openStatuses: Session['status'][] = ['scheduled', 'live']
+
 export function useAllSessions() {
   useReady('sessions')
   return useLiveQuery((q) => q.from({ row: collections().sessions })).data
@@ -400,12 +410,13 @@ export function useCompetitions() {
   return useLiveQuery((q) => q.from({ row: collections().competitions })).data
 }
 
-/** The championships one group runs. */
-export function useGroupCompetitions(groupId: GroupId) {
+/** The championships one group runs; none while no group is named (a booking for the venue itself). */
+export function useGroupCompetitions(groupId: GroupId | undefined) {
   useReady('competitions')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId)),
-  ).data
+  const { data } = useLiveQuery((q) =>
+    q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId ?? '')),
+  )
+  return useMemo(() => (groupId === undefined ? [] : data), [data, groupId])
 }
 
 export function useCompetition(competitionId: CompetitionId) {

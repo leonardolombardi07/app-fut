@@ -10,7 +10,6 @@ import { Link } from '@tanstack/react-router'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card, StageCard } from '@/components/ui/card'
-import { type GroupInsights } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { scoreText, space } from '@/lib/punctuation'
 import { PlayerLink } from '../../../-shared/player-peek'
@@ -191,17 +190,15 @@ function Mine({ mine, players }: { mine: Pulse['mine']; players: ReadonlyMap<Pla
 export function PulseSection({
   groupId,
   viewerId,
-  insights,
   players,
 }: {
   groupId: GroupId
   viewerId: PlayerId
-  insights: GroupInsights
   players: ReadonlyMap<PlayerId, Player>
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const { stats } = useStats(groupId, insights, allTime, allSources)
+  const { stats } = useStats(groupId, allTime, allSources)
   const pulse = useMemo(() => pulseOf(stats, viewerId), [stats, viewerId])
   const { run, chase, form, duo, classic, service } = pulse
 

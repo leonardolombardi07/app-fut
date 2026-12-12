@@ -200,6 +200,59 @@ export function findPeople(input: {
     .slice(0, peopleSearchLimit)
 }
 
+/** A Player an organizer may start one of another group's from: who, and where. */
+export type StartFromCandidate = Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'photo'> & {
+  playerId: PlayerId
+  groupId: GroupId
+}
+
+/**
+ * Who an organizer may start a Player of `groupId` from (Person and Player,
+ * decision 6): the Players of every other group where they hold `roster.edit`,
+ * found by name. The same Players `addPlayers` `from` accepts, so a pick is
+ * never refused. Each is named and shown as that group knows them; the photo
+ * as any screen shows it (`shownPhoto`). Sorted by name.
+ */
+export function startFromCandidates(input: {
+  query: string
+  /** The group the new Player joins: its own Players are not offered. */
+  groupId: GroupId
+  /** The groups where the one asking holds `roster.edit`. */
+  organizes: ReadonlySet<GroupId>
+  players: Iterable<Player>
+  /** The group of a Player before P2, which names none itself. */
+  groupOf: ReadonlyMap<PlayerId, GroupId>
+  at: Instant
+}): StartFromCandidate[] {
+  const text = folded(input.query)
+  if (text.length < peopleQueryMin) return []
+  const words = text.split(/\s+/)
+  const found: StartFromCandidate[] = []
+  for (const player of input.players) {
+    const groupId = player.groupId ?? input.groupOf.get(player.id)
+    if (groupId === undefined || groupId === input.groupId || !input.organizes.has(groupId)) {
+      continue
+    }
+    const names = folded(`${player.nickname ?? ''} ${fullName(player)}`)
+    if (!words.every((word) => names.includes(word))) continue
+    const photo = shownPhoto(player, input.at)
+    found.push({
+      playerId: player.id,
+      groupId,
+      firstName: player.firstName,
+      ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
+      ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
+      ...(photo === undefined ? {} : { photo }),
+    })
+  }
+  return found
+    .sort(
+      (a, b) =>
+        fullName(a).localeCompare(fullName(b), 'pt-BR') || a.playerId.localeCompare(b.playerId),
+    )
+    .slice(0, peopleSearchLimit)
+}
+
 /**
  * A group asking someone who has an account to join it. It is not a
  * membership: until it is accepted the group sees and may do nothing more

@@ -19,7 +19,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { useGroup, useLedger, useStanding, useViewer } from '@/lib/data'
+import { useDayLedger, useGroup, useStanding, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { Tile } from '../../../-shared/ledger/balances'
 import { entriesIn } from '../../../-shared/ledger/entries-in'
@@ -127,7 +127,7 @@ export function LedgerCard({ session, money }: { session: Session; money: boolea
   const format = useFormat()
   const viewer = useViewer().playerId
   const group = useGroup(session.groupId)
-  const ledger = useLedger(session.groupId)
+  const ledger = useDayLedger(session.groupId, session.id, viewer)
   const { standing } = useStanding(session.groupId, viewer)
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const timeZone = intl.timeZone ?? 'America/Sao_Paulo'

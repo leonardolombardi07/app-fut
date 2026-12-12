@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
 import { lazySheet } from '@/components/ui/sheet'
-import { useGroup, useStanding, useVenues, useViewer } from '@/lib/data'
+import { useAskDayLedger, useGroup, useStanding, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { GroupMark } from '../../../-shared/group-mark'
 import { useFormat } from '@/lib/format'
@@ -153,6 +153,8 @@ export function SessionHub({
   const venues = useVenues()
   const group = useGroup(session.groupId)
   const { can } = useStanding(session.groupId, viewer.playerId)
+  /* Every area of the day may ask for its money (the badge, deleting it): one question, asked early. */
+  useAskDayLedger(session.groupId, session.id, viewer.playerId)
   const [settings, setSettings] = useState<{ open: boolean; section: SettingsSection }>({
     open: false,
     section: 'general',
