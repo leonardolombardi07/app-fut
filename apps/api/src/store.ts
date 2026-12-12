@@ -861,7 +861,7 @@ async function write(
 }
 
 /** Publishing a committed write's signals never turns it into a failure: the poll covers a lost one. */
-async function tellCommitted(signals: PlannedSignal[], origin: string | null): Promise<void> {
+export async function tellCommitted(signals: PlannedSignal[], origin: string | null): Promise<void> {
   try {
     const { publishAfterCommit } = await import('./signals')
     publishAfterCommit(signals, origin)
@@ -1102,6 +1102,69 @@ async function rowsRead<Result>(
     reader ??= createMockBackend({ db, now: () => new Date(), newId: newEntityId })
     return { result: work(reader, db), seq: cache.seq }
   })
+}
+
+/**
+ * `changesSince` and the subjects that moved after `since` up to the head it
+ * reads (`movedBetween`), in one statement (step 9b of
+ * w25-handlers-move.md): the poll's two reads in one round trip. `moved` is
+ * asked only with a `limit` (a reader with channels and a cursor), and is
+ * undefined when more than `limit` moved.
+ */
+export async function changesAndMoved(
+  since: number | undefined,
+  origin: string | null,
+  groups: readonly string[] | null,
+  limit: number | null,
+): Promise<{
+  seq: number
+  epoch: string
+  changed: ResourceName[]
+  moved: { subject: string; version: number }[] | undefined
+}> {
+  const records = await database().query(
+    `WITH m AS (SELECT seq, epoch FROM store_meta WHERE id = 1)
+     SELECT 'head' AS r, m.seq AS head, m.epoch, NULL::text AS resources,
+       NULL::text AS subject, NULL::bigint AS version FROM m
+     UNION ALL SELECT 'changed', NULL, NULL, c.resources, NULL, NULL
+     FROM store_changes c
+     WHERE c.seq > $1::bigint AND ($2::text IS NULL OR c.origin IS DISTINCT FROM $2::text)
+      AND ($3::text[] IS NULL OR c.scopes IS NULL
+           OR EXISTS (SELECT 1 FROM unnest(c.scopes) AS s(scope)
+                      WHERE (s.scope NOT LIKE 'g:%' AND s.scope NOT LIKE 'to:%' AND s.scope NOT LIKE 'day:%')
+                         OR s.scope = ANY($3::text[])))
+     UNION ALL (SELECT 'moved', NULL, NULL, NULL, h.subject, h.version
+       FROM subject_heads h, m
+       WHERE $4::int IS NOT NULL AND h.version > $5::bigint AND h.version <= m.seq
+       ORDER BY h.version LIMIT $4::int + 1)`,
+    [
+      since ?? Number.MAX_SAFE_INTEGER,
+      origin,
+      groups === null ? null : `{${groups.map((scope) => JSON.stringify(scope)).join(',')}}`,
+      limit,
+      since ?? 0,
+    ],
+  )
+  const first = records.find((record) => record.r === 'head')
+  if (!first) throw new Error('The store was not set up')
+  const seq = whole(first, 'head')
+  const epoch = text(first, 'epoch')
+  const moved: { subject: string; version: number }[] = []
+  const changed = new Set<ResourceName>()
+  for (const record of records) {
+    if (record.r === 'moved') {
+      moved.push({ subject: text(record, 'subject'), version: whole(record, 'version') })
+    }
+    const resourcesChanged = record.r === 'changed' ? textOrNull(record, 'resources') : null
+    if (resourcesChanged !== null) for (const name of names(resourcesChanged)) changed.add(name)
+  }
+  moved.sort((a, b) => a.version - b.version)
+  return {
+    seq,
+    epoch,
+    changed: since !== undefined && since > seq ? [...resourceNames] : [...changed],
+    moved: limit !== null && moved.length > limit ? undefined : moved,
+  }
 }
 
 /** A stored file's bytes. */

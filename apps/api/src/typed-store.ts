@@ -535,13 +535,59 @@ function take(resource: string, records: readonly Record_[]): void {
   }
 }
 
+/**
+ * How a cold instance reads the whole store: a statement per table and one
+ * for the command ids ('each', 46 round trips), or all of it in one
+ * statement ('one'). They read the same rows (performance review
+ * 2026-12-12, finding 1; w25-handlers-move.md, "What else reads the cache").
+ */
+export type WholeLoad = 'each' | 'one'
+
+const wholeLoad: WholeLoad = 'each'
+
+/** Every stored row by resource, and every command id applied, as a cold instance takes them in. */
+export async function readWhole(
+  db: Queryable,
+  way: WholeLoad,
+): Promise<{ rows: Map<string, Record_[]>; processed: string[] }> {
+  const rows = new Map<string, Record_[]>()
+  if (way === 'each') {
+    for (const resource of resourceNames) {
+      rows.set(resource, await db.query(`SELECT ${columnsOf(resource)} FROM ${tableName(resource)}`))
+    }
+    const ids = await db.query(`SELECT command_id FROM ${processedTable}`)
+    return { rows, processed: ids.map((record) => text(record, 'command_id')) }
+  }
+  /* One part per table, each tagged; the command ids ride as keys of a part of their own. */
+  const parts = resourceNames.map(
+    (resource) =>
+      `SELECT '${resource}' AS resource, key, version, gone, scope, body::text AS body, ${
+        deletable.has(resource)
+          ? 'deleted_by, deleted_at'
+          : 'NULL::text AS deleted_by, NULL::timestamptz AS deleted_at'
+      } FROM ${tableName(resource)}`,
+  )
+  parts.push(
+    `SELECT '', command_id, 0, false, '', NULL, NULL::text, NULL::timestamptz FROM ${processedTable}`,
+  )
+  const processed: string[] = []
+  for (const record of await db.query(parts.join('\nUNION ALL '))) {
+    const resource = text(record, 'resource')
+    if (resource === '') {
+      processed.push(text(record, 'key'))
+      continue
+    }
+    let table = rows.get(resource)
+    if (table === undefined) rows.set(resource, (table = []))
+    table.push(record)
+  }
+  return { rows, processed }
+}
+
 async function loadAll(db: Queryable): Promise<void> {
-  for (const resource of resourceNames) {
-    take(resource, await db.query(`SELECT ${columnsOf(resource)} FROM ${tableName(resource)}`))
-  }
-  for (const record of await db.query(`SELECT command_id FROM ${processedTable}`)) {
-    cache.processed.add(text(record, 'command_id'))
-  }
+  const whole = await readWhole(db, wholeLoad)
+  for (const resource of resourceNames) take(resource, whole.rows.get(resource) ?? [])
+  for (const commandId of whole.processed) cache.processed.add(commandId)
 }
 
 function Keys(encoded: string): [string, string][] {

@@ -650,9 +650,17 @@ export async function movedBetween(
 
 /** The reader a poll and a token are cut for: their selves, groups and hired days, as `readerOf` gives them. */
 export async function listenerOf(actor: string): Promise<SubjectReader['rules']> {
+  return await listenerIn(database(), actor)
+}
+
+/** `listenerOf` in `db`: inside a write's transaction, under its locks. */
+export async function listenerIn(
+  db: Queryable,
+  actor: string,
+): Promise<SubjectReader['rules']> {
   /* One statement sees one moment: no transaction is needed around it. */
   const found = tagged(
-    await database().query(
+    await db.query(
       `WITH ${readerRows},
        meta AS (SELECT engine, ${tombstoneColumns} FROM store_meta WHERE id = 1)
        SELECT 'meta' AS r, to_jsonb(meta) AS body FROM meta

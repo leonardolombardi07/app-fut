@@ -1,4 +1,4 @@
-import { pollOverdue, type Instant, type Poll, type SessionId } from '@repo/domain'
+import { pollOverdue, type Instant, type Poll, type Session, type SessionId } from '@repo/domain'
 import { type Db } from './db'
 
 /**
@@ -40,4 +40,35 @@ export function closeDuePolls(db: Db, at: Instant, scope: PollScope): number {
 /** Whether any poll in `scope` is due to close: the check that costs no write. */
 export function hasDuePolls(db: Db, at: Instant, scope: PollScope): boolean {
   return duePolls(db, at, scope).length > 0
+}
+
+/** The polls due to close in `scope`, by id: what `closeDuePolls` would close, written nowhere. */
+export function duePollIds(db: Db, at: Instant, scope: PollScope): string[] {
+  return duePolls(db, at, scope).map((poll) => poll.id)
+}
+
+/**
+ * What the API's scoped close reads for `groups` (`polls.ts`, in SQL): the
+ * open polls of those groups' days, and those days. `closeDuePolls` over
+ * these alone closes what it closes over the whole store, which the money
+ * and trust suite checks for every persona.
+ */
+export function closeReads(
+  db: Db,
+  groups: ReadonlySet<string>,
+): { polls: Poll[]; sessions: Session[] } {
+  const days = new Map(
+    db
+      .rows('sessions')
+      .filter((session) => groups.has(session.groupId))
+      .map((session) => [session.id, session]),
+  )
+  const polls = db
+    .rows('polls')
+    .filter((poll) => poll.status === 'open' && days.has(poll.sessionId))
+  const sessions = [...new Set(polls.map((poll) => poll.sessionId))].flatMap((id) => {
+    const day = days.get(id)
+    return day === undefined ? [] : [day]
+  })
+  return { polls, sessions }
 }
