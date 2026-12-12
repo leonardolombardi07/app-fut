@@ -1245,7 +1245,7 @@ export const queries = {
 
   freePlayers: query({
     description:
-      "One page of the players who posted that they are free to play, for whoever runs the calls of a group (they invite them to a call): each open post (role, weekdays, periods, area, note, when posted and until when) with what recognises its player (names and photo), newest first (by when posted, then by id). Never the asker's own post (it is theirs in `me`), a minor's, a withdrawn or lapsed one, and never contact. Anyone who runs no calls gets an empty page. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'playerIds' (at most 100), it answers those players' open posts alone, no cursor with it: what a panel opened by its address reads.",
+      "One page of the players who posted that they are free to play, for whoever runs the calls of a group (they invite them to a call): each open post (role, weekdays, periods, area, note, when posted and until when) with what recognises its player (names and photo), newest first (by when posted, then by id). Never the asker's own post (it is theirs in `me`), a minor's, a withdrawn or lapsed one, and never contact. Anyone who runs no calls gets an empty page. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'playerIds' (at most 100), it answers those players' open posts alone, no cursor with it: what a panel opened by its address reads. 'role' keeps the posts that fit it (one free for either fits both). 'outside' leaves out the players of that group, for whoever runs its calls (a group's own hiring); anyone else is refused as forbidden. 'total' is how many posts the whole list holds under the same filters, the same on every page.",
     input: z.object({
       /** Opaque: as the last answer gave it. */
       cursor: z.string().min(1).max(200).optional(),
@@ -1255,6 +1255,8 @@ export const queries = {
         .max(100)
         .refine((ids) => new Set(ids).size === ids.length, 'An id is listed once')
         .optional(),
+      role: CallRole.optional(),
+      outside: GroupId.optional(),
       limit,
     }),
     output: z.object({
@@ -1270,6 +1272,8 @@ export const queries = {
           }),
         }),
       ),
+      /** Every post the list holds, not the page: what a count shows. */
+      total: z.number().int().nonnegative(),
       nextCursor: z.string().nullable(),
     }),
     forPages: true,

@@ -30,7 +30,7 @@ import {
   useViewer,
   type FreePlayer,
 } from '@/lib/data'
-import { type CandidateFace } from '../-shared/hiring/candidate-table'
+import { faceOfFree, type CandidateFace } from '../-shared/hiring/candidate-table'
 import { CompareIcon } from '../-shared/compare-icon'
 import { Screen } from '../-shared/screen'
 import { SideView } from '../-shared/side-view'
@@ -41,7 +41,6 @@ import { Inbox, type InboxCall } from './-index/inbox'
 import { PlayerDetails, type Person } from './-index/player-details'
 import { callTitle } from './-index/words'
 import {
-  faceOfFree,
   isAhead,
   labelsOf,
   subjectOf,
@@ -365,7 +364,11 @@ function InboxTab({
     return map
   }, [faces, rows])
   const posts = useMemo(() => rows.map((row) => row.post), [rows])
-  return <Inbox {...props} posts={posts} free={free} cards={allCards} players={players} />
+  /* Every page says the whole list's count; the first is always in. */
+  const total = free.pages[0]?.total ?? 0
+  return (
+    <Inbox {...props} posts={posts} free={{ ...free, total }} cards={allCards} players={players} />
+  )
 }
 
 function usePanel({

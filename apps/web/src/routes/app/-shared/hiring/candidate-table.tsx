@@ -12,7 +12,7 @@ import { Check, X } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
-import { prototypeEnabled, useContacts } from '@/lib/data'
+import { prototypeEnabled, useContacts, type FreePlayer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
@@ -26,6 +26,18 @@ export type CandidateFace = Pick<
   Player,
   'id' | 'firstName' | 'lastName' | 'nickname' | 'ageBand' | 'adultFrom' | 'photo'
 >
+
+/** A free player's face as `freePlayers` sends it: adults only, so no age to check. */
+export function faceOfFree({ player }: FreePlayer): CandidateFace {
+  return {
+    id: player.playerId,
+    firstName: player.firstName,
+    ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
+    ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
+    ...(player.photo === undefined ? {} : { photo: player.photo }),
+    ageBand: 'adult',
+  }
+}
 
 export type Candidate = {
   player: CandidateFace

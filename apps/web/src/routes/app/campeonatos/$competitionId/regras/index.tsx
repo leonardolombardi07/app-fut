@@ -19,6 +19,7 @@ import { useOpenSettings } from '../-shared/settings/open-settings'
 import { type SettingsTab } from '../-shared/settings/settings-tab'
 import { TeamMark } from '../-shared/team-mark'
 import { playText } from '../../-shared/championship-play'
+import { useZoneName } from '../../../-shared/time-zones'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/regras/')({
   head: () => pageHead({ title: 'meta.competition.rules.title' }),
@@ -43,6 +44,7 @@ function Rules({ championship }: { championship: Championship }) {
   const { competition } = championship
   const settings = settingsOf(competition)
   const dates = useDatesText(competition).range
+  const nameOf = useZoneName()
 
   return (
     <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-2">
@@ -65,7 +67,7 @@ function Rules({ championship }: { championship: Championship }) {
             <li className="text-text-muted">
               <FormattedMessage
                 id="championship.rules.play.timeZone"
-                values={{ zone: settings.timeZone.replace('America/', '').replaceAll('_', ' ') }}
+                values={{ zone: nameOf(settings.timeZone) }}
               />
             </li>
           </ul>

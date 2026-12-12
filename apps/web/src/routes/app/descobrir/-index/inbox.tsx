@@ -46,7 +46,8 @@ type Props = {
   /** Who posted that they are free, as far as the pages loaded (`freePlayers`). */
   posts: readonly PlayerAvailability[]
   /** More posts to load, and how that goes. */
-  free: { hasMore: boolean; loading: boolean; failed: boolean; more: () => void }
+  /** `total`: everyone free, as the server counts them, however many pages are in. */
+  free: { total: number; hasMore: boolean; loading: boolean; failed: boolean; more: () => void }
   cards: ReadonlyMap<PlayerId, NetworkFacts>
   players: ReadonlyMap<PlayerId, CandidateFace>
   standingOf: (groupId: GroupId, playerId: PlayerId) => Standing
@@ -110,11 +111,7 @@ export function Inbox(props: Props) {
             id="inbox-free"
             className="text-sm font-semibold tracking-wide text-text-muted uppercase"
           >
-            {/* A count only once every page is in: a page's length is not how many are free. */}
-            <FormattedMessage
-              id="discover.free"
-              values={{ count: props.free.hasMore ? 0 : props.posts.length }}
-            />
+            <FormattedMessage id="discover.free" values={{ count: props.free.total }} />
           </h2>
           {props.posts.length === 0 ? (
             <p className="text-sm text-text-muted">
@@ -145,7 +142,7 @@ export function Inbox(props: Props) {
 }
 
 /** The next page of who is free: asked for, loading, or failed with a retry. */
-function FreeMore({ hasMore, loading, failed, more }: Props['free']) {
+function FreeMore({ hasMore, loading, failed, more }: Omit<Props['free'], 'total'>) {
   if (failed) {
     return (
       <div
