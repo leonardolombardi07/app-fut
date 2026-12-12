@@ -115,18 +115,10 @@ const answeredFrom = {
   /* What moves money or decides who may see it: the caixa's settings live on the group. */
   groupMoney: ['ledger', 'paymentClaims', 'pools', 'players', 'groups', 'people'],
   /*
-   * A channel or its audience changed, a membership, or a booking that opens
-   * a contact while its pelada is scheduled or live.
+   * A channel or its audience changed, a membership (a Player row), or a
+   * booking that opens a contact while its pelada is scheduled or live.
    */
-  contacts: [
-    'players',
-    'people',
-    'memberships',
-    'attendances',
-    'sessions',
-    'openCalls',
-    'availabilities',
-  ],
+  contacts: ['players', 'people', 'attendances', 'sessions', 'openCalls', 'availabilities'],
   /* A venue renamed, moved or added shows at the next ask. */
   venueDirectory: ['venues'],
   venueAgenda: [
