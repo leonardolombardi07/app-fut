@@ -54,6 +54,7 @@ import {
   currentTallies,
   displayName,
   groupTimeZone,
+  defaultTimeZone,
   competitionTimeZone,
   inviteState,
   AvailabilityId,
@@ -2515,15 +2516,16 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
                 : undefined,
           )
     const who = PlayerId.parse(own ? actor : (input.playerId ?? actor))
-    const zone = input.zone
-    function dayOf(at: string): string {
-      return calendarDay(Date.parse(at), zone)
+    const zones = groupZones(ctx)
+    /* Each day on its own calendar (a pelada's group's, a game's championship's), unless one is asked. */
+    function dayOf(at: string, own: string): string {
+      return calendarDay(Date.parse(at), input.zone ?? own)
     }
-    function inCut(groupId: GroupId, at: string | undefined): boolean {
+    function inCut(groupId: GroupId, at: string | undefined, own: string): boolean {
       if (input.groupId !== undefined && groupId !== input.groupId) return false
       if (input.from === undefined && input.to === undefined) return true
       if (at === undefined) return false
-      const day = dayOf(at)
+      const day = dayOf(at, own)
       return (
         (input.from === undefined || day >= input.from) &&
         (input.to === undefined || day <= input.to)
@@ -2541,14 +2543,16 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const years = new Set<number>()
     for (const day of wholeStats.days) {
       if (wholeRow?.occasions.has(occasionKey(day.occasion)) !== true) continue
-      if (day.startsAt !== null) years.add(Number(dayOf(day.startsAt).slice(0, 4)))
       const groupId =
         day.occasion.kind === 'session'
           ? day.session?.groupId
           : competitionGroup.get(day.occasion.competitionId)
+      if (day.startsAt !== null) {
+        const own = day.timeZone ?? (groupId === undefined ? defaultTimeZone : zones(groupId))
+        years.add(Number(dayOf(day.startsAt, own).slice(0, 4)))
+      }
       if (groupId !== undefined) daysIn.set(groupId, (daysIn.get(groupId) ?? 0) + 1)
     }
-    const zones = groupZones(ctx)
     const groups = served.groups
       .filter((label) => daysIn.has(label.groupId))
       .map((label) => ({
@@ -2567,10 +2571,12 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       )
 
     /* The days cut, and their numbers. */
-    const peladas = served.peladas.filter((day) => inCut(day.groupId, day.startsAt))
+    const peladas = served.peladas.filter((day) =>
+      inCut(day.groupId, day.startsAt, zones(day.groupId)),
+    )
     const championships = served.championships.flatMap((entry) => {
       const matches = entry.matches.filter((match) =>
-        inCut(entry.groupId, match.startedAt ?? match.scheduledAt ?? match.endedAt),
+        inCut(entry.groupId, match.startedAt ?? match.scheduledAt ?? match.endedAt, entry.timeZone),
       )
       return matches.length === 0 ? [] : [{ ...entry, matches }]
     })

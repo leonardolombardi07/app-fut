@@ -60,9 +60,6 @@ export type Career = {
   clocks: DayClocks
 }
 
-/** The device's own zone: the days of a period are the ones its calendar shows. */
-const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-
 export function useCareer(
   playerId: PlayerId,
   period: Period,
@@ -76,7 +73,7 @@ export function useCareer(
       ...(groupId === undefined ? {} : { groupId }),
       ...(from === undefined ? {} : { from }),
       ...(to === undefined ? {} : { to }),
-      zone,
+      /* No zone: each day falls in the period on its own calendar, its group's or championship's. */
     }),
     [groupId, from, to],
   )

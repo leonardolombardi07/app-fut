@@ -1612,18 +1612,24 @@ export const queries = {
     unopened: (input, reader) =>
       input.playerId === undefined || input.playerId === reader.person ? 'own' : 'skip',
     /* 3: each group's clock (C25.16). */
-    revision: 3,
+    /* 4: no 'zone' cuts each day on its own calendar (C25.14 decision 10). */
+    revision: 4,
     days: true,
     description:
-      "A person's career: the days and championship games they played in every group, their numbers over them, the groups with how many days in each (most first), and the years they played. The asker's own by default, whole: their groups, the groups they left (up to the day they left, then only the days they played) and those they played in as a guest. Another person's ('playerId'): only what happened in groups both are in now, and nothing at all of someone who shares none (the same answer as for someone who does not exist). 'from' and 'to' (local days in 'zone') and 'groupId' cut the days and the numbers; the groups and years are always the whole career's. Days are served as `careerOutside` serves them: the score, the team labels and their own lines, never anyone else's.",
+      "A person's career: the days and championship games they played in every group, their numbers over them, the groups with how many days in each (most first), and the years they played. The asker's own by default, whole: their groups, the groups they left (up to the day they left, then only the days they played) and those they played in as a guest. Another person's ('playerId'): only what happened in groups both are in now, and nothing at all of someone who shares none (the same answer as for someone who does not exist). 'from' and 'to' (local days: each day's on its own calendar, a pelada's group's and a championship game's championship's, or all in 'zone' when given) and 'groupId' cut the days and the numbers; the groups and years are always the whole career's. Days are served as `careerOutside` serves them: the score, the team labels and their own lines, never anyone else's.",
     input: z.object({
       /** A person or a Player; absent: the asker. */
       playerId: z.string().min(1).max(100).optional(),
       groupId: GroupId.optional(),
       from: LocalDate.optional(),
       to: LocalDate.optional(),
-      /** What the days are read in: the device's zone. */
-      zone: z.string().min(3).max(60).default('America/Sao_Paulo'),
+      /**
+       * One calendar for every day ('from', 'to' and the years). Absent: each
+       * day on its own (C25.14 decision 10), a pelada's group's and a
+       * championship game's championship's. An app before it sent the
+       * device's zone.
+       */
+      zone: z.string().min(3).max(60).optional(),
     }),
     output: z.object({
       groups: z.array(
@@ -1642,7 +1648,7 @@ export const queries = {
           leftAt: Instant.optional(),
         }),
       ),
-      /** Newest first, in 'zone'. */
+      /** Newest first, each day's year on its calendar (see 'zone'). */
       years: z.array(z.number().int()),
       everPlayed: z.boolean(),
       /** Their numbers over the days cut; absent: none played there. */
