@@ -717,7 +717,7 @@ export const queries = {
     forPages: true,
     /* Who is in, who brought whom, vouches and ties are the core's; games and days together, the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 2,
+    revision: 3,
     days: true,
     description:
       "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair. Also which days were counted, so a screen counts the others (a day being played) itself.",

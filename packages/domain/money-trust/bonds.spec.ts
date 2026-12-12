@@ -104,4 +104,30 @@ describe('the bonds a screen shows', () => {
     expect(over.get(pairKey(ana, bia))).toMatchObject({ teammateMatches: 2, sessionsTogether: 2 })
     expect(over.get(pairKey(ana, caio))).toMatchObject({ teammateMatches: 0, sessionsTogether: 1 })
   })
+
+  it('counts whoever played a finished game as there, answered or not, once a day', () => {
+    /* Dan, Eli and Fil never answered; the game being played says nothing about Fil. */
+    const open: OpenDays = {
+      matches: [
+        game('m-1', 'finished', [ana, 'dan'], [caio, 'eli']),
+        game('m-2', 'finished', [ana, 'eli'], [caio, 'dan']),
+        game('m-3', 'live', [bia, 'fil'], ['dan', 'eli']),
+      ],
+      eventsByMatch: new Map(),
+      attendances: [here(ana), here(bia)],
+      finishedSessionIds: new Set([tonight]),
+    }
+    const over = bondsWithOpenDays([], open, undefined)
+    expect(over.get(pairKey(ana, 'dan'))).toMatchObject({ sessionsTogether: 1 })
+    expect(over.get(pairKey(caio, 'dan'))).toMatchObject({ sessionsTogether: 1 })
+    expect(over.get(pairKey(ana, caio))).toMatchObject({ sessionsTogether: 1 })
+    expect(over.get(pairKey(bia, 'dan'))).toMatchObject({ teammateMatches: 0, sessionsTogether: 1 })
+    expect(over.has(pairKey(bia, 'fil'))).toBe(false)
+    /* Before the day is over, nobody was "there" yet. */
+    const playing = bondsWithOpenDays([], { ...open, finishedSessionIds: new Set() }, undefined)
+    expect(playing.get(pairKey(ana, 'dan'))).toMatchObject({
+      teammateMatches: 1,
+      sessionsTogether: 0,
+    })
+  })
 })
