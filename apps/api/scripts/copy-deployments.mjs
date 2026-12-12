@@ -17,7 +17,8 @@
  *                                       both projects, and the names given with --also (what the
  *                                       workflow passes with --env); fails when one matches
  *   protected <https://address>         asks the address with no credential and fails unless
- *                                       Vercel's protection answers instead of the app
+ *                                       Vercel's protection answers instead of the app (a new
+ *                                       name's "not found" from Vercel is asked again, 90 s)
  *
  * Deployments are tagged at deploy time (`vercel deploy --meta copyOf=<value>`). Prints
  * addresses and counts only. COPY_VERCEL_STUB, a local address answering as Vercel would,
@@ -102,11 +103,24 @@ async function main() {
     const address =
       rest.find((arg) => arg.startsWith('https://') || (local && arg.startsWith('http://'))) ?? ''
     if (address === '') stop('protected needs an https:// address')
-    /* No token, no cookie, no bypass: what a stranger gets. Redirects are not followed. */
-    const response = await fetch(address, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(20_000),
-    })
+    /*
+     * No token, no cookie, no bypass: what a stranger gets. Redirects are not followed.
+     * A name given a second ago can answer Vercel's own "not found" (the header
+     * x-vercel-error, no page of the app) until the edge knows it: that alone is asked
+     * again, for a bounded time. A 200, the app's own 404 or any other answer fails at once.
+     */
+    const stranger = () =>
+      fetch(address, { redirect: 'manual', signal: AbortSignal.timeout(20_000) })
+    const patience = Number(process.env.COPY_ALIAS_WAIT_MS ?? '90000')
+    const began = Date.now()
+    let response = await stranger()
+    let edge = response.headers.get('x-vercel-error') ?? ''
+    while (response.status === 404 && edge !== '' && Date.now() - began < patience) {
+      line('copy-deployments.not-yet', { address, status: 404, vercel: edge })
+      await new Promise((resolve) => setTimeout(resolve, 5000))
+      response = await stranger()
+      edge = response.headers.get('x-vercel-error') ?? ''
+    }
     const location = response.headers.get('location') ?? ''
     const body = response.status === 200 ? await response.text() : ''
     const walled =
@@ -115,7 +129,7 @@ async function main() {
       (response.status >= 300 && response.status < 400 && /vercel\.com/.test(location))
     if (!walled || body.includes('data-testid="landing-open"')) {
       stop(
-        `${address} answered ${String(response.status)} to a stranger: it is not behind Vercel's protection`,
+        `${address} answered ${String(response.status)}${edge === '' ? '' : ` (${edge})`} to a stranger: it is not behind Vercel's protection`,
       )
     }
     line('copy-deployments.protected', { address, status: response.status })
