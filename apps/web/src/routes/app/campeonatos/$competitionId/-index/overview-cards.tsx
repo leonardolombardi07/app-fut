@@ -1,11 +1,8 @@
 import {
-  balances as balancesOf,
-  calendarDay,
   currentPhase,
   defaultLedgerSettings,
   isTableStage,
   ledgerAccess,
-  paidCharges,
   type CompetitionId,
   type GroupId,
   type Phase,
@@ -15,23 +12,20 @@ import {
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
-import { useMemo, type ReactNode } from 'react'
+import { Suspense, useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { FieldHelp } from '@/components/ui/field'
-import { useGroup, useGroupInsights, useLedger, useStanding, useViewer } from '@/lib/data'
+import { useGroup, useGroupInsights, useGroupMoney, useStanding, useViewer } from '@/lib/data'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
 import { useFormat } from '@/lib/format'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { Tile } from '../../../-shared/ledger/balances'
-import { entriesIn } from '../../../-shared/ledger/entries-in'
-import { noFilters, type Filters } from '../../../-shared/ledger/filters'
-import { visibleTo } from '../../../-shared/ledger/model'
-import { viewTotals } from '../../../-shared/ledger/totals'
 import { useAboutHistory } from '../../../-shared/reviews/eligibility'
 import { ReviewsCard } from '../../../-shared/reviews/session-reviews-card'
+import { useMoneyZone, viewMoneyInput } from '../../../-shared/whole-money'
 import { groupLetter } from '../-shared/group-letter'
 import { PhaseStatusText } from '../-shared/phase-nav'
 import { ScorerList } from '../-shared/scorer-list'
@@ -462,20 +456,12 @@ function GroupLedger({
   groupId: GroupId
 }) {
   const intl = useIntl()
-  const format = useFormat()
   const viewer = useViewer().playerId
   const group = useGroup(groupId)
-  const ledger = useLedger(groupId)
   const { standing } = useStanding(groupId, viewer)
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
-  const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
-  const inView = useMemo(() => {
-    const filters: Filters = { ...noFilters, scope: { kind: 'competition', id: competitionId } }
-    return entriesIn(ledger, filters, (instant) => calendarDay(Date.parse(instant), timeZone))
-  }, [ledger, competitionId, timeZone])
-  const paid = useMemo(() => paidCharges(ledger), [ledger])
 
-  /* Someone from outside the group keeps the card's place, and reads why it is empty. */
+  /* Someone from outside the group keeps the card's place, reads why it is empty, and asks nothing. */
   if (access.sees === 'none') {
     return (
       <Card className="flex flex-col gap-3" data-testid="overview-ledger-card">
@@ -486,35 +472,70 @@ function GroupLedger({
       </Card>
     )
   }
-  const seen = inView.filter(visibleTo(viewer, access))
-  const totals = viewTotals(seen, balancesOf(inView), paid)
-
   return (
     <Card className="flex flex-col gap-3" data-testid="overview-ledger-card">
       <CardTitle>{intl.formatMessage({ id: 'embedded.ledger' })}</CardTitle>
-      {seen.length === 0 ? (
-        <Empty>
-          <FormattedMessage id="embedded.ledger.empty" />
-        </Empty>
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <Tile
-            label={intl.formatMessage({ id: 'embedded.ledger.spent' })}
-            value={format.money(totals.spent)}
-          />
-          {access.sees === 'everything' ? (
-            <Tile
-              label={intl.formatMessage({ id: 'embedded.ledger.pending' })}
-              value={format.money(totals.pending)}
-              tone={totals.pending > 0 ? 'warning' : 'positive'}
-            />
-          ) : null}
-        </div>
-      )}
+      <Suspense fallback={<div className="min-h-16" aria-hidden="true" />}>
+        <LedgerFigures competitionId={competitionId} groupId={groupId} />
+      </Suspense>
       <AreaLink area="ledger" competitionId={competitionId}>
         <FormattedMessage id="championship.card.ledger" />
       </AreaLink>
     </Card>
+  )
+}
+
+/**
+ * The championship's view of the caixa as the server counted it for this
+ * reader (`groupMoney`), the same question its caixa asks: what was spent,
+ * and what players still miss to who sees everyone's money.
+ */
+function LedgerFigures({
+  competitionId,
+  groupId,
+}: {
+  competitionId: CompetitionId
+  groupId: GroupId
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const zone = useMoneyZone()
+  const view = useMemo(
+    () => ({ scope: { kind: 'competition' as const, id: competitionId } }),
+    [competitionId],
+  )
+  const answer = useGroupMoney(viewMoneyInput(groupId, view, zone)).data
+  const served = answer?.inView
+  if (answer === undefined || served === undefined) {
+    return (
+      <Empty>
+        <FormattedMessage id="ledger.money.failed" />
+      </Empty>
+    )
+  }
+  if (served.entries === 0) {
+    return (
+      <Empty>
+        <FormattedMessage id="embedded.ledger.empty" />
+      </Empty>
+    )
+  }
+  /* Everyone's balances come only to who sees everything: only they get what is missing. */
+  const pending = served.balances.reduce((sum, row) => sum + Math.max(row.balance, 0), 0)
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <Tile
+        label={intl.formatMessage({ id: 'embedded.ledger.spent' })}
+        value={format.money(served.spent)}
+      />
+      {answer.sees === 'everything' ? (
+        <Tile
+          label={intl.formatMessage({ id: 'embedded.ledger.pending' })}
+          value={format.money(pending)}
+          tone={pending > 0 ? 'warning' : 'positive'}
+        />
+      ) : null}
+    </div>
   )
 }
 

@@ -1,20 +1,14 @@
-import {
-  balances,
-  centavos,
-  ledgerAccess,
-  summarize,
-  type Group,
-  type Standing,
-} from '@repo/domain'
+import { centavos, ledgerAccess, type Group, type GroupId, type Standing } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
+import { Suspense } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { useLedger, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { LedgerIcon } from '../../../../-shared/destination-icons'
 import { Section } from '../../../../-shared/screen'
+import { useWholeMoney } from '../../../../-shared/whole-money'
 import { LedgerSettings } from './ledger-settings'
 
 type Figure = { id: string; label: string; value: string }
@@ -22,42 +16,60 @@ type Figure = { id: string; label: string; value: string }
 /**
  * The caixa in a few lines, as far as the viewer may see it: their own
  * position always, the pot's cash and what is owed only when the group's
- * settings show those to them, as the caixa itself does.
+ * settings show those to them, as the caixa itself does. Someone who sees no
+ * caixa is told so and asks nothing.
  */
 export function LedgerFigures({ group, standing }: { group: Group; standing: Standing }) {
-  const intl = useIntl()
-  const format = useFormat()
-  const viewer = useViewer()
-  const ledger = useLedger(group.id)
-  const access = ledgerAccess(standing, group.ledger)
-
-  if (access.sees === 'none') {
+  if (ledgerAccess(standing, group.ledger).sees === 'none') {
     return (
       <p className="text-sm text-text-muted" data-testid="ledger-figures-none">
         <FormattedMessage id="about.ledger.none" />
       </p>
     )
   }
-  const mine: number = balances(ledger).get(viewer.playerId) ?? 0
-  const summary = summarize(ledger)
-  const figures: Figure[] = [
-    {
-      id: 'cash',
-      label: intl.formatMessage({ id: 'ledger.cash' }),
-      value: format.money(summary.cash),
-    },
-    {
-      id: 'outstanding',
-      label: intl.formatMessage({ id: 'ledger.outstanding' }),
-      value: intl.formatMessage(
-        { id: 'about.ledger.outstanding' },
-        { amount: format.money(summary.outstanding), count: summary.debtors },
-      ),
-    },
-  ].filter(
-    (figure) =>
-      access.sees === 'everything' || (access.sees === 'spending' && figure.id === 'cash'),
+  return (
+    <Suspense fallback={<div className="min-h-16" aria-hidden="true" />}>
+      <Figures groupId={group.id} />
+    </Suspense>
   )
+}
+
+/** The figures the server counted for this reader (`groupMoney`): what it sends is what they may see. */
+function Figures({ groupId }: { groupId: GroupId }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const money = useWholeMoney(groupId).data
+  if (money === undefined) {
+    return (
+      <p className="text-sm text-text-muted" data-testid="ledger-figures-failed">
+        <FormattedMessage id="ledger.money.failed" />
+      </p>
+    )
+  }
+  const mine = money.myBalance
+  const figures: Figure[] = [
+    ...(money.pot === undefined
+      ? []
+      : [
+          {
+            id: 'cash',
+            label: intl.formatMessage({ id: 'ledger.cash' }),
+            value: format.money(money.pot.cash),
+          },
+        ]),
+    ...(money.outstanding === undefined
+      ? []
+      : [
+          {
+            id: 'outstanding',
+            label: intl.formatMessage({ id: 'ledger.outstanding' }),
+            value: intl.formatMessage(
+              { id: 'about.ledger.outstanding' },
+              { amount: format.money(money.outstanding), count: money.debtors ?? 0 },
+            ),
+          },
+        ]),
+  ]
 
   return (
     <div className="flex flex-col gap-2" data-testid="ledger-figures">
