@@ -350,7 +350,7 @@ Who runs what:
 
 - **On a branch, a session runs `pnpm check:branch`** (`scripts/check-branch.mjs`). It runs the
   steps of `pnpm check` (lint, build, type-check, the money and trust suite, the route-tree
-  guard) only for the packages changed since the merge base with `staging`, and every package
+  guard, the share cards' check) only for the packages changed since the merge base with `staging`, and every package
   that depends on them. It prints what it checked and what it skipped, and runs every phase even
   after one fails, so one run reports every failure.
 - **On `staging`, the coordinator runs the full `pnpm check`**: the gate before a push.
@@ -364,7 +364,10 @@ it gave at the merge base. Where it cannot reason that way it runs the full `pnp
 root file other than `scripts/`, `docs/`, `.github/`, `.claude/` and top-level markdown (the
 lockfile, `package.json`, `turbo.json`, `eslint.config.js`, `.gitignore`, a tsconfig), or a file
 under `apps/` or `packages/` that is in no package. The suite runs when `@repo/domain` or
-`@repo/mocks` or `@repo/api` is affected; the guard when `@repo/web` is.
+`@repo/mocks` or `@repo/api` is affected; the guard and the share cards' check when `@repo/web`
+is. What draws a card (templates, texts, tokens, fonts, resvg) is spread over the web app and two
+packages, so the cards are checked whenever the web app is affected rather than by a list of
+files that could miss one; it takes seconds.
 
 **What it is not:** a shortcut past the web app. The web app depends on every package, and its
 build fails on code that lint and `tsc` accept (a message id in two areas, a server-only `?bytes`

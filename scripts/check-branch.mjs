@@ -25,6 +25,12 @@
  *   their handlers and read rules, so a change there runs it too);
  * - the route-tree guard when `@repo/web` is among them (its build regenerates
  *   the tree);
+ * - the share cards' check (`share-cards.ts --check`) when `@repo/web` is
+ *   among them. What draws a card is spread wide: the templates and the
+ *   script in the web app, the texts in `@repo/i18n`, the colours in
+ *   `@repo/design-tokens`, the fonts and resvg in the web app's dependencies.
+ *   Rather than list those and risk missing one, it runs whenever the web app
+ *   is affected, which every package change makes it; it takes seconds;
  * - the lint of the root scripts when `scripts/` changed.
  * Every package depends on nothing outside its own folder and its declared
  * workspace dependencies (lint refuses an app import in a package; the web
@@ -186,6 +192,7 @@ function main() {
     `Money and trust suite: ${suite ? 'yes' : 'NOT run, @repo/domain, @repo/mocks and @repo/api unaffected'}`,
   )
   console.log(`Route-tree guard: ${web ? 'yes' : 'NOT run, @repo/web unaffected'}`)
+  console.log(`Share cards check: ${web ? 'yes' : 'NOT run, @repo/web unaffected'}`)
   if (inertFiles.length > 0) {
     console.log(`Read by no part of pnpm check: ${inertFiles.join(', ')}`)
   }
@@ -233,6 +240,7 @@ function main() {
         'apps/web/src/routeTree.gen.ts',
       ]),
     )
+    results.push(run('share cards check', 'node', ['apps/web/scripts/share-cards.ts', '--check']))
   }
 
   const failed = results.filter((result) => !result.passed)
