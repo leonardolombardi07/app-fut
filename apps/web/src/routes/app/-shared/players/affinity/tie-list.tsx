@@ -192,7 +192,8 @@ function PairRow({
       <Faces ids={[a.player.id, b.player.id]} players={players} />
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 text-sm leading-snug font-semibold">{names}</p>
-        <p className="truncate text-xs text-text-muted">{evidenceOf(intl, bond)}</p>
+        {/* Wraps: it is the reason to set a tie, and rows are measured. */}
+        <p className="text-xs text-pretty text-text-muted">{evidenceOf(intl, bond)}</p>
       </div>
       {editable ? (
         <TieToggle
