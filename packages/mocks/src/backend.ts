@@ -871,7 +871,6 @@ function mayEditPlayer(ctx: Context, player: Player): boolean {
  */
 function reachedPerson(
   ctx: Context,
-  actor: PlayerId,
   input: { groupId: GroupId; playerId: PlayerId; code?: PlayerCode | undefined },
   /** Offering them a Player of the group: being in it already is how a join is confirmed. */
   offering = false,
@@ -892,7 +891,8 @@ function reachedPerson(
     person === undefined ? new Set([player.id]) : playersOf(ctx.db, person.id),
   )
   const reach = personReach({
-    viewerGroups: groupsOf(playersOf(ctx.db, actor)),
+    /* Every group the one searching is in, through any of their Players, not only the one they act as here. */
+    viewerGroups: groupsOf(playersOf(ctx.db, signedIn(ctx))),
     playerGroups,
     player,
     code: input.code,
@@ -5724,7 +5724,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       if (offered.personId !== undefined) refuse('conflict', 'Someone is linked to this player')
     }
     /* Offering a Player to someone already in the group is how the person confirms a join (section 3.9). */
-    const player = reachedPerson(ctx, actor, input, offered !== undefined)
+    const player = reachedPerson(ctx, input, offered !== undefined)
     if (joinWayOf(player) !== 'invitation') refuse('invalid', 'Nobody to ask: add them')
     if (ctx.db.get('groupInvitations', input.invitationId)) {
       refuse('conflict', 'This invitation id is taken')
