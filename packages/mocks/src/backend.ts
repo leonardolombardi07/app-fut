@@ -90,7 +90,6 @@ import {
   samePlan,
   teamRoster,
   competitionPlayers,
-  balances,
   calendarDay,
   datesFrom,
   datesOf,
@@ -123,8 +122,6 @@ import {
   claimWitnesses,
   claimsOf,
   commands,
-  computeRecords,
-  currentTallies,
   evaluateEntry,
   inviteState,
   isPlayEvent,
@@ -147,7 +144,6 @@ import {
   ruleForStanding,
   sameBoardTeam,
   sharedPlayers,
-  showUpHistory,
   sideNow,
   gameReadiness,
   mayResetGame,
@@ -177,15 +173,11 @@ import {
   startersOf,
   tieKey,
   hiredDays,
-  trustProfileOf,
-  accountFactsOf,
-  untrackedGames,
   withoutPlayers,
   availabilityDays,
   availabilityOpen,
   DayPeriod,
   isPlayerCall,
-  networkCardOf,
   outsiderProfile,
   spotsLeft,
   takesPrice,
@@ -283,8 +275,10 @@ import {
 } from '@repo/domain'
 import {
   admittedProbes,
+  declaredFacts,
   guardStore,
   type BookingTarget,
+  type Facts,
   type Probes,
   type ScopeGuardOptions,
 } from '@repo/rules'
@@ -292,6 +286,7 @@ import { closeDuePolls, hasDuePolls } from './poll-close'
 import { z } from 'zod'
 import { type Db } from './db'
 import { isHidden, keyedHidden, namesHidden } from './deletions'
+import { memoryFacts } from './memory-facts'
 import { memoryProbes } from './memory-probes'
 import { answerQuery, type QueryResponse } from './queries'
 import { answerQueryBySubject, isTaggedQuery, type TaggedQueryResponse } from './query-subjects'
@@ -313,12 +308,10 @@ import {
   departureOf,
   endMembership,
   membershipById,
-  networkSubjectOf,
   newMemberPlayer,
   ownPlayerIn,
   personAsPlayer,
   personOf,
-  linkedPerson,
   personFrom,
   recordOfLinked,
   playerIdFor,
@@ -393,6 +386,13 @@ type Context = {
   guard?: ScopeGuardOptions
   /** The questions about the whole store (`@repo/rules` `Probes`). Absent: answered from `db` (`probesOf`). */
   probes?: Probes
+  /** What a command asks by name (decision 15): watched by the guard during `run`. */
+  facts?: Facts
+}
+
+/** The context's facts: those of the run, or answered from its store. */
+function factsOf(ctx: Context): Facts {
+  return ctx.facts ?? memoryFacts(ctx.db)
 }
 
 /** The context's probes: those of the run, or answered from its store. */
@@ -661,35 +661,7 @@ function refuseReview(refusal: ReviewRefusal): never {
 
 /** The facts an entry policy can ask about one person in one group. */
 function trustProfile(ctx: Context, groupId: GroupId, playerId: PlayerId) {
-  const { db } = ctx
-  const sessions = db.rows('sessions').filter((session) => session.groupId === groupId)
-  const sessionIds = new Set<SessionId>(sessions.map((session) => session.id))
-  const matches = db
-    .rows('matches')
-    .filter((match) => match.context.kind === 'session' && sessionIds.has(match.context.sessionId))
-  const matchIds = new Set(matches.map((match) => match.id))
-  const eventsByMatch = new Map<MatchId, MatchEvent[]>()
-  for (const event of db.rows('matchEvents')) {
-    if (!matchIds.has(event.matchId)) continue
-    eventsByMatch.set(event.matchId, [...(eventsByMatch.get(event.matchId) ?? []), event])
-  }
-  const tallies = currentTallies(db.rows('tallies').filter((row) => sessionIds.has(row.sessionId)))
-  const finished = new Set(
-    sessions.filter((session) => session.status === 'finished').map((session) => session.id),
-  )
-  const player = found(db.get('players', playerId), 'Player')
-  return trustProfileOf({
-    account: accountFactsOf(linkedPerson(db, player)),
-    vouched: db
-      .rows('vouches')
-      .some((vouch) => vouch.groupId === groupId && vouch.playerId === playerId),
-    games:
-      (computeRecords(matches, eventsByMatch, { tallies }).get(playerId)?.games ?? 0) +
-      untrackedGames(playerId, db.rows('attendances'), finished, matches),
-    history: showUpHistory(playerId, db.rows('attendances'), finished),
-    balance:
-      balances(db.rows('ledger').filter((entry) => entry.groupId === groupId)).get(playerId) ?? 0,
-  })
+  return factsOf(ctx).trustProfile(groupId, found(ctx.db.get('players', playerId), 'Player'))
 }
 
 /**
@@ -789,15 +761,7 @@ function knownParties(ctx: Context, groupId: GroupId, parties: readonly Party[])
   for (const row of membershipsOf(ctx.db)) {
     if (row.groupId === groupId) known.add(row.playerId)
   }
-  const sessions = new Set(
-    ctx.db
-      .rows('sessions')
-      .filter((session) => session.groupId === groupId)
-      .map((session) => session.id),
-  )
-  for (const row of ctx.db.rows('attendances')) {
-    if (sessions.has(row.sessionId)) known.add(row.playerId)
-  }
+  for (const playerId of factsOf(ctx).attendees(groupId)) known.add(playerId)
   if (parties.some((party) => party !== 'pot' && !known.has(party))) {
     refuse('invalid', 'Not a player of this group')
   }
@@ -1602,16 +1566,10 @@ function callDecision(ctx: Context, call: OpenCall, playerId: PlayerId) {
     return evaluateEntry(rule, trustProfile(ctx, call.groupId, playerId))
   }
   /* An outsider is known by their Person, who may have no Player anywhere (every sign-up from P3b). */
-  const subject = networkSubjectOf(ctx.db, playerId)
-  if (subject === undefined) refuse('notFound', 'Player not found')
-  const card = networkCardOf(
-    subject.player,
-    subject.account,
-    probesOf(ctx).networkOf([...subject.ids]),
-    ctx.now,
-    subject.ids,
-  )
-  if (!card) refuse('forbidden', 'Minors are never matched across groups')
+  const fact = factsOf(ctx).networkCard(playerId, ctx.now)
+  if (fact.kind === 'unknown') refuse('notFound', 'Player not found')
+  if (fact.kind === 'minor') refuse('forbidden', 'Minors are never matched across groups')
+  const { card } = fact
   /* An outsider has no vouch and no debt in a group they are not in. */
   return evaluateEntry(rule, outsiderProfile(card, { vouched: false, hasDebt: false }))
 }
@@ -6510,7 +6468,9 @@ function watched(name: CommandName, ctx: Context, data: unknown): Context {
   const guarded = guardStore(ctx.db, name, ask, data, selves, ctx.guard)
   /* The probes read the store unwatched, and what they return is read by key. */
   const probes = admittedProbes(memoryProbes(ctx.db), guarded.admit)
-  return { ...ctx, db: guarded.store, probes }
+  /* A fact is an answer, never rows: nothing is admitted, the ask is told. */
+  const facts = declaredFacts(memoryFacts(ctx.db), guarded.asked)
+  return { ...ctx, db: guarded.store, probes, facts }
 }
 
 /**

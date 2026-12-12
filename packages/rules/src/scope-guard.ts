@@ -11,6 +11,7 @@ import {
   type ResourceName,
   type Row,
   type ScopeAsk,
+  type ScopeFact,
   type ScopeRef,
   type SubjectKey,
   type SubjectLookup,
@@ -64,11 +65,13 @@ export type OutsideKind =
   | 'write'
   /** Every tombstone of the store. */
   | 'deletions'
+  /** A fact the command did not declare (`resource` names it). */
+  | 'fact'
 
 export type OutsideRead = {
   command: string
   kind: OutsideKind
-  resource: ResourceName | 'tombstones'
+  resource: ResourceName | 'tombstones' | ScopeFact
   key?: string
 }
 
@@ -431,6 +434,8 @@ function mayWrite(raw: Raw, reach: Reach, resource: ResourceName, row: object): 
 export type Guarded<Store> = {
   store: Store
   admit: (resource: ResourceName, rows: readonly { id: string }[], use: 'read' | 'write') => void
+  /** Tells the guard a fact was asked: one the declaration does not name is outside. */
+  asked: (fact: ScopeFact) => void
 }
 
 /**
@@ -547,6 +552,9 @@ export function guardStore<Store extends GuardedStore>(
         if (use === 'write') writable.add(`${resource}\u0000${row.id}`)
         saw(row)
       }
+    },
+    asked(fact) {
+      if (!(ask.facts ?? []).includes(fact)) outside({ command, kind: 'fact', resource: fact })
     },
   }
 }

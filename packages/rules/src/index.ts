@@ -6,3 +6,4 @@
  */
 export * from './scope-guard'
 export * from './probes'
+export * from './facts'

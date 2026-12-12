@@ -78,7 +78,7 @@ describe('what each command reads', () => {
     }
   })
 
-  it('reads who may be a party in the caixa from the record, where a payment names a person', () => {
+  it('asks who may be a party in the caixa as a fact, never loading the record', () => {
     for (const name of [
       'registerPayment',
       'claimPayment',
@@ -88,15 +88,20 @@ describe('what each command reads', () => {
       'createPool',
       'editPool',
     ] as const) {
-      expect(partsOf(declared(name)).has('record'), name).toBe(true)
+      const ask = declared(name)
+      expect(ask.facts ?? [], name).toContain('attendees')
+      expect(partsOf(ask).has('record'), name).toBe(false)
     }
   })
 
-  it('applies the entry policy from the record and the money', () => {
+  it('applies the entry policy from a fact, never loading the record or the money', () => {
     for (const name of ['answerSession', 'applyToCall'] as const) {
-      const parts = partsOf(declared(name))
-      expect(parts.has('record') && parts.has('money'), name).toBe(true)
+      const ask = declared(name)
+      expect(ask.facts ?? [], name).toContain('trustProfile')
+      const parts = partsOf(ask)
+      expect(parts.has('record') || parts.has('money'), name).toBe(false)
     }
+    expect(declared('applyToCall').facts ?? []).toContain('networkCard')
   })
 
   it('never loads a history on the match day', () => {
