@@ -216,6 +216,34 @@ function signedIn(ctx: Context): Actor {
   return ctx.actor ?? refuse('unauthenticated', 'This query needs a signed-in player')
 }
 
+/** Whether the asker reads a person's network card (`readsNetworkCard`), over any of their Players. */
+function cardFactsOf(ctx: Context): {
+  readsCard: (subject: { ids: ReadonlySet<string> }) => boolean
+} {
+  const reader = ctx.reader()
+  /* Who answered whose calls, and who posted that they are free: what opens a card beyond a group in common. */
+  const appliedTo = new Map<string, Set<string>>()
+  for (const call of ctx.rows('openCalls')) {
+    for (const row of call.applications) {
+      const groups = appliedTo.get(row.playerId) ?? new Set<string>()
+      groups.add(call.groupId)
+      appliedTo.set(row.playerId, groups)
+    }
+  }
+  const posted = new Set<string>(ctx.rows('availabilities').map((row) => row.playerId))
+  const none: ReadonlySet<string> = new Set()
+  /* Whoever knows any of their Players, or the Person the network names, reads the card. */
+  function readsCard(subject: { ids: ReadonlySet<string> }): boolean {
+    const ids = [...subject.ids]
+    const facts = {
+      appliedTo: new Set(ids.flatMap((id) => [...(appliedTo.get(id) ?? none)])),
+      posted: ids.some((id) => posted.has(id)),
+    }
+    return ids.some((id) => readsNetworkCard(reader, { id }, facts))
+  }
+  return { readsCard }
+}
+
 /** Whether a row inside a group names the asker: by any Player of theirs. */
 function names(ctx: Context, playerId: string): boolean {
   return ctx.mine().has(playerId)
@@ -1709,28 +1737,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
 
   networkCards(ctx, input) {
     signedIn(ctx)
-    const reader = ctx.reader()
     const wanted = new Set<string>(input.playerIds)
-    /* Who answered whose calls, and who posted that they are free: what opens a card beyond a group in common. */
-    const appliedTo = new Map<string, Set<string>>()
-    for (const call of ctx.rows('openCalls')) {
-      for (const row of call.applications) {
-        const groups = appliedTo.get(row.playerId) ?? new Set<string>()
-        groups.add(call.groupId)
-        appliedTo.set(row.playerId, groups)
-      }
-    }
-    const posted = new Set<string>(ctx.rows('availabilities').map((row) => row.playerId))
-    const none: ReadonlySet<string> = new Set()
-    /* Whoever knows any of their Players, or the Person the network names, reads the card. */
-    function readsCard(subject: { ids: ReadonlySet<string> }): boolean {
-      const ids = [...subject.ids]
-      const facts = {
-        appliedTo: new Set(ids.flatMap((id) => [...(appliedTo.get(id) ?? none)])),
-        posted: ids.some((id) => posted.has(id)),
-      }
-      return ids.some((id) => readsNetworkCard(reader, { id }, facts))
-    }
+    const { readsCard } = cardFactsOf(ctx)
     const data = {
       attendances: ctx.rows('attendances'),
       sessions: ctx.rows('sessions'),
@@ -2436,6 +2444,38 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         ...(you === undefined ? {} : { you }),
       },
     }
+  },
+
+  contacts(ctx, input) {
+    signedIn(ctx)
+    const reader = ctx.reader()
+    const mine = [...ctx.mine()].map((id) => PlayerId.parse(id))
+    /*
+     * The rule is `contactRelation` over the rows as they are (`keeperJob`
+     * too): a group in common, or a group one is booked to play for while
+     * that pelada is scheduled or live, so a booking's contact ends by itself.
+     */
+    const lookups = contactLookups({
+      memberships: ctx.memberships(),
+      attendances: ctx.rows('attendances'),
+      sessions: ctx.rows('sessions'),
+    })
+    const facts = cardFactsOf(ctx)
+    const contacts = [...new Set(input.playerIds)].flatMap((id) => {
+      const subject = networkSubjectOf(ctx.db, id)
+      if (subject === undefined) return []
+      const theirs = [...subject.ids].map((each) => PlayerId.parse(each))
+      const self = theirs.some((each) => mine.includes(each)) || reader.selves.has(id)
+      const shared = theirs.some((playerId) =>
+        mine.some((viewerId) => contactRelation({ viewerId, playerId, ...lookups }) !== 'network'),
+      )
+      const relation = self ? 'self' : shared ? 'groups' : 'network'
+      /* Beyond a group in common, only someone with a reason to read their card (`readsNetworkCard`). */
+      if (relation === 'network' && !facts.readsCard(subject)) return []
+      const links = visibleContact(subject.player, relation, ctx.now)
+      return links.length === 0 ? [] : [{ playerId: PlayerId.parse(id), links }]
+    })
+    return { contacts }
   },
 
   keeperJob(ctx, input) {

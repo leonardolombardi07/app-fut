@@ -1597,6 +1597,15 @@ export const queries = {
     forPages: true,
   }),
 
+  contacts: query({
+    description:
+      "How to reach these people, for anyone signed in: each channel (WhatsApp, phone, Instagram) only to its audience as the contact rule defines it, across every Player of the asker and of each person (a group in common, or a group one is booked to play for while that pelada is scheduled or live; anyone else only where the asker may read their network card, as a call's manager reads who answered it). Only the links: never the audience or why. A minor's contact is never told. An id the asker may not reach, or who shows them nothing, is left out as an unknown one is.",
+    input: z.object({ playerIds: z.array(PlayerId).min(1).max(100) }),
+    output: z.object({
+      contacts: z.array(z.object({ playerId: PlayerId, links: z.array(ContactLink) })),
+    }),
+  }),
+
   keeperJob: query({
     description:
       "For a goalkeeper hired through a pelada's call, by call id: the group's organizers by display name, each with the ways to reach them that their own contact settings show this goalkeeper (by the same rule as everywhere: while the booking is for a pelada scheduled or being played, the goalkeeper counts as someone who plays with the group), the agreed fee, and whether the group opens the pelada's tabs to its hired goalkeepers (`day`). Answers `none` to anyone the call did not hire. Never who else plays, ratings or the group's money.",

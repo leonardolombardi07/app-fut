@@ -323,3 +323,96 @@ describe('the venue directory', () => {
     expect(venueIds(world.query('venueDirectory', {}, 'member'))).not.toContain('venue-plain')
   })
 })
+
+describe('contacts', () => {
+  const groups = { channel: 'whatsapp', entry: { value: '5521911111111', audience: 'groups' } }
+  const nobody = { channel: 'phone', entry: { value: '5521922222222', audience: 'nobody' } }
+  const network = { channel: 'instagram', entry: { value: 'craque', audience: 'network' } }
+
+  /** The channels of `whose` that `as` is told, or null when the answer leaves them out. */
+  function channels(world: Harness, as: Person | null, whose: Person): string[] | null {
+    const response = world.query('contacts', { playerIds: [people[whose]] }, as)
+    const told: unknown =
+      'body' in response && 'result' in response.body ? response.body.result : undefined
+    const rows: unknown =
+      typeof told === 'object' && told !== null ? Reflect.get(told, 'contacts') : undefined
+    if (!Array.isArray(rows)) return null
+    const row: unknown = rows.find(
+      (each: unknown) =>
+        typeof each === 'object' &&
+        each !== null &&
+        Reflect.get(each, 'playerId') === people[whose],
+    )
+    if (typeof row !== 'object' || row === null) return null
+    const links: unknown = Reflect.get(row, 'links')
+    if (!Array.isArray(links)) return null
+    return links.map((link: unknown) =>
+      typeof link === 'object' && link !== null ? String(Reflect.get(link, 'channel')) : '',
+    )
+  }
+
+  it('is refused to a visitor', () => {
+    const world = harness()
+    world.ok('setContact', groups, 'member')
+    expect(world.query('contacts', { playerIds: [people.member] }, null)).not.toMatchObject({
+      status: 200,
+    })
+  })
+
+  it('tells each channel only to its audience, and never who it is for', () => {
+    const world = harness()
+    for (const channel of [groups, nobody, network]) world.ok('setContact', channel, 'member')
+    expect(channels(world, 'member', 'member')?.sort()).toEqual(['instagram', 'phone', 'whatsapp'])
+    expect(channels(world, 'admin', 'member')?.sort()).toEqual(['instagram', 'whatsapp'])
+    /* No group in common and no reason to read their card: not even what they show the network. */
+    expect(channels(world, 'outsider', 'member')).toBeNull()
+    expect(channels(world, 'otherAdmin', 'member')).toBeNull()
+    expect(
+      JSON.stringify(world.query('contacts', { playerIds: [people.member] }, 'admin')),
+    ).not.toContain('audience')
+  })
+
+  it('opens what a player shows the network to the organizers of a call they answered', () => {
+    const world = harness()
+    world.ok('setContact', groups, 'outsider')
+    world.ok('setContact', network, 'outsider')
+    world.ok('openCall', call, 'admin')
+    expect(channels(world, 'admin', 'outsider')).toBeNull()
+    world.ok('applyToCall', { callId: call.callId }, 'outsider')
+    expect(channels(world, 'admin', 'outsider')).toEqual(['instagram'])
+    /* A member who runs no calls is not given it. */
+    expect(channels(world, 'member', 'outsider')).toBeNull()
+  })
+
+  it('opens what a group is shown to a booked player and its organizers until the day ends', () => {
+    const world = harness()
+    world.ok('setContact', groups, 'outsider')
+    world.ok('setContact', groups, 'admin')
+    world.ok('openCall', call, 'admin')
+    world.ok('applyToCall', { callId: call.callId }, 'outsider')
+    expect(channels(world, 'admin', 'outsider')).toBeNull()
+    world.ok(
+      'decideApplication',
+      {
+        callId: call.callId,
+        playerId: people.outsider,
+        decision: 'accepted',
+        membershipId: 'm-call',
+        teamId: 't-call',
+        attendanceId: 'a-call',
+      },
+      'admin',
+    )
+    expect(channels(world, 'admin', 'outsider')).toEqual(['whatsapp'])
+    expect(channels(world, 'outsider', 'admin')).toEqual(['whatsapp'])
+    /* The pelada played and ended: the booking opens nothing any more. */
+    world.ok('startSession', { sessionId: ids.ahead }, 'admin')
+    world.ok(
+      'finishSession',
+      { sessionId: ids.ahead, pollId: 'poll', courtEntryId: 'court' },
+      'admin',
+    )
+    expect(channels(world, 'admin', 'outsider')).toBeNull()
+    expect(channels(world, 'outsider', 'admin')).toBeNull()
+  })
+})
