@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { lineOf, type Line, type Position } from './player'
-import { SkillScore, skillScore } from './score'
+import { SkillScore, neutralScore, skillScore } from './score'
 
 /*
  * Player attributes: six groups for the field and one for goalkeeping, each
@@ -320,10 +320,14 @@ export type AttributeLink = z.infer<typeof AttributeLink>
 
 /**
  * The overall after a group or detail moved from `before` to `moved`. With
- * `keep`, a stored overall stays (none stored: the groups' sum stands in, as
- * for a player being rated from scratch, until the write stores one); with
- * `follow`, the groups' sum at the position. Nothing to say (no group the
- * position counts is rated): left as it was.
+ * `keep`, a stored overall stays. A player with none (being rated from
+ * scratch) gets one with their first rating: the typical player's
+ * (`neutralScore`, where the overall's slider rests), whatever was rated
+ * first, and from then on it stays like any other. So the overall a screen
+ * shows is always one that is stored, never the groups' sum standing in for
+ * it (decision 9b, the owner, 2026-12-12). With `follow`, the groups' sum
+ * at the position. Nothing to say (no group the position counts is rated):
+ * left as it was.
  */
 function linked(
   before: Attributes,
@@ -331,7 +335,10 @@ function linked(
   link: AttributeLink,
   position: Position | undefined,
 ): Attributes {
-  const overall = link === 'keep' ? (before.overall ?? null) : computedOverall(moved, position)
+  const overall =
+    link === 'keep'
+      ? (before.overall ?? (computedOverall(moved, position) === null ? null : neutralScore))
+      : computedOverall(moved, position)
   return overall === null ? moved : { ...moved, overall }
 }
 
