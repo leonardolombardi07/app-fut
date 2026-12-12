@@ -25,7 +25,7 @@ import {
   MatchEvent,
   NextMatchPlan,
   TeamDraft,
-  Membership,
+  type Membership,
   NoticesSeen,
   OpenCall,
   PlayerAvailability,
@@ -89,7 +89,7 @@ import { createMacacosSeed } from './macacos/seed'
 import { createMediaSeed } from './media-seed'
 import { createVenueSeed } from './venue-seed'
 import { createDb } from './db'
-import { planFold } from './fold'
+import { seedPeople, type SeedSomeone } from './seed-people'
 import { spreadOverall, storeOveralls } from './stored-overall'
 
 /*
@@ -100,15 +100,14 @@ import { spreadOverall, storeOveralls } from './stored-overall'
 
 export const Seed = z.object({
   players: z.array(Player),
-  /* The seed is of today's shape: no Person yet (docs/design/person-player.md; P2 rewrites it). */
-  people: z.array(PersonRow).default([]),
+  /* Who someone is, a Person for each account (docs/design/person-player.md, `seed-people.ts`). */
+  people: z.array(PersonRow),
   venues: z.array(Venue),
   venueChanges: z.array(VenueChange),
   clubs: z.array(Club),
   bookings: z.array(Booking),
   venueMedia: z.array(VenueMedia),
   groups: z.array(Group),
-  memberships: z.array(Membership),
   attributeChanges: z.array(AttributeChange),
   invites: z.array(Invite),
   sessions: z.array(Session),
@@ -454,7 +453,7 @@ const playstyles: Partial<Record<string, z.input<typeof Playstyles>>> = {
   caio: ['wall', 'aerial'],
 }
 
-function toPlayer(person: Person, index: number): z.input<typeof Player> {
+function toPlayer(person: Person, index: number): SeedSomeone {
   const [firstName = person.name, ...rest] = person.name.split(' ')
   const lastName = rest.join(' ')
   const country = countries[person.key]
@@ -469,7 +468,7 @@ function toPlayer(person: Person, index: number): z.input<typeof Player> {
               ? { year: 1985 + ((index * 7) % 20), month: 1 + (index % 12) }
               : { year: 1985 + ((index * 7) % 20), month: 1 + (index % 12), day: 10 },
         )
-  return {
+  const record: z.input<typeof Player> = {
     ...(country === undefined ? {} : { country }),
     ...(born === undefined ? {} : { birthDate: born }),
     id: pid(person.key),
@@ -478,15 +477,12 @@ function toPlayer(person: Person, index: number): z.input<typeof Player> {
     ...(lastName === '' ? {} : { lastName }),
     ...(person.nickname === undefined ? {} : { nickname: person.nickname }),
     position: person.position,
-    account:
-      person.account === 'guest'
-        ? { kind: 'guest' }
-        : { kind: 'claimed', identityVerified: person.account === 'verified' },
     ageBand: 'adult',
     /* Whoever has an account has a code to hand out, the same on every seed. */
     ...(person.account === 'guest' ? {} : { code: seedCode(person.key) }),
     ...facts[person.key],
   }
+  return { record, account: person.account ?? 'claimed' }
 }
 
 /** Eight characters from the key alone, so a seeded person's code never changes. */
@@ -722,7 +718,7 @@ export function createSeed(now: Date): Seed {
     },
   ]
 
-  const memberships: SeedInput['memberships'] = [
+  const memberships: z.input<typeof Membership>[] = [
     ...squad.map((person) => ({
       id: `membership-quinta-${person.key}`,
       groupId: seedIds.group,
@@ -2459,7 +2455,7 @@ export function createSeed(now: Date): Seed {
    * rankings and totals stay what the export says. Only the count of members
    * gains one.
    */
-  const organizerInReal: SeedInput['memberships'][number] = {
+  const organizerInReal: z.input<typeof Membership> = {
     id: 'membership-macacos-leo',
     groupId: macacosIds.group,
     playerId: organizer,
@@ -2469,15 +2465,20 @@ export function createSeed(now: Date): Seed {
     joinedAt: iso(nowMs - day),
   }
 
+  const placed = seedPeople({
+    someone: [...[...squad, ...outsiders, ...newcomers].map(toPlayer), ...real.someone],
+    memberships: [...memberships, ...real.memberships, organizerInReal],
+    photos: real.photos,
+  })
   const seed = Seed.parse({
-    players: [...[...squad, ...outsiders, ...newcomers].map(toPlayer), ...real.players],
+    players: placed.players,
+    people: placed.people,
     venues: [...venues, ...real.venues],
     venueChanges: [...venueChanges, ...real.venueChanges],
     clubs: real.clubs,
     bookings: [],
     venueMedia: [],
     groups: [...groups, ...real.groups],
-    memberships: [...memberships, ...real.memberships, organizerInReal],
     attributeChanges: [...attributeChanges, ...real.attributeChanges],
     invites,
     sessions: [...sessions, ...real.sessions],
@@ -2490,7 +2491,7 @@ export function createSeed(now: Date): Seed {
     ledger,
     paymentClaims,
     attachments: [],
-    photos: real.photos,
+    photos: placed.photos,
     mediaFiles: [],
     media: [],
     mediaNotes: [],
@@ -2525,29 +2526,17 @@ export function createSeed(now: Date): Seed {
     groups: { thursday: seedIds.group, sunday: seedIds.otherGroup, macacos: macacosIds.group },
     nextSession: next ?? { id: seedIds.nextSession, venueId: '', startsAt: iso(kickoff) },
   })
-  /* Written as people had it before P2, then folded as production's rows are (`fold.ts`). */
-  return foldedSeed(
-    Seed.parse({
-      ...seed,
-      ...media,
-      mediaFiles: [...media.mediaFiles, ...places.mediaFiles],
-      bookings: places.bookings,
-      venueMedia: places.venueMedia,
-    }),
-  )
-}
-
-/**
- * A seed of today's shape in P2's: a Person for each account holder, a Player
- * per group (`planFold`). A seed the fold cannot resolve is a mistake in it.
- * Then, as the row upgrade after it, each player's overall stored.
- */
-export function foldedSeed(seed: Seed): Seed {
-  const db = createDb({ seed: () => seed })
-  const plan = planFold(db)
-  if (plan.problems.length > 0)
-    throw new Error(`The seed does not fold: ${plan.problems.join('; ')}`)
-  plan.apply()
+  /* Then, as the row upgrades in release order, each player's overall stored. */
+  const db = createDb({
+    seed: () =>
+      Seed.parse({
+        ...seed,
+        ...media,
+        mediaFiles: [...media.mediaFiles, ...places.mediaFiles],
+        bookings: places.bookings,
+        venueMedia: places.venueMedia,
+      }),
+  })
   storeOveralls(db)
   return Seed.parse(Object.fromEntries(resourceNames.map((name) => [name, db.rows(name)])))
 }

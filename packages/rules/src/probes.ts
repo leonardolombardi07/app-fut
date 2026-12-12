@@ -33,8 +33,11 @@ export type Probes = {
   courtInUse: (courtId: string) => boolean
   /** [g] The bookings asked for these sessions or championships, or by the group. */
   bookingsFor: (target: BookingTarget) => readonly Row<'bookings'>[]
-  /** [h] One person's network across groups: their attendances, those days, the vouches for them. */
-  networkOf: (playerId: string) => {
+  /**
+   * [h] One person's network across groups: the attendances of their ids (a
+   * Person and every Player linked to them), those days, the vouches for them.
+   */
+  networkOf: (ids: readonly string[]) => {
     attendances: readonly Row<'attendances'>[]
     sessions: readonly Row<'sessions'>[]
     vouches: readonly Row<'vouches'>[]
@@ -99,8 +102,8 @@ export function admittedProbes(probes: Probes, admit: Admit): Probes {
       admit('bookings', rows, 'write')
       return rows
     },
-    networkOf(playerId) {
-      const found = probes.networkOf(playerId)
+    networkOf(ids) {
+      const found = probes.networkOf(ids)
       admit('attendances', found.attendances, 'read')
       admit('sessions', found.sessions, 'read')
       admit('vouches', found.vouches, 'read')

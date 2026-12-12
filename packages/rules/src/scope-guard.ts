@@ -50,8 +50,6 @@ export type GuardedStore = {
   put: <Name extends ResourceName>(name: Name, row: Row<Name>) => void
   remove: (name: ResourceName, key: string) => void
   deletions: () => readonly unknown[]
-  archivedMembership: (id: string) => { groupId: string; playerId: string } | undefined
-  archivedMembershipsOf: (playerId: string) => readonly unknown[]
 }
 
 /** How a read or write fell outside the declaration. */
@@ -66,13 +64,11 @@ export type OutsideKind =
   | 'write'
   /** Every tombstone of the store. */
   | 'deletions'
-  /** Another person's archived memberships. */
-  | 'archive'
 
 export type OutsideRead = {
   command: string
   kind: OutsideKind
-  resource: ResourceName | 'tombstones' | 'archivedMemberships'
+  resource: ResourceName | 'tombstones'
   key?: string
 }
 
@@ -117,7 +113,7 @@ type Place = {
   person?: string | undefined
 }
 
-type Raw = Pick<GuardedStore, 'get' | 'rows' | 'archivedMembership'>
+type Raw = Pick<GuardedStore, 'get' | 'rows'>
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
@@ -138,25 +134,19 @@ function contextPlace(raw: Raw, context: unknown): Place {
 }
 
 /**
- * A membership by its id, of either shape: its row, its archived row, or the
- * Player of P2's shape that holds it as its standing (by the Player's
- * `membershipId`, or the Player's own id). The loader reads the same by key
- * and by `players.membership_id`.
+ * A membership by its id or its Player's: the Player that holds it, in the
+ * group or gone from it (`membershipOf`, `departureOf`). The loader reads the
+ * same by key and by `players.membership_id`.
  */
-function membershipRow(raw: Raw, key: string): object | undefined {
-  const found = raw.get('memberships', key) ?? raw.archivedMembership(key)
-  if (found !== undefined) return found
+function membershipPlace(raw: Raw, key: string): Place {
   const player =
     raw.get('players', key) ?? raw.rows('players').find((one) => one.membershipId === key)
-  return player?.groupId === undefined
-    ? undefined
-    : { groupId: player.groupId, playerId: player.id }
+  return player?.groupId === undefined ? {} : { group: player.groupId, person: player.id }
 }
 
 /** The place of a row by its resource and key, through its parents; a row not there yet is placed by what its kind says alone. */
 export function placeOfRow(raw: Raw, resource: ResourceName, key: string): Place {
-  const row: object | undefined =
-    resource === 'memberships' ? membershipRow(raw, key) : raw.get(resource, key)
+  const row: object | undefined = raw.get(resource, key)
   if (resource === 'groups') return { group: key }
   if (resource === 'sessions' || resource === 'competitions') {
     const group = row === undefined ? undefined : field(row, 'groupId')
@@ -176,9 +166,6 @@ function placeOf(raw: Raw, resource: ResourceName, row: object): Place {
   }
   if (resource === 'competitions') {
     return { competition: field(row, 'id'), group: field(row, 'groupId') }
-  }
-  if (resource === 'memberships') {
-    return { group: field(row, 'groupId'), person: field(row, 'playerId') }
   }
   if (resource === 'players') {
     const groupId = field(row, 'groupId')
@@ -277,7 +264,9 @@ function addAll(into: Set<ResourceName>, names: readonly ResourceName[]): void {
 }
 
 function refPlace(raw: Raw, ref: ScopeRef): Place {
-  return 'group' in ref ? { group: ref.group } : placeOfRow(raw, ref.row, ref.id)
+  if ('group' in ref) return { group: ref.group }
+  if ('membership' in ref) return membershipPlace(raw, ref.membership)
+  return placeOfRow(raw, ref.row, ref.id)
 }
 
 /** Resolve a declaration on this store (the scoped loader does the same in SQL). */
@@ -460,7 +449,6 @@ export function guardStore<Store extends GuardedStore>(
   const raw: Raw = {
     get: (name, key) => store.get(name, key),
     rows: (name) => store.rows(name),
-    archivedMembership: (id) => store.archivedMembership(id),
   }
   const reach = reachOf(raw, ask, selves)
   const lookup = lookupOn(raw)
@@ -541,15 +529,6 @@ export function guardStore<Store extends GuardedStore>(
     deletions() {
       outside({ command, kind: 'deletions', resource: 'tombstones' })
       return store.deletions()
-    },
-    archivedMembership(id) {
-      return store.archivedMembership(id)
-    },
-    archivedMembershipsOf(playerId) {
-      if (!reach.persons.has(playerId) && !looked.has(playerId)) {
-        outside({ command, kind: 'archive', resource: 'archivedMemberships', key: playerId })
-      }
-      return store.archivedMembershipsOf(playerId)
     },
   }
   const watchedStore = new Proxy(store, {

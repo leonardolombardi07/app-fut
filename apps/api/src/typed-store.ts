@@ -35,7 +35,6 @@ import {
   filesIn,
   isResource,
   processedTable as processedRows,
-  removedTable as removedRows,
   rowShape,
   rules,
   openAreas,
@@ -52,7 +51,6 @@ import {
 import {
   deletionTables,
   processedTable,
-  removedTable,
   scopeHeadsTable,
   subjectChangesTable,
   subjectHeadsTable,
@@ -113,7 +111,7 @@ type Entry = {
   deletion: Deletion | undefined
 }
 
-/** Resources, then the removed memberships, by key. */
+/** Resources, by key. */
 const cache = {
   rows: new Map<string, Map<string, Entry>>(),
   processed: new Set<string>(),
@@ -131,8 +129,6 @@ const cache = {
    */
   whole: false,
 }
-
-const removedName = '_removed'
 
 function tableOf(name: string): Map<string, Entry> {
   let table = cache.rows.get(name)
@@ -488,7 +484,6 @@ function columnsOf(resource: string): string {
 }
 
 function tableName(resource: string): string {
-  if (resource === removedName) return removedTable
   if (!isResource(resource)) throw new Error(`Not a resource: ${resource}`)
   return specOf(resource).table
 }
@@ -516,7 +511,7 @@ function take(resource: string, records: readonly Record_[]): void {
 }
 
 async function loadAll(db: Queryable): Promise<void> {
-  for (const resource of [...resourceNames, removedName]) {
+  for (const resource of resourceNames) {
     take(resource, await db.query(`SELECT ${columnsOf(resource)} FROM ${tableName(resource)}`))
   }
   for (const record of await db.query(`SELECT command_id FROM ${processedTable}`)) {
@@ -669,18 +664,6 @@ class Overlay {
       markProcessed: (commandId) => {
         this.processed.add(commandId)
       },
-      archiveMembership: (membership) => {
-        this.own(removedName).set(membership.id, { row: membership })
-      },
-      archivedMembership: (id) => this.get(removedName, id) as ReturnType<Db['archivedMembership']>,
-      forgetArchivedMembership: (id) => {
-        this.own(removedName).set(id, { gone: true })
-      },
-      /* A scan of the archived rows alone: removals are few next to any list. */
-      archivedMembershipsOf: (playerId) =>
-        (this.rows(removedName) as ReturnType<Db['archivedMembershipsOf']>).filter(
-          (membership) => membership.playerId === playerId,
-        ),
       deletions: () => {
         const all: Deletion[] = []
         for (const [kind, resource] of Object.entries(deletionTables)) {
@@ -783,7 +766,7 @@ function subjectLookup(get: (resource: ResourceName, key: string) => unknown): S
  */
 function audienceOf(resource: string, row: unknown, lookup: Lookup): string[] {
   if (resource === 'groups' || resource === 'openCalls') return ['*']
-  if (resource === 'groupInvitations' || resource === 'memberships') {
+  if (resource === 'groupInvitations') {
     const person = field(row, 'playerId')
     return person === undefined ? [] : [`to:${person}`]
   }
@@ -820,17 +803,12 @@ function changesOf(overlay: Overlay): Plan {
         mirror.push({ r: resource, k: key, d: null })
         continue
       }
-      const data = resource === removedName ? JSON.stringify(put.row) : stored(resource, put.row)
+      const data = stored(resource, put.row)
       const body: unknown = JSON.parse(data)
       const text_ = canonical(body)
       if (entry?.canonical === text_) continue
       if (changesAddress(resource, body, entry?.row)) addresses = true
-      const scope =
-        resource === removedName
-          ? `g:${field(put.row, 'groupId') ?? ''}`
-          : isResource(resource)
-            ? scopeOfRow(resource, body, lookup)
-            : ''
+      const scope = isResource(resource) ? scopeOfRow(resource, body, lookup) : ''
       writes.set(`${resource}\u0000${key}`, {
         resource,
         key,
@@ -840,7 +818,7 @@ function changesOf(overlay: Overlay): Plan {
         scope,
         version: entry?.version ?? 0,
       })
-      mirror.push({ r: resource === removedName ? removedRows : resource, k: key, d: data })
+      mirror.push({ r: resource, k: key, d: data })
     }
   }
   for (const [name, deletion] of overlay.deletions) {
@@ -1086,7 +1064,6 @@ function pgArray(values: readonly string[]): string {
 }
 
 function writesGroupId(resource: string): boolean {
-  if (resource === removedName) return false
   if (!isResource(resource)) return false
   return !(specOf(resource).derived ?? []).some((column) => column.column === 'group_id')
 }
@@ -1582,8 +1559,9 @@ export async function ingest(tx: Queryable, records: readonly RowRecord[]): Prom
       continue
     }
     if (record.resource === deletedTable) continue
-    const resource = record.resource === removedRows ? removedName : record.resource
-    if (resource !== removedName && !isResource(resource)) continue
+    /* The membership rows and their archive went with P3d: nothing of theirs is moved. */
+    const resource = record.resource
+    if (!isResource(resource)) continue
     const entry = cache.rows.get(resource)?.get(record.key)
     if (record.data === null) {
       if (entry?.row === undefined) continue
@@ -1602,12 +1580,7 @@ export async function ingest(tx: Queryable, records: readonly RowRecord[]): Prom
     if (entry?.canonical === canonical(body)) continue
     let scope: string
     try {
-      scope =
-        resource === removedName
-          ? `g:${field(body, 'groupId') ?? ''}`
-          : isResource(resource)
-            ? scopeOfRow(resource, body, lookup)
-            : ''
+      scope = scopeOfRow(resource, body, lookup)
     } catch (error) {
       /* An orphan (an attendance whose pelada is not there): name the row, not only the rule. */
       throw new Error(
@@ -1755,16 +1728,26 @@ function digestOf(lines: string[]): { digest: string; counts: Record<string, num
   return { digest: hash.digest('base64url'), counts }
 }
 
-/** The digest of `store_rows`: every row there is, as the contract reads it, keys sorted. */
+/**
+ * The digest of `store_rows`: every row the move carries (`ingest`), as the
+ * contract reads it, keys sorted. The membership rows and their archive went
+ * with P3d (docs/design/person-player.md, section 6.3): the move leaves them
+ * behind, so they are left out here too.
+ */
 export async function rowsDigest(
   db: Queryable,
 ): Promise<{ digest: string; counts: Record<string, number> }> {
   const records = await db.query('SELECT resource, key, data FROM store_rows WHERE NOT gone')
   return digestOf(
-    records.map((record) => {
-      const resource = text(record, 'resource')
-      return `${resource}\t${text(record, 'key')}\t${canonical(JSON.parse(text(record, 'data')))}`
-    }),
+    records
+      .filter((record) => {
+        const resource = text(record, 'resource')
+        return isResource(resource) || resource === processedRows || resource === deletedTable
+      })
+      .map((record) => {
+        const resource = text(record, 'resource')
+        return `${resource}\t${text(record, 'key')}\t${canonical(JSON.parse(text(record, 'data')))}`
+      }),
   )
 }
 
@@ -1786,13 +1769,6 @@ export async function typedDigest(
       if (deletion !== undefined)
         lines.push(`${deletedTable}\t${deletion.kind}:${key}\t${canonical(deletion)}`)
     }
-  }
-  for (const record of await db.query(
-    `SELECT key, body::text AS body FROM ${removedTable} WHERE NOT gone`,
-  )) {
-    lines.push(
-      `${removedRows}\t${text(record, 'key')}\t${canonical(JSON.parse(text(record, 'body')))}`,
-    )
   }
   for (const record of await db.query(`SELECT command_id FROM ${processedTable}`)) {
     lines.push(`${processedRows}\t${text(record, 'command_id')}\t{}`)
@@ -1869,7 +1845,6 @@ export async function moveToTyped(): Promise<MoveResult> {
       await tx.query(`SET LOCAL app.rewrite = 'move'`)
       for (const resource of [...resourceNames].reverse())
         await tx.query(`DELETE FROM ${tableName(resource)}`)
-      await tx.query(`DELETE FROM ${removedTable}`)
       await tx.query(`DELETE FROM ${processedTable}`)
       return await guarded(
         async (): Promise<MoveResult> =>

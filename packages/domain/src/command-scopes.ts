@@ -20,7 +20,10 @@ import { type CommandData, type CommandName, type ResourceName } from './contrac
 
 /** A row the loader resolves to the group, the day or championship, or the venue it sits in, by its parents. */
 export type ScopeRef =
-  { readonly group: string } | { readonly row: ResourceName; readonly id: string }
+  | { readonly group: string }
+  | { readonly row: ResourceName; readonly id: string }
+  /** A membership by its id or its Player's: the Player that holds it (`players.membership_id`). */
+  | { readonly membership: string }
 
 /**
  * A group's history, in three parts because no command needs all of it:
@@ -74,6 +77,10 @@ function group(id: string): ScopeRef {
 
 function row(resource: ResourceName, id: string): ScopeRef {
   return { row: resource, id }
+}
+
+function membership(id: string): ScopeRef {
+  return { membership: id }
 }
 
 /** The refs given, without the absent ones (an optional id in the input). */
@@ -153,10 +160,6 @@ export const commandScopes = {
     core: [group(input.groupId)],
     people: ids(...input.players.map((player) => player.from?.playerId)),
   }),
-  updatePlayerDetails: (input) => ({
-    core: [row('players', input.playerId)],
-    people: [input.playerId],
-  }),
   updatePlayer: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
   claimProfile: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
   joinByInvite: (input) => ({
@@ -188,33 +191,28 @@ export const commandScopes = {
   postAvailability: () => ({}),
   withdrawAvailability: () => ({}),
   setPersonCode: () => ({ probes: ['codeFree'] }),
-  setPlayerCode: () => ({ probes: ['codeFree'] }),
 
   /* A group's core */
-  updateMember: (input) => ({
-    core: [row('memberships', input.membershipId)],
-    people: [row('memberships', input.membershipId)],
-  }),
   removeMember: (input) => ({
-    core: [row('memberships', input.membershipId)],
-    people: [row('memberships', input.membershipId)],
+    core: [membership(input.membershipId)],
+    people: [membership(input.membershipId)],
   }),
   restoreMember: (input) => ({
-    core: [row('memberships', input.membershipId)],
-    people: [row('memberships', input.membershipId)],
+    core: [membership(input.membershipId)],
+    people: [membership(input.membershipId)],
   }),
   unlinkPlayer: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
   setEntryPolicy: (input) => coreOf(group(input.groupId)),
   setGroupTimeZone: (input) => coreOf(group(input.groupId)),
   setKeeperView: (input) => coreOf(group(input.groupId)),
   setAttributes: (input) => ({
-    core: [row('memberships', input.membershipId)],
-    people: [row('memberships', input.membershipId)],
+    core: [membership(input.membershipId)],
+    people: [membership(input.membershipId)],
   }),
   saveAttributes: (input) => coreOf(group(input.groupId)),
   setPlaystyles: (input) => ({
-    core: [row('memberships', input.membershipId)],
-    people: [row('memberships', input.membershipId)],
+    core: [membership(input.membershipId)],
+    people: [membership(input.membershipId)],
   }),
   setTie: (input) => coreOf(group(input.groupId)),
   setGroupIdentity: (input) => coreOf(group(input.groupId)),
@@ -233,7 +231,6 @@ export const commandScopes = {
     game: [input.kind === 'session' ? session(input.sessionId) : competition(input.competitionId)],
   }),
   withdrawGroupInvitation: (input) => coreOf(row('groupInvitations', input.invitationId)),
-  addExistingPlayer: (input) => ({ core: [group(input.groupId)], people: [input.playerId] }),
   restoreGroup: (input) => ({ whole: [group(input.groupId)] }),
   createSession: (input) => ({
     core: [group(input.groupId)],

@@ -365,11 +365,7 @@ describe('fees', () => {
   it('charges the day fee to drop-ins who had a place, never the waiting list, once', () => {
     const world = harness()
     /* The seventh to answer waits for a place: marked drop-in, still not charged. */
-    world.ok(
-      'updateMember',
-      { membershipId: `m-${people.teen}-${group}`, billing: 'dropIn' },
-      'admin',
-    )
+    world.ok('updatePlayer', { playerId: people.teen, billing: 'dropIn' }, 'admin')
     const charged = appendsOnly(world, () => {
       world.ok('chargeDropIns', { sessionId: ids.live }, 'admin')
       world.ok('chargeDropIns', { sessionId: ids.live }, 'admin')

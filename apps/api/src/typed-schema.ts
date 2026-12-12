@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   type AnyPgColumnBuilder,
 } from 'drizzle-orm/pg-core'
-import { processedTable, removedTable, tables, type Derived, type TableSpec } from './typed-tables'
+import { processedTable, removedTable, retiredMemberships, tables, type Derived, type TableSpec } from './typed-tables'
 
 /*
  * The typed store's tables (docs/backend.md, "Typed store"), declared from
@@ -107,7 +107,8 @@ export const groups = pgTable('groups', frame(tables.groups), () => [
   scopeCheck('groups', byGroup),
   tombstoneCheck('groups'),
 ])
-export const memberships = pgTable('memberships', frame(tables.memberships), () => [
+/** Read by nothing since P3d; declared until P3e drops it (`retiredMemberships`). */
+export const memberships = pgTable('memberships', frame(retiredMemberships), () => [
   scopeCheck('memberships', byGroup),
   uniqueIndex('memberships_person_once')
     .on(sql`group_id`, sql`player_id`)
@@ -218,7 +219,7 @@ export const groupInvitations = pgTable('group_invitations', frame(tables.groupI
   scopeCheck('group_invitations', byGroup),
 ])
 
-/** Memberships taken out of a group, as they were: `restoreMember` puts one back. */
+/** Memberships taken out of a group: read by nothing since P3d, declared until P3e drops it. */
 export const removedMemberships = pgTable(removedTable, {
   key: text('key').primaryKey(),
   scope: text('scope').notNull(),

@@ -1,9 +1,17 @@
-import { resourceNames, type CommandName, type QueryName } from '@repo/domain'
+import {
+  resourceNames,
+  type CommandName,
+  type Membership,
+  type Player,
+  type QueryName,
+} from '@repo/domain'
+import { type z } from 'zod'
 import { expect } from 'vitest'
 import { createMockBackend, type ApiResponse } from '../src/backend'
 import { createSubjectLog } from '../src/subjects'
 import { createDb } from '../src/db'
-import { Seed, foldedSeed } from '../src/seed'
+import { Seed } from '../src/seed'
+import { seedPeople, type SeedSomeone } from '../src/seed-people'
 
 /*
  * A small world of its own for the money and trust suite: one group with
@@ -50,17 +58,21 @@ export type Person = keyof typeof people
 
 const joinedAt = '2026-01-01T12:00:00.000Z'
 
-function player(id: string, firstName: string, more: object = {}) {
-  return {
-    id,
-    firstName,
-    account: { kind: 'claimed', identityVerified: false },
-    ageBand: 'adult',
-    ...more,
-  }
+function player(
+  id: string,
+  firstName: string,
+  more: Partial<z.input<typeof Player>> = {},
+  account: SeedSomeone['account'] = 'claimed',
+): SeedSomeone {
+  return { record: { id, firstName, ageBand: 'adult', ...more }, account }
 }
 
-function membership(playerId: string, role: string, billing: string, groupId: string = ids.group) {
+function membership(
+  playerId: string,
+  role: z.input<typeof Membership>['role'],
+  billing: z.input<typeof Membership>['billing'],
+  groupId: string = ids.group,
+): z.input<typeof Membership> {
   return {
     id: `m-${playerId}-${groupId}`,
     groupId,
@@ -110,24 +122,40 @@ function answers(sessionId: string, inOrder: readonly string[], absent: readonly
 }
 
 /**
- * The world as it was written before Person and Player (P2); `shared`: the
- * member is also an organizer of `ids.otherGroup`, as one account holder is
- * in both of production's live groups.
+ * The world, its people written as Players of each group and a Person for
+ * each account (`seedPeople`); `shared`: the member is also an organizer of
+ * `ids.otherGroup`, a Person with a Player in each, as one account holder is
+ * in both of production's live groups. The outsider has an account and no
+ * group: a Person only.
  */
 function world(shared = false): Seed {
   const empty = Object.fromEntries(resourceNames.map((name) => [name, []]))
+  const someone = [
+    player(people.admin, 'Ada'),
+    player(people.member, 'Bruno'),
+    player(people.monthly, 'Caio'),
+    player(people.hired, 'Davi', { position: 'goalkeeper' }),
+    player(people.dropIn, 'Edu'),
+    player(people.guest, 'Fabio', {}, 'guest'),
+    player(people.teen, 'Gui', { ageBand: 'teen', adultFrom: '2027-03-01' }),
+    player(people.outsider, 'Hugo'),
+    player(people.otherAdmin, 'Iara'),
+  ]
+  const memberships = [
+    membership(people.admin, 'admin', 'unset'),
+    membership(people.member, 'member', 'unset'),
+    membership(people.monthly, 'member', 'monthly'),
+    membership(people.hired, 'member', 'hired'),
+    membership(people.dropIn, 'member', 'dropIn'),
+    membership(people.guest, 'guest', 'unset'),
+    membership(people.teen, 'member', 'unset'),
+    membership(people.otherAdmin, 'admin', 'unset', ids.otherGroup),
+    ...(shared ? [membership(people.member, 'admin', 'unset', ids.otherGroup)] : []),
+  ]
+  const placed = seedPeople({ someone, memberships, photos: [] })
   const input: Record<string, unknown[]> = {
-    players: [
-      player(people.admin, 'Ada'),
-      player(people.member, 'Bruno'),
-      player(people.monthly, 'Caio'),
-      player(people.hired, 'Davi', { position: 'goalkeeper' }),
-      player(people.dropIn, 'Edu'),
-      player(people.guest, 'Fabio', { account: { kind: 'guest' } }),
-      player(people.teen, 'Gui', { ageBand: 'teen', adultFrom: '2027-03-01' }),
-      player(people.outsider, 'Hugo'),
-      player(people.otherAdmin, 'Iara'),
-    ],
+    players: placed.players,
+    people: placed.people,
     groups: [group(ids.group, 'Quinta'), group(ids.otherGroup, 'Domingo')],
     /* Where both groups play: what a venue's agenda tells, and to whom. */
     venues: [
@@ -138,17 +166,6 @@ function world(shared = false): Seed {
         city: 'Rio de Janeiro',
         courts: [{ id: 'court-1', name: 'Quadra 1', format: 'society' }],
       },
-    ],
-    memberships: [
-      membership(people.admin, 'admin', 'unset'),
-      membership(people.member, 'member', 'unset'),
-      membership(people.monthly, 'member', 'monthly'),
-      membership(people.hired, 'member', 'hired'),
-      membership(people.dropIn, 'member', 'dropIn'),
-      membership(people.guest, 'guest', 'unset'),
-      membership(people.teen, 'member', 'unset'),
-      membership(people.otherAdmin, 'admin', 'unset', ids.otherGroup),
-      ...(shared ? [membership(people.member, 'admin', 'unset', ids.otherGroup)] : []),
     ],
     sessions: [
       session(ids.live, ids.group, { status: 'live', capacity: 6, courtCost: 12000 }),
@@ -184,17 +201,16 @@ type Refusal = { status: number; code: string }
 
 /**
  * The backend over a fresh copy of the world, with a clock the test moves.
- * `folded`: the world after P2's row upgrade (`foldedSeed`), with the member
- * in both groups: a Person, with a Player in each.
+ * `shared`: the member is in both groups too, a Person with a Player in each.
  */
 export function harness(
-  options: { simulatedChecks?: boolean; folded?: boolean; subjects?: boolean } = {},
+  options: { simulatedChecks?: boolean; shared?: boolean; subjects?: boolean } = {},
 ) {
   let clock = Date.parse(start)
   let minted = 0
   let sent = 0
   const db = createDb({
-    seed: options.folded === true ? () => foldedSeed(world(true)) : () => world(),
+    seed: () => world(options.shared === true),
   })
   /* Subjects and versions, as the API keeps them: only for the suite that reads by subject. */
   const subjectLog = options.subjects === true ? createSubjectLog(subjectEpoch) : undefined
@@ -268,7 +284,10 @@ export function harness(
     },
     now: () => new Date(clock),
     ledger: () => db.rows('ledger'),
+    /** Their Player in the main group (the fold kept its id). */
     player: (who: Person) => db.get('players', people[who]),
+    /** Their Person: who they are, the same in every group. */
+    person: (who: Person) => db.get('people', people[who]),
   }
 }
 

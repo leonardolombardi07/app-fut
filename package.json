@@ -16,6 +16,7 @@
     "lint": "turbo run lint lint-root",
     "lint-root": "eslint eslint.config.js scripts",
     "check": "pnpm lint && turbo run build typecheck && pnpm test:money-trust && git diff --exit-code -- apps/web/src/routeTree.gen.ts",
+    "check:branch": "node scripts/check-branch.mjs",
     "format": "prettier --write .",
     "db:generate": "pnpm --filter @repo/api run db:generate",
     "db:check": "pnpm --filter @repo/api run db:check",

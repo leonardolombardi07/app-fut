@@ -1,7 +1,6 @@
 import {
   Instant,
   LocalDate,
-  ArchivedMembership,
   calendarDay,
   derivedDates,
   wholeDayDates,
@@ -38,8 +37,6 @@ const Snapshot = z.object({
   ),
   /** Ids of commands already applied, so a retried request changes nothing. */
   processed: z.array(z.string()),
-  /** Removed memberships, for putting back. Stands in for soft deletion. */
-  removed: z.array(ArchivedMembership).default([]),
   /** Tombstones: what was deleted, by whom and when. The rows stay in their tables. */
   deleted: z
     .array(
@@ -63,15 +60,6 @@ export type Db = {
   remove: (name: ResourceName, key: string) => void
   wasProcessed: (commandId: string) => boolean
   markProcessed: (commandId: string) => void
-  archiveMembership: (membership: ArchivedMembership) => void
-  archivedMembership: (id: string) => ArchivedMembership | undefined
-  /**
-   * One person's archived memberships, of every group they were removed from.
-   * A restored membership keeps its archived row too: its live row wins.
-   */
-  archivedMembershipsOf: (playerId: string) => ArchivedMembership[]
-  /** Drop an archived membership: only the row upgrade does, once a Player holds it (`fold.ts`). */
-  forgetArchivedMembership: (id: string) => void
   /** Every tombstone, for reads to skip what they cover. */
   deletions: () => Deletion[]
   deletion: (kind: DeletionKind, id: string) => Deletion | undefined
@@ -204,7 +192,6 @@ function fill<Name extends ResourceName>(tables: Tables, name: Name, rows: Row<N
 export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): Db {
   const tables = emptyTables()
   const processed = new Set<string>()
-  const removed = new Map<string, ArchivedMembership>()
   const deleted = new Map<string, Deletion>()
   /** The blob as this tab last saw it. */
   let seen: string | null = null
@@ -228,8 +215,6 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
     }
     processed.clear()
     for (const id of snapshot.processed) processed.add(id)
-    removed.clear()
-    for (const membership of snapshot.removed) removed.set(membership.id, membership)
     deleted.clear()
     for (const deletion of snapshot.deleted)
       deleted.set(deletionKey(deletion.kind, deletion.id), deletion)
@@ -241,7 +226,6 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
     const blob = JSON.stringify({
       tables: Object.fromEntries(resourceNames.map((name) => [name, [...tables[name].values()]])),
       processed: [...processed],
-      removed: [...removed.values()],
       deleted: [...deleted.values()],
     })
     options.storage.save(blob)
@@ -271,15 +255,6 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
     markProcessed(commandId) {
       processed.add(commandId)
     },
-    archiveMembership(membership) {
-      removed.set(membership.id, membership)
-    },
-    archivedMembership: (id) => removed.get(id),
-    forgetArchivedMembership(id) {
-      removed.delete(id)
-    },
-    archivedMembershipsOf: (playerId) =>
-      [...removed.values()].filter((membership) => membership.playerId === playerId),
     deletions: () => [...deleted.values()],
     deletion: (kind, id) => deleted.get(deletionKey(kind, id)),
     markDeleted(deletion) {

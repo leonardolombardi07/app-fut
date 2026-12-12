@@ -15,7 +15,7 @@ import {
   type MatchSide,
 } from './match'
 import { squadOf } from './lineup'
-import { type Player } from './player'
+import { type AccountFacts } from './person'
 import { type Attendance, type SessionTally } from './session'
 import { reliabilityOf, type TrustProfile } from './trust'
 import { type ScorerRow, type Tiebreaker } from './competition'
@@ -733,15 +733,16 @@ export function showUpHistory(
 
 /** Assemble the facts an entry policy can ask about one person. */
 export function trustProfileOf(input: {
-  player: Pick<Player, 'account'>
+  /** Their Person's (`accountFactsOf`), never the Player's own `account`. */
+  account: AccountFacts
   vouched: boolean
   games: number
   history: readonly { showedUp: boolean }[]
   balance: number
 }): TrustProfile {
   return {
-    phone: input.player.account.kind === 'claimed',
-    identity: input.player.account.kind === 'claimed' && input.player.account.identityVerified,
+    phone: input.account.claimed,
+    identity: input.account.claimed && input.account.identityVerified,
     vouched: input.vouched,
     games: input.games,
     reliability: reliabilityOf(input.history),

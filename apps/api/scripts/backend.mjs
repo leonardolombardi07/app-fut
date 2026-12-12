@@ -445,10 +445,13 @@ async function* recordsOf(file) {
  * What the simulated checks wrote, counted in an export file as `GET
  * simulated` counts it in the store (`apps/api/src/simulated.ts`): for the
  * day the release that refuses them ships, whose row upgrade clears the
- * identity flags, and on a build that does not have that path yet.
+ * identity flags, and on a build that does not have that path yet. An export
+ * of any release: a verified identity is a Person's from P2 (a Player's own
+ * `account` before, gone from P3d), and an organizer is a member Player's
+ * standing from P2 (a membership row before).
  */
 async function simulatedInFile(file) {
-  const rows = { players: [], ledger: [], groups: [], memberships: [] }
+  const rows = { players: [], people: [], ledger: [], groups: [], memberships: [] }
   for await (const record of recordsOf(file)) {
     if (record.type === 'row' && record.resource in rows) {
       rows[record.resource].push(JSON.parse(record.data))
@@ -468,9 +471,17 @@ async function simulatedInFile(file) {
     }
   }
   return {
-    identity: rows.players
-      .filter((player) => player.account?.kind === 'claimed' && player.account.identityVerified)
-      .map((player) => ({ playerId: player.id, name: nameOf(player.id) })),
+    identity: [
+      ...rows.players
+        .filter((player) => player.account?.kind === 'claimed' && player.account.identityVerified)
+        .map((player) => ({ playerId: player.id, name: nameOf(player.id) })),
+      ...rows.people
+        .filter((person) => person.identityVerified === true)
+        .map((person) => ({
+          playerId: person.id,
+          name: names.has(person.id) ? nameOf(person.id) : fullName(person),
+        })),
+    ],
     payments: rows.ledger
       .filter(
         (entry) =>
@@ -488,10 +499,18 @@ async function simulatedInFile(file) {
         amount: entry.amount,
         at: entry.at,
         settles: entry.settles ?? null,
-        payerIsOrganizer: rows.memberships.some(
-          (row) =>
-            row.groupId === entry.groupId && row.playerId === entry.from && row.role === 'admin',
-        ),
+        payerIsOrganizer:
+          rows.memberships.some(
+            (row) =>
+              row.groupId === entry.groupId && row.playerId === entry.from && row.role === 'admin',
+          ) ||
+          rows.players.some(
+            (row) =>
+              row.id === entry.from &&
+              row.groupId === entry.groupId &&
+              row.standing?.kind === 'member' &&
+              row.standing.role === 'admin',
+          ),
         superseded: superseded.has(entry.id),
       })),
   }

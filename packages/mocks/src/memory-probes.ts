@@ -82,13 +82,14 @@ export function memoryProbes(db: Db): Probes {
               competitions.has(booking.purpose.competitionId)),
         )
     },
-    networkOf(playerId) {
-      const attendances = db.rows('attendances').filter((row) => row.playerId === playerId)
+    networkOf(given) {
+      const ids = new Set<string>(given)
+      const attendances = db.rows('attendances').filter((row) => ids.has(row.playerId))
       const days = new Set<string>(attendances.map((row) => row.sessionId))
       return {
         attendances,
         sessions: db.rows('sessions').filter((row) => days.has(row.id)),
-        vouches: db.rows('vouches').filter((row) => row.playerId === playerId),
+        vouches: db.rows('vouches').filter((row) => ids.has(row.playerId)),
       }
     },
     seriesCups(seriesId) {

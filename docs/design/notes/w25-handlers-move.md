@@ -305,6 +305,10 @@ The owner's decisions of 2026-12-12: 13 (option B: a package of the API's rules,
 - **What strict found on the suite before any narrowing:** a membership of P2's shape (held on its Player) had to resolve to its group (the loader reads `players.membership_id`), and `castVote`/`submitBallot` read every tombstone through `readerOf` ([k]). Nothing else: the suite's commands read inside their declarations.
 - **Not proven by this step:** commands the suite does not drive (venues, bookings, most of the match day, media). A clean observing log cannot prove a scan's declaration; step 5's dual run and step 6's shadow do.
 
+### After P3 (2026-12-12): a membership is its Player
+
+P3b to P3d took away the `memberships` resource, the membership archive and `updatePlayerDetails`, `setPlayerCode`, `updateMember` and `addExistingPlayer`. The declarations follow: a membership command names its membership with a `{ membership }` ref, which resolves to the Player that holds it (by key or `players.membership_id`, indexed by `players_by_membership`), in the group or gone from it; the guard no longer watches an archive. An outsider's network card now covers their Person and every Player linked to them, so the [h] probe takes that set of ids.
+
 ### Step 3: the wide helpers behind probes
 
 - **The port** (`packages/rules/src/probes.ts`, `Probes`): eight questions about the whole store, each answered today by `memoryProbes` (`packages/mocks/src/memory-probes.ts`) with exactly the scan its helper made, over the store unwatched. The scoped loader will answer each with an indexed query (decision 17 measures them).
@@ -364,7 +368,7 @@ Each probe and fact as the scoped runner will ask it, on PGlite, the seed loaded
 | fact trustProfile events | 0.83 idx | 1.37 idx | 7.25 idx | 5.13 idx |
 
 - **At ten times, nothing asks for an index**: every probe answers in 1.5 ms or less, scan or not.
-- **At a hundred times**, the scans that read every group grow with the platform, not the group. Seven indexes, all used by the planner there, cut those of frequent commands by 3 to 15 times; they are `20261212102128_probe_indexes` (concurrent, its own file):
+- **At a hundred times**, the scans that read every group grow with the platform, not the group. Seven indexes, all used by the planner there, cut those of frequent commands by 3 to 15 times; they are `20261212110853_probe_indexes` (concurrent, its own file):
   - `sessions_by_lower_id`, `competitions_by_lower_id`, `sessions_by_former_address`, `competitions_by_former_address`: an address is free ([a]: `createSession`, `setSessionAddress`, `createCompetition`, `setCompetitionAddress`). The address itself already has `sessions_slug` and `competitions_slug`: addresses are lowercase by their schema.
   - `players_by_membership`: a membership held on its Player ([c], `refuseTakenIds` and every membership command since P2).
   - `attendances_by_player`: an outsider's network card ([h], `applyToCall`).

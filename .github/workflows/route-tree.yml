@@ -1,0 +1,42 @@
+name: Route tree
+
+# Every push to `staging`: the route tree in git must be the one the web build
+# generates. A pull request gets the same guard in its check job (ci.yml).
+#
+# Only the guard runs here. The gate for `staging` is the full `pnpm check` the
+# coordinator runs before pushing it (docs/operations.md, "Checks"); this job
+# catches a stale tree that reached `staging` anyway, for example through a
+# merge whose two sides each regenerated it.
+on:
+  push:
+    branches: [staging]
+
+concurrency:
+  group: route-tree-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  route-tree:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The web build regenerates `src/routeTree.gen.ts` from `src/routes`.
+      - run: pnpm exec turbo run build --filter=@repo/web
+      - name: The route tree in git is the one the build generates
+        run: |
+          # `status`, not `diff`: a tree missing from git shows as untracked.
+          if [ -n "$(git status --porcelain -- apps/web/src/routeTree.gen.ts)" ]; then
+            git diff --stat -- apps/web/src/routeTree.gen.ts
+            echo "::error file=apps/web/src/routeTree.gen.ts::Stale route tree: run pnpm --filter @repo/web build (or pnpm dev) and commit apps/web/src/routeTree.gen.ts."
+            exit 1
+          fi
