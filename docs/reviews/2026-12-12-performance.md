@@ -23,7 +23,9 @@ All three are on phones on 4G, in Rio.
   - Network timings come from the Resource Timing API. Main-thread time comes from the JS Self-Profiling API (1 ms requested), with the `Document-Policy` header added by a small proxy.
   - These are **localhost numbers**: no network latency and no compression.
   - The profile is one run per action on a desktop VM, so only its shares by script are reported.
-  - Runs taken while the pane was hidden were thrown away. Chrome holds a hidden page's timers to 1 s, and that had made "vou" look like it took a second.
+  - The pane reported itself hidden for most runs.
+  - A first "vou" timing loop waited on `requestAnimationFrame`, which a hidden page holds back, and showed about 1 s. The re-run with a `MutationObserver` (`document.hidden` false) gave 22 to 31 ms, so only that run is reported.
+  - The waterfall in finding 3 is Resource Timing, which a hidden page does not slow. The profiles in finding 10 are taken from samples; read them as shares only.
 
 **The API.**
 - **Harness.** The real API in process (`app.fetch`: its routes, Better Auth, rate limits, the typed store), over plain PGlite, bundled with rolldown.
@@ -52,7 +54,7 @@ The harness and raw outputs are kept outside the repo, in the coordinator's note
 ### 1. A cold API instance reads the whole database before it answers anything
 
 - **Journey.** Thursday 19:00. Bruno is the first of the evening to open the app, and the API function has gone cold since the afternoon. He waits for the instance to load every table before his first list, and before the 1.5 s change poll, `/signals` or his avatar answers.
-- **Measured.** Statements run one after another, about 50 in all (`dbQueries=50`). Time to the first answer, in process:
+- **Measured.** Statements run one after another, about 50 in all (`dbQueries=50`). Time to the first answer, in process, with no network between the API and the database:
 
 | Store | First answer | Of it, CPU |
 |---|---|---|
@@ -62,6 +64,8 @@ The harness and raw outputs are kept outside the repo, in the coordinator's note
 | 100x worlds | 5.2 to 6.2 s | 1.3 to 1.7 s |
 
   In production, each of the 50 statements also pays a database round trip.
+
+  data-loading.md section 12 gives 3.2 s at today's data and 10.5 s at ten times. That is a different measure: every list of a fresh instance, over a modelled 5 ms round trip per statement. The two agree that this load grows with the whole store.
 - **Cause.**
   - `apps/api/src/typed-store.ts:537-544` (`loadAll`): one `SELECT` per resource, in a loop, plus every `processed_commands` id, which is never pruned.
   - Every `read()` triggers it. That includes the poll (`http.ts:277`, `:325`), `/signals` (`http.ts:349-353`, which builds the reader before it learns that the vendor is `none`), files and public channels.
@@ -71,7 +75,10 @@ The harness and raw outputs are kept outside the repo, in the coordinator's note
   - Load what is left in one `UNION ALL` statement.
   - Prune `processed_commands`.
   - Trade-off: two ways to build a reader live side by side until step 9.
-- **In flight.** The scoped runner's step 9 retires the cache for lists and queries only. **The poll, `/signals`, files, poll closing and dry runs are in neither plan**, so they keep paying for this after both branches land.
+- **In flight.** Removed only at the scoped runner's **step 9** ("the cache goes", w25-handlers-move.md section 4). Step 9 itself waits for stage E and release N+2: "a cold instance's first answer loads one group".
+  - The plan names lists and untagged queries as the cache's readers.
+  - **It does not list moving the poll, `/signals`, files, poll closing and dry runs off the cache.** That is work of its own, and it ends this cost long before step 9.
+  - Nothing prunes `processed_commands` but the move (`typed-store.ts:1912`).
 
 ### 2. About 530 KB of JavaScript (gzip) arrives before the first data request
 
@@ -81,12 +88,13 @@ The harness and raw outputs are kept outside the repo, in the coordinator's note
 | What loads | gzip | Files |
 |---|---|---|
 | Every page (root) | 233 KB | 26 |
-| The data layer, in `/app`: TanStack DB (`backend`, 109 KB), the whole command contract (`contract`, 42 KB) and `data` (28 KB) | +~300 KB | |
+| `/app`, before any screen: its layer over the root | +288 KB (521 KB in all) | 72 |
+| Of it, the data layer: TanStack DB and the collections (`backend`, 109 KB), the whole command contract (`contract`, 42 KB), `data` (28 KB) | 179 KB | |
 | Group home, whole cold load | 674 KB | 149 |
 | Pelada day | 939 KB | 250 |
 | Championship game | 862 KB | 226 |
 
-  At 10 Mbps, the 530 KB before the first list is about 0.45 s of download, plus a round trip to find the `/app` chunks. On top come parsing and running them on the phone, not measured here.
+  At 10 Mbps, the 521 KB before the first list is about 0.42 s of download, plus a round trip to find the `/app` chunks. On top come parsing and running them on the phone, not measured here.
 - **Cause.** `apps/web/src/routes/app/route.tsx:56-60`: the loader starts reads only through `import('@/lib/data/warm')`, so the first request waits for the whole data layer.
 - **Fix.**
   - Start the first request from a small plain-`fetch` module in the loader, and hand its promise to the store. Trade-off: that module must keep to what the store expects.
@@ -141,7 +149,7 @@ The harness and raw outputs are kept outside the repo, in the coordinator's note
 
 - **Journey.** Thursday 17:30. Bruno taps "Agora eu vou" on the bus. The button does not change until the command is confirmed and `attendances` and `overrides` have been read back. On a weak signal he taps again.
 - **Measured.**
-  - Localhost, page in view: the screen changes 22 to 31 ms after the tap, about 5 ms after the `attendances` re-read ends. The 22 to 31 ms is the command, then that read.
+  - Localhost: the screen changes 22 to 31 ms after the tap, about 5 ms after the `attendances` re-read ends. The 22 to 31 ms is the command, then that read.
   - Server side: the command is 13 statements; the two re-reads are about 4 statements each.
   - Modelled on 4G: two round trips through two functions (about 160 ms), plus 13 database round trips, plus the `attendances` transfer. That is roughly 0.3 to 0.5 s with nothing on screen, and more at 10x history (449 KB raw).
 - **Cause.**
@@ -194,7 +202,7 @@ The harness and raw outputs are kept outside the repo, in the coordinator's note
 ### 9. The API function ships 6 MB of unminified JavaScript and 12 MB of source maps
 
 - **Journey.** Each cold start (finding 1) first has to load the function's code.
-- **Measured.** `apps/api/dist/chunks` holds 6.0 MB of `.mjs` and 12 MB of `.map`. Its largest chunks:
+- **Measured.** `apps/api/dist/chunks` holds 6.0 MB of `.mjs` and 12 MB of `.map`. That is the `--development` build, but `build.mjs` sets neither minify nor source maps differently for production, so production ships the same. Its largest chunks:
 
 | Chunk | Size | What it is |
 |---|---|---|
@@ -218,7 +226,7 @@ The harness and raw outputs are kept outside the repo, in the coordinator's note
 
 - **Journey.** Ana goes from the home to Thursday's pelada, then to the board, to log goals.
 - **Measured.**
-  - The navigation took 575 ms of main thread on the desktop VM. 43% of it was in the data-layer chunk (`backend`: TanStack DB and the collections), 19% in the root chunk (React and the router).
+  - The navigation took about 575 ms of main thread on the desktop VM (one profile; samples about 16 ms apart on Windows). 43% of it was in the data-layer chunk (`backend`: TanStack DB and the collections), 19% in the root chunk (React and the router).
   - A goal tap on the championship board took 165 ms of main thread. The goal is optimistic, sent at 18 ms and confirmed at 48 ms (localhost).
   - Expect several times more on a phone.
 - **Cause.**
@@ -228,6 +236,34 @@ The harness and raw outputs are kept outside the repo, in the coordinator's note
   - Live queries are given no `queryKey`, so TanStack DB re-hashes them every render (from the library's code; not profiled).
 - **Fix.** Give the board's parts their own slices, and keys to the hot live queries. Trade-off: a key that misses an input serves stale rows.
 - **In flight.** The switch shrinks the scans: the store then holds only the day's rows. The re-renders stay.
+
+## The three journeys on 4G, modelled
+
+These are built from the numbers above. Every assumption is in "How it was measured", and phone CPU is left out.
+
+| Journey | Requests in a row before it shows | JS and data (gzip) | Modelled network time |
+|---|---|---|---|
+| Ana opens Quinta's home, first visit | HTML, then 521 KB of JS, then 41 lists, then `groupForm`, then `groupFacts` and `groupMoney` | 674 KB of JS; about 59 KB of lists, plus the answers | About 0.2 s connect, 0.55 s JS, then three rounds of about 0.1 to 0.2 s each: **about 1.2 s warm**, plus 0.4 s cold at 1x and 5 to 6 s cold at 100x |
+| Bruno taps "vou" | The command, then `attendances` and `overrides` | 6 KB today; about 56 KB at 10x history | Two rounds through two functions plus 13 statements: **about 0.3 to 0.5 s** with nothing shown |
+| A goal reaches Ana's phone on the bench | Waits for the poll (0.75 s on average), then `matchEvents` whole (plus `matches` and `competitions` in a championship) | About 9 KB today; about 70 KB at 10x history | **About 1 s** after the tap, each goal, per phone |
+
+## What this covered, and what it did not
+
+- **Covered:**
+  - the first script and route splits;
+  - what every page pays;
+  - the data layer on open, on a tap and on a signal;
+  - images (avatars) and fonts;
+  - each journey's requests and statements at 1x, 10x history, 10x and 100x worlds;
+  - cold start and the API bundle;
+  - payload sizes, raw and gzip.
+- **Cache headers.** Every list and command answer is `cache-control: no-store` with no ETag (`http.ts:68-75`). Named queries use `ETag` and `304`. Photos: see further findings.
+- **Not measured:**
+  - The "since" read: not run in this harness. data-loading.md section 12 has its numbers.
+  - Hydration: `/app` is rendered on the client only (`ssr: false`), so it has no hydration step. The public pages were not profiled.
+  - A real phone, a real 4G link, and Vercel's compression of function answers.
+  - Neon's own statement times.
+  - Long lists past what the sample holds.
 
 ## Further findings
 
@@ -254,7 +290,7 @@ Verified in the code unless marked **unverified** (seen by the reading agents on
   - The pelada day asks its queries ahead.
   - Named answers use `ETag`/`304`.
   - The poll pauses on hidden tabs.
-  - Functions and the database are both in São Paulo.
+  - The API function runs in `gru1`, São Paulo (`build.mjs:87`); the database's region was not checked here.
   - A goal is optimistic and never read back.
   - A command's server time stays 10 to 30 ms even at 100x worlds.
   - Commands scale; reads don't.
