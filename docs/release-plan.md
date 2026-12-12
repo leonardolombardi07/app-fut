@@ -856,17 +856,17 @@ SELECT count(*)::int AS loose_players,
 
 ### Ids: applied command ids read by key, stored whole
 
-- **What it carries:** owner decision 4 of 2026-12-13. A command id is remembered for ever, and no instance reads them all: each write reads its own two keys (the caller's key and the bare id) in one indexed statement, and the cache never holds them, so a cold instance's load no longer grows with every command ever applied. It also fixes how array literals are built (`pgArray`): until now every caller's applied id was stored mangled (`<actor>u001f<command id>`), so a resent command on a cold instance was not recognised, ran its handler again, and was stopped only by the table's key, ending in a server error after the retries instead of a 204. From this release ids are stored whole.
+- **What it carries:** owner decision 4 of 2026-12-13. A command id is remembered for ever, and no instance reads them all: each write reads its own two keys (the caller's key and the bare id) in one indexed statement, and the cache never holds them, so a cold instance's load no longer grows with every command ever applied. It also fixes how array literals are built (`pgArray`): until now every caller's applied id was stored mangled (`<actor>u001f<command id>`), so a resent command on a cold instance was not recognised, ran its handler again, and was stopped only by the table's key, ending in a server error after the retries instead of a 204. From this release ids are stored whole, and a lookup asks both forms (`storedForms`), so a command applied before this release is still found.
 - **Built from:** `staging` after release 21.
 - **Shape:** unchanged.
-- **Migration:** none. The mangled ids stay until Ids b; until then a resend of a command applied before this release is still refused by the table's key, as today.
+- **Migration:** none. The mangled ids stay until Ids b and are found under their stored form meanwhile (proven on PGlite: 40 worlds written by the previous code, every applied command resent cold with no migration run, all acknowledged, no table moved).
 - **Verify after:** a command sent twice from the app answers the second time without a second effect; `SELECT count(*) FROM processed_commands WHERE command_id LIKE '%u001f%'` stops growing.
 - **Roll back:** to the release before. Ids stored whole stay; the old code finds them while warm and through the key as before.
 
 ### Ids b: the applied ids stored mangled, made whole
 
-- **What it carries:** `20261212185731_processed_ids_unmangled`, in a transaction: each stored `<actor>u001f<command id>` becomes the key it stands for, keeping its time; written to run again. It runs after Ids, so no mangled id is written after it (the build is the same; only the migration is new).
-- **Read-only checks before:** `SELECT count(*) FROM processed_commands WHERE command_id LIKE '%u001f%'` (all of them before Ids, frozen since).
+- **What it carries:** `20261212185731_processed_ids_unmangled`, in a transaction: each stored `<actor>u001f<command id>` whose prefix is a known Player or Person becomes the key it stands for (only the first `u001f`), keeping its time; written to run again. Cleanup only: Ids reads both forms. It runs after Ids, so no mangled id is written after it (the build is the same; only the migration is new). Once it has run, a later change may drop the second form from `storedForms`.
+- **Read-only checks before:** `SELECT count(*) FROM processed_commands WHERE command_id LIKE '%u001f%'` (frozen since Ids), and the same count with `AND split_part(command_id, 'u001f', 1) IN (SELECT key FROM players UNION SELECT key FROM people)`: the two must be equal, or the rows that differ are looked at before running (a command id holding `u001f` by itself).
 - **Verify after:** that count is 0, and the total count is unchanged.
 - **Rehearsed** on PGlite only: on 40 worlds written by the previous code (95 mangled ids), run twice, 0 left, and all 103 commands applied there, resent to a cold instance, were acknowledged with no table moving.
 - **Roll back:** restore; the old code reads the whole keys too.

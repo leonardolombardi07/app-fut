@@ -203,6 +203,17 @@ export function appliedBase(applied: ReadonlyMap<string, boolean>): Base {
   }
 }
 
+/**
+ * The forms an applied id may be stored under: the id, and for a caller's key
+ * (`processedKey`, joined by U+001F) the form `pgArray` stored until
+ * 2026-12-13, with `u001f` in its place. Until migration
+ * `processed_ids_unmangled` has made every stored id whole, a lookup asks
+ * both, so a command applied before then is still found.
+ */
+export function storedForms(commandId: string): string[] {
+  return commandId.includes('\u001f') ? [commandId, commandId.replaceAll('\u001f', 'u001f')] : [commandId]
+}
+
 /** The ids in a JSON array of text, as `catchUp` reads them; none for null. */
 function appliedIn(json: string | null): string[] {
   if (json === null) return []
@@ -221,11 +232,11 @@ export async function lookUpApplied(
   const found = new Set(
     (
       await db.query(`SELECT command_id FROM ${processedTable} WHERE command_id = ANY($1::text[])`, [
-        pgArray(asked),
+        pgArray(asked.flatMap(storedForms)),
       ])
     ).map((record) => text(record, 'command_id')),
   )
-  for (const id of asked) applied.set(id, found.has(id))
+  for (const id of asked) applied.set(id, storedForms(id).some((form) => found.has(form)))
 }
 
 /* One request at a time reads or changes the cache; never held while waiting for a lock or writing. */
@@ -1358,8 +1369,10 @@ export async function typedWrite(
             arrival === undefined
               ? []
               : [processedKey(arrival.actor, arrival.commandId), arrival.commandId]
-          const head = await catchUp(tx, false, asked)
-          const applied = new Map<string, boolean>(asked.map((id) => [id, head.applied.has(id)]))
+          const head = await catchUp(tx, false, asked.flatMap(storedForms))
+          const applied = new Map<string, boolean>(
+            asked.map((id) => [id, storedForms(id).some((form) => head.applied.has(form))]),
+          )
           written.head = cache.seq
           if (head.shape > rowShape.reads) throw new Outdated(head.shape)
           if (head.importing !== null) throw new Importing()
