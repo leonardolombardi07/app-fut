@@ -123,7 +123,10 @@ async function upgrade() {
     answer = undefined
   }
   if (!response.ok || answer === undefined) {
-    fail('upgrade.failed', { status: response.status, error: answer?.error ?? text.slice(0, 300) })
+    const said = String(answer?.error ?? text.slice(0, 300))
+    /* A rehearsal's log is read widely: the reason stays, the ids it names go. */
+    const error = redact ? said.replace(/[A-Za-z0-9_-]{16,}/g, '<id>') : said
+    fail('upgrade.failed', { status: response.status, error })
     return
   }
   for (const applied of answer.applied) line('upgrade.applied', applied)
