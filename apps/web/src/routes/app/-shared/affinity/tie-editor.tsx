@@ -156,7 +156,8 @@ function Row({
       <PlayerAvatar player={other} size="sm" zoomable={false} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{name}</p>
-        <p className="truncate text-xs text-text-muted">{evidenceOf(intl, bond)}</p>
+        {/* Wraps: it is the reason to set a tie, and rows are measured. */}
+        <p className="text-xs text-pretty text-text-muted">{evidenceOf(intl, bond)}</p>
       </div>
       {editable ? (
         <TieToggle
