@@ -1,20 +1,14 @@
-import {
-  balances,
-  ledgerAccess,
-  mayDecideClaim,
-  summarize,
-  type GroupId,
-  type PlayerId,
-} from '@repo/domain'
+import { ledgerAccess, type GroupId, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { CircleCheck, Plus, ReceiptText } from 'lucide-react'
-import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
-import { useGroup, useLedger, usePaymentClaims, useStanding } from '@/lib/data'
+import { useGroup, useStanding } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 import { LedgerIcon } from '../-shared/destination-icons'
+import { useMyGroups } from '../-shared/my-groups'
+import { useWholeMoney } from '../-shared/whole-money'
 
 /* What the viewer owes comes first: the point is that they pay. Base register. */
 
@@ -22,22 +16,20 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
   const intl = useIntl()
   const format = useFormat()
   const group = useGroup(groupId)
-  const ledger = useLedger(groupId)
   const { standing } = useStanding(groupId, viewerId)
-  const claims = usePaymentClaims(groupId)
-  /* Positive: the viewer owes the group; negative: the group owes them. */
-  const { owed, summary } = useMemo(
-    () => ({ owed: balances(ledger).get(viewerId) ?? 0, summary: summarize(ledger) }),
-    [ledger, viewerId],
-  )
+  /*
+   * Positive: the viewer owes the group; negative: the group owes them. The
+   * shell's own answer, so the card and the rail's debt say the same, as does
+   * the count of claims waiting for this viewer to decide.
+   */
+  const mine = useMyGroups().find((each) => each.group.id === groupId)
+  const owed = mine?.myBalance ?? 0
+  const toConfirm = mine?.toConfirm ?? 0
   if (!group) return null
   const access = ledgerAccess(standing, group.ledger)
   const { sees, manage, recordOwn } = access
   /* A guest, or a member of a group that shows only one's own, sees no pot. */
   const seesPot = sees !== 'own' && sees !== 'none'
-  const toConfirm = mayDecideClaim(access)
-    ? claims.filter((claim) => claim.state === 'pending').length
-    : 0
   return (
     <div className="flex flex-col gap-2 px-2 pb-1">
       {owed > 0 ? (
@@ -94,29 +86,7 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
           <FormattedMessage id="nav.ledger.toConfirm" values={{ count: toConfirm }} />
         </Link>
       )}
-      {seesPot ? (
-        <dl className="grid grid-cols-2 gap-2" data-testid="nav-ledger-card-pot">
-          <div className="rounded-xl border border-border p-3">
-            <dt className="text-xs text-text-muted">
-              <FormattedMessage id="nav.card.ledger.cash" />
-            </dt>
-            <dd
-              className={cn(
-                'font-semibold tabular-nums',
-                summary.cash < 0 ? 'text-danger' : summary.cash > 0 && 'text-positive',
-              )}
-            >
-              {format.money(summary.cash)}
-            </dd>
-          </div>
-          <div className="rounded-xl border border-border p-3">
-            <dt className="text-xs text-text-muted">
-              <FormattedMessage id="nav.card.ledger.outstanding" />
-            </dt>
-            <dd className="font-semibold tabular-nums">{format.money(summary.outstanding)}</dd>
-          </div>
-        </dl>
-      ) : null}
+      {seesPot ? <Pot groupId={groupId} /> : null}
       <CardActions
         label={intl.formatMessage({ id: 'nav.card.ledger.actions' })}
         open={
@@ -167,5 +137,42 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
         )}
       </CardActions>
     </div>
+  )
+}
+
+/**
+ * The pot's cash, and what players owe for who may see it: as the server
+ * counted them for this reader (`groupMoney`), the same answer the caixa
+ * opens on. Nothing while it cannot come: the card's other lines stand alone.
+ */
+function Pot({ groupId }: { groupId: GroupId }) {
+  const format = useFormat()
+  const money = useWholeMoney(groupId).data
+  if (money?.pot === undefined) return null
+  const { cash } = money.pot
+  return (
+    <dl className="grid grid-cols-2 gap-2" data-testid="nav-ledger-card-pot">
+      <div className="rounded-xl border border-border p-3">
+        <dt className="text-xs text-text-muted">
+          <FormattedMessage id="nav.card.ledger.cash" />
+        </dt>
+        <dd
+          className={cn(
+            'font-semibold tabular-nums',
+            cash < 0 ? 'text-danger' : cash > 0 && 'text-positive',
+          )}
+        >
+          {format.money(cash)}
+        </dd>
+      </div>
+      {money.outstanding === undefined ? null : (
+        <div className="rounded-xl border border-border p-3">
+          <dt className="text-xs text-text-muted">
+            <FormattedMessage id="nav.card.ledger.outstanding" />
+          </dt>
+          <dd className="font-semibold tabular-nums">{format.money(money.outstanding)}</dd>
+        </div>
+      )}
+    </dl>
   )
 }

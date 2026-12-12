@@ -93,8 +93,8 @@ const answeredFrom = {
    * Who brought whom, vouches, and a day joining the answer once finished.
    */
   groupBonds: ['sessions', 'memberships', 'vouches'],
-  /* Each group's face, the reader's role and open days, and their balance there. */
-  myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger'],
+  /* Each group's face, the reader's role and open days, their balance there and the claims waiting on them. */
+  myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger', 'paymentClaims'],
   /* Who is on which side, the schedule, and which groups the reader is in. */
   comingGames: ['competitions', 'matches', 'memberships', 'players'],
   /* What moves money or decides who may see it: the caixa's settings live on the group. */
@@ -301,6 +301,37 @@ export function useGroupMoney(input: QueryInput<'groupMoney'>): Kept<QueryResult
       'groupId' in earlier &&
       earlier.groupId === input.groupId,
   )
+}
+
+/**
+ * The same answer for a screen that must not wait for it (the group home's
+ * to-dos): never suspends, `undefined` until it comes, when it cannot, or
+ * while `input` is `undefined` (nothing is asked). Shares its key with
+ * `useGroupMoney`, so the caixa opened next starts with it; another group's
+ * answer never stands in.
+ */
+export function useGroupMoneyUnwaited(
+  input: QueryInput<'groupMoney'> | undefined,
+): QueryResult<'groupMoney'> | undefined {
+  const viewer = useViewer().playerId
+  return useQuery(
+    {
+      queryKey: keyOf('groupMoney', viewer, input ?? null),
+      queryFn: input === undefined ? skipToken : () => ask('groupMoney', input),
+      placeholderData: (previous, previousQuery) => {
+        const earlier = previousQuery?.queryKey[3]
+        return previous !== undefined &&
+          input !== undefined &&
+          typeof earlier === 'object' &&
+          earlier !== null &&
+          'groupId' in earlier &&
+          earlier.groupId === input.groupId
+          ? previous
+          : undefined
+      },
+    },
+    namedQueryClient,
+  ).data
 }
 
 /** A query answered page by page: it takes a `cursor` and answers the next one. */

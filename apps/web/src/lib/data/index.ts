@@ -88,7 +88,7 @@ export { useGroupStats, type ServedStats } from './group-stats'
 export { useSeriesTable, type SeriesTable } from './series-table'
 export { useComingGames, type ComingGame } from './coming-games'
 export { useAskGroupFormAndBonds, useGroupBonds } from './group-bonds'
-export { useGroupMoney, useNamedQueryKept, type Kept } from './named-queries'
+export { useGroupMoney, useGroupMoneyUnwaited, useNamedQueryKept, type Kept } from './named-queries'
 export { usePlayerReviewRows, usePlayerReviewsView, useReviewOptions } from './reviews'
 export { useTrustProfile } from './trust'
 export {
