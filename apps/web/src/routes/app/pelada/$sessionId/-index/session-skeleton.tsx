@@ -15,7 +15,7 @@ export function SessionSkeleton({
   const format = useFormat()
   return (
     <HubSkeleton
-      mark={group && <GroupMark group={group} zoomable={false} />}
+      mark={group && <GroupMark group={group} zoomable={false} className="@max-lg/hub:hidden" />}
       title={
         session.name ?? (
           <FormattedMessage

@@ -84,7 +84,7 @@ export function HubSkeleton({
   title,
   areas = 7,
 }: {
-  /** The group's mark, shown from the hub's wide layout. */
+  /** The group's mark; give it `@max-lg/hub:hidden`, as the hub hides it when narrow. */
   mark?: ReactNode
   title?: ReactNode
   /** How many area chips the hub has: a pelada's seven, a championship's five and "Mais". */
@@ -100,7 +100,7 @@ export function HubSkeleton({
           <div aria-hidden="true" className="flex w-full flex-col gap-1 md:pb-2">
             <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 @lg/hub:min-h-16 @lg/hub:py-1 @2xl/hub:px-8">
               <Bar className="size-11 shrink-0 rounded-full" />
-              {mark === undefined ? null : <div className="flex @max-lg/hub:hidden">{mark}</div>}
+              {mark}
               <div className="min-w-0 flex-1">
                 {title === undefined ? (
                   <Bar className="my-1 h-6 w-48 max-w-full" />

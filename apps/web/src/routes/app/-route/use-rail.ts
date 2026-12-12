@@ -40,3 +40,12 @@ export function useRail(): { open: boolean; toggle: () => void } {
     },
   }
 }
+
+/**
+ * Whether the rail is open, or `undefined` where that cannot be known yet: on
+ * the server, which draws the skeleton into the page, and while the page
+ * hydrates. There the skeleton leaves it to the width, as `snapshot` does.
+ */
+export function useRailKnown(): boolean | undefined {
+  return useSyncExternalStore(subscribe, snapshot, () => undefined)
+}
