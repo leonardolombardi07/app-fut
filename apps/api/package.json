@@ -8,6 +8,7 @@
     "build:development": "node scripts/build.mjs --development",
     "start": "node dist/node.mjs",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check && node scripts/shape-check.mjs",
     "db:migrate": "node scripts/migrate.mjs",

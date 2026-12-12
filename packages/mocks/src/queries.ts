@@ -1038,6 +1038,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           : { record: { ...entry.record, sessionIds: [...entry.record.sessionIds].sort() } }),
         ...(entry.peer === null ? {} : { peer: entry.peer }),
         ...(entry.reliability === null ? {} : { reliability: entry.reliability }),
+        ...(entry.present.length === 0 ? {} : { present: entry.present }),
         ...(entry.overallChange === null ? {} : { overallChange: entry.overallChange }),
         ...(entry.attributeDiff === null
           ? {}

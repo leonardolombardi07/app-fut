@@ -92022,7 +92022,7 @@
         "tags": [
           "queries"
         ],
-        "description": "How each player of a group stands over its finished days: their record, what reviewers say (from three reviewers), how reliably they come, and the organizers' last change to their numbers.",
+        "description": "How each player of a group stands over its finished days: their record, what reviewers say (from three reviewers), how reliably they come, the organizers' last change to their numbers, and which days they were at.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -92237,6 +92237,13 @@
                                     "delta"
                                   ],
                                   "additionalProperties": false
+                                }
+                              },
+                              "present": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
                                 }
                               }
                             },
