@@ -123,6 +123,13 @@ const answeredFrom = {
    * game being played is not on any card.
    */
   groupFacts: ['sessions', 'polls', 'competitions', 'matches', 'rulings', 'memberships'],
+  /*
+   * A season is settled by its games' ends and the rulings, and the next is
+   * proposed once every division is; the league itself is `series`. Not the
+   * games' events, as for `groupFacts`: no table here moves while a game is
+   * played.
+   */
+  seriesTable: ['series', 'competitions', 'matches', 'rulings'],
 } as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
 
 type ScreenQuery = keyof typeof answeredFrom
