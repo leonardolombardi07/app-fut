@@ -19,7 +19,7 @@ The branch `claude/w25-rehearsal` is staging e6678ee5 with three branches merged
 | prod through r17 | Ran in order. Every migration passed on a copy first, then on the folder. Every row upgrade applied. `health` said `current` and writable. The API of the release before still served the new data (`ahead` or `current`, writable). |
 | r17z (C25.14 zone write half) | Refused by `db:check` over r17 as first built (writes 11 over reads 10; rolled back, that r17 was not writable). With the learn half `182bbea8` inside r17 (`9c2c5808`, 11 / 10), r17 and r17z (`89872cf9`) ran clean from B: 4 of 4 groups got `America/Sao_Paulo`, health current, rollback writable (finding 12). |
 | r18 (P3b) | First run: **stopped.** `person_id_backfill` migrates. Then `20261212_person_player_settled` refuses and writes nothing, with "player player-nina has no group". The release cannot finish (finding 1). Fixed in P3b (the drop the owner confirmed), then rehearsed again from `after-r17z` (below). |
-| r18 to r21 (P3b to P3e, `staging` 74747581, dedc8211, 11d70aa5 and P3e 32b33ab7) | Ran clean from `after-r17z`, 37 checks. P3b dropped the one groupless Player. P3c dropped the index, P3d the column and P3e the two tables. Each rollback was `ahead` and writable, and the account probe passed on each release and rollback. That includes P3c's build on P3d's data: sign-in, a write and a sign-up. |
+| r18 to r21 (P3b to P3e, with 20b and the log of links) | Ran clean in the whole chain from `prod`; readings in "P3e and the probe" below. |
 
 ## How to run it
 
@@ -342,3 +342,14 @@ The run took 8 minutes and every check passed (no `FAIL`), with these readings:
 - **r19:** 1 account with its Person.
 - **r20:** `player_id_column` 1 to 0, `account_without_person` 0.
 - **r21:** `scope_heads` and `probe_indexes` applied, on a copy first. Health is `current` (reads 12, writes 12, stored 11), with 25 migrations and 9 upgrades.
+
+## P3e and the probe (2026-12-12)
+
+The steps after `r18` now sit on `staging`'s cuts: `r19` `dedc8211`, `r20` `11d70aa5`, `r20b` `e2300d90`, `links` `ea3efb2a` (the log of links), and `r21` (P3e merged with `staging`). The whole chain ran from `prod` on a fresh folder, and every check passed: 190 of them. That includes the account probe on every release and every rollback from `r18` on.
+
+- **r19, r20:** `p3cAfter` 0. `player_id_column` went from 1 to 0 at `r20`, with `account_dangling` 0 throughout.
+- **r20 rolled back to r19:** P3c's build ran on data without `player_id`. It served, and the organizer wrote. It read the players' list, which held a guest that P3d had rewritten without `account` (`players_still_with_account` 83 to 82), and rewrote that guest. The earlier accounts read themselves, and someone new signed up.
+- **r20b:** `scopeHeads` shows the table, 1 head, and `scopes_seq = seq`.
+- **links:** `player_links` answers with 0 lines; before the step it is absent, as expected.
+- **r21:** `p3eAfter` went from 1 / 1 to 0 / 0. The rollback to `links` serves and is writable, and the probe passes on it.
+
