@@ -118,11 +118,11 @@ $releases = @(
   @{ Id = 'r13'; Commit = 'fc2db3a3' },
   @{ Id = 'r14'; Commit = 'b57d5e0e' },
   @{ Id = 'r15'; Commit = '58389ef4'; Checks = @('subjects', 'subjectsMeta') },
-  @{ Id = 'r16'; Commit = 'e6678ee5'; Upgrades = @('20261211_polls_closed'); Checks = @('polls') },
-  @{ Id = 'B'; Commit = '7cc7d10b'; Checks = @('closesAt') },
-  @{ Id = 'r17'; Commit = '9c2c5808'; Upgrades = @('20261211_stored_overall'); Checks = @('overall') },
-  @{ Id = 'r17z'; Commit = '89872cf9'; Upgrades = @('20261211_group_time_zone'); Checks = @('zone') },
-  @{ Id = 'r18'; Commit = '1b99b29d'; Upgrades = @('20261212_person_player_settled'); Checks = @('p3bBefore', 'p3bAfter', 'accounts') }
+  @{ Id = 'r16'; Commit = '59f29c84'; Upgrades = @('20261211_polls_closed'); Checks = @('polls') },
+  @{ Id = 'B'; Commit = '0ddeb215'; Checks = @('closesAt') },
+  @{ Id = 'r17'; Commit = '2717f5e3'; Upgrades = @('20261211_stored_overall'); Checks = @('overall') },
+  @{ Id = 'r17z'; Commit = 'd5d1af41'; Upgrades = @('20261211_group_time_zone'); Checks = @('zone') },
+  @{ Id = 'r18'; Commit = '74747581'; Upgrades = @('20261212_person_player_settled'); Checks = @('p3bBefore', 'p3bAfter', 'accounts') }
 )
 
 <# Every variable that could point a step at something real. Names only; their values are never read. #>

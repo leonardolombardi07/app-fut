@@ -2,6 +2,11 @@ packages:
   - apps/*
   - packages/*
 
+# Install scripts that never run. wa-sqlite's only one downloads PowerSync's native core, which
+# device storage does not use: the SQLite WebAssembly it needs ships in the package (D2 piece 6).
+allowBuilds:
+  '@journeyapps/wa-sqlite': false
+
 # Security floors for transitive dependencies (Dependabot alerts, C25.8). Raise only the
 # vulnerable ranges; drop an entry once every parent resolves past it on its own.
 overrides:
