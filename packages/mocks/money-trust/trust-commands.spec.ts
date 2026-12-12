@@ -743,6 +743,29 @@ describe('photos sent straight to the file store', () => {
     expect(world.snapshot()).toBe(kept)
     refusedBoth(world, photo('of-member', people.member), 'member', 'conflict')
   })
+
+  it("never give one kind of file an id another kind holds: it would read the other's bytes", () => {
+    const world = harness()
+    const receipt = UploadDeclaration.parse({
+      kind: 'file',
+      id: 'receipt-1',
+      groupId: ids.group,
+      name: 'recibo.pdf',
+      contentType: 'application/pdf',
+      size: 20_000,
+    })
+    expect(world.backend.recordUpload(receipt, people.admin)).toEqual({ status: 204 })
+    /* Someone of another group, who knows the receipt's id, asks for it as their own media. */
+    const media = UploadDeclaration.parse({
+      kind: 'media',
+      id: 'receipt-1',
+      owner: { kind: 'group', groupId: ids.otherGroup },
+      contentType: 'image/webp',
+      size: 20_000,
+    })
+    refusedBoth(world, media, 'otherAdmin', 'conflict')
+    refusedBoth(world, photo('receipt-1', people.otherAdmin), 'otherAdmin', 'conflict')
+  })
 })
 
 /*

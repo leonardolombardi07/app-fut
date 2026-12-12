@@ -6829,6 +6829,16 @@ export function createMockBackend(options: {
    * Writes nothing.
    */
 
+  /**
+   * Whether another kind of file holds this id. The bytes are kept by id alone
+   * (`store_files`, the bucket's keys), so an id is one file whatever its kind:
+   * taken as another kind, it would read the bytes already there (C26.2).
+   */
+  function takenAsOtherKind(kind: 'attachments' | 'photos' | 'mediaFiles', id: string): boolean {
+    const kinds = ['attachments', 'photos', 'mediaFiles'] as const
+    return kinds.some((other) => other !== kind && db.get(other, id) !== undefined)
+  }
+
   function admitAttachment(
     file: { id: string; groupId: string | null; name: string | null; contentType: string | null },
     size: number,
@@ -6856,6 +6866,9 @@ export function createMockBackend(options: {
       return { refused: refusal('forbidden', 'Not a member of this group') }
     }
     const uploader = playerIn(db, group.id, actor)
+    if (takenAsOtherKind('attachments', id.data)) {
+      return { refused: refusal('conflict', 'This file id is taken') }
+    }
     /* Idempotent on the id, like a command: the same upload twice is one file. */
     const existing = db.get('attachments', id.data)
     if (existing) {
@@ -6901,6 +6914,9 @@ export function createMockBackend(options: {
     /* A group's picture of its Player is uploaded by the actor's Player there. */
     const uploader =
       player?.groupId === undefined ? namedOutside(actor) : playerIn(db, player.groupId, actor)
+    if (takenAsOtherKind('photos', id.data)) {
+      return { refused: refusal('conflict', 'This photo id is taken') }
+    }
     /* Idempotent on the id, like a command: the same upload twice is one photo. */
     const existing = db.get('photos', id.data)
     if (existing) {
@@ -6952,6 +6968,9 @@ export function createMockBackend(options: {
     const original = source.photo === undefined ? undefined : db.get('photos', source.photo)
     if (original === undefined) return { refused: refusal('notFound', 'No photo to copy') }
     const uploader = namedOutside(actor)
+    if (takenAsOtherKind('photos', id.data)) {
+      return { refused: refusal('conflict', 'This photo id is taken') }
+    }
     /* Idempotent on the id, like an upload: the same copy twice is one photo. */
     const existing = db.get('photos', id.data)
     if (existing) {
@@ -7009,6 +7028,9 @@ export function createMockBackend(options: {
     const whose = declared.data.owner
     const uploader =
       whose.kind === 'group' ? playerIn(db, whose.groupId, actor) : namedOutside(actor)
+    if (takenAsOtherKind('mediaFiles', id.data)) {
+      return { refused: refusal('conflict', 'This file id is taken') }
+    }
     /* Idempotent on the id, like a command: the same upload twice is one file. */
     const existing = db.get('mediaFiles', id.data)
     if (existing) {

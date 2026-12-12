@@ -890,6 +890,12 @@ export function handleSignOut(request: Request): Promise<Response> {
       return new Response(null, { status: 302, headers })
     }
     headers.append('set-cookie', viewerCookieGone)
+    /*
+     * The files this person read stay in the browser's cache, kept a year under
+     * their address: on a shared device the next person would open them with no
+     * question to the server (C26.2). What the app keeps itself is its own to forget.
+     */
+    headers.set('clear-site-data', '"cache"')
     const instance = auth()
     if (instance !== null) {
       try {
