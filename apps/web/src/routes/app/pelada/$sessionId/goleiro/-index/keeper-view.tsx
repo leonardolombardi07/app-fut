@@ -29,7 +29,7 @@ export function KeeperView({
   calls: readonly KeeperCall[]
   viewerId: PlayerId
 }) {
-  const record = useHiringRecord(session.groupId)
+  const record = useHiringRecord(session.id, calls)
   return (
     <KeeperJob
       calls={calls}

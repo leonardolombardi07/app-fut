@@ -47,6 +47,11 @@ export type ChampionshipFacts = {
   last: string | undefined
   /** Every game on the schedule with a date, earliest first: the device picks the next. */
   scheduled: string[]
+  /**
+   * When each game still owed a result was planned (on the schedule or under
+   * way, not postponed), earliest first: the device tells which are late.
+   */
+  awaiting: string[]
   /** Goals of the games played or under way; absent when none is. */
   goals: number | undefined
   /** Once decided. */
@@ -176,6 +181,7 @@ function championshipFacts(
   let last: string | undefined
   let goals: number | undefined
   const scheduled: string[] = []
+  const awaiting: string[] = []
   for (const game of games) {
     if (game.status === 'finished') played += 1
     if (game.status === 'live') live = true
@@ -192,6 +198,14 @@ function championshipFacts(
     if (ended !== undefined && (last === undefined || ended > last)) last = ended
     if (game.status === 'scheduled' && game.scheduledAt !== undefined) {
       scheduled.push(game.scheduledAt)
+    }
+    if (
+      (game.status === 'scheduled' || game.status === 'live') &&
+      game.scheduledAt !== undefined &&
+      game.context.kind === 'competition' &&
+      game.context.postponed === undefined
+    ) {
+      awaiting.push(game.scheduledAt)
     }
   }
   const champion =
@@ -215,6 +229,7 @@ function championshipFacts(
     span: from === undefined || to === undefined ? undefined : { from, to },
     last,
     scheduled: scheduled.sort(),
+    awaiting: awaiting.sort(),
     goals,
     champion,
   }
