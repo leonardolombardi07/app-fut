@@ -2,6 +2,7 @@ import { Suspense, use, useEffect, useState, useSyncExternalStore } from 'react'
 import { AttendanceId, type Row, type SubjectKey } from '@repo/domain'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { Button } from '@/components/ui/button'
+import { currentPlayerId } from '@/lib/data/persona'
 import { prototypeEnabled } from '@/lib/data/prototype'
 import { subjectCollections } from '@/lib/data/subjects/collections'
 import { isLeading, onLeading } from '@/lib/data/subjects/leader'
@@ -10,13 +11,15 @@ import {
   onOutbox,
   outboxRevision,
   recentSends,
+  restore,
   startOutbox,
   waitingShown,
   type Sent,
 } from '@/lib/data/subjects/outbox'
-import { type Waiting } from '@/lib/data/subjects/outbox-storage'
+import { keep, type Waiting } from '@/lib/data/subjects/outbox-storage'
 import { useSubject } from '@/lib/data/subjects/ready'
 import { whenStoreOpen } from '@/lib/data/subjects/store'
+import { NotSentActions } from '../../../app/-route/not-sent-actions'
 
 /* Dev-only (D2 piece 5's proof): optimistic taps through the outbox, beside the old layer. */
 
@@ -51,6 +54,25 @@ function markPresence(row: Row<'attendances'>, present: boolean, refused = false
   return enqueue('markPresence', { attendanceId, present }, [
     { resource: 'attendances', put: { ...row, present } },
   ])
+}
+
+const dayMs = 24 * 60 * 60 * 1000
+
+/**
+ * A tap as a device that stayed offline for a month left it: kept 31 days
+ * ago and never sent. Shown again, it goes to the list of those not sent.
+ */
+async function keepMonthOld(row: Row<'attendances'>): Promise<void> {
+  const present = row.present !== true
+  await keep({
+    commandId: crypto.randomUUID(),
+    account: currentPlayerId(),
+    name: 'markPresence',
+    input: { attendanceId: row.id, present },
+    rows: [{ resource: 'attendances', put: { ...row, present } }],
+    madeAt: Date.now() - 31 * dayMs,
+  })
+  await restore()
 }
 
 /** The collections open with the device (piece 6): the proof waits for them. */
@@ -111,6 +133,16 @@ function Opened() {
         >
           A tap the API refuses (first row)
         </Button>
+        <Button
+          variant="secondary"
+          data-testid="outbox-month-old"
+          onClick={() => {
+            const row = rows[1]
+            if (row !== undefined) void keepMonthOld(row)
+          }}
+        >
+          A tap kept 31 days ago (second row)
+        </Button>
         {prototypeEnabled ? (
           <label className="flex flex-col gap-1 text-sm">
             Mock latency (ms)
@@ -126,6 +158,8 @@ function Opened() {
           </label>
         ) : null}
       </section>
+
+      <NotSentActions />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
@@ -179,8 +213,8 @@ function Opened() {
           {shown.sends.map((sent) => (
             <li key={sent.at}>
               {new Date(sent.at).toLocaleTimeString()}: {String(sent.commands)} commands,{' '}
-              {String(sent.applied)} applied, {String(sent.refused)} refused,{' '}
-              {String(sent.ms)} ms{sent.failed === undefined ? '' : `, failed: ${sent.failed}`}
+              {String(sent.applied)} applied, {String(sent.refused)} refused, {String(sent.ms)} ms
+              {sent.failed === undefined ? '' : `, failed: ${sent.failed}`}
               {sent.reasons === undefined || sent.reasons.length === 0
                 ? ''
                 : ` (${sent.reasons.join('; ')})`}
