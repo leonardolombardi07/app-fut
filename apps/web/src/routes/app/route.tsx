@@ -1,7 +1,8 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Outlet, createFileRoute, redirect, useLocation, useParams } from '@tanstack/react-router'
 import { Suspense, useEffect, useState } from 'react'
-import { ToastAnchor } from '@/components/ui/toast'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { ToastAnchor } from '@/lib/toast-region'
 import {
   DataBoundary,
   PageGroup,
@@ -59,7 +60,21 @@ export const Route = createFileRoute('/app')({
     })
   },
   component: AppLayout,
+  /*
+   * The server renders an `ssr: false` route's pending component in its place,
+   * so the skeleton comes with the page itself and is drawn before any script
+   * arrives; it stays until the route chain's code is in. Shown at once and
+   * for no minimum, since it is the same skeleton `DataBoundary` shows next.
+   */
+  pendingComponent: AppPending,
+  pendingMs: 0,
+  pendingMinMs: 0,
 })
+
+function AppPending() {
+  const pathname = useLocation({ select: (location) => location.pathname })
+  return <AppSkeleton pathname={pathname} immersive={isImmersive(pathname)} />
+}
 
 function AppLayout() {
   useAppTheme()
@@ -67,10 +82,14 @@ function AppLayout() {
   useHistoryTrail()
   const pathname = useLocation({ select: (location) => location.pathname })
   return (
-    /* The shell shows once its own reads are in, and each screen once its are. */
-    <DataBoundary fallback={<AppSkeleton pathname={pathname} immersive={isImmersive(pathname)} />}>
-      <Shell />
-    </DataBoundary>
+    <TooltipProvider>
+      {/* The shell shows once its own reads are in, and each screen once its are. */}
+      <DataBoundary
+        fallback={<AppSkeleton pathname={pathname} immersive={isImmersive(pathname)} />}
+      >
+        <Shell />
+      </DataBoundary>
+    </TooltipProvider>
   )
 }
 

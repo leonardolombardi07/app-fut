@@ -17,7 +17,7 @@ import { firstField } from '@/lib/first-field'
 import { FieldHelp } from './field'
 import { onDemand } from '@/lib/on-demand'
 import { IconButton } from './icon-button'
-import { ToastAnchor } from './toast'
+import { ToastAnchor } from '@/lib/toast-region'
 
 type SheetProps = {
   open: boolean

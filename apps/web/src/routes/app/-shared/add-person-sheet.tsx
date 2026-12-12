@@ -46,7 +46,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { WhileOpen, useOpenChangeComplete } from '@/components/ui/sheet'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
-import { ToastAnchor } from '@/components/ui/toast'
+import { ToastAnchor } from '@/lib/toast-region'
 import {
   addExistingPerson,
   addPlayer,

@@ -1,4 +1,4 @@
-import { ToastAnchor } from '@/components/ui/toast'
+import { ToastAnchor } from '@/lib/toast-region'
 import { Dialog } from '@base-ui/react/dialog'
 import { ArrowLeft, Maximize2, Minimize2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'

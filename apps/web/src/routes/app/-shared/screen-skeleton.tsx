@@ -1,7 +1,6 @@
 import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { cn } from '@/lib/cn'
-import { GroupMark, type GroupLook } from './group-mark'
 
 /*
  * The frame of `Screen` (a header of the same height, the same paddings), so
@@ -19,12 +18,20 @@ export function Block({ className }: { className: string }) {
   return <span className={cn(block, className)} />
 }
 
+/*
+ * The group's mark comes in as an element (`<GroupMark zoomable={false} />`):
+ * the shell's own skeleton is drawn from here before the data layer has
+ * arrived, and `GroupMark` reads it.
+ */
 export function ScreenSkeleton({
-  group,
+  mark,
+  groupName,
   title,
   children,
 }: {
-  group?: GroupLook | undefined
+  /** The group's mark, beside its name. */
+  mark?: ReactNode
+  groupName?: string | undefined
   /** When it does not depend on what is loading. */
   title?: string | undefined
   /** Blocks shaped like the screen's body; a generic column of cards without. */
@@ -40,16 +47,16 @@ export function ScreenSkeleton({
           aria-hidden="true"
           className={cn(
             'flex min-h-16 w-full items-center gap-2 px-4 @2xl/screen:px-8',
-            group && '@2xl/screen:gap-3',
+            groupName !== undefined && '@2xl/screen:gap-3',
           )}
         >
-          {group ? <GroupMark group={group} zoomable={false} /> : null}
+          {mark}
           <div className="min-w-0 flex-1">
-            {group ? (
+            {groupName === undefined ? null : (
               <p className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
-                {group.name}
+                {groupName}
               </p>
-            ) : null}
+            )}
             {title === undefined ? (
               <span className={cn(bar, 'my-1 h-6 w-48 max-w-full')} />
             ) : (
@@ -73,11 +80,12 @@ export function ScreenSkeleton({
  * the facts under it, the areas on a row of their own.
  */
 export function HubSkeleton({
-  group,
+  mark,
   title,
   areas = 7,
 }: {
-  group?: GroupLook | undefined
+  /** The group's mark; give it `@max-lg/hub:hidden`, as the hub hides it when narrow. */
+  mark?: ReactNode
   title?: ReactNode
   /** How many area chips the hub has: a pelada's seven, a championship's five and "Mais". */
   areas?: number
@@ -92,9 +100,7 @@ export function HubSkeleton({
           <div aria-hidden="true" className="flex w-full flex-col gap-1 md:pb-2">
             <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 @lg/hub:min-h-16 @lg/hub:py-1 @2xl/hub:px-8">
               <Bar className="size-11 shrink-0 rounded-full" />
-              {group ? (
-                <GroupMark group={group} zoomable={false} className="@max-lg/hub:hidden" />
-              ) : null}
+              {mark}
               <div className="min-w-0 flex-1">
                 {title === undefined ? (
                   <Bar className="my-1 h-6 w-48 max-w-full" />

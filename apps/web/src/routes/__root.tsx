@@ -9,7 +9,6 @@ import {
 } from '@tanstack/react-router'
 import { useEffect, type ReactNode } from 'react'
 import { NavigationProgress } from '@/components/ui/navigation-progress'
-import { TooltipProvider } from '@/components/ui/tooltip'
 /* Not the barrel: this layout is on every page, and the barrel is the whole data layer. */
 import { Toaster } from '@/lib/data/toaster'
 import { siteHead } from '@/lib/head'
@@ -41,11 +40,9 @@ function RootComponent() {
   return (
     <RootDocument>
       <IntlProvider>
-        <TooltipProvider>
-          <Toaster />
-          <RouteProgress />
-          <Outlet />
-        </TooltipProvider>
+        <Toaster />
+        <RouteProgress />
+        <Outlet />
       </IntlProvider>
     </RootDocument>
   )

@@ -5,7 +5,7 @@ import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { IconButton } from './icon-button'
 import { MarkdownText } from './markdown'
-import { ToastAnchor } from './toast'
+import { ToastAnchor } from '@/lib/toast-region'
 
 type View = 'write' | 'preview'
 

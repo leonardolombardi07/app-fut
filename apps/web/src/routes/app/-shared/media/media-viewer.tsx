@@ -20,7 +20,7 @@ import {
   type RefObject,
 } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { ToastAnchor } from '@/components/ui/toast'
+import { ToastAnchor } from '@/lib/toast-region'
 import { IconButton } from '@/components/ui/icon-button'
 import { useOpenChangeComplete } from '@/components/ui/sheet'
 import { TabPanel, Tabs } from '@/components/ui/tabs'

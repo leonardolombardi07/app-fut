@@ -1,9 +1,15 @@
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip'
 import { type ReactElement, type ReactNode } from 'react'
 
-/** Wrap the app once so tooltips share one delay. */
+/** The wait before a tooltip opens, with or without a `TooltipProvider` around it. */
+const delay = 400
+
+/**
+ * Around the signed-in app, so moving from one tooltip to the next opens it at
+ * once. Not in the root: tooltip code would then be in every page's first script.
+ */
 export function TooltipProvider({ children }: { children: ReactNode }) {
-  return <BaseTooltip.Provider delay={400}>{children}</BaseTooltip.Provider>
+  return <BaseTooltip.Provider delay={delay}>{children}</BaseTooltip.Provider>
 }
 
 type TooltipProps = (
@@ -26,7 +32,7 @@ type TooltipProps = (
 export function Tooltip({ label, card, children, side = 'top', disabled = false }: TooltipProps) {
   return (
     <BaseTooltip.Root disabled={disabled}>
-      <BaseTooltip.Trigger render={children} />
+      <BaseTooltip.Trigger delay={delay} render={children} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner side={side} sideOffset={8} collisionPadding={8} className="z-50">
           {card === undefined ? (

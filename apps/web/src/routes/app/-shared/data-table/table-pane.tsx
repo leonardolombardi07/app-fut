@@ -1,4 +1,4 @@
-import { ToastAnchor } from '@/components/ui/toast'
+import { ToastAnchor } from '@/lib/toast-region'
 import { Dialog } from '@base-ui/react/dialog'
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { peekOver } from '../peek-over'
