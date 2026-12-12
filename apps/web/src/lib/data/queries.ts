@@ -204,6 +204,16 @@ export function useSessions(groupId: GroupId) {
   ).data
 }
 
+/** Every day still to play or being played, of every group read: never a finished one. */
+export function useOpenSessions() {
+  useReady('sessions')
+  return useLiveQuery((q) =>
+    q.from({ row: collections().sessions }).where(({ row }) => inArray(row.status, openStatuses)),
+  ).data
+}
+
+const openStatuses: Session['status'][] = ['scheduled', 'live']
+
 export function useAllSessions() {
   useReady('sessions')
   return useLiveQuery((q) => q.from({ row: collections().sessions })).data

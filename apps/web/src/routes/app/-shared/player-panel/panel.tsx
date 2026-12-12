@@ -15,7 +15,7 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useGroupInsights, usePlayer } from '@/lib/data'
+import { useGroupForm, usePlayer } from '@/lib/data'
 import { defaultFocus, focusParam, type CompareFocus } from '../compare/focus'
 import { ManoAMano } from '../compare/mano-a-mano'
 import { CompareIcon } from '../compare-icon'
@@ -94,8 +94,8 @@ function PanelCompare({
   focus: CompareFocus
   onFocusChange: (focus: CompareFocus) => void
 }) {
-  /* Read here, so the players screens derive the whole history only once a comparison opens. */
-  const insights = useGroupInsights(groupId)
+  /* Read here, so a screen that opens the panel need not read the group's form for it. */
+  const insights = useGroupForm(groupId)
   return (
     <ManoAMano
       groupId={groupId}

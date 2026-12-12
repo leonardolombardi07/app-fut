@@ -1,7 +1,7 @@
 import { SessionId, displayName, type Attributes, type GroupId, type PlayerId } from '@repo/domain'
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
-import { useAttendances, useMemberships, usePlayers, type GroupInsights } from '@/lib/data'
+import { useAttendances, useMemberships, usePlayers, type GroupForm } from '@/lib/data'
 import { shownScore } from '../skill/score-chip'
 import { type Contender } from './comparison'
 
@@ -15,7 +15,7 @@ const noSession = SessionId.parse('none')
 /** The group's members, and whoever plays the given session as its guest, by name. */
 export function useContenders(
   groupId: GroupId,
-  insights: Pick<GroupInsights, 'ratings' | 'records'>,
+  insights: Pick<GroupForm, 'ratings' | 'records'>,
   sessionId?: SessionId,
 ): ReadonlyMap<PlayerId, Candidate> {
   const intl = useIntl()

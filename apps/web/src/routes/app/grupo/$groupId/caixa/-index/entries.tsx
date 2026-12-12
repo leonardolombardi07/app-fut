@@ -1,0 +1,225 @@
+import {
+  type GroupId,
+  type LedgerAccess,
+  type LedgerEntryId,
+  type PaymentEntry,
+  type PlayerId,
+  type SessionId,
+} from '@repo/domain'
+import { QueryErrorResetBoundary } from '@tanstack/react-query'
+import { CatchBoundary } from '@tanstack/react-router'
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { reportCaught } from '@/lib/telemetry'
+import { HistoryMore } from '../../../../-shared/history-more'
+import { EntryMenu } from '../../../../-shared/ledger/entry-menu'
+import { EntrySheet } from '../../../../-shared/ledger/entry-sheet'
+import { Feed } from '../../../../-shared/ledger/feed'
+import { type Filters } from '../../../../-shared/ledger/filters'
+import {
+  feedOf,
+  type DayOf,
+  type EditableEntry,
+  type Fee,
+  type FeedItem,
+} from '../../../../-shared/ledger/model'
+import { type NameOf } from '../../../../-shared/ledger/parties'
+import { useLedgerPages } from './ledger-pages'
+
+type EntriesProps = {
+  groupId: GroupId
+  filters: Filters
+  zone: string
+  dayOf: DayOf
+  viewer: PlayerId
+  access: LedgerAccess
+  nameOf: NameOf
+  describe: (item: FeedItem) => string
+  contextOf: (item: FeedItem) => string | undefined
+  sessionDay: (id: SessionId) => string | undefined
+  /** The fees not marked paid, as the caixa's answer names them: what is not here is paid. */
+  fees: readonly Fee[]
+  onEdit: (entry: EditableEntry) => void
+  /** The summary's few last lines, or the whole list of a view, a page at a time. */
+  shown: { kind: 'recent'; lines: number } | { kind: 'all' }
+}
+
+/**
+ * The entries of a view, apart from the caixa's numbers: they come a page at
+ * a time from the group's history, and a page that fails says so here and
+ * leaves the totals and balances standing.
+ */
+export function Entries(props: EntriesProps) {
+  return (
+    <QueryErrorResetBoundary>
+      {({ reset }) => (
+        <CatchBoundary
+          getResetKey={() => 'entries'}
+          errorComponent={({ error, reset: again }) => (
+            <EntriesFailed
+              error={error}
+              onRetry={() => {
+                reset()
+                again()
+              }}
+            />
+          )}
+        >
+          <Suspense fallback={<EntriesSkeleton />}>
+            <EntriesList {...props} />
+          </Suspense>
+        </CatchBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  )
+}
+
+function EntriesSkeleton() {
+  return (
+    <div className="flex flex-col gap-2" aria-hidden="true">
+      <div className="h-14 animate-pulse rounded-xl bg-surface-muted" />
+      <div className="h-14 animate-pulse rounded-xl bg-surface-muted" />
+      <div className="h-14 animate-pulse rounded-xl bg-surface-muted" />
+    </div>
+  )
+}
+
+function EntriesFailed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  useEffect(() => {
+    reportCaught(error)
+  }, [error])
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-2 py-4 text-sm sm:flex-row sm:justify-center"
+      data-testid="ledger-entries-failed"
+    >
+      <p>
+        <FormattedMessage id="ledger.entries.failed" />
+      </p>
+      <Button variant="secondary" size="sm" onClick={onRetry} data-testid="ledger-entries-retry">
+        <FormattedMessage id="historyPages.retry" />
+      </Button>
+    </div>
+  )
+}
+
+function EntriesList({
+  groupId,
+  filters,
+  zone,
+  dayOf,
+  viewer,
+  access,
+  nameOf,
+  describe,
+  contextOf,
+  sessionDay,
+  fees,
+  onEdit,
+  shown,
+}: EntriesProps) {
+  const intl = useIntl()
+  const pages = useLedgerPages(groupId, filters, zone, dayOf)
+  const { entries } = pages
+  const feed = useMemo(
+    () => feedOf(entries, viewer, access, dayOf),
+    [entries, viewer, access, dayOf],
+  )
+  /*
+   * Paid is what the answer does not name as unpaid: a payment outside the
+   * pages (after a period's end) still counts. Which payment it was is known
+   * when it is on a page, and only then can it be undone from here.
+   */
+  const paid = useMemo(() => {
+    const unpaid = new Set<LedgerEntryId>(fees.map((fee) => fee.id))
+    const settling = new Map<LedgerEntryId, PaymentEntry>()
+    for (const entry of entries) {
+      if (entry.kind === 'payment' && entry.settles !== undefined) {
+        settling.set(entry.settles, entry)
+      }
+    }
+    const marks = new Map<LedgerEntryId, PaymentEntry | null>()
+    for (const entry of entries) {
+      if (entry.kind === 'charge' && !unpaid.has(entry.id)) {
+        marks.set(entry.id, settling.get(entry.id) ?? null)
+      }
+    }
+    return marks
+  }, [entries, fees])
+  const paidIds = useMemo(() => new Set(paid.keys()), [paid])
+  const [openKey, setOpenKey] = useState<string>()
+  const open = feed.find((item) => item.key === openKey)
+
+  const sheet = open ? (
+    <EntrySheet
+      item={open}
+      title={describe(open)}
+      onClose={() => {
+        setOpenKey(undefined)
+      }}
+      onEdit={(entry) => {
+        setOpenKey(undefined)
+        onEdit(entry)
+      }}
+      access={access}
+      viewer={viewer}
+      nameOf={nameOf}
+      sessionDay={sessionDay}
+      paid={paid}
+    />
+  ) : null
+
+  function opened(item: FeedItem) {
+    setOpenKey(item.key)
+  }
+
+  let list: ReactNode
+  if (shown.kind === 'recent') {
+    list = (
+      <Feed
+        items={feed.slice(0, shown.lines)}
+        viewer={viewer}
+        nameOf={nameOf}
+        describe={describe}
+        contextOf={contextOf}
+        paid={paidIds}
+        onOpen={opened}
+        grouped={false}
+      />
+    )
+  } else if (feed.length === 0 && !pages.hasMore) {
+    list = (
+      <EmptyState
+        title={intl.formatMessage({ id: 'ledger.filter.empty' })}
+        description={intl.formatMessage({ id: 'ledger.empty.description' })}
+      />
+    )
+  } else {
+    list = (
+      <>
+        <Feed
+          items={feed}
+          viewer={viewer}
+          nameOf={nameOf}
+          describe={describe}
+          contextOf={contextOf}
+          paid={paidIds}
+          onOpen={opened}
+          menu={(item, title) => (
+            <EntryMenu item={item} title={title} access={access} viewer={viewer} onEdit={onEdit} />
+          )}
+        />
+        <HistoryMore pages={pages} testId="ledger-entries" />
+      </>
+    )
+  }
+  return (
+    <>
+      {list}
+      {sheet}
+    </>
+  )
+}

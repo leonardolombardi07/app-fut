@@ -87,7 +87,7 @@ export { useGroupForm, type GroupForm } from './group-form'
 export { useAskGroupStats, useGroupStats, type ServedStats } from './group-stats'
 export { useSeriesTable, type SeriesTable } from './series-table'
 export { useAskGroupFormAndBonds, useGroupBonds } from './group-bonds'
-export { useNamedQueryKept } from './named-queries'
+export { useGroupMoney, useNamedQueryKept, type Kept } from './named-queries'
 export { usePlayerReviewRows, usePlayerReviewsView, useReviewOptions } from './reviews'
 export { useTrustProfile } from './trust'
 export {
