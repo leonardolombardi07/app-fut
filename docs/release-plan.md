@@ -107,7 +107,7 @@ What is open is for the owner, in "For the owner to decide": how long the observ
 | 20 | P3d: the Player forgets `account`; `auth_user.player_id` goes | `11d70aa5` | 12 / 12 | `20261212092203_auth_user_player_id` (drops a column) | none (the fold's entries refuse a store of the old shape) | Yes, both | same day |
 | 20b | The rest of `staging`: 9b, zone decisions 10 to 12, C22.8 steps 1 to 4, D2 pieces 4 and 5 | `9d0dbd16` | 12 / 12 | `scope_heads`, `probe_indexes` (concurrent) | none | Yes, both | interval |
 | Links | C24.15 screens: linking, undoing and joining Players, the log of links | `staging` after 20b (merged from `claude/w25-link-players-screens`) | unchanged | `player_links`, `player_links_indexes` (concurrent) | none | Yes, both | 24 h |
-| 21 | P3e: the membership tables go | `claude/w25-person-p3e`, merged into `staging` after 20b | 12 / 12 | drops `memberships`, `removed_memberships` | none | Yes, both | - |
+| 21 | P3e: the membership tables go | `claude/w25-person-p3e`, merged into `staging` after 20b and the log of links | 12 / 12 | `membership_tables` (drops two tables) | none | Yes, both | - |
 
 Twenty-four releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
 
@@ -747,7 +747,7 @@ SELECT count(*)::int AS loose_players,
   SELECT count(*) FROM auth_user WHERE person_id IS NULL AND player_id IS NOT NULL;
   ```
 - **Verify after:** the baseline; someone signs up, signs in and out; a claim link is made and used; the export runs; `SELECT indexname FROM pg_indexes WHERE indexname = 'auth_user_player'` is empty.
-- **Roll back:** to release 18. It reads `person_id` alone and a Player's `account`, which P3c still writes; the index is gone, so its writes of `player_id` are never refused.
+- **Roll back:** to release 18. It reads `person_id` alone and a Player's `account`, which P3c still writes; the index is gone, so its writes of `player_id` are never refused. Rehearsed (release 21 below): release 18 on this release's data serves and is writable, and the account probe passes on it.
 - **Next:** the observation interval, then release 20 with a snapshot just before (decision 1).
 
 ### Release 20: P3d, the Player forgets `account`
@@ -764,16 +764,20 @@ SELECT count(*)::int AS loose_players,
 - **Row upgrade:** none new. The fold's entries refuse a Player without its group or standing (proved on the seed: nothing changes; with one such Player added, each refuses).
 - **Read-only checks before** (all expected 0):
   ```sql
-  -- An account with no Person: it could no longer act.
+  -- An account naming a Person that is missing or gone: it could no longer act. (An account
+  -- with no Person yet, someone who signed up and made no profile, is not a fault.)
   SELECT count(*) FROM auth_user u
-   WHERE NOT EXISTS (SELECT 1 FROM people p WHERE p.key = u.person_id AND NOT p.gone);
+   WHERE u.person_id IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM people p WHERE p.key = u.person_id AND NOT p.gone);
+  -- An account still linked only by the column this release drops: past it, the link is lost.
+  SELECT count(*) FROM auth_user WHERE player_id IS NOT NULL AND person_id IS NULL;
   -- A Player of the shape before P3b: the release would refuse to start.
   SELECT count(*) FROM players WHERE NOT gone AND (body->>'groupId' IS NULL OR body->'standing' IS NULL);
   -- A membership row or an archived one still live: nothing reads them since release 18.
   SELECT (SELECT count(*) FROM memberships WHERE NOT gone) + (SELECT count(*) FROM removed_memberships WHERE NOT gone);
   ```
-- **Verify after:** the baseline; sign up, sign in and out, a claim link made and used, the export; `scripts/rehearse/report.mjs` `p3dAfter` reads `player_id_column` 0 and `account_without_person` 0. A Player keeps an `account` key until it is written again (`players_still_with_account` only falls).
-- **Roll back:** to release 19, which reads none of what went: it never names `player_id`, reads no Player's `account` and treats it as optional. Past it, restore.
+- **Verify after:** the baseline; sign up, sign in and out, a claim link made and used, the export; `scripts/rehearse/report.mjs` `p3dAfter` reads `player_id_column` 0 and `account_dangling` 0. A Player keeps an `account` key until it is written again (`players_still_with_account` only falls). An account with no Person is not a fault: someone who signed up and made no profile yet may read, and acts once they make one.
+- **Roll back:** to release 19, which reads none of what went: it never names `player_id`, reads no Player's `account` and treats it as optional. **Rehearsed** (release 21 below): P3c's build on the database this release migrated (`player_id` gone) serves and is writable. On it the organizer, an account from before the chain, read their account and wrote. They read the players' list, which held a guest Player this release had rewritten without `account`, and rewrote it. The accounts signed up earlier read themselves, and someone new signed up, which inserts an `auth_user` row with no `player_id`. Past release 19, restore.
 - **Next:** release 20b, the same day, once this one is healthy. Release 21 waits for the observation interval after 20b.
 
 ### Release 20b: the rest of `staging`
@@ -805,11 +809,16 @@ SELECT count(*)::int AS loose_players,
 
 ### Release 21: P3e, the membership tables go
 
-- **What it carries:** one migration dropping `memberships` and `removed_memberships`, and their declarations for Drizzle Kit (`retiredMemberships`, `removedTable`). Nothing else.
+- **What it carries:** one migration dropping `memberships` and `removed_memberships`, and their declarations for Drizzle Kit. Nothing else: no contract, row or screen changes.
 - **Why not with release 20:** release 19 still loads both tables (every stored resource, and the archive), so dropping them with release 20 would break release 19 between the migration and the deploy, and on a rollback to it (design section 10d).
-- **Built from:** `claude/w25-person-p3e`, merged into `staging` after 20b.
-- **Before (decision 1):** release 20b live for the observation interval, a snapshot just before; the third read-only check of release 20 still 0.
-- **Way back:** restore. A drop cannot be rolled back.
+- **Built from:** `claude/w25-person-p3e`, merged into `staging` after 20b and the log of links.
+- **Before (decision 1):** release 20b live for the observation interval and the log of links healthy, a snapshot just before (the `pre-release` branch and the export).
+- **Migration:** `20261212130720_membership_tables` (two `DROP TABLE`, Squawk's `ban-drop-table` waived in the file with its reason), chained after the log of links' `player_links_indexes`.
+- **Row upgrade:** none.
+- **Read-only checks before** (all expected 0): release 20's last check (no live row in either table); `p3dAfter` `account_dangling` 0.
+- **Verify after:** the baseline; `p3eAfter` reads 0 / 0; an account signs in, writes and signs up (`scripts/rehearse/probe.mjs` on a copy; on production, by hand).
+- **Roll back:** to the release before (the log of links, after 20b), which declares neither table and reads neither (rehearsed: serves, writable, the account probe passes). Past it, restore: a drop cannot be rolled back.
+- **Rehearsed** on PGlite, 18, 19, 20, 20b, the log of links and 21 in order, with the account probe (`scripts/rehearse/probe.mjs`) on every release and every rollback: on each, the accounts signed in earlier read themselves, the organizer writes (their contact, and a guest Player read back through the players' list), and someone new signs up. Readings in `docs/design/notes/w25-release-rehearsal.md`, "P3e and the probe".
 
 ### C24.15 screens: linking, undoing and joining Players, and the log of links
 

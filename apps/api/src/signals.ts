@@ -78,7 +78,7 @@ function digestOf(channel: SignalChannel): string {
   return createHash('sha256').update(channelTag(channel)).digest('hex').slice(0, 40)
 }
 
-const kindLetter = { group: 'g', person: 'p', day: 'd' } as const
+const kindLetter = { group: 'g', person: 'p', day: 'd', public: 'c' } as const
 
 /* --------------------------------- Keys ---------------------------------- */
 
@@ -315,16 +315,28 @@ export function adapter(): Adapter | undefined {
 
 /* --------------------------------- Uses ---------------------------------- */
 
-/** How a reader listens: their channels, named at the vendor, under a token for exactly those. */
+/** Who a token is for when nobody is signed in: a visitor on a public page. */
+const visitorSubject = 'visitor'
+
+/**
+ * How a reader listens: their channels, and the public channel of the page
+ * they are on, if any, named at the vendor, under a token for exactly those.
+ * A visitor (no reader) gets the public channel alone.
+ */
 export async function connectionFor(
-  reader: { actor: string; groups: Iterable<string>; days: Iterable<string> },
+  reader: { actor: string; groups: Iterable<string>; days: Iterable<string> } | null,
+  shown: SignalChannel | undefined,
   now: Date,
 ): Promise<SignalsConnection> {
   const chosen = adapter()
   if (chosen === undefined) return { vendor: 'none' }
-  const channels = readerChannels(reader)
+  const channels = [
+    ...(reader === null ? [] : readerChannels(reader)),
+    ...(shown === undefined ? [] : [shown]),
+  ]
+  if (channels.length === 0) return { vendor: 'none' }
   const names = channels.map((channel) => chosen.nameOf(channel))
-  const token = await signToken(reader.actor, names, now)
+  const token = await signToken(reader?.actor ?? visitorSubject, names, now)
   const expiresAt = new Date(now.getTime() + tokenSeconds * 1000).toISOString()
   return chosen.connection(token, expiresAt, channels)
 }
@@ -346,7 +358,9 @@ export function publishAfterCommit(
     for (const channel of entry.channels) {
       const name = chosen.nameOf(channel)
       const list = byName.get(name) ?? []
-      list.push({ subject: entry.subject, version: entry.version, origin: originOf(origin) })
+      /* Which page wrote is nobody's business on a channel anyone may hear. */
+      const from = channel.kind === 'public' ? null : originOf(origin)
+      list.push({ subject: entry.subject, version: entry.version, origin: from })
       byName.set(name, list)
     }
   }

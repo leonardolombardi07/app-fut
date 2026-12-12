@@ -78,6 +78,7 @@ foreach ($value in @($env:DATABASE_URL, $env:DATABASE_URL_UNPOOLED, $env:PGHOST)
 }
 $root = Split-Path -Parent $PSScriptRoot
 $report = Join-Path $PSScriptRoot 'rehearse\report.mjs'
+$probe = Join-Path $PSScriptRoot 'rehearse\probe.mjs'
 <#
   What production's shape looks like, as production's own build exported it: the sample data, an
   organizer who signed in and claimed their profile (organizer@rehearsal.test, a made-up address),
@@ -100,6 +101,9 @@ $webUrl = "http://127.0.0.1:$WebPort"
   on it (release 11). Upgrades: the row upgrades the step must leave applied. Shape: what
   store_meta.shape must read after it, where the plan says. Checks: the plan's queries for it
   (scripts/rehearse/report.mjs), run before and after. Seed: the sample data, at the start only.
+  Probe: the accounts earlier probes of the run signed in read themselves and write, and someone
+  new signs up (scripts/rehearse/probe.mjs), on the release and on its rollback; on this machine
+  only, since the sign-in link is read from the API's log.
 #>
 $releases = @(
   @{ Id = 'prod'; Commit = '73e808bf'; Seed = $true; Checks = @('billing', 'identity', 'removed', 'times', 'polls', 'accountsOld', 'memberships', 'shared') },
@@ -122,7 +126,12 @@ $releases = @(
   @{ Id = 'B'; Commit = '0ddeb215'; Checks = @('closesAt') },
   @{ Id = 'r17'; Commit = '2717f5e3'; Upgrades = @('20261211_stored_overall'); Checks = @('overall') },
   @{ Id = 'r17z'; Commit = 'd5d1af41'; Upgrades = @('20261211_group_time_zone'); Checks = @('zone') },
-  @{ Id = 'r18'; Commit = '74747581'; Upgrades = @('20261212_person_player_settled'); Checks = @('p3bBefore', 'p3bAfter', 'accounts') }
+  @{ Id = 'r18'; Commit = '74747581'; Upgrades = @('20261212_person_player_settled'); Shape = 11; Probe = $true; Checks = @('p3bBefore', 'p3bLoose', 'p3bAfter', 'accounts', 'noGroup', 'zone') },
+  @{ Id = 'r19'; Commit = 'dedc8211'; Shape = 11; Probe = $true; Checks = @('accounts', 'accountsNew', 'p3cAfter', 'productionP3d') },
+  @{ Id = 'r20'; Commit = '11d70aa5'; Shape = 12; Probe = $true; Checks = @('accountsNew', 'p3dAfter', 'productionP3d') },
+  @{ Id = 'r20b'; Commit = 'e2300d90'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'scopeHeads', 'productionP3d') },
+  @{ Id = 'links'; Commit = 'ea3efb2a'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'playerLinks', 'productionP3d') },
+  @{ Id = 'r21'; Commit = 'ff00e564'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'p3eAfter', 'productionP3e') }
 )
 
 <# Every variable that could point a step at something real. Names only; their values are never read. #>
@@ -300,6 +309,9 @@ if ($first -lt 0 -or $last -lt $first) { Stop-With "No steps from '$From' to '$T
 if ($first -gt 0 -and -not (Test-Path $pglite)) { Stop-With "No data in $pglite yet: run from 'prod' first." }
 
 New-Item -ItemType Directory -Force $Data, $logs, $builds | Out-Null
+# The accounts the probes sign in, kept for the probes after them in this run only.
+$probeSessions = Join-Path $Data 'probe-sessions.json'
+if (Test-Path $probeSessions) { Remove-Item -Force $probeSessions }
 if (-not $Copy -and $Show -eq '' -and $first -eq 0 -and (Test-Path $pglite)) { Remove-Item -Recurse -Force $pglite }
 
 if (-not (Test-Path (Join-Path $Steps '.git'))) {
@@ -482,6 +494,14 @@ function Invoke-InApi([string]$command) {
   return $said
 }
 
+<# An account's own journey on the API now running (`$name` names its log): PGlite runs only. #>
+function Invoke-Probe([string]$name) {
+  $said = Invoke-Quiet "node `"$probe`" `"$apiUrl`" `"$webUrl`" `"$(Join-Path $logs "$name.api.log")`" $name `"$probeSessions`""
+  $code = $LASTEXITCODE
+  Write-Lines $said
+  return $code
+}
+
 <# The previous release's API on the data: a rollback, or production before the release. #>
 function Start-Previous($release, [string]$name) {
   $back = Join-Path $api 'dist-previous'
@@ -613,6 +633,10 @@ for ($index = $first; $index -le $last; $index++) {
 
   Write-Step '  health'
   Test-That ((Invoke-Backend 'health --expect current') -eq 0) 'health says current'
+  if ($release.Probe -and -not $Copy) {
+    Write-Step '  an account signs in, writes, and someone new signs up'
+    Test-That ((Invoke-Probe $release.Id) -eq 0) 'accounts work on the release'
+  }
 
   if ($release.Seed -and -not $Copy) {
     if ($Seed) {
@@ -662,6 +686,9 @@ for ($index = $first; $index -le $last; $index++) {
   if ($previous -and ($release.Upgrades -or $release.Shape)) {
     Write-Step "  rolled back to $($previous.Id): its API on this data says"
     Write-Lines (Start-Previous $previous "$($release.Id)-rollback")
+    if ($release.Probe -and -not $Copy) {
+      Test-That ((Invoke-Probe "$($release.Id)-rollback") -eq 0) "accounts work on $($previous.Id) rolled back onto this data"
+    }
     Stop-Previous
   }
 

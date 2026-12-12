@@ -1,6 +1,13 @@
 import { z } from 'zod'
 import { resourceNames } from './contract'
-import { groupOfCupsHead, subjectOf, type SubjectLookup } from './subjects'
+import { competitionAt, type Visible } from './public-view'
+import {
+  competitionOfPublicHead,
+  groupOfCupsHead,
+  personOfCallsHead,
+  subjectOf,
+  type SubjectLookup,
+} from './subjects'
 
 /*
  * Signals (docs/design/data-loading.md section 7; docs/architecture.md
@@ -13,13 +20,26 @@ import { groupOfCupsHead, subjectOf, type SubjectLookup } from './subjects'
 
 /**
  * What a signal may name: a subject, or a head that is a version alone
- * (`cups:<group>`), which a named answer's `ETag` reads though nothing holds it.
+ * (`cups:<group>`, `public:<championship>`), which a named answer's `ETag`
+ * reads though nothing holds it.
  */
 export const SignalSubject = z
   .string()
   .max(200)
-  .regex(/^(core|day|cup|history|me|cups):[^\s]+$/, 'A signal names kind:id')
+  .regex(/^(core|day|cup|history|me|cups|public|calls):[^\s]+$/, 'A signal names kind:id')
 export type SignalSubject = z.infer<typeof SignalSubject>
+
+/**
+ * What a client from before the `public:` and `calls:` heads parses: its
+ * feed is cut to these (`feedVersionParam`), or one unknown key would fail
+ * the whole answer.
+ */
+const firstSignalKinds = /^(core|day|cup|history|me|cups):/
+
+/** Whether a client of this feed version parses a moved key. */
+export function knownToFeed(subject: string, version: number): boolean {
+  return version >= 2 || firstSignalKinds.test(subject)
+}
 
 /** One subject's new version, and the page that wrote it (`x-client-id`), so a page ignores its own writes. */
 export const Signal = z.object({
@@ -34,11 +54,15 @@ export type Signal = z.infer<typeof Signal>
  * and championships) and one per person (what is about them). A day has a
  * channel of its own too, for whoever reads that day without its group (a
  * player hired from outside, `Reader.days`): they may not hear the group's.
+ * A published championship has a public one (E1), which anyone on its page
+ * may hear, signed out included: it carries its `public:` head and nothing
+ * else.
  */
 export const SignalChannel = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('group'), id: z.string().min(1) }),
   z.object({ kind: z.literal('person'), id: z.string().min(1) }),
   z.object({ kind: z.literal('day'), id: z.string().min(1) }),
+  z.object({ kind: z.literal('public'), id: z.string().min(1) }),
 ])
 export type SignalChannel = z.infer<typeof SignalChannel>
 
@@ -49,8 +73,8 @@ export function channelTag(channel: SignalChannel): string {
 /**
  * The channels a subject's signal goes to. The directory has none: the
  * Descobrir list refreshes on focus and on a timer. A championship that no
- * group hosts has none yet (its public channel comes with the client, D2):
- * its readers learn of it through the poll.
+ * group hosts has no subject channel: what its page shows is told on its
+ * public channel, the rest through the poll.
  */
 export function channelsOfSubject(
   subject: string,
@@ -58,6 +82,10 @@ export function channelsOfSubject(
 ): SignalChannel[] {
   const head = groupOfCupsHead(subject)
   if (head !== undefined) return [{ kind: 'group', id: head }]
+  const shown = competitionOfPublicHead(subject)
+  if (shown !== undefined) return [{ kind: 'public', id: shown }]
+  const called = personOfCallsHead(subject)
+  if (called !== undefined) return [{ kind: 'person', id: called }]
   const parsed = subjectOf(subject)
   if (parsed === undefined) return []
   switch (parsed.kind) {
@@ -92,6 +120,16 @@ export function readerChannels(reader: {
     { kind: 'person', id: reader.actor },
     ...[...reader.days].sort().map((id): SignalChannel => ({ kind: 'day', id })),
   ]
+}
+
+/**
+ * The public channel of the championship a page is on, by its id or an
+ * address it has or had; none while it is not published. An unknown address
+ * and an unpublished championship answer alike.
+ */
+export function publicChannelAt(visible: Visible, address: string): SignalChannel | undefined {
+  const competition = competitionAt(visible, address)
+  return competition === undefined ? undefined : { kind: 'public', id: competition.id }
 }
 
 /** A subject's version, as the poll tells it: what a signal would have carried, without its origin. */

@@ -94,7 +94,7 @@ const queries = {
   accountsNew: `SELECT count(*)::int AS accounts, count(person_id)::int AS with_person FROM auth_user`,
   p3dAfter: `SELECT
       (SELECT count(*)::int FROM information_schema.columns WHERE table_name = 'auth_user' AND column_name = 'player_id') AS player_id_column,
-      (SELECT count(*)::int FROM auth_user u WHERE NOT EXISTS (SELECT 1 FROM people p WHERE p.key = u.person_id AND NOT p.gone)) AS account_without_person,
+      (SELECT count(*)::int FROM auth_user u WHERE u.person_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM people p WHERE p.key = u.person_id AND NOT p.gone)) AS account_dangling,
       (SELECT count(*)::int FROM players WHERE NOT gone AND body ? 'account') AS players_still_with_account`,
   /* Production's counts as docs/release-plan.md records them ("Where things stand"); read on
      production with this same text, in Neon's SQL editor, to refresh production.json. */
@@ -116,6 +116,108 @@ const queries = {
       (SELECT count(*)::int FROM polls WHERE NOT gone AND body->>'status' = 'open') AS polls_open,
       (SELECT count(*)::int FROM polls p JOIN sessions s ON s.key = p.session_id
         WHERE NOT p.gone AND p.body->>'status' = 'open' AND s.body->>'status' = 'finished') AS polls_to_close`,
+  /* The same counts once release 20 (P3d) is out: \`auth_user\` has no \`player_id\`, an account
+     is its Person, and who is in a group is a Player with that group. The membership tables are
+     still there, read by nothing, until release 21. */
+  productionP3d: `SELECT
+      (SELECT count(*)::int FROM groups WHERE NOT gone) AS groups,
+      (SELECT count(*)::int FROM groups WHERE NOT gone AND body ? 'timeZone') AS groups_with_time_zone,
+      (SELECT count(*)::int FROM players WHERE NOT gone) AS players,
+      (SELECT count(*)::int FROM players WHERE NOT gone AND body ? 'groupId') AS players_with_group,
+      (SELECT count(*)::int FROM memberships WHERE NOT gone) AS memberships,
+      (SELECT count(*)::int FROM removed_memberships WHERE NOT gone) AS removed_memberships,
+      (SELECT count(*)::int FROM auth_user) AS accounts,
+      (SELECT count(person_id)::int FROM auth_user) AS accounts_with_person,
+      (SELECT count(*)::int FROM auth_user u WHERE NOT EXISTS (
+         SELECT 1 FROM players p WHERE NOT p.gone AND p.body->>'personId' = u.person_id AND p.body ? 'groupId')) AS accounts_without_group,
+      to_regclass('public.people') IS NOT NULL AS people_table,
+      (SELECT count(*)::int FROM people WHERE NOT gone) AS people,
+      (SELECT count(*)::int FROM sessions WHERE NOT gone) AS sessions,
+      (SELECT count(*)::int FROM sessions WHERE NOT gone AND (body ? 'endsAt' OR body ? 'startedAt' OR body ? 'endedAt')) AS sessions_old_times,
+      (SELECT count(*)::int FROM sessions WHERE NOT gone AND body ? 'durationMinutes') AS sessions_with_duration,
+      (SELECT count(*)::int FROM polls WHERE NOT gone AND body->>'status' = 'open') AS polls_open,
+      (SELECT count(*)::int FROM polls p JOIN sessions s ON s.key = p.session_id
+        WHERE NOT p.gone AND p.body->>'status' = 'open' AND s.body->>'status' = 'finished') AS polls_to_close`,
+  /* And once release 21 (P3e) has dropped the membership tables. */
+  productionP3e: `SELECT
+      (SELECT count(*)::int FROM groups WHERE NOT gone) AS groups,
+      (SELECT count(*)::int FROM groups WHERE NOT gone AND body ? 'timeZone') AS groups_with_time_zone,
+      (SELECT count(*)::int FROM players WHERE NOT gone) AS players,
+      (SELECT count(*)::int FROM players WHERE NOT gone AND body ? 'groupId') AS players_with_group,
+      (SELECT count(*)::int FROM auth_user) AS accounts,
+      (SELECT count(person_id)::int FROM auth_user) AS accounts_with_person,
+      (SELECT count(*)::int FROM auth_user u WHERE NOT EXISTS (
+         SELECT 1 FROM players p WHERE NOT p.gone AND p.body->>'personId' = u.person_id AND p.body ? 'groupId')) AS accounts_without_group,
+      to_regclass('public.people') IS NOT NULL AS people_table,
+      (SELECT count(*)::int FROM people WHERE NOT gone) AS people,
+      (SELECT count(*)::int FROM sessions WHERE NOT gone) AS sessions,
+      (SELECT count(*)::int FROM sessions WHERE NOT gone AND (body ? 'endsAt' OR body ? 'startedAt' OR body ? 'endedAt')) AS sessions_old_times,
+      (SELECT count(*)::int FROM sessions WHERE NOT gone AND body ? 'durationMinutes') AS sessions_with_duration,
+      (SELECT count(*)::int FROM polls WHERE NOT gone AND body->>'status' = 'open') AS polls_open,
+      (SELECT count(*)::int FROM polls p JOIN sessions s ON s.key = p.session_id
+        WHERE NOT p.gone AND p.body->>'status' = 'open' AND s.body->>'status' = 'finished') AS polls_to_close`,
+  p3bLoose: `WITH loose AS (
+  SELECT p.key,
+         COALESCE(p.body->>'personId' = p.key, false)
+           AND EXISTS (SELECT 1 FROM people pe WHERE pe.key = p.key AND NOT pe.gone) AS own_person
+    FROM players p
+   WHERE NOT p.gone AND p.body->>'groupId' IS NULL
+), named AS (
+  SELECT l.key FROM loose l
+   WHERE EXISTS (SELECT 1 FROM players o WHERE NOT o.gone AND o.key <> l.key
+                   AND jsonb_path_exists(o.body::jsonb - 'personId', '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM groups r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM memberships r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM attribute_changes r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM invites r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM sessions r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM attendances r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM teams r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM next_matches r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM team_drafts r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM tallies r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM ties r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM matches r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM match_events r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM ledger r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM payment_claims r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM attachments r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM media_files r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM media r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM media_notes r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM pools r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM competitions r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM rulings r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM competition_log r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM notices_seen r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM series r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM polls r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM competition_polls r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM vouches r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM open_calls r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM reviews r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM overrides r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM group_invitations r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM removed_memberships r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+)
+SELECT count(*)::int AS loose_players,
+       count(*) FILTER (WHERE own_person AND key NOT IN (SELECT key FROM named))::int AS droppable,
+       count(*) FILTER (WHERE key IN (SELECT key FROM named))::int AS named,
+       count(*) FILTER (WHERE NOT own_person)::int AS without_own_person
+  FROM loose`,
+  /* Release 19 drops the unique index on \`auth_user.player_id\`. */
+  p3cAfter: `SELECT count(*)::int AS auth_user_player_index FROM pg_indexes WHERE indexname = 'auth_user_player'`,
+  /* Release 21: the two membership tables are gone. */
+  /* The log of links: the table exists and answers. */
+  playerLinks: `SELECT to_regclass('public.player_links') IS NOT NULL AS table,
+      (SELECT count(*)::int FROM player_links) AS lines`,
+  /* Release 20b: the scope heads exist, and every write since kept them whole. */
+  scopeHeads: `SELECT to_regclass('public.scope_heads') IS NOT NULL AS table,
+      (SELECT count(*)::int FROM scope_heads) AS heads,
+      (SELECT scopes_seq = seq FROM store_meta WHERE id = 1) AS whole`,
+  p3eAfter: `SELECT
+      (to_regclass('public.memberships') IS NOT NULL)::int AS memberships_table,
+      (to_regclass('public.removed_memberships') IS NOT NULL)::int AS removed_memberships_table`,
 }
 
 const require = createRequire(join(api, 'package.json'))
@@ -170,7 +272,7 @@ async function run(name, text) {
 /* Each expected count against what the copy holds now; a query that failed is a mismatch. */
 function compare(expected) {
   const meta = seen.meta?.[0]
-  const counts = seen.production?.[0]
+  const counts = (seen.production ?? seen.productionP3d ?? seen.productionP3e)?.[0]
   const now = {
     engine: meta?.engine,
     shape: meta?.shape,

@@ -601,10 +601,23 @@ nothing and its pages keep polling.
   else (no rows, no resource names). `origin` is the page that wrote (`x-client-id`).
 - **Channels**: one per group (its core, history, days and championships), one per person (their
   `me:` subject) and one per day. The day's own is for a player hired from outside
-  (`Reader.days`), who may not hear the group's; a day's signal goes to both. A championship no
-  group hosts and the directory have none (the poll covers them; a published championship's
-  public channel comes with D2). A head that is a version alone, `cups:<group>`, is signalled
-  on its group's channel too, so a named answer that counts it is asked again. `channelsOfSubject` in `@repo/domain` decides, read in the
+  (`Reader.days`), who may not hear the group's; a day's signal goes to both. The directory has
+  none. A head that is a version alone, `cups:<group>`, is signalled on its group's channel
+  too, so a named answer that counts it is asked again.
+- **The public channel and the person's own calls** (E1, D2 piece 7). A published championship
+  has a public channel (`/signals/c/<digest>`) carrying one key, its `public:<championship>`
+  head, which moves exactly when what its public page shows changes (its row while published,
+  publishing and unpublishing, its games, their events, its rulings; a name it only shows is
+  picked up at the page's next read). Anyone on the page may hear it, signed out included:
+  `GET /api/v1/signals?public=<id or address>` adds it to the reader's channels, or gives a
+  visitor a token for it alone (`sub` `visitor`), and `/changes?public=` tells it the same way.
+  An unknown and an unpublished championship add nothing, alike. An open call that names a
+  person (they asked, were invited, hired, declined, withdrew) moves their `calls:<person>`
+  head, told on their own channel only. A parameter, not the `x-public-competition` header
+  that older builds already send, so an older build never gets a channel it cannot parse; and
+  `/changes` tells the `public:` and `calls:` keys only to a client that sends `feed=2`
+  (`knownToFeed`), since one unknown key would fail an older build's whole feed. AppSync needs
+  no change: its handler checks the path against the token's list, whatever the kind. `channelsOfSubject` in `@repo/domain` decides, read in the
   write while its rows are at hand. A channel's name at the vendor is a digest of it
   (`/signals/g/<40 hex>`): vendor-safe for any id, and it does not show the id.
 - **Published after commit**, from `write` in `store.ts` once the transaction returned: one
@@ -628,7 +641,7 @@ nothing and its pages keep polling.
   resource names, `moved`: each subject and head whose version moved after `since` up to the
   `seq` it answers, at its version now, cut by the reader's channels (`readerChannels`,
   `heardBy`: the token's own rule). Read from `subject_heads` by version (index
-  `subject_heads_by_version`, its own migration). A first ask and a visitor get none; a cursor
+  `subject_heads_by_version`, its own migration). A first ask and a visitor off a public page get none; a cursor
   ahead of the store, or more than 1,000 moved, answer `everything` instead: the device asks
   "since" for all it holds. The mock answers the same (`movedSince`).
 - **Publishing** with AppSync uses the namespace's API key, which only the API holds; pages may

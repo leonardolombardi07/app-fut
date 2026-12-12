@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   type AnyPgColumnBuilder,
 } from 'drizzle-orm/pg-core'
-import { processedTable, removedTable, retiredMemberships, tables, type Derived, type TableSpec } from './typed-tables'
+import { processedTable, tables, type Derived, type TableSpec } from './typed-tables'
 
 /*
  * The typed store's tables (docs/backend.md, "Typed store"), declared from
@@ -106,13 +106,6 @@ export const venueMedia = pgTable('venue_media', frame(tables.venueMedia), () =>
 export const groups = pgTable('groups', frame(tables.groups), () => [
   scopeCheck('groups', byGroup),
   tombstoneCheck('groups'),
-])
-/** Read by nothing since P3d; declared until P3e drops it (`retiredMemberships`). */
-export const memberships = pgTable('memberships', frame(retiredMemberships), () => [
-  scopeCheck('memberships', byGroup),
-  uniqueIndex('memberships_person_once')
-    .on(sql`group_id`, sql`player_id`)
-    .where(sql`NOT gone`),
 ])
 export const attributeChanges = pgTable('attribute_changes', frame(tables.attributeChanges), () => [
   scopeCheck('attribute_changes', byGroup),
@@ -221,16 +214,6 @@ export const groupInvitations = pgTable('group_invitations', frame(tables.groupI
 export const playerLinks = pgTable('player_links', frame(tables.playerLinks), () => [
   scopeCheck('player_links', byGroup),
 ])
-
-/** Memberships taken out of a group: read by nothing since P3d, declared until P3e drops it. */
-export const removedMemberships = pgTable(removedTable, {
-  key: text('key').primaryKey(),
-  scope: text('scope').notNull(),
-  groupId: text('group_id').generatedAlwaysAs(sql`body #>> '{groupId}'`),
-  version: integer('version').notNull().default(1),
-  gone: boolean('gone').notNull().default(false),
-  body: jsonb('body').notNull(),
-})
 
 /** Every command id applied, once: a second apply of the same id cannot be stored. */
 export const processedCommands = pgTable(processedTable, {
