@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { type ResourceName, type Row } from './contract'
+import { isPublished } from './public-view'
 import { calendarDay } from './schedule'
 
 /*
@@ -155,6 +156,48 @@ export function groupOfCupsHead(key: string): string | undefined {
     : undefined
 }
 
+/**
+ * `public:<championship>`: a version, not a subject, like `cups:`. It rises
+ * with every write that changes what the championship's public page shows
+ * (E1): the championship's own row while it is published, its publishing
+ * and unpublishing, and its games, their events and the rulings on its
+ * tables. It is signalled on the championship's public channel alone
+ * (`channelsOfSubject`), which anyone may hear, signed out included: so it
+ * never moves for what the page hides, and once the championship is
+ * unpublished nothing more is told. A row the page only names (a player's
+ * name, a venue) is picked up at the page's next read, as a subject's named
+ * rows are.
+ */
+export function publicHead(competitionId: string): SubjectKey {
+  return `public:${competitionId}`
+}
+
+/** The championship a `public:` head stands for, or undefined for any other key. */
+export function competitionOfPublicHead(key: string): string | undefined {
+  return key.startsWith('public:') && key.length > 'public:'.length
+    ? key.slice('public:'.length)
+    : undefined
+}
+
+/**
+ * `calls:<person>`: a version, not a subject, like `cups:`. It rises with
+ * every write to an open call that names the person: they asked to join,
+ * were invited, hired, declined or took it back (E1). It is told on their
+ * own channel alone, so what is about them reaches them wherever the call's
+ * group is, and nobody else hears it. An offer the network feed makes to
+ * many is not about anyone: the Descobrir list refreshes on its own.
+ */
+export function callsHead(personId: string): SubjectKey {
+  return `calls:${personId}`
+}
+
+/** The person a `calls:` head stands for, or undefined for any other key. */
+export function personOfCallsHead(key: string): string | undefined {
+  return key.startsWith('calls:') && key.length > 'calls:'.length
+    ? key.slice('calls:'.length)
+    : undefined
+}
+
 /** What a group's championships hold that the projections over `cups:<group>` read: games, their events and the rulings on tables. */
 export const cupGameContent = [
   'competitions',
@@ -189,11 +232,18 @@ function only(...keys: SubjectKey[]): SubjectPlacement {
  * in the day, and once the day is over its write moves the group's history
  * too (section 14, "a day corrected after finishing").
  */
-/** A game of a championship, or a ruling on one: in the cup, and a write to it moves the hosting group's `cups:` head. */
+/**
+ * A game of a championship, or a ruling on one: in the cup, and a write to
+ * it moves the hosting group's `cups:` head, and the championship's
+ * `public:` head while its page is public.
+ */
 function ofCup(lookup: SubjectLookup, competitionId: string): SubjectPlacement {
   const placed = only(subjectKey('cup', competitionId))
-  const groupId = lookup.get('competitions', competitionId)?.groupId
-  if (groupId !== undefined) placed.moves.push(cupsHead(groupId))
+  const competition = lookup.get('competitions', competitionId)
+  if (competition?.groupId !== undefined) placed.moves.push(cupsHead(competition.groupId))
+  if (competition !== undefined && isPublished(competition)) {
+    placed.moves.push(publicHead(competitionId))
+  }
   return placed
 }
 
@@ -295,10 +345,20 @@ export function placementOf<Name extends ResourceName>(
     case 'ties':
     case 'pools':
     case 'series':
-    case 'vouches':
-    case 'openCalls': {
+    case 'vouches': {
       const owned = row as { groupId: string }
       return only(subjectKey('core', owned.groupId))
+    }
+    /* Each person the call names hears of it on their own channel, through their `calls:` head. */
+    case 'openCalls': {
+      const call = row as Row<'openCalls'>
+      const placed = only(subjectKey('core', call.groupId))
+      const people = new Set<string>()
+      for (const application of call.applications) {
+        people.add(lookup.get('players', application.playerId)?.personId ?? application.playerId)
+      }
+      placed.moves.push(...[...people].sort().map(callsHead))
+      return placed
     }
     case 'bookings': {
       const booking = row as Row<'bookings'>
@@ -306,10 +366,12 @@ export function placementOf<Name extends ResourceName>(
     }
     case 'competitions': {
       const competition = row as Row<'competitions'>
+      /* Published before or after the write: its page changed, or appeared, or went. */
+      const shown = isPublished(competition) ? [publicHead(competition.id)] : []
       const keys = [subjectKey('cup', competition.id)]
-      if (competition.groupId === undefined) return only(...keys)
+      if (competition.groupId === undefined) return { in: keys, named: [], moves: shown }
       const placed = only(...keys, subjectKey('core', competition.groupId))
-      placed.moves.push(cupsHead(competition.groupId))
+      placed.moves.push(cupsHead(competition.groupId), ...shown)
       return placed
     }
     case 'sessions': {

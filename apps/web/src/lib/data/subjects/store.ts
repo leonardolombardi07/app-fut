@@ -15,6 +15,7 @@ import { api, ensureBackend } from '../backend'
 import { onHeard } from '../live'
 import { currentPlayerId } from '../persona'
 import { prototypeEnabled } from '../prototype'
+import { signedIn } from '../real-api'
 import { startRealtime } from '../signals'
 import {
   feedOf,
@@ -24,7 +25,7 @@ import {
   subjectResources,
   type Marker,
 } from './collections'
-import { forgetFiles, openDevice } from './device'
+import { forgetFiles, openDevice, type Device } from './device'
 import { SubjectIndex } from './held'
 import { onLeading, openTabs, roleKnown, startLeading, tabId, tabProtocol } from './leader'
 
@@ -198,12 +199,34 @@ export function whenStoreOpen(): Promise<void> {
   return opened ?? Promise.resolve()
 }
 
+/** The account whose rows this device may keep: none while nobody is signed in. */
+function keptAccount(): string | undefined {
+  return prototypeEnabled || signedIn() ? currentPlayerId() : undefined
+}
+
+/*
+ * The device's file is one account's: when another signs in (in another
+ * tab, or the prototype's switcher), this page starts again under it.
+ */
+function sameAccount(): void {
+  const opened = openedDevice()?.device
+  if (opened?.kind === 'kept' && keptAccount() !== opened.account && !forgotten) {
+    window.location.reload()
+  }
+}
+
+/** Set once this tab's account signed out: the store writes nothing more. */
+let forgotten = false
+
 async function openStore(): Promise<void> {
   const began = performance.now()
-  const account = currentPlayerId()
+  const account = keptAccount()
   /* Another account's rows: signed out elsewhere, or another person on this browser. */
   await forgetFiles(account)
-  const device = await openDevice(account)
+  const device: Device =
+    account === undefined
+      ? { kind: 'memory', account: currentPlayerId(), why: 'Nobody is signed in' }
+      : await openDevice(account)
   await openCollections(device)
   if (device.kind === 'memory') mode = 'local'
   else if ((await roleKnown()) === 'leader') becomeLeader()
@@ -212,6 +235,8 @@ async function openStore(): Promise<void> {
     if (mode === 'follower') becomeLeader()
   })
   watchPage()
+  /* Changed while the device was opening. */
+  sameAccount()
   restoreMs = Math.round(performance.now() - began)
   changed()
   void pump()
@@ -228,6 +253,10 @@ function watchPage(): void {
   window.addEventListener('pagehide', () => {
     if (mode === 'follower') tell({ kind: 'bye', tab: tabId })
   })
+  window.addEventListener('focus', sameAccount)
+  window.addEventListener('storage', sameAccount)
+  window.addEventListener('mock:persona-change', sameAccount)
+  document.addEventListener('visibilitychange', sameAccount)
   /*
    * Signing out is a link to `/sair`, in more than one screen: whichever it
    * is, what this device keeps for the account goes first (its rows, its
@@ -262,6 +291,8 @@ const signOutWaitMs = 3000
 
 async function forgetSignedOut(): Promise<void> {
   const account = currentPlayerId()
+  /* Every tab of the account closes its handle on the file, so it can go. */
+  tell({ kind: 'forget' })
   /* Dynamic: the outbox imports this module. */
   const { forgetAccount } = await import('./outbox')
   await Promise.all([forgetDevice(), forgetAccount(account)]).catch(reportCaught)
@@ -273,6 +304,7 @@ async function forgetSignedOut(): Promise<void> {
  * memory goes with the page.
  */
 export async function forgetDevice(): Promise<void> {
+  forgotten = true
   const device = openedDevice()?.device
   if (device?.kind === 'kept') await device.close()
   await forgetFiles()
@@ -357,6 +389,8 @@ type Told =
   | { kind: 'holds'; tab: string; holds: [SubjectKey, number][] }
   | { kind: 'askAgain'; key: SubjectKey; whole: boolean }
   | { kind: 'bye'; tab: string }
+  /** The account signs out: close the file and remove it. */
+  | { kind: 'forget' }
 
 let channel: BroadcastChannel | undefined
 
@@ -373,6 +407,10 @@ function listen(): void {
 }
 
 function heard(told: Told): void {
+  if (told.kind === 'forget') {
+    void forgetDevice()
+    return
+  }
   if (mode === 'follower') {
     if (told.kind === 'hello') tellHolds()
     else if (told.kind === 'states') mirror(told.states)
@@ -598,7 +636,7 @@ async function pump(): Promise<void> {
   try {
     /* Nothing is asked before what the device kept is read back. */
     await opened
-    if (!running()) return
+    if (!running() || forgotten) return
     /* Subjects opened in the same task (a screen and its parts) go in one request. */
     await new Promise((resolve) => setTimeout(resolve, 0))
     while (wanted.size > 0) {
@@ -638,6 +676,8 @@ async function ask(keys: SubjectKey[]): Promise<void> {
   try {
     await ensureBackend()
     const answer = await api.subjects(request)
+    /* Signed out while it was on its way: the file is closed, nothing is written. */
+    if (forgotten) return
     const { rows, dropped } = apply(answer)
     logAsk({
       at: Date.now(),
@@ -938,6 +978,7 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
  * `access` reads whole; one not held is left alone.
  */
 export function applyWrote(wrote: readonly Wrote[]): void {
+  if (forgotten) return
   const inPlace: SubjectsAnswer['subjects'] = []
   for (const entry of wrote) {
     const key = SubjectKey.safeParse(entry.subject)

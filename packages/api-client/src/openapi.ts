@@ -465,7 +465,17 @@ export function buildOpenApi(): JsonSchema {
       operationId: 'listenForSignals',
       tags: ['subjects'],
       description:
-        "How this page listens for signals: the vendor, a token the API signed that lets it subscribe to exactly the channels of the caller's groups, their own and the days they were hired for, and each channel's name at the vendor. A signal is { subject, version, origin }: a device holding that subject at a lower version asks subjects since. Ask again before expiresAt and after the caller's own subject moves. none: no vendor here, the poll is all there is.",
+        "How this page listens for signals: the vendor, a token the API signed that lets it subscribe to exactly the channels of the caller's groups, their own and the days they were hired for, and each channel's name at the vendor. A signal is { subject, version, origin }: a device holding that subject at a lower version asks subjects since. Ask again before expiresAt and after the caller's own subject moves. none: no vendor here, the poll is all there is. On a published championship's page, public names it (its id or its address): its public channel is added, which carries only what its public page shows, and then anyone may ask, signed out included.",
+      parameters: [
+        {
+          name: 'public',
+          in: 'query',
+          required: false,
+          description:
+            "The championship page the caller is on, by id or address: its public channel too. An unknown or unpublished one adds nothing.",
+          schema: { type: 'string' },
+        },
+      ],
       responses: {
         200: {
           description: 'The vendor and a token, or none',

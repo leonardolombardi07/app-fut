@@ -6,7 +6,7 @@ import {
   photoPixels,
   type SignalsConnection,
 } from '@repo/domain'
-import { readsHeader, readsValue } from '@repo/domain/wire'
+import { publicChannelParam, readsHeader, readsValue } from '@repo/domain/wire'
 import { HttpResponse, delay, http, type HttpHandler } from 'msw'
 import { type ApiResponse, type BodyResponse, type MockBackend, type StoredFile } from './backend'
 
@@ -68,7 +68,8 @@ export function createHttpHandlers(
      * API does where none is configured.
      */
     http.get('*/api/v1/signals', ({ request }) => {
-      if (request.headers.get(actorHeader) === null) {
+      const onPublicPage = new URL(request.url).searchParams.has(publicChannelParam)
+      if (request.headers.get(actorHeader) === null && !onPublicPage) {
         return HttpResponse.json(
           { error: { code: 'unauthenticated', message: 'This needs a signed-in player' } },
           { status: 401 },

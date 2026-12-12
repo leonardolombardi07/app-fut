@@ -14,6 +14,22 @@ export const clientHeader = 'x-client-id'
 /** The championship a visitor without a session is looking at: its id or its address. */
 export const publicCompetitionHeader = 'x-public-competition'
 
+/**
+ * On `/changes` and `/signals`: the championship page this page is on (its
+ * id or its address), whose public channel it hears too, signed out or not
+ * (E1). A parameter and not the header above, which builds from before the
+ * public channel send as well: they would not read a channel they do not know.
+ */
+export const publicChannelParam = 'public'
+
+/**
+ * On `/changes`: which keys the client's feed parses. Absent (version 1, a
+ * build from before the `public:` and `calls:` heads): the subjects and
+ * `cups:` only. This build sends `feedVersion`.
+ */
+export const feedVersionParam = 'feed'
+export const feedVersion = 2
+
 /** On every list: how far the store had got when it was read. */
 export const changeSeqHeader = 'x-change-seq'
 

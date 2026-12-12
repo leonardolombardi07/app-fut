@@ -4,6 +4,8 @@ import {
   sameWallClock,
   Moved,
   heardBy,
+  knownToFeed,
+  publicChannelAt,
   readerChannels,
   goalTargetOf,
   rotationRulesOf,
@@ -289,7 +291,7 @@ import {
 import { closeDuePolls, hasDuePolls } from './poll-close'
 import { z } from 'zod'
 import { type Db } from './db'
-import { isHidden, keyedHidden, namesHidden } from './deletions'
+import { isHidden, keyedHidden, namesHidden, visibleRows } from './deletions'
 import { memoryFacts } from './memory-facts'
 import { memoryProbes } from './memory-probes'
 import { answerQuery, type QueryResponse } from './queries'
@@ -6655,11 +6657,14 @@ export type MockBackend = {
   /**
    * The subjects of `GET /api/v1/changes` (section 7, the poll): what moved
    * after `since` that this reader hears, cut by their channels as the API
-   * cuts it. `everything` when the log was started again after `since`.
+   * cuts it, and the public channel of the championship page `publicAt`
+   * names, signed out or not; only the keys a client of `feed` parses (1
+   * when absent). `everything` when the log was started again after `since`.
    */
   movedSince: (
     since: number,
     actorId: string | null,
+    asked?: { publicAt?: string; feed?: number },
   ) => { seq: number; epoch: string; moved?: Moved[]; everything?: true } | undefined
   /**
    * `POST /api/v1/commands`: the waiting commands in order, each applied or
@@ -7209,23 +7214,28 @@ export function createMockBackend(options: {
       return { status: 200, body: answer }
     },
 
-    movedSince(since, actorId) {
+    movedSince(since, actorId, asked = {}) {
+      const { publicAt, feed = 1 } = asked
       const log = options.subjectLog
       if (log === undefined) return undefined
       db.sync()
       const head = log.seq()
       if (since > head) return { seq: head, epoch: log.epoch, everything: true }
       const actor = actorFrom(db, actorId)
-      if (actor === undefined) return { seq: head, epoch: log.epoch, moved: [] }
+      function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
+        return visibleRows(db, name)
+      }
+      const shown = publicAt === undefined ? undefined : publicChannelAt(visible, publicAt)
+      const channels = [
+        ...(actor === undefined ? [] : readerChannels(readerOf(db, actor))),
+        ...(shown === undefined ? [] : [shown]),
+      ]
+      if (channels.length === 0) return { seq: head, epoch: log.epoch, moved: [] }
       const moved = log.movedBetween(since, head).flatMap((one) => {
         const valid = Moved.safeParse(one)
-        return valid.success ? [valid.data] : []
+        return valid.success && knownToFeed(valid.data.subject, feed) ? [valid.data] : []
       })
-      return {
-        seq: head,
-        epoch: log.epoch,
-        moved: heardBy(moved, readerChannels(readerOf(db, actor)), lookupIn(db)),
-      }
+      return { seq: head, epoch: log.epoch, moved: heardBy(moved, channels, lookupIn(db)) }
     },
 
     async historyPage(resource, query, actorId) {

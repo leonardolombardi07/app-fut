@@ -4,8 +4,8 @@ import { refresh } from './collections'
 import { heard as heardMoved, heardEverything, liveSocketOpen } from './live'
 import { startLiveSocket } from './live-socket'
 import { prototypeEnabled } from './prototype'
-import { apiFetch, changeCursor, moveCursor, signedIn } from './real-api'
-import { changesPath } from '@repo/domain/wire'
+import { apiFetch, changeCursor, moveCursor, publicChannelQuery, signedIn } from './real-api'
+import { changesPath, feedVersion, feedVersionParam } from '@repo/domain/wire'
 
 /*
  * Realtime (architecture.md 9): a signal names the resources that changed and
@@ -97,7 +97,9 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
     asking = true
     let again = false
     try {
-      const response = await apiFetch(`${changesPath}?since=${String(since)}`)
+      const response = await apiFetch(
+        `${changesPath}?since=${String(since)}&${feedVersionParam}=${String(feedVersion)}${publicChannelQuery('&')}`,
+      )
       if (response.status === 429) quietUntil = Date.now() + waitAsked(response) * 1000
       const feed = response.ok ? ChangeFeed.safeParse(await response.json()) : undefined
       /* A refusal over the budget waits as it asked; any other failure backs off. */
