@@ -32,15 +32,13 @@ type Answering = { id: string; accept: boolean }
  * with it before they answer (owner's decision 4, 2026-12-12).
  */
 export function Invitations({
-  viewerId,
   accountId,
 }: {
-  viewerId: PlayerId
-  /** Their own profile, the Person's: what an offer may complete. */
+  /** The Person's id: invitations are addressed to it, and an offer completes their own profile. */
   accountId: PlayerId
 }) {
   const intl = useIntl()
-  const invitations = useMyInvitations(viewerId)
+  const invitations = useMyInvitations(accountId)
   const groups = useGroups()
   const players = usePlayers()
   const own = usePlayer(accountId)

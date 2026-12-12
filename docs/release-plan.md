@@ -21,7 +21,7 @@ Written 2026-12-11 for the owner to approve **one release at a time**. Nothing i
 13. Positions by drag, read rules, named queries (`fc2db3a3`).
 14. Stored overall, read half (`b57d5e0e`).
 15. Stage B core, reading by subject (`58389ef4`).
-16. The rest of `staging`: shape 11 / 8. It now carries C25.15 A (day polls close, row upgrade `20261211_polls_closed`, reads 10) and the C25.14 learn half (groups read a time zone, reads 11), with the migration `subject_heads_by_version`. Nothing since has added a migration, a row upgrade or a shape change.
+16. The rest of `staging`: shape 11 / 8. It now carries C25.15 A (day polls close, row upgrade `20261211_polls_closed`, reads 10) and the C25.14 learn half (groups read a time zone, reads 11), with the migration `subject_heads_by_version`. Nothing else on `staging` has added a migration, a row upgrade or a shape change. `claude/w25-link-players-screens` (the row "Links" below) adds the migrations `player_links` and `player_links_indexes`: once it is merged into `staging`, release 16 carries them too, and this line and row 16 say so.
 
 Then the held branches, in this order, each merged with `staging` when its turn comes and re-checked:
 
@@ -80,6 +80,7 @@ The whole chain, production through release 18, was rehearsed on a local PGlite 
 | 16 | The rest of `staging`, with C25.15 A and the C25.14 learn half | `staging` at the time | 11 / 8 | `subject_heads_by_version` | `20261211_polls_closed` | Yes, both | 24 h |
 | 17 | Stored overall, write half (held) | `claude/w25-stored-overall-write`, merged with `staging` | 11 / 10 | none | `20261211_stored_overall` | Yes, both | 72 h |
 | 18 | Person and Player P3b (held) | `claude/w25-person-p3b-2`, merged on top of the C25.14 write half | 11 / 11 | `person_id_backfill` | `20261212_person_player_settled` | Yes, both | 7 days |
+| Links | C24.15 screens: linking, undoing and joining Players, the log of links (held) | `claude/w25-link-players-screens`, merged with `staging` | unchanged | `player_links`, `player_links_indexes` (concurrent) | none | Yes, both | 24 h |
 | 19 | P3c: stop writing what only the old shape read | not built | - | none | none | Export | 7 days |
 | 20 | P3d: the old tables go | not built | - | drops `memberships`, `removed_memberships`, `auth_user.player_id` | none | Yes, both | - |
 
@@ -620,7 +621,8 @@ A rollback never touches the database.
 - **Row upgrade:** none. Links made before this release have no line: the log starts at the release.
 - **Order:**
   - after release 9 (P2), whose commands it writes beside;
-  - independent of the shape releases; it can ride with any release from 16 on;
+  - independent of the shape releases; it can ride with any release from 16 on, and with release 16 itself once merged into `staging` (then row 16 lists its migrations);
+  - its folders are dated 2026-12-12 08:47, after P3b's `person_id_backfill` (2026-12-11 23:50). `migrate.mjs` applies what is pending by name, so either may ship first; the branch merged second re-runs `pnpm db:check` against the other's Drizzle snapshot;
   - the migration goes before the code, as every migration does. The release before it ignores the table, so it stays a rollback target.
 - **Read-only checks before:** none beyond the baseline.
 - **Verify after:**

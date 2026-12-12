@@ -435,7 +435,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       setFocus('alikes')
       return
     }
-    const person: NewPerson = {
+    const typed: NewPerson = {
       ...known,
       firstName: first,
       ...(last === '' ? {} : { lastName: last }),
@@ -444,10 +444,19 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       role,
       ...(billing === 'unset' ? {} : { billing }),
       ...(rates ? { attributes, playstyles } : {}),
-      ...(fromOther === undefined
-        ? {}
-        : { from: { playerId: fromOther.candidate.playerId, take: fromOther.take } }),
     }
+    /* What the form says wins: a copied part fills only what it leaves empty. */
+    const take = fromOther?.take.filter((part) =>
+      part === 'attributes'
+        ? Object.values(attributes).every((value) => value === undefined)
+        : part === 'playstyles'
+          ? playstyles.length === 0
+          : typed[part] === undefined,
+    )
+    const person: NewPerson =
+      fromOther === undefined || take === undefined
+        ? typed
+        : { ...typed, from: { playerId: fromOther.candidate.playerId, take } }
     setSaving(then)
     form.setSummaryOpen(false)
     const playerId = await addPlayer({
@@ -570,7 +579,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
           onChange={(next) => {
             setFromOther(next)
             if (next === undefined) return
-            /* The names show in the form, as they will be copied: edited after, the copy wins. */
+            /* The names show in the form, where they may be edited: the form wins over the copy. */
             setFirstName(next.candidate.firstName)
             setLastName(next.candidate.lastName ?? '')
             setNickname(next.candidate.nickname ?? '')
