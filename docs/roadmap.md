@@ -20,6 +20,8 @@ The work that is ready to be built is in [backlog.csv](backlog.csv), one row per
 
 - [ ] **The owner's one-sitting setup before release day**: [owner-setup.md](owner-setup.md) lists every cloud setting only the owner can make, with the release that needs it. Left on 2026-12-12: the AWS billing check and AppSync cleanup, Neon's retention, the Neon dress-rehearsal branch (the tool is built, `rehearse.ps1 -Copy`, never run on Neon). Then `SUBJECTS_PRUNE` after release 15, and the Google client's publication.
 
+- [ ] **Security review** (C26.2, [reviews/2026-12-12-security.md](reviews/2026-12-12-security.md)): ten problems, six fixed on staging branches (file ids across kinds, invitation blocks, command ids per caller, overrides to organizers, sign-in links per connection, production secrets running no branch's code). Open, the owner's: environment-scoped secrets and narrower tokens, minors, the real group in the seed, the caixa and reviews on the list path, invite links and their length, and the other questions at the end of the review.
+
 - **Neon stays on Free** (decided 2026-12-09): 6 hours of history is enough while the app is a beta. Revisit before leaving beta.
 - [ ] **A bucket for the nightly export** (C23.5; the bucket exists since 2026-12-10, the owner sets two variables and two secrets in GitHub, backlog.csv): AWS S3 in sa-east-1 (decided 2026-12-09), the same provider as file storage. Until it exists there is no backup outside the database, so an export by hand goes before any release that changes stored rows.
 - Later, not now: an uptime check on `/api/health`; a rollback rehearsal (the release workflow's rollback steps have never run).
