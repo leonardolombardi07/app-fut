@@ -142,6 +142,15 @@ describe('rule 2: what is about you is yours', () => {
     expect(readers('availabilities', free, facts(null))).toEqual(['ana', 'duda', 'edu'])
   })
 
+  it("opens a line of the log of links to the group's organizers and the person it names", () => {
+    /* Edu took Quinta's record of him, then Ana undid it: he is told, Bruno is not. */
+    const line = { id: 'l', groupId: quinta, playerId: 'record', personId: 'edu', kind: 'unlinked' }
+    expect(readers('playerLinks', line, facts(null))).toEqual(['ana', 'edu'])
+    /* A join of two records nobody is linked to: the organizers alone. */
+    const join = { id: 'j', groupId: quinta, playerId: 'kept', merged: 'gone', kind: 'joined' }
+    expect(readers('playerLinks', join, facts(null))).toEqual(['ana'])
+  })
+
   it('keeps Duda her own Player in the group she left, whole, and Carlos his', () => {
     const duda = Player.parse({
       id: 'duda',
