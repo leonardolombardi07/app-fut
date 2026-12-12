@@ -7,9 +7,9 @@ export type HeldSubject = { version: number; access: string }
  * The subject store's own index (docs/design/data-loading.md section 16,
  * "Decision 12"): which subjects hold each row, and what is held of each
  * subject. It is changed in step with the writes, never read back from the
- * collections: a sync commit may apply later than it is made. Kept in memory
- * here; device storage (D2 piece 6) keeps it durably in the library's sync
- * metadata, written in the same commit as the rows, behind this same shape.
+ * collections: a sync commit may apply later than it is made. Device storage
+ * (D2 piece 6) keeps it in the library's sync metadata, written in the same
+ * commit as the rows, and rebuilds it from there when the tab comes to lead.
  */
 export class SubjectIndex {
   /** The store's timeline the versions belong to. */
@@ -37,6 +37,16 @@ export class SubjectIndex {
 
   isHeld(resource: ResourceName, rowKey: string): boolean {
     return (this.#holders.get(resource)?.get(rowKey)?.size ?? 0) > 0
+  }
+
+  /** The subjects holding a row, sorted: what the device keeps beside it. */
+  holdersOf(resource: ResourceName, rowKey: string): string[] {
+    return [...(this.#holders.get(resource)?.get(rowKey) ?? [])].sort()
+  }
+
+  /** Every subject holding a row, whether or not its version is known. */
+  holders(): SubjectKey[] {
+    return [...this.#rows.keys()]
   }
 
   hold(resource: ResourceName, rowKey: string, subject: SubjectKey): void {

@@ -34,6 +34,7 @@ import { Route as AppPeladaSessionIdRouteRouteImport } from './routes/app/pelada
 import { Route as AppPerfilIndexRouteImport } from './routes/app/perfil/index'
 import { Route as AppVoceIndexRouteImport } from './routes/app/voce/index'
 import { Route as CAddressIndexRouteImport } from './routes/c/$address/index'
+import { Route as DevDeviceIndexRouteImport } from './routes/dev/device/index'
 import { Route as DevOutboxIndexRouteImport } from './routes/dev/outbox/index'
 import { Route as DevSubjectsIndexRouteImport } from './routes/dev/subjects/index'
 import { Route as IInviteIdIndexRouteImport } from './routes/i/$inviteId/index'
@@ -217,6 +218,11 @@ const AppVoceIndexRoute = AppVoceIndexRouteImport.update({
 const CAddressIndexRoute = CAddressIndexRouteImport.update({
   id: '/c/$address/',
   path: '/c/$address/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevDeviceIndexRoute = DevDeviceIndexRouteImport.update({
+  id: '/dev/device/',
+  path: '/dev/device/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevOutboxIndexRoute = DevOutboxIndexRouteImport.update({
@@ -582,6 +588,7 @@ export interface FileRoutesByFullPath {
   '/app/perfil/': typeof AppPerfilIndexRoute
   '/app/voce/': typeof AppVoceIndexRoute
   '/c/$address/': typeof CAddressIndexRoute
+  '/dev/device/': typeof DevDeviceIndexRoute
   '/dev/outbox/': typeof DevOutboxIndexRoute
   '/dev/subjects/': typeof DevSubjectsIndexRoute
   '/i/$inviteId/': typeof IInviteIdIndexRoute
@@ -662,6 +669,7 @@ export interface FileRoutesByTo {
   '/app/perfil': typeof AppPerfilIndexRoute
   '/app/voce': typeof AppVoceIndexRoute
   '/c/$address': typeof CAddressIndexRoute
+  '/dev/device': typeof DevDeviceIndexRoute
   '/dev/outbox': typeof DevOutboxIndexRoute
   '/dev/subjects': typeof DevSubjectsIndexRoute
   '/i/$inviteId': typeof IInviteIdIndexRoute
@@ -748,6 +756,7 @@ export interface FileRoutesById {
   '/app/perfil/': typeof AppPerfilIndexRoute
   '/app/voce/': typeof AppVoceIndexRoute
   '/c/$address/': typeof CAddressIndexRoute
+  '/dev/device/': typeof DevDeviceIndexRoute
   '/dev/outbox/': typeof DevOutboxIndexRoute
   '/dev/subjects/': typeof DevSubjectsIndexRoute
   '/i/$inviteId/': typeof IInviteIdIndexRoute
@@ -835,6 +844,7 @@ export interface FileRouteTypes {
     | '/app/perfil/'
     | '/app/voce/'
     | '/c/$address/'
+    | '/dev/device/'
     | '/dev/outbox/'
     | '/dev/subjects/'
     | '/i/$inviteId/'
@@ -915,6 +925,7 @@ export interface FileRouteTypes {
     | '/app/perfil'
     | '/app/voce'
     | '/c/$address'
+    | '/dev/device'
     | '/dev/outbox'
     | '/dev/subjects'
     | '/i/$inviteId'
@@ -1000,6 +1011,7 @@ export interface FileRouteTypes {
     | '/app/perfil/'
     | '/app/voce/'
     | '/c/$address/'
+    | '/dev/device/'
     | '/dev/outbox/'
     | '/dev/subjects/'
     | '/i/$inviteId/'
@@ -1077,6 +1089,7 @@ export interface RootRouteChildren {
   PrivacidadeIndexRoute: typeof PrivacidadeIndexRoute
   TermosIndexRoute: typeof TermosIndexRoute
   CAddressIndexRoute: typeof CAddressIndexRoute
+  DevDeviceIndexRoute: typeof DevDeviceIndexRoute
   DevOutboxIndexRoute: typeof DevOutboxIndexRoute
   DevSubjectsIndexRoute: typeof DevSubjectsIndexRoute
   IInviteIdIndexRoute: typeof IInviteIdIndexRoute
@@ -1259,6 +1272,13 @@ declare module '@tanstack/react-router' {
       path: '/c/$address'
       fullPath: '/c/$address/'
       preLoaderRoute: typeof CAddressIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/device/': {
+      id: '/dev/device/'
+      path: '/dev/device'
+      fullPath: '/dev/device/'
+      preLoaderRoute: typeof DevDeviceIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/outbox/': {
@@ -1886,6 +1906,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeIndexRoute: PrivacidadeIndexRoute,
   TermosIndexRoute: TermosIndexRoute,
   CAddressIndexRoute: CAddressIndexRoute,
+  DevDeviceIndexRoute: DevDeviceIndexRoute,
   DevOutboxIndexRoute: DevOutboxIndexRoute,
   DevSubjectsIndexRoute: DevSubjectsIndexRoute,
   IInviteIdIndexRoute: IInviteIdIndexRoute,
