@@ -426,7 +426,9 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
 - **Idempotency in the database**: `processed_commands` has the command id as its key, and a
   unique index on `store_commands.command_id` (built `CONCURRENTLY`, rule 6). Two instances that
   both think a command id is new: one stores, the other's insert fails, runs again, sees it
-  applied and answers 204 without a second effect.
+  applied and answers 204 without a second effect. A command id is remembered for ever (owner
+  decision 4 of 2026-12-13): the table is never pruned, so no instance holds it in memory; each
+  write reads its own ids by key (`lookUpApplied` in `typed-store.ts`), one indexed statement.
 - Within one instance, the cache is guarded only while it catches up and while a handler runs
   (synchronous), not while waiting for locks or writing, so one instance runs writes to two
   groups at once. Catching up applies a row only if its `version` is newer than the one held.

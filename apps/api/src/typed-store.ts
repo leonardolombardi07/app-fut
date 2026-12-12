@@ -12,6 +12,7 @@ import {
   type SubjectLookup,
 } from '@repo/domain'
 import {
+  processedKey,
   subjectWrites,
   wasApplied,
   wroteOf,
@@ -115,7 +116,6 @@ export type Entry = {
 /** Resources, by key. */
 const cache = {
   rows: new Map<string, Map<string, Entry>>(),
-  processed: new Set<string>(),
   /** Every key's scope, to guess a command's locks from the ids it names. */
   scopeOf: new Map<string, string>(),
   seq: 0,
@@ -142,7 +142,6 @@ function tableOf(name: string): Map<string, Entry> {
 
 function dropCache(): void {
   cache.rows.clear()
-  cache.processed.clear()
   cache.scopeOf.clear()
   cache.seq = 0
   cache.epoch = undefined
@@ -173,7 +172,60 @@ export type Base = {
 const cacheBase: Base = {
   entry: (resource, key) => cache.rows.get(resource)?.get(key),
   entries: (resource) => cache.rows.get(resource) ?? [],
-  processed: (commandId) => storedForms(commandId).some((form) => cache.processed.has(form)),
+  /* Applied ids are never held: each write reads its own by key (`appliedBase`). */
+  processed: (commandId) => {
+    throw new IdsNeeded(commandId)
+  },
+}
+
+/**
+ * Thrown by a base asked whether a command id was applied when that id was
+ * not read for this write: the write reads it by key and plans again. The
+ * cache never holds the applied ids, which are kept for ever (owner decision
+ * 4 of 2026-12-13): reading them all would grow every cold load without end.
+ */
+export class IdsNeeded extends Error {
+  constructor(readonly commandId: string) {
+    super(`The applied command id ${commandId} was not read for this write`)
+    this.name = 'IdsNeeded'
+  }
+}
+
+/** The cache's rows, with the applied ids this write read: one it did not read throws `IdsNeeded`. */
+export function appliedBase(applied: ReadonlyMap<string, boolean>): Base {
+  return {
+    ...cacheBase,
+    processed(commandId) {
+      const found = applied.get(commandId)
+      if (found === undefined) throw new IdsNeeded(commandId)
+      return found
+    },
+  }
+}
+
+/** The ids in a JSON array of text, as `catchUp` reads them; none for null. */
+function appliedIn(json: string | null): string[] {
+  if (json === null) return []
+  const parsed: unknown = JSON.parse(json)
+  return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
+}
+
+/** Whether each of `ids` was applied, in one statement by key, into `applied`. */
+export async function lookUpApplied(
+  db: Queryable,
+  applied: Map<string, boolean>,
+  ids: readonly string[],
+): Promise<void> {
+  const asked = [...new Set(ids)].filter((id) => !applied.has(id))
+  if (asked.length === 0) return
+  const found = new Set(
+    (
+      await db.query(`SELECT command_id FROM ${processedTable} WHERE command_id = ANY($1::text[])`, [
+        pgArray(asked),
+      ])
+    ).map((record) => text(record, 'command_id')),
+  )
+  for (const id of asked) applied.set(id, found.has(id))
 }
 
 /* One request at a time reads or changes the cache; never held while waiting for a lock or writing. */
@@ -487,6 +539,8 @@ type Head = {
   importing: string | null
   typedSeq: number
   generation: number
+  /** Of the applied ids asked for (`catchUp`'s `asked`), those stored. */
+  applied: ReadonlySet<string>
 }
 
 const deletable = new Map<string, DeletionKind>(
@@ -539,9 +593,6 @@ async function loadAll(db: Queryable): Promise<void> {
   for (const resource of resourceNames) {
     take(resource, await db.query(`SELECT ${columnsOf(resource)} FROM ${tableName(resource)}`))
   }
-  for (const record of await db.query(`SELECT command_id FROM ${processedTable}`)) {
-    cache.processed.add(text(record, 'command_id'))
-  }
 }
 
 function Keys(encoded: string): [string, string][] {
@@ -558,18 +609,29 @@ function Keys(encoded: string): [string, string][] {
  * `catchUp` does (epoch, a head below what was read, the anchor of the last
  * write read), reading again only the rows the change feed names.
  */
-async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
+/**
+ * Bring the cache up to the head. `asked`: applied command ids a write needs,
+ * read by key in the same statement (`applied` in the answer), so a command
+ * pays no round trip for them.
+ */
+async function catchUp(
+  db: Queryable,
+  allowBehind = false,
+  asked: readonly string[] = [],
+): Promise<Head> {
   cache.whole = false
   const records = await db.query(
     `SELECT m.seq AS head, m.epoch, m.shape, m.importing, m.engine, m.typed_seq, m.typed_generation,
             (SELECT extract(epoch FROM c.at)::text FROM store_changes c WHERE c.seq = $1::bigint) AS anchor,
             (SELECT extract(epoch FROM c.at)::text FROM store_changes c WHERE c.seq = m.seq) AS top_anchor,
+            (SELECT array_to_json(array_agg(p.command_id))::text FROM ${processedTable} p
+              WHERE cardinality($2::text[]) > 0 AND p.command_id = ANY($2::text[])) AS applied,
             c.seq, c.keys
      FROM store_meta m
      LEFT JOIN store_changes c ON $1::bigint > 0 AND c.seq > $1::bigint AND c.seq <= m.seq
      WHERE m.id = 1
      ORDER BY c.seq`,
-    [cache.seq],
+    [cache.seq, pgArray(asked)],
   )
   const [first] = records
   if (!first) throw new Error('The store was not set up')
@@ -582,6 +644,7 @@ async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
     importing: textOrNull(first, 'importing'),
     typedSeq: whole(first, 'typed_seq'),
     generation: whole(first, 'typed_generation'),
+    applied: new Set(appliedIn(textOrNull(first, 'applied'))),
   }
   if (head.typedSeq < head.seq && !allowBehind) throw new Behind()
   /*
@@ -598,7 +661,7 @@ async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
     (cache.seq > 0 && textOrNull(first, 'anchor') !== cache.anchor)
   ) {
     dropCache()
-    return await catchUp(db, allowBehind)
+    return await catchUp(db, allowBehind, asked)
   }
   if (cache.seq === 0 && head.seq > 0) {
     await asLongWork(() => loadAll(db))
@@ -608,10 +671,8 @@ async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
       const keys = textOrNull(record, 'keys')
       if (record.seq === null || keys === null) continue
       for (const [resource, key] of Keys(keys)) {
-        if (resource === processedRows) {
-          cache.processed.add(key)
-          continue
-        }
+        /* Applied ids are read by key when a write asks (`appliedBase`), never kept. */
+        if (resource === processedRows) continue
         let set = wanted.get(resource)
         if (!set) wanted.set(resource, (set = new Set()))
         set.add(key)
@@ -1114,25 +1175,13 @@ export function effectOf(plan: Plan, overlay: Overlay, ids: number): Effect {
 /* ------------------------------- Storing ---------------------------------- */
 
 /**
- * A Postgres array literal of text. Each element is quoted the way Postgres
- * reads it: only `"` and `\` are escaped. Not JSON: Postgres reads JSON's
- * `\u001f` as `u001f`, which stored every caller's applied command id
- * (`processedKey`, actor, U+001F, id) as `<actor>u001f<id>`, and a cold
- * instance, loading them, never found a resent command.
+ * A Postgres array literal: each element quoted, with only `"` and `\` escaped,
+ * as Postgres reads one. Not `JSON.stringify`, whose `\u001f` for a control
+ * character reads back as `u001f`: that stored every caller's applied id
+ * (`processedKey`) mangled until 2026-12-13 (migration `processed_ids_unmangled`).
  */
 export function pgArray(values: readonly string[]): string {
-  return `{${values.map((value) => `"${value.replace(/[\\"]/g, (one) => `\\${one}`)}"`).join(',')}}`
-}
-
-/**
- * The forms an applied id may be stored under: as it is, and, for a caller's
- * key, as `pgArray` mangled it before it was fixed (stores written by a
- * build before 2026-12-12 that had per-caller ids; production never ran one).
- */
-export function storedForms(commandId: string): string[] {
-  return commandId.includes('\u001f')
-    ? [commandId, commandId.replaceAll('\u001f', 'u001f')]
-    : [commandId]
+  return `{${values.map((value) => `"${value.replace(/["\\]/g, (mark) => `\\${mark}`)}"`).join(',')}}`
 }
 
 function writesGroupId(resource: string): boolean {
@@ -1304,7 +1353,13 @@ export async function typedWrite(
         }
         noteLockWait(locks.global + locks.scopes)
         const planned = await guarded(async () => {
-          const head = await catchUp(tx)
+          /* The applied ids this write asks about, read by key with the head (`appliedBase`). */
+          const asked =
+            arrival === undefined
+              ? []
+              : [processedKey(arrival.actor, arrival.commandId), arrival.commandId]
+          const head = await catchUp(tx, false, asked)
+          const applied = new Map<string, boolean>(asked.map((id) => [id, head.applied.has(id)]))
           written.head = cache.seq
           if (head.shape > rowShape.reads) throw new Outdated(head.shape)
           if (head.importing !== null) throw new Importing()
@@ -1323,7 +1378,9 @@ export async function typedWrite(
               return { kind: 'answered' as const, response: { status: 204 } satisfies ApiResponse }
             }
           }
-          const overlay = new Overlay()
+          for (;;) {
+          try {
+          const overlay = new Overlay(appliedBase(applied))
           const db = overlay.db()
           const repeated = arrival !== undefined && wasApplied(db, arrival.actor, arrival.commandId)
           written.repeated = repeated
@@ -1363,6 +1420,12 @@ export async function typedWrite(
             if (outside.length > 0) throw new Again('scope', outside)
           }
           return { kind: 'planned' as const, response, plan, changed, minted, at }
+          } catch (error) {
+            /* An id this write had not read: read it, and plan again from nothing. */
+            if (!(error instanceof IdsNeeded)) throw error
+            await lookUpApplied(tx, applied, [error.commandId])
+          }
+          }
         })
         const { response } = planned
         if (planned.kind === 'answered' || dryRun) return response

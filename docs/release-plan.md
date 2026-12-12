@@ -108,8 +108,10 @@ What is open is for the owner, in "For the owner to decide": how long the observ
 | 20b | The rest of `staging`: 9b, zone decisions 10 to 12, C22.8 steps 1 to 4, D2 pieces 4 and 5 | `9d0dbd16` | 12 / 12 | `scope_heads`, `probe_indexes` (concurrent) | none | Yes, both | interval |
 | Links | C24.15 screens: linking, undoing and joining Players, the log of links | `staging` after 20b (merged from `claude/w25-link-players-screens`) | unchanged | `player_links`, `player_links_indexes` (concurrent) | none | Yes, both | 24 h |
 | 21 | P3e: the membership tables go | `claude/w25-person-p3e`, merged into `staging` after 20b and the log of links | 12 / 12 | `membership_tables` (drops two tables) | none | Yes, both | - |
+| Ids | Applied command ids read by key, stored whole | `staging` after 21 | unchanged | none | none | Yes, both | same day |
+| Ids b | The applied ids stored mangled, made whole | the same build as Ids | unchanged | `processed_ids_unmangled` | none | Yes, both | same day |
 
-Twenty-four releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
+Twenty-six releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
 
 Release order is forced by three things:
 
@@ -851,6 +853,23 @@ SELECT count(*)::int AS loose_players,
   - to the release before; the table stays, unread;
   - drop it only with a later migration, if the log is ever abandoned.
 - **Wait:** 24 hours.
+
+### Ids: applied command ids read by key, stored whole
+
+- **What it carries:** owner decision 4 of 2026-12-13. A command id is remembered for ever, and no instance reads them all: each write reads its own two keys (the caller's key and the bare id) in one indexed statement, and the cache never holds them, so a cold instance's load no longer grows with every command ever applied. It also fixes how array literals are built (`pgArray`): until now every caller's applied id was stored mangled (`<actor>u001f<command id>`), so a resent command on a cold instance was not recognised, ran its handler again, and was stopped only by the table's key, ending in a server error after the retries instead of a 204. From this release ids are stored whole.
+- **Built from:** `staging` after release 21.
+- **Shape:** unchanged.
+- **Migration:** none. The mangled ids stay until Ids b; until then a resend of a command applied before this release is still refused by the table's key, as today.
+- **Verify after:** a command sent twice from the app answers the second time without a second effect; `SELECT count(*) FROM processed_commands WHERE command_id LIKE '%u001f%'` stops growing.
+- **Roll back:** to the release before. Ids stored whole stay; the old code finds them while warm and through the key as before.
+
+### Ids b: the applied ids stored mangled, made whole
+
+- **What it carries:** `20261212185731_processed_ids_unmangled`, in a transaction: each stored `<actor>u001f<command id>` becomes the key it stands for, keeping its time; written to run again. It runs after Ids, so no mangled id is written after it (the build is the same; only the migration is new).
+- **Read-only checks before:** `SELECT count(*) FROM processed_commands WHERE command_id LIKE '%u001f%'` (all of them before Ids, frozen since).
+- **Verify after:** that count is 0, and the total count is unchanged.
+- **Rehearsed** on PGlite only: on 40 worlds written by the previous code (95 mangled ids), run twice, 0 left, and all 103 commands applied there, resent to a cold instance, were acknowledged with no table moving.
+- **Roll back:** restore; the old code reads the whole keys too.
 
 ## For the owner to decide
 
