@@ -92153,7 +92153,7 @@
         "tags": [
           "queries"
         ],
-        "description": "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair.",
+        "description": "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair. Also which days were counted, so a screen counts the others (a day being played) itself.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -92264,11 +92264,19 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "sessionIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
                         }
                       },
                       "required": [
                         "groupId",
-                        "pairs"
+                        "pairs",
+                        "sessionIds"
                       ],
                       "additionalProperties": false
                     }

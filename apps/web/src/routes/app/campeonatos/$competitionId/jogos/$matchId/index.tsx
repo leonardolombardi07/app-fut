@@ -44,13 +44,15 @@ import {
   editCompetitionTeams,
   planGames,
   restoreGame,
-  useBonds,
+  useAskGroupFormAndBonds,
+  useGroupBonds,
+  useGroupForm,
   useGroupInsights,
   useMediaOfMatch,
   useMemberships,
   useStanding,
   useViewer,
-  type GroupInsights,
+  type GroupForm,
 } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { tieSettledBy } from '@/lib/competition/tie-of'
@@ -114,7 +116,7 @@ type GameProps = {
   match: Match
   manages: boolean
   squad: Squad
-  group: { id: GroupId; insights: GroupInsights; bonds: Bonds } | undefined
+  group: { id: GroupId; form: GroupForm; bonds: Bonds } | undefined
   candidates: readonly PlayerId[]
   /** The group's people: team pages and the group's numbers are theirs. */
   member: boolean
@@ -156,9 +158,11 @@ function WithGroup({
   manages: boolean
   groupId: GroupId
 }) {
-  const insights = useGroupInsights(groupId)
-  const squad = useGroupSquad(groupId, insights)
-  const bonds = useBonds(groupId, insights, false)
+  /* Form and bonds travel together, not one after the other. */
+  useAskGroupFormAndBonds(groupId)
+  const form = useGroupForm(groupId)
+  const squad = useGroupSquad(groupId, form)
+  const bonds = useGroupBonds(groupId, false)
   const members = useMemberships(groupId)
   const viewer = useViewer()
   const { standing } = useStanding(groupId, viewer.playerId)
@@ -172,7 +176,7 @@ function WithGroup({
     match,
     manages,
     squad,
-    group: { id: groupId, insights, bonds },
+    group: { id: groupId, form, bonds },
     candidates,
     member: standing !== 'outsider',
     media: undefined,
@@ -556,7 +560,7 @@ function Game({
           ) : null}
 
           {group && member && match.status === 'finished' && walkover === undefined ? (
-            <GameReviews groupId={group.id} matchId={match.id} insights={group.insights} />
+            <GameReviews groupId={group.id} matchId={match.id} />
           ) : null}
 
           {media ? (
@@ -600,7 +604,7 @@ function Game({
                 events={events}
                 squad={squad}
                 bonds={group.bonds}
-                insights={group.insights}
+                form={group.form}
                 teams={competition.teams}
                 onTeamEdit={(team, next) => {
                   void editCompetitionTeams({
@@ -768,15 +772,9 @@ function Game({
 }
 
 /** Its own component, so the championships' history it reads is read only here. */
-function GameReviews({
-  groupId,
-  matchId,
-  insights,
-}: {
-  groupId: GroupId
-  matchId: Match['id']
-  insights: GroupInsights
-}) {
+function GameReviews({ groupId, matchId }: { groupId: GroupId; matchId: Match['id'] }) {
+  /* Who may review whom reads the group's whole history: only here, never for the game itself. */
+  const insights = useGroupInsights(groupId)
   const history = useAboutHistory(groupId, insights)
   const about = useMemo<ReviewAbout>(() => ({ kind: 'match', matchId }), [matchId])
   return (

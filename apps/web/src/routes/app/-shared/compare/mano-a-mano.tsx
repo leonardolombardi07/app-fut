@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import {
-  useBonds,
+  useGroupBonds,
   useGroup,
   usePlayers,
   useStanding,
@@ -72,17 +72,15 @@ export function ContenderPicker({
  */
 export function WithBonds({
   groupId,
-  insights,
   children,
 }: {
   groupId: GroupId
-  insights: GroupInsights
   children: (bonds: Bonds | undefined) => ReactNode
 }) {
   const viewer = useViewer()
   const { can } = useStanding(groupId, viewer.playerId)
   const seesTies = can('ties.view')
-  const bonds = useBonds(groupId, insights, seesTies)
+  const bonds = useGroupBonds(groupId, seesTies)
   return children(seesTies ? bonds : undefined)
 }
 
@@ -128,7 +126,7 @@ export function ManoAMano({
   const players = usePlayers()
   const contenders = useContenders(groupId, insights, sessionId)
   const seesTies = can('ties.view')
-  const bonds = useBonds(groupId, insights, seesTies)
+  const bonds = useGroupBonds(groupId, seesTies)
   const { stats } = useStats(groupId, allTime, allSources)
   const minGames = useMemo(() => gamesRange(automaticGames, stats).min, [stats])
   const periodLabel = intl.formatMessage({ id: 'stats.period.all' })

@@ -1069,7 +1069,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
 
   groupBonds(ctx, input) {
     const { group, standing } = groupFor(ctx, input.groupId)
-    const pairs = groupBondsOf(group.id, {
+    const { pairs, sessionIds } = groupBondsOf(group.id, {
       sessions: ctx.rows('sessions'),
       matches: ctx.rows('matches'),
       matchEvents: ctx.rows('matchEvents'),
@@ -1082,6 +1082,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     return {
       groupId: group.id,
       pairs: pairs.map(({ tie, ...pair }) => (tie === undefined ? pair : { ...pair, tie })),
+      sessionIds,
     }
   },
 

@@ -101,7 +101,7 @@ function Team({
             })
           }}
           data={{ squad: data.squad, bonds: data.bonds }}
-          insights={data.insights}
+          form={data.form}
           editable={data.editable}
           commit={data.commit}
           matches={<TeamGames team={team} championship={championship} />}

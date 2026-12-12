@@ -83,6 +83,7 @@ export {
 } from './competition-commands'
 export { useGroupForm, type GroupForm } from './group-form'
 export { useGroupStats, type ServedStats } from './group-stats'
+export { useAskGroupFormAndBonds, useGroupBonds } from './group-bonds'
 export { useNamedQueryKept } from './named-queries'
 export { usePlayerReviewRows, usePlayerReviewsView, useReviewOptions } from './reviews'
 export { useTrustProfile } from './trust'

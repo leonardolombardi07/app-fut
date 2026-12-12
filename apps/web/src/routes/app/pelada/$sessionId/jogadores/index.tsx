@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
-import { useGroup, useMemberships, useSession } from '@/lib/data'
+import { useGroup, useGroupInsights, useMemberships, useSession } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
 import { dot } from '@/lib/punctuation'
@@ -51,8 +51,9 @@ function Guarded({ session }: { session: Session }) {
 }
 
 function MemberPlayers({ session }: { session: Session }) {
-  /* The day's one read of the group's insights: the table and the header's level share it. */
-  const { standing, can, squad, insights } = useSessionDay(session)
+  const { standing, can, squad } = useSessionDay(session)
+  /* Who may review whom and the players' numbers read the group's whole history. */
+  const insights = useGroupInsights(session.groupId)
   const memberships = useMemberships(session.groupId)
   /* Reviews from here are about this pelada, unless the reviewer says otherwise. */
   const about = useMemo<ReviewAbout>(

@@ -10,7 +10,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { useSplitView } from '@/components/ui/side-panel'
 import { cn } from '@/lib/cn'
-import { useBonds, useMemberships, usePlayers, useTies, type GroupInsights } from '@/lib/data'
+import { useGroupBonds, useMemberships, usePlayers, useTies } from '@/lib/data'
 import { TiesSheet } from '../../affinity/lazy-ties-sheet'
 import { SearchBox } from '../../data-table/search-box'
 import { type AffinityView, type Level } from '../search'
@@ -41,7 +41,6 @@ type FrozenRows = { level: Level | undefined; version: number; ids: ReadonlySet<
 /** Ties are trust data: base register only, and `setTie` is confirmed first. */
 export function AffinityTab({
   groupId,
-  insights,
   editable,
   among,
   nivel,
@@ -49,8 +48,6 @@ export function AffinityTab({
   onSearch,
 }: {
   groupId: GroupId
-  /** The screen's one read of the group's insights. */
-  insights: GroupInsights
   editable: boolean
   /** The whole group when left out. */
   among: ReadonlySet<PlayerId> | undefined
@@ -59,7 +56,7 @@ export function AffinityTab({
   onSearch: (next: { nivel?: Level | undefined; modo?: AffinityView | undefined }) => void
 }) {
   const intl = useIntl()
-  const bonds = useBonds(groupId, insights, true)
+  const bonds = useGroupBonds(groupId, true)
   const ties = useTies(groupId)
   const memberships = useMemberships(groupId)
   const players = usePlayers()
