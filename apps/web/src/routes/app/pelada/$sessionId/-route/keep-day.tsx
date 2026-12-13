@@ -1,6 +1,7 @@
 import { shownPhoto, type SessionId } from '@repo/domain'
 import { useEffect, useMemo } from 'react'
 import {
+  coreSubject,
   photoUrl,
   useMemberships,
   usePlayers,
@@ -35,7 +36,7 @@ function Held({
 }>) {
   const account = useViewer().accountId
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const today = useToday()
   /* The pictures the app would show: never a minor's (`shownPhoto`). */
   const faces = useMemo(
