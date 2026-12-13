@@ -11,7 +11,6 @@ import {
 } from '@repo/domain'
 import { useDeferredValue, useMemo } from 'react'
 import { useAskAhead, useNamedQueries } from './named-queries'
-import { useReady } from './ready'
 
 /**
  * A group's statistics as the server counts them from its finished days
@@ -81,7 +80,6 @@ export function useAskGroupStats(input: QueryInput<'groupStats'>): void {
 }
 
 export function useGroupStats(input: QueryInput<'groupStats'>): ServedStats {
-  useReady('memberships')
   const deferred = useDeferredValue(input)
   /* Another group, player or cut is another question: its screen waits rather than drawing the last one's numbers. */
   const asked =

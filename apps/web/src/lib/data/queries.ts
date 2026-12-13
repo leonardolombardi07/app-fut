@@ -9,6 +9,7 @@ import {
   type Tie,
   type Venue,
   type OpenCall,
+  type AttributeChange,
   type Booking,
   type Review,
   type SubjectKey,
@@ -537,12 +538,25 @@ export function useMyReviews(groupId: GroupId, reviewerId: PlayerId): Review[] {
   return useWholeHistory('reviews', groupId, { reviewer: reviewerId }).rows
 }
 
-/** The log of a group's attribute edits: where the overall's rises and falls come from. */
-export function useAttributeChanges(groupId: GroupId) {
-  useReady('attributeChanges')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().attributeChanges }).where(({ row }) => eq(row.groupId, groupId)),
+/**
+ * The log of a group's attribute edits: where the overall's rises and falls
+ * come from. The served history, every page, with this device's own edits
+ * still on their way laid over it (they wait in the subject collection, where
+ * the outbox shows them), so a line shows the moment it is made.
+ */
+export function useAttributeChanges(groupId: GroupId): AttributeChange[] {
+  const { rows: served } = useWholeHistory('attributeChanges', groupId, {})
+  const held = useSubjectRows('attributeChanges')
+  const waiting = useLiveQuery((q) =>
+    held === undefined
+      ? undefined
+      : q.from({ row: held }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
+  return useMemo(() => {
+    if (waiting === undefined || waiting.length === 0) return served
+    const ids = new Set(served.map((row) => row.id))
+    return [...served, ...waiting.filter((row) => !ids.has(row.id))]
+  }, [served, waiting])
 }
 
 /**

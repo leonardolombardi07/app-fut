@@ -248,18 +248,23 @@ function tagsOf(data: unknown): Tag[] {
  * socket open, its own signals are not heard back, and a tagged answer
  * still current costs only a `304`.
  */
-export function askAgain(changed: readonly ResourceName[], bySubject = false): void {
+export function askAgain(changed: readonly ResourceName[], bySubject = false): Promise<void> {
+  const asked: Promise<void>[] = []
   for (const [name, from] of Object.entries(answeredFrom)) {
     if (from.some((resource) => changed.includes(resource))) {
-      void namedQueryClient.invalidateQueries({
-        queryKey: ['named', name],
-        predicate: (query) => !bySubject || tagsOf(query.state.data).length === 0,
-      })
+      asked.push(
+        namedQueryClient.invalidateQueries({
+          queryKey: ['named', name],
+          predicate: (query) => !bySubject || tagsOf(query.state.data).length === 0,
+        }),
+      )
     }
   }
   for (const resource of changed) {
-    void namedQueryClient.invalidateQueries({ queryKey: ['history', resource] })
+    asked.push(namedQueryClient.invalidateQueries({ queryKey: ['history', resource] }))
   }
+  /* Resolves once the lists on screen have their new answer: a failed one is reported where it is read. */
+  return Promise.allSettled(asked).then(() => undefined)
 }
 
 /** Answers are kept per person: in the prototype the persona changes without a reload. */

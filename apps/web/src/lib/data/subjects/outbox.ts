@@ -201,6 +201,7 @@ function layOver(waiting: Waiting, settledHere: Promise<Settled>): void {
       if (settled.kind !== 'applied') throw new ApiRequestError('conflict', 'Not saved')
       /* Until its rows are confirmed here, or the layer would lift onto the rows before it. */
       await whenWroteHere(settled.wrote)
+      await whenAskedAfter(waiting.commandId)
     },
   })
   try {
@@ -210,9 +211,13 @@ function layOver(waiting: Waiting, settledHere: Promise<Settled>): void {
   } catch (error) {
     /* A row this build cannot show: the command still waits and is sent. */
     reportCaught(error)
+    void settledHere.then(() => askedAfter.delete(waiting.commandId))
     return
   }
-  if (transaction.mutations.length === 0) return
+  if (transaction.mutations.length === 0) {
+    void settledHere.then(() => askedAfter.delete(waiting.commandId))
+    return
+  }
   /* Its failure is the refusal, already counted by the leader; nothing to report here. */
   transaction.commit().catch(() => undefined)
 }
@@ -231,8 +236,12 @@ function settle(commandId: string, settled: Settled): void {
   if (settled.kind === 'applied') {
     if (settled.wrote.length > 0) applyWrote(settled.wrote)
     else askHeldAgain()
-    const name = shown.get(commandId)?.waiting.name
-    if (name !== undefined) askNamedAgain(name)
+    const waiting = shown.get(commandId)?.waiting
+    if (waiting !== undefined) {
+      const asked = askNamedAgain(waiting.name)
+      /* Only a command with rows has a layer to hold. */
+      if (waiting.rows.length > 0) askedAfter.set(commandId, asked)
+    }
   } else if (settled.kind === 'refused') {
     askHeldAgain()
     /* Said where it was tapped (section 6): the person is looking at this tab. */
@@ -264,12 +273,28 @@ function notSavedHere(count: number): void {
  * them itself, as a confirmed command does (`send.ts`). A tagged answer still
  * current costs a `304`. Dynamic: the named queries reach the store.
  */
-function askNamedAgain(name: string): void {
-  if (!isCommandName(name)) return
+function askNamedAgain(name: string): Promise<void> {
+  if (!isCommandName(name)) return Promise.resolve()
   const { touches } = commands[name]
-  void import('../named-queries').then(({ askAgain }) => {
-    askAgain(touches)
-  }, reportCaught)
+  return import('../named-queries').then(({ askAgain }) => askAgain(touches), reportCaught)
+}
+
+/**
+ * What each applied command asked again, which its layer waits for: a list
+ * read by query (a group's history) has the row before the layer lifts, so
+ * it never blinks out. Bounded: a list that does not answer lets it go.
+ */
+const askedAfter = new Map<string, Promise<void>>()
+const askedWaitAtMostMs = 10_000
+
+function whenAskedAfter(commandId: string): Promise<void> {
+  const asked = askedAfter.get(commandId)
+  askedAfter.delete(commandId)
+  if (asked === undefined) return Promise.resolve()
+  return Promise.race([
+    asked,
+    new Promise<void>((resolve) => setTimeout(resolve, askedWaitAtMostMs)),
+  ])
 }
 
 /** A kept command's name is a string: one of another build may be gone from this contract. */

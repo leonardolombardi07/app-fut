@@ -74,14 +74,14 @@ import {
   type ShootoutStyle,
   type Slug,
   membershipOfPlayer,
+  type Player,
 } from '@repo/domain'
 import { newId, now } from './clock'
-import { collections } from './collections'
 import { stamp } from './match-log'
 import { copyPhoto, uploadPhoto } from './photos'
 import { currentPlayerId, currentPlayerIdIn } from './persona'
 import { sameValue } from './same-value'
-import { reportStale, send, sendOptimistic } from './send'
+import { reportStale, send } from './send'
 import { puts, sendWaiting } from './send-waiting'
 import { rowNow, rowsNow } from './subjects/rows'
 
@@ -203,8 +203,13 @@ export function updateMember(input: {
  * membership being a view of one.
  */
 function memberPlayer(membershipId: string): PlayerId | undefined {
+  return memberRow(membershipId)?.id
+}
+
+/** The member Player a membership is read from, among the held rows (waiting writes laid over). */
+function memberRow(membershipId: string): Player | undefined {
   const id = MembershipId.parse(membershipId)
-  return rowsNow('players').find((player) => membershipOfPlayer(player)?.id === id)?.id
+  return rowsNow('players').find((player) => membershipOfPlayer(player)?.id === id)
 }
 
 /** A member who is no longer there by the time the write is sent: said once, like a refusal. */
@@ -245,7 +250,7 @@ export function updatePlayerDetails(input: {
   const viewer = currentPlayerId()
   /* A Person's id is their first Player's (design section 2.5). */
   const own =
-    playerId === viewer || collections().players.get(playerId)?.personId === PersonId.parse(viewer)
+    playerId === viewer || rowNow('players', playerId)?.personId === PersonId.parse(viewer)
   /* Who someone is, edited by them, is their Person's; anyone else edits the group's Player. */
   if (own) return send('updatePerson', change)
   return send('updatePlayer', { playerId, ...change })
@@ -299,29 +304,25 @@ export function setAttributes(input: {
 }): Promise<boolean> {
   const membershipId = MembershipId.parse(input.membershipId)
   const { attributes } = input
-  const before = collections().memberships.get(membershipId)?.attributes
-  if (before === undefined || sameValue(before, attributes)) return Promise.resolve(true)
+  const player = memberRow(membershipId)
+  const member = player && membershipOfPlayer(player)
+  if (player === undefined || member === undefined) return Promise.resolve(reportStale())
+  if (sameValue(member.attributes, attributes)) return Promise.resolve(true)
   const changeId = AttributeChangeId.parse(newId())
-  return sendOptimistic('setAttributes', { membershipId, changeId, attributes }, () => {
-    const row = collections().memberships.get(membershipId)
-    if (!row) return undefined
-    const logged = collections().attributeChanges.utils.writeInsert({
+  return sendWaiting('setAttributes', { membershipId, changeId, attributes }, [
+    ...puts('attributeChanges', {
       id: changeId,
-      groupId: row.groupId,
+      groupId: member.groupId,
       membershipId,
-      playerId: row.playerId,
-      before: row.attributes,
+      playerId: player.id,
+      before: member.attributes,
       after: attributes,
-      by: currentPlayerIdIn(row.groupId),
+      by: currentPlayerIdIn(member.groupId),
       at: now(),
-    })
+    }),
     /* On the Player, where the group's view lives: the membership is read from it. */
-    const player = collections().players.get(row.playerId)
-    return Promise.all([
-      logged,
-      player && collections().players.utils.writeUpsert({ ...player, attributes }),
-    ])
-  }).saved
+    ...puts('players', { ...player, attributes }),
+  ]).saved
 }
 
 /**
@@ -354,13 +355,12 @@ export function setPlaystyles(input: {
 }): Promise<boolean> {
   const membershipId = MembershipId.parse(input.membershipId)
   const next = [...input.playstyles]
-  const row = collections().memberships.get(membershipId)
-  if (row === undefined || sameValue(row.playstyles ?? [], next)) return Promise.resolve(true)
-  return sendOptimistic('setPlaystyles', { membershipId, playstyles: next }, () => {
-    const current = collections().memberships.get(membershipId)
-    const player = current && collections().players.get(current.playerId)
-    return player && collections().players.utils.writeUpsert({ ...player, playstyles: next })
-  }).saved
+  const player = memberRow(membershipId)
+  if (player === undefined) return Promise.resolve(reportStale())
+  if (sameValue(player.playstyles ?? [], next)) return Promise.resolve(true)
+  return sendWaiting('setPlaystyles', { membershipId, playstyles: next }, [
+    ...puts('players', { ...player, playstyles: next }),
+  ]).saved
 }
 
 /** Say two people should play together or apart, or forget it. */

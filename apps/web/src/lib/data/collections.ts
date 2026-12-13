@@ -567,7 +567,7 @@ export async function refresh(names: readonly ResourceName[], bySubject = false)
   /* The derived memberships follow the Players by themselves (`collections`). */
   await Promise.all(read.map((name) => all[name].utils.refetch()))
   /* What a named query answered from these lists is asked again too. */
-  askAgain(read, bySubject)
+  void askAgain(read, bySubject)
 }
 
 /**
