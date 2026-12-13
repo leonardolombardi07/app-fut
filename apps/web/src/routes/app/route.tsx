@@ -67,17 +67,23 @@ export const Route = createFileRoute('/app')({
     void import('@/lib/data/warm').then((module) => {
       module.warm()
     })
-    /*
-     * The one thing waited for: the answers this device kept are put back
-     * before a screen asks, or with no connection the screen would fail
-     * first. A read of the device, bounded so a slow one never holds the app.
-     */
     if (prototypeEnabled || typeof document === 'undefined') return
+    /*
+     * The keeper of this device's answers listens before any screen asks: an
+     * answer that landed first would not be kept, and the screen that asked it
+     * would not open with no connection (seen on the group's home). Its code is
+     * the data layer every screen here needs, so this holds nothing back.
+     * Never the reason a page fails: without the keeper the screens ask as they did.
+     */
+    const keeper = await import('@/lib/offline/kept-answers').catch(() => undefined)
+    if (keeper === undefined) return
+    /*
+     * Then the one thing waited for: the answers kept are put back before a
+     * screen asks, or with no connection the screen would fail first. A read
+     * of the device, bounded so a slow one never holds the app.
+     */
     await Promise.race([
-      /* Never the reason a page fails: without the keeper the screens ask as they did. */
-      import('@/lib/offline/kept-answers')
-        .then((module) => module.startKeptAnswers(currentPlayerId()))
-        .catch(() => undefined),
+      keeper.startKeptAnswers(currentPlayerId()).catch(() => undefined),
       new Promise((resolve) => setTimeout(resolve, keptAnswersWaitMs)),
     ])
   },
