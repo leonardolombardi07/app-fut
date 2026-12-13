@@ -608,8 +608,9 @@ export async function openAll(
  * The rows the answer names, cut (section 3, "rows a subject only names"):
  * the Players its rows name, the Person behind a named member Player for a
  * reader who is a member there (read rule 4: the full profile to group-mates
- * only; anyone else sees the Player's own recorded name), their photos, and
- * the venues named.
+ * only; anyone else sees the Player's own recorded name), their photos, the
+ * venues named, and the groups named as the reader reads them (a person's own
+ * groups beside their `me`, a group that invites them before they are in it).
  */
 async function namedOf(
   source: SubjectSource,
@@ -630,10 +631,12 @@ async function namedOf(
     new Map([
       ['players', wanted('players')],
       ['venues', wanted('venues')],
+      ['groups', wanted('groups')],
     ]),
   )
   const players = (first.get('players') ?? []) as Row<'players'>[]
   const venues = first.get('venues') ?? []
+  const groups = first.get('groups') ?? []
   const persons = new Set<string>()
   for (const player of players) {
     const group = player.groupId
@@ -673,6 +676,7 @@ async function namedOf(
     ['people', people],
     ['photos', photos],
     ['venues', venues],
+    ['groups', groups],
   ] as const) {
     /* A row a subject of the answer already carries travels once, there. */
     const fresh = list.filter((row) => !held.has(`${resource}:${rowKey(resource, row as never)}`))

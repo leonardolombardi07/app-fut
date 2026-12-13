@@ -29,7 +29,7 @@ import {
   useGroups,
   useMembershipsOf,
   useMyCalls,
-  useOpenSessions,
+  useOpenSessionsOf,
   useRoster,
   useNamedVenues,
   coreSubject,
@@ -90,7 +90,6 @@ export function Week({
   const { playerInGroup } = useViewer()
   const groups = useGroups()
   const memberships = useMembershipsOf(viewerId, useOwnSubjects())
-  const sessions = useOpenSessions()
   /* Served: the games of their teams alone, never every game on the device. */
   const games = useComingGames()
   const gameGroups = useMemo(() => [...new Set((games ?? []).map((game) => game.groupId))], [games])
@@ -98,6 +97,19 @@ export function Week({
   /* A pelada of a group they are hired into: its group is not on the device, its call says its clock. */
   const { calls } = useMyCalls()
   const called = useCallSessions(calls)
+  const groupIds = useMemo(() => memberships.map((membership) => membership.groupId), [memberships])
+  /* The days they were hired to play: the call's day, once their answer was taken. */
+  const hired = useMemo(
+    () =>
+      calls.flatMap((call) =>
+        call.kind === 'session' &&
+        call.applications.some((application) => application.status === 'accepted')
+          ? [call.sessionId]
+          : [],
+      ),
+    [calls],
+  )
+  const sessions = useOpenSessionsOf(groupIds, hired)
   const [answering, setAnswering] = useState<SessionId>()
   const from = useMemo(() => new Date(Date.parse(now()) - grace).toISOString(), [])
   const upcoming = useMemo(

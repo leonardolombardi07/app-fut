@@ -2,6 +2,7 @@ import {
   type CallRole,
   type CompetitionId,
   type DiscoverFeedItem,
+  type Group,
   type GroupId,
   type NetworkFacts,
   type OpenCall,
@@ -18,6 +19,7 @@ import { eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
 import { useFreePlayerPages, useNamedQueries, useNamedQueryPages } from './named-queries'
+import { useGroups } from './queries'
 import { useViewer } from './viewer'
 import { useReady } from './ready'
 
@@ -85,12 +87,12 @@ export function useOpenCallsIn(groupIds: readonly GroupId[]) {
 }
 
 /** These groups' rows: the viewer's own, or named where they look. */
-export function useGroupsIn(groupIds: readonly GroupId[]) {
-  useReady('groups')
-  const ids = useMemo(() => [...groupIds], [groupIds])
-  return useLiveQuery((q) =>
-    q.from({ row: collections().groups }).where(({ row }) => inArray(row.id, ids)),
-  ).data
+export function useGroupsIn(groupIds: readonly GroupId[]): Group[] {
+  const groups = useGroups()
+  return useMemo(() => {
+    const ids = new Set<string>(groupIds)
+    return groups.filter((group) => ids.has(group.id))
+  }, [groups, groupIds])
 }
 
 /** These players' rows, by id: those the rows on screen name. */

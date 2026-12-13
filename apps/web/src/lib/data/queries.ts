@@ -29,6 +29,7 @@ import {
   PlayerId,
   type RotationRules,
   type Session,
+  type SessionId,
   VenueId,
 } from '@repo/domain'
 import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
@@ -39,7 +40,7 @@ import { useVenuePage } from './venue-page'
 import { useOwnSubjects, useViewer } from './viewer'
 import { useReady } from './ready'
 import { useSubject, useSubjectsReady } from './subjects/ready'
-import { coreSubject, distinctKeys, meSubject, useSubjectRows } from './subjects/rows'
+import { coreSubject, daySubject, distinctKeys, meSubject, useSubjectRows } from './subjects/rows'
 
 /*
  * Read side. Each hook is one narrow live query: it re-renders its caller only
@@ -168,10 +169,20 @@ export function useVenueMedia(venueId: VenueId): VenueMedia[] {
   return useVenuePage(venueId).media
 }
 
-export function useGroups() {
-  useReady('groups')
-  return useLiveQuery((q) => q.from({ row: collections().groups })).data
+/**
+ * The groups the viewer's own subject names: each group they are in, whole,
+ * and the face of one that invites them (`me` carries them beside it). With
+ * them, any other group a held subject names (a championship's), as read.
+ */
+export function useGroups(): Group[] {
+  useSubjectsReady(...useOwnSubjects())
+  const rows = useSubjectRows('groups')
+  return (
+    useLiveQuery((q) => (rows === undefined ? undefined : q.from({ row: rows }))).data ?? noGroups
+  )
 }
+
+const noGroups: Group[] = []
 
 export function useGroup(groupId: GroupId): Group | undefined {
   useSubjectsReady(coreSubject(groupId))
@@ -339,20 +350,34 @@ export function useGroupBookings(groupId: GroupId): Booking[] {
   )
 }
 
-/** Every day still to play or being played, of every group read: never a finished one. */
-export function useOpenSessions() {
-  useReady('sessions')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().sessions }).where(({ row }) => inArray(row.status, openStatuses)),
-  ).data
+/**
+ * The days still to play or being played of these groups (each group's core)
+ * and of these days (a day someone was hired to play, in a group they are
+ * not in: its own subject, missing where the group does not open it to them).
+ */
+export function useOpenSessionsOf(
+  groupIds: readonly GroupId[],
+  dayIds: readonly SessionId[],
+): Session[] {
+  useSubjectsReady(...distinctKeys([...groupIds.map(coreSubject), ...dayIds.map(daySubject)]))
+  const rows = useSubjectRows('sessions')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined || groupIds.length + dayIds.length === 0
+        ? undefined
+        : q
+            .from({ row: rows })
+            .where(({ row }) =>
+              and(
+                inArray(row.status, openStatuses),
+                or(inArray(row.groupId, [...groupIds]), inArray(row.id, [...dayIds])),
+              ),
+            ),
+    ).data ?? noSessions
+  )
 }
 
 const openStatuses: Session['status'][] = ['scheduled', 'live']
-
-export function useAllSessions() {
-  useReady('sessions')
-  return useLiveQuery((q) => q.from({ row: collections().sessions })).data
-}
 
 /**
  * The rules a day prepares its next match by: its own, else its group's,

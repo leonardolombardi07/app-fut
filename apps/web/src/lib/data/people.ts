@@ -12,10 +12,33 @@ import {
 import { and, eq, useLiveQuery } from '@tanstack/react-db'
 import { useEffect, useMemo, useState } from 'react'
 import { now } from './clock'
-import { collections } from './collections'
 import { useNamedQueryWhileTyping } from './named-queries'
 import { useGroups } from './queries'
-import { useReady } from './ready'
+import { useSubjectsReady } from './subjects/ready'
+import { coreSubject, useSubjectRows } from './subjects/rows'
+import { useOwnSubjects } from './viewer'
+
+const noInvitations: GroupInvitation[] = []
+
+/** A group's invitations, as its core gives them to whoever manages its roster. */
+function useInvitationsOf(groupId: GroupId, pending: boolean): GroupInvitation[] {
+  useSubjectsReady(coreSubject(groupId))
+  const rows = useSubjectRows('groupInvitations')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined
+        ? undefined
+        : q
+            .from({ row: rows })
+            .where(({ row }) =>
+              pending
+                ? and(eq(row.groupId, groupId), eq(row.status, 'pending'))
+                : eq(row.groupId, groupId),
+            )
+            .orderBy(({ row }) => row.invitedAt, 'asc'),
+    ).data ?? noInvitations
+  )
+}
 
 /*
  * Someone outside the group is found by the API (`findPeople`), which runs
@@ -36,11 +59,8 @@ const typingRest = 300
 
 /** Empty until two letters. The last answer stays while the next is asked. */
 export function usePeopleSearch(groupId: GroupId, query: string): FoundPerson[] {
-  useReady('groups', 'groupInvitations')
   const groups = useGroups()
-  const invitations = useLiveQuery((q) =>
-    q.from({ row: collections().groupInvitations }).where(({ row }) => eq(row.groupId, groupId)),
-  ).data
+  const invitations = useInvitationsOf(groupId, false)
   const [asked, setAsked] = useState('')
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -76,22 +96,21 @@ export function usePeopleSearch(groupId: GroupId, query: string): FoundPerson[] 
 
 /** A group's invitations still waiting for an answer, oldest first. */
 export function useGroupInvitations(groupId: GroupId): GroupInvitation[] {
-  useReady('groupInvitations')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().groupInvitations })
-      .where(({ row }) => and(eq(row.groupId, groupId), eq(row.status, 'pending')))
-      .orderBy(({ row }) => row.invitedAt, 'asc'),
-  ).data
+  return useInvitationsOf(groupId, true)
 }
 
 /** The invitations one person has not answered yet, newest first. */
 export function useMyInvitations(playerId: PlayerId): GroupInvitation[] {
-  useReady('groupInvitations')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().groupInvitations })
-      .where(({ row }) => and(eq(row.playerId, playerId), eq(row.status, 'pending')))
-      .orderBy(({ row }) => row.invitedAt, 'desc'),
-  ).data
+  useSubjectsReady(...useOwnSubjects())
+  const rows = useSubjectRows('groupInvitations')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined
+        ? undefined
+        : q
+            .from({ row: rows })
+            .where(({ row }) => and(eq(row.playerId, playerId), eq(row.status, 'pending')))
+            .orderBy(({ row }) => row.invitedAt, 'desc'),
+    ).data ?? noInvitations
+  )
 }

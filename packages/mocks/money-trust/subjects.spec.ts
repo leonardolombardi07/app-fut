@@ -496,6 +496,41 @@ describe('what travels', () => {
   })
 })
 
+describe('a group beside the subjects that name it', () => {
+  it("carries a person's own groups whole beside their own subject, and a group that invites them as its face", async () => {
+    const world = harness({ subjects: true, shared: true })
+    const stored = world.db.get('groups', ids.group)
+    if (stored === undefined) throw new Error('fixture: no group')
+    async function groupsBeside(as: Person) {
+      return (await read(world, as, [{ key: `me:${people[as]}` }])).named.groups ?? []
+    }
+    /* A member: their group as the core gives it to them, usual days and fees with it. */
+    expect(await groupsBeside('member')).toContainEqual(stored)
+    /* Someone in no group of ours: nothing of it. */
+    expect(keysOf('groups', await groupsBeside('outsider'))).not.toContain(ids.group)
+    world.ok('setPersonCode', { code: 'ABCD2345' }, 'outsider')
+    world.ok(
+      'inviteToGroup',
+      {
+        invitationId: 'inv-face',
+        groupId: ids.group,
+        playerId: people.outsider,
+        membershipId: 'm-inv-face',
+        code: 'ABCD2345',
+      },
+      'admin',
+    )
+    /* Invited, not in: the face and the clock to answer by, never its days, fees or ledger. */
+    const [face] = (await groupsBeside('outsider')).filter(
+      (row) => rowKey('groups', row as never) === ids.group,
+    )
+    expect(face).toMatchObject({ id: ids.group, name: stored.name, monthlyFee: 0, dropInFee: 0 })
+    expect(face).not.toHaveProperty('slots')
+    /* The other group's organizer, in no way named to it: nothing of it either. */
+    expect(keysOf('groups', await groupsBeside('otherAdmin'))).not.toContain(ids.group)
+  })
+})
+
 describe('since', () => {
   it('brings what a device holds to what reading it whole answers, for every reader', async () => {
     const world = harness({ subjects: true, shared: true })
