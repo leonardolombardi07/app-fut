@@ -1,0 +1,294 @@
+# Erasure (LGPD): a person can have their data erased
+
+C27.14, a design for the owner to read before anything is built. Nothing here is built, and nothing that cannot be undone is built before the owner has read it. Written on 2026-12-13 on the base `claude/c22-7-offline-f5ea7e`.
+
+What it starts from:
+
+- **Person and Player** (architecture.md, section 6; [design/person-player.md](../person-player.md), decision 4).
+  - Deleting an account erases the Person and ends its links.
+  - Each group keeps its Player under the name it recorded, with its history and money.
+  - Decision 4 left one question "for the lawyer": does this hold under LGPD, debts included? This note keeps decision 4 as the default and lists the questions the lawyer must answer.
+- **Append-only rows** (section 5): match events, the ledger and the logs are never edited.
+  - The one rewrite allowed today is joining two Players (`mergePlayers`).
+  - Erasure adds a second, narrower one: it rewrites what a row *says about a person*, never what happened.
+- **Today** (roadmap, "Not built"): `/privacidade` says erasure is asked for by email and done by hand. Article 8 of the architecture plans it as "a separate anonymisation command".
+
+## 1. The rule in one paragraph
+
+**What is someone's alone leaves. What a group's books need stays, under the name the group gave, linked to no account.**
+
+- **Someone's alone** means their account, their ways of signing in, their Person (names, face, birth, body, contact, code), their photo and what they connected.
+- **What a group's books need** means money rows, match records, attendance, and the opinions a group formed.
+
+After erasure:
+
+- Nothing in the app leads from a group's record back to a human outside that group. There is no Person, no account, no search result and no network card.
+- What a group recorded is the group's own record of its games and its caixa, the same as a club's paper scoresheet.
+- Copies the app does not control (other phones, backups, logs, the error tracker) each lose the person on a stated clock. The longest is about 31 days (section 5).
+
+## 2. The journeys
+
+### 2.1 Bruno plays in two groups and owes money in one
+
+Bruno plays on Thursdays in Quinta and on Fridays in Sexta. He owes R$ 40 in Sexta's caixa. He opens Você, then Conta, then "Apagar minha conta".
+
+**What he reads before confirming**, in the calm register with no volt (money and trust):
+
+- What leaves: his account, his photo, his profile, his code and his connected assistants.
+- What stays in each group: Quinta keeps 14 days under "Bruno S."; Sexta keeps 9 days under "Bruninho" and **his balance of R$ 40, which stays owed to Sexta**.
+- That the groups' organizers may still contact him about it outside the app.
+- How long the copies take to go (section 5).
+- That the erasure cannot be undone after the grace period (section 4, choice A).
+- He confirms with a fresh sign-in: a link to his email, or Google. A session left open on a borrowed phone cannot erase him.
+
+**What leaves:**
+
+- His Person row: names, photo, birth date, body, contact, position as the default, his code, whether he verified who he is.
+- His account: the sign-in rows, the Google link, every session (all devices are signed out at once), pending sign-in links, claim links, and the OAuth grants of any assistant he connected.
+- His own photo file (section 6).
+- His pending group invitations, open keeper applications and offers to link.
+- The vouches he made. They show on other people's network cards with his name and group, and decision 7 says a vouch needs someone who answers for it. With no one left to answer, a vouch is withdrawn, not shown as anonymous.
+
+**What stays, without naming him to anyone outside the group:**
+
+- Every row of Quinta and Sexta that names his Player there, as decision 4 says:
+  - goals, cards and lineups;
+  - answers and attendance;
+  - ledger entries, including the R$ 40 charge and its payments;
+  - reviews and ratings about him, and reviews he wrote (they are the group's opinions and never left it);
+  - attribute changes, ballots and ties.
+- Each Player shows the name the group recorded. Shown values fall back to what the group holds: the group's own photo of him if it has one, otherwise initials.
+- The `playerLinks` log gets one line per group, "link ended by erasure". No person is named on it, because the Person is gone.
+
+**What Ana (Quinta) and Gil (Sexta) see afterwards:**
+
+- Bruno's Player is unlinked, with no "has an account" mark. His history and Sexta's balance are as they were.
+- Each organizer's Você shows a notice for 30 days: "Bruno's account was deleted; his Player stays with the group's record." This is the same channel as an organizer's unlink.
+- Other members see the recorded name in lists and on the board. Nothing in the UI says why.
+- Gil can still settle the R$ 40 by hand with a payment or a write-off. Sexta's books close the same way.
+
+**If Bruno later regrets it:** within the grace period he signs in, and the erasure is cancelled with everything as it was. After that, see 2.5.
+
+### 2.2 Ana is the only organizer of a group
+
+Ana is the only organizer of Quinta. She asks to be erased.
+
+A group with no organizer can do nothing: no day, no caixa, no roster change. So the app does not let her self-service erasure leave Quinta behind with nobody in charge. The erasure screen lists Quinta first, with two ways forward:
+
+1. **Hand over.** She names another member organizer. This is the usual action (`roster.edit`), and that member is told.
+2. **Delete Quinta.** This is the usual tombstone (section 8, "Deleting"), confirmed as it is today. Its caixa leaves sight with it, untouched.
+   - The cost for everyone else: deleting the group hides every other member's history of it.
+   - The screen says so. Handing over is the first button.
+
+Only when no group would be left without an organizer can she confirm. From then on she is Bruno in 2.1.
+
+If Ana asks by email instead of in the app, the operator asks her the same question. If she will not answer, the operator still erases her, because the law gives her the right and the group cannot hold it hostage. Quinta then stays:
+
+- with no organizer, its records intact and read-only;
+- with a line on its home saying it has no organizer;
+- until a member asks, by the contact, to take it over. The operator makes them organizer, a logged operator action.
+
+(Choice C.)
+
+### 2.3 A guest who never signed in, asked about by their family
+
+Seu Zé played Saturdays in Sábado for years. Mário, the organizer, added him by name; he never had an account, so he is a Player with no Person. His daughter Lúcia writes to the contact: please remove my father from the app.
+
+There is no Person and no account, so there is nothing app-wide to erase. Everything about Seu Zé is Sábado's record. Two doors:
+
+- **The organizer, in the app.** Mário opens Seu Zé's Player and chooses "Esquecer este jogador". This is a new organizer action, `forgetPlayer`, gated like `roster.edit`. It:
+  - replaces his names with a neutral label ("Jogador 7", numbered per group so a day's lines stay readable);
+  - drops his photo, contact, birth date, body, nickname, club and code;
+  - keeps his position, attributes and playstyles, which are the group's opinions, as the history reads them;
+  - leaves every row of history and money as it was.
+  - A balance he still owes stays on "Jogador 7". The confirm sheet says so, because once forgotten nobody in the app can tell who owed it.
+  - It cannot be undone. It asks first, as every irreversible action does (section 19).
+- **Lúcia by the contact.** The operator cannot verify that she is family, and the data is not hers. So the operator forwards her request to Sábado's organizers, tells her who they are by role, not by name, and tells her that she may ask the ANPD if they refuse. If there is no organizer, the operator applies `forgetPlayer` as the operator.
+
+(Choice D.)
+
+Why the label instead of an empty name: a day's lines must stay readable ("Jogador 7 marcou"), and a Player always keeps a name of its own (person-player.md, section 2.4).
+
+### 2.4 A minor's guardian
+
+Lucas is 15 and plays in Sub-17 with an account. His mother Marta writes asking for his data to be erased.
+
+Today age is ignored: `isMinorOn` answers no for everyone (C24.2), and there are no guardian links. So the app cannot know Lucas is a minor or that Marta is his guardian. The only way in is the contact, and the operator:
+
+1. Asks Marta for proof that she is Lucas's guardian, such as a document showing her as the parent. It is looked at and not kept: the reply says that it was checked, never the document.
+2. Asks Lucas's account for the same confirmation 2.1 uses, if Lucas can be reached. If Lucas cannot, or refuses, the guardian's word stands: LGPD article 14 puts a child's or adolescent's data in the parents' hands.
+3. Runs the erasure as an operator command with a logged reason ("guardian request"). It is 2.1, without the grace period: the guardian asked, and the minor's account must not be able to cancel it.
+
+If Lucas had no account (a guest), it is 2.3: the organizer forgets the Player, and the operator does it if no organizer acts within the legal time.
+
+When the legal consultation brings an age rule back (`isMinorOn`), guardian links become a product feature of their own, and the guardian gets a button. Until then it is operator-only.
+
+### 2.5 Someone erased signs up again
+
+Six months later Bruno signs in again with the same email.
+
+- He gets a **new account and a new Person**. Nothing joins it to the old one: the app keeps no list of erased emails. Keeping one would be keeping his email, which the erasure promised to remove.
+- Quinta and Sexta still hold his old Players under the recorded names, now unlinked. If Ana wants him back with his history, she offers the old Player to his new Person, as with any guest Player (`linkPlayer`). Bruno reads the summary (days, balance) and accepts. His 14 days come back to his career because the group kept them, not because the app remembered him.
+- If a group had forgotten his Player (`forgetPlayer`, 2.3), there is no name to recognise. The group can still offer the "Jogador 7" Player if someone knows it was him.
+- His old vouches, photo and code are not coming back.
+
+## 3. What other members' devices hold, and how a name leaves a phone that is away
+
+The app keeps data on devices (architecture.md, section 9, "Kept on the device"; [design/offline-day.md](../offline-day.md)):
+
+- the reader's subjects and named answers, in the device store;
+- the faces of the players of held days, in the worker's cache;
+- what a person queued, in the outbox.
+
+Nothing is kept that the reader could not already see, and nothing is encrypted in the browser. Erasure uses the paths that already exist. It adds no new mechanism to devices.
+
+- **The erasure is one write, like any command.** It moves the version of every subject the person's rows sit in:
+  - their own (`me`);
+  - the core of every group where they were linked, since the Player's shown name, face and account mark change;
+  - every day and championship that names their Players.
+
+  The signal goes out after commit.
+- **A phone that is on** hears the signal and asks "what changed since". It gets the Player rows with their new shown values within a second. Kept named answers (career, network card, group facts) carry an `ETag` from before; the version moved, so the next ask gets the new answer.
+- **A phone that is away** learns at its next open with a connection.
+  - If it was away for under 30 days, the "since" read brings the changed rows (`subject_changes` is kept for 30 days).
+  - If it was away longer, it reads its subjects whole.
+  - Either way the old values are replaced before a screen shows them. The keeper's review (`confirmKept`) already asks again about answers read from a subject that moved.
+- **Faces.** A photo is immutable by id, so an erased photo is a removed id.
+  - The worker's faces cache drops a face once no held day names it. After the catch-up no row names it.
+  - The photo route answers "not found" for an erased id, and the worker never keeps a failed photo.
+- **A phone that never comes back online** keeps what it had until its browser clears the site:
+  - Safari after seven days without a visit, unless installed;
+  - otherwise when its owner clears it or signs out.
+
+  The app cannot reach a device that never connects. No app can. The privacy policy should say this in generic words (piece 1).
+- **Bruno's own devices** are signed out at once, because every session ended. At their next open the app finds no session and removes kept answers, held days and the device store, as a sign-out does today.
+  - The outbox is never touched (offline-day.md), so anything Bruno queued stays on his own phone. Its sends are refused (no session), and after 30 days it is shown as not sent (owner decision 4 of 2026-12-13).
+  - It is his own data on his own device. The erasure screen says to open the app once with a connection first if anything is waiting.
+
+## 4. Choices for the owner
+
+Each choice has a recommendation, marked **(recommended)**.
+
+### A. Immediate, or a grace period
+
+Journey: Bruno taps "Apagar" at 1 a.m. after a bad game, or someone who got into his email does it.
+
+1. Immediate and final. Simple, but nothing protects against regret or a stolen session.
+2. **(recommended) A 7-day grace period.**
+   - At once: every session ends, his Person is hidden (no search, no network card, no code, no cross-group card), and the groups see him unlinked as in 2.1.
+   - Signing in within 7 days cancels it, and everything is as it was.
+   - On day 8 the irreversible part runs: rows rewritten, account deleted, photo tagged. The clocks in section 5 start then.
+   - The person is told by email at both ends.
+3. 30 days of grace. A common length, but it leaves data longer than a person who asked would expect.
+
+A guardian's request (2.4) and an operator's request after verification have no grace period.
+
+### B. Who can ask, and how they prove it
+
+1. **(recommended) The person, in the app**, with a fresh sign-in, meaning a sign-in in the last 10 minutes, the same proof that protects money actions. This is the default door.
+2. **(recommended) By email to the contact.** The operator never acts on the sender's address alone. They reply asking the person to sign in and confirm in the app. If the person cannot sign in (lost email), the operator asks for what only the account holder knows (groups, days) and decides, logged with a reason.
+3. **A guardian**, by the contact only, with proof (2.4).
+4. **A group's organizer for an account holder: never.** An organizer can unlink or remove a member, not erase a person.
+
+### C. The only organizer
+
+1. **(recommended) In the app: hand over or delete before erasure. By email: erase anyway**, leaving the group read-only with no organizer until a member asks to take it over (2.2).
+2. Hand the group to the longest-standing member automatically. Fast, but it gives a role to someone who never asked.
+3. Delete the group with its last organizer. This takes everyone else's history with it.
+
+### D. What an organizer may do for a Player with no Person
+
+1. **(recommended) Forget the Player** (`forgetPlayer`, 2.3): names become a neutral label, and photo and contact go. History, money and the group's opinions stay. The organizer does it, asked first, irreversibly.
+2. Remove only (today's `removeMember`): the name stays. This does not answer a request to erase.
+3. Delete the Player's rows: refused, because it would change other people's scores and the caixa.
+
+### E. Decision 4 and the lawyer: the name the group recorded
+
+Decision 4 keeps each group's recorded name for an erased account holder. This note keeps it, so the owner need not decide again unless the lawyer says otherwise. The lawyer is asked:
+
+1. Does keeping the recorded name, history and an open debt in each group stand on the group's legitimate interest and its exercise of rights (LGPD article 7, IX and VI; article 16)? Who is the controller of a group's record: the app, the organizers, or both?
+2. If not, the fallback comes from choice D: `forgetPlayer` applied to every Player of the erased Person, so each becomes "Jogador N". The only change would be running it as part of the erasure. Money stays, unnamed.
+3. How long the audit trail (`store_commands`) may keep the ids of an erased person's Players, given that the rows it rewrites drop the person's own words (section 6).
+4. The legal deadlines: article 18 and article 19's 15 days for a full answer. **Unverified**: the ANPD's current rules on response times.
+
+### F. Media where the person appears
+
+Photos and videos of a pelada belong to the group and the uploader.
+
+1. **(recommended)** Erasure removes the person's tags, and the media stays. The confirm screen says "fotos em que você aparece ficam com o grupo; peça ao organizador para removê-las".
+2. Erasure also deletes any media the person is tagged in. That removes other people's memories without their say.
+
+## 5. Where copies live, and how long each takes
+
+The clock starts when the irreversible part runs (day 8 under choice A).
+
+| Where | What of the person it holds | What erasure does | Gone after |
+| --- | --- | --- | --- |
+| The database's live rows | Person, account, sign-in rows, grants, photo row, links | Deleted, or rewritten without the person (section 6) | At once |
+| Other people's phones, online | Rows and answers naming the Person, faces | Caught up through the signal and "since" (section 3) | Seconds |
+| Other people's phones, away | The same | Caught up at the next open with a connection | Their next open; never for a phone that never returns (section 3) |
+| The person's own phones | Everything kept for them | Signed out; the next open wipes the store | Their next open; the outbox stays theirs |
+| The database's history (Neon point-in-time) | Everything before the erasure | Ages out; a restore past it re-applies the erasure (piece 8) | 6 hours on Free, 7 days on Launch |
+| The nightly export | Everything, including emails (operations.md, "Export and import") | Ages out by the bucket's lifecycle; an import re-applies erasures (piece 8) | The lifecycle's age. **Recommend 30 days.** Not set up yet: no bucket is chosen |
+| `store_commands` (kept for ever) | Inputs of the person's own commands, such as the profile they typed | The person's own words are rewritten out of the inputs; ids stay (section 6) | At once |
+| `store_events` | Account events with ids; refusals' messages | Nothing: ids now name nobody | 30 days, as today |
+| API logs (Vercel runtime logs) | The actor's id; never names, emails or IP addresses | Nothing | 1 hour on Hobby (operations.md) |
+| Sentry | `user.id` (the account's random id); never names or emails | Nothing: the id names nobody once `auth_user` is gone | Sentry's retention for the plan. **Unverified** (the Developer plan's own page). Deleting the user's events in Sentry is possible but not needed |
+| Files in S3 | The person's photo, and copies of it the person owns | Tagged `erased`; a lifecycle rule expires it (section 6) | About 1 day for the live object. Old versions: 30 days today, sooner with a rule for tagged old versions (**Unverified** that a tag filter applies to noncurrent versions) |
+| Files still in Postgres (`store_files`) | The same, before the move to S3 | Bytes deleted with the row | At once, then the database's history |
+| The email provider | Sign-in emails sent to the address | Nothing we control | Its own retention. **Unverified** |
+| Google | The person's grant to the app | The person revokes it in their Google account; erasure deletes our side | On their action |
+
+So the person is told: **gone from the app at once; from every copy we hold within 31 days; from other people's phones at their next connection**.
+
+## 6. How the rewrite stays safe
+
+These are principles, not a field list. The pieces in section 7 name the fields.
+
+- **What is rewritten.** Only values that are *about the person and came from the person*:
+  - the Person row;
+  - the inputs of commands the person sent to set their own profile, code or contact, in `store_commands`;
+  - the person's own photo.
+
+  Rows of the group (events, ledger, answers, reviews) are not rewritten. They name a Player by id, and the Player stays.
+- **Free text typed by others is not searched.** That includes a payee typed as "Bruno", a moment's line, a note. A search would never be complete and would edit other people's words. An organizer edits what is editable, and the erasure screen says so. This is a stated edge.
+- **The audit trail keeps its shape.** A rewritten `store_commands` input keeps its command, actor id, time and ids. Its personal fields become a marker. A replay of a rewritten command recreates nothing of the person, because the erasure command is later in the same log and is replayed too. Restore (operations.md, "Restoring") replays the log, so a restore to before an erasure comes back erased.
+- **The erasure is a command** (`erasePerson`). It is logged, idempotent on its command id, and refused for a Person already erased. It is shaped so that replaying it twice changes nothing.
+- **Erasures outlive an old export.** Importing an export from before an erasure would bring the person back. The store keeps a small list of erasures: Person ids, account ids and times, no names, no emails. That list is written to the bucket beside each export, and `import` applies every erasure on the list that its file predates (piece 8).
+- **Files are never deleted by the API.** The API's key has no delete right, and keeps none. Erasure tags the object, and a lifecycle rule (an owner setting in AWS, like the `pending` rule today) expires tagged objects.
+- **The money suite owns it.** Erasure checks trust and moves who a money row names, so it enters `packages/mocks/money-trust/` in the same change (AGENTS.md):
+  - money rows are unchanged, byte for byte;
+  - a refused erasure writes nothing;
+  - a resent command is acknowledged;
+  - a group's balances are equal before and after.
+
+## 7. The plan in pieces
+
+Each piece ships alone, in this order. "Reversible" means it can be rolled back with no data lost.
+
+| # | Piece | Reversible |
+| --- | --- | --- |
+| 1 | **The texts.** `/privacidade` and `/termos`: erasure is in the app; what stays with a group; copies age out within a stated time; phones that never reconnect. Generic words, as the owner decided for legal texts. After the lawyer (choice E) | Yes: text |
+| 2 | **The plan as a pure rule.** `erasurePlanOf` in `@repo/domain`: given a Person and their rows, what leaves, what is rewritten and what stays. Also `forgetPlayer`'s plan. Proven in the money and trust suite on the fixture, on throwaway PGlite through the real store if useful | Yes: code only, no write |
+| 3 | **Asking, and the grace period.** `requestErasure` and `cancelErasure`: sessions end, the Person is hidden, the groups see him unlinked; signing in cancels. The Você screen with the sole-organizer step (2.2). Contract adds only | Yes: cancel restores everything; hiding is a flag |
+| 4 | **The bucket rule for erased files** (the owner, in AWS): a lifecycle rule on tag `erased=1`, and one for its old versions if a tag filter applies to them (to verify first). Nothing tags yet | Yes: a setting |
+| 5 | **The irreversible part.** `erasePerson`, run on day 8 or by the operator: the Person and account deleted, links ended with a line each, vouches withdrawn, invitations and applications closed, the person's own command inputs rewritten, the photo tagged, the erasure listed. Signals out. **The owner reads it on staging with sample data before it is released** | **No** |
+| 6 | **`forgetPlayer`**, the organizer's action for a Player with no Person (2.3), and the operator's | **No** (per Player) |
+| 7 | **The operator's door.** `backend.mjs erase <person> --reason ...` and `forget <player>`, the email procedure, and the guardian procedure in `docs/operations.md` | The script yes; each run no |
+| 8 | **Erasures outlive restores and imports.** The erasure list beside each export; `import` and the restore runbook re-apply it. The export bucket's lifecycle (30 days) when the bucket is chosen | Yes |
+
+Pieces 1 to 4 and 8 can go in any release. Pieces 5 and 6 go only after the owner has read them working on staging, and after the lawyer's answer to choice E. The question there is not whether to erase but what stays named, which only changes what piece 5 calls.
+
+## 8. Not done here
+
+- No spike. The note follows the code's existing paths:
+  - the "since" read and `confirmKept` for devices;
+  - the faces cache's eviction;
+  - the export, import and restore runbooks.
+
+  Piece 2 is where the rule is first proven on throwaway PGlite.
+- **Unverified items:**
+  - Sentry's retention for the Developer plan;
+  - the email provider's retention;
+  - whether an S3 lifecycle tag filter applies to noncurrent versions;
+  - the ANPD's current response-time rules.
