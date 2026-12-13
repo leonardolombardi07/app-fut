@@ -1,7 +1,7 @@
 import { type ContactLink, type PlayerId } from '@repo/domain'
 import { useMemo } from 'react'
 import { useNamedQueries } from './named-queries'
-import { useViewer } from './persona'
+import { useViewer } from './viewer'
 
 /** The most ids one `contacts` question takes (the contract's limit). */
 const perQuestion = 100

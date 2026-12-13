@@ -19,7 +19,7 @@ import { eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
 import { useFreePlayerPages, useNamedQueries, useNamedQueryPages } from './named-queries'
-import { useViewer } from './persona'
+import { useViewer } from './viewer'
 import { useReady } from './ready'
 
 /*
