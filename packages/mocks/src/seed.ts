@@ -366,6 +366,9 @@ function pid(key: string): string {
   return `player-${key}`
 }
 
+/** Renan's Player in the group as its visitor: his Person's id is `pid('renan')`. */
+const visitorId = `${pid('renan')}~${seedIds.group}`
+
 /**
  * People with an account and nothing else: no group, no pelada, no history.
  * What the app is to someone on their first day.
@@ -880,6 +883,21 @@ export function createSeed(now: Date): Seed {
       answeredAt: iso(nowMs - 3 * day + index * 47 * minute),
       present: null,
     })
+  })
+  /*
+   * Renan, taken from the call for outfield players: the group's visitor
+   * (design section 3.7), in the day with no membership. His Player in the
+   * group is outside the core, so the day names it: the common pelada with
+   * someone from outside.
+   */
+  attendances.push({
+    id: 'attendance-next-renan',
+    sessionId: seedIds.nextSession,
+    playerId: visitorId,
+    answer: 'in',
+    answeredAt: iso(nowMs - 2 * hour),
+    present: null,
+    booked: 'call-quinta-linha',
   })
   for (const key of ['igor', 'nando']) {
     attendances.push({
@@ -2146,7 +2164,7 @@ export function createSeed(now: Date): Seed {
       note: 'Jogo pegado, mas sem violência. Bola a gente leva.',
       applications: [
         { playerId: pid('yuri'), status: 'pending', at: iso(nowMs - 5 * hour) },
-        { playerId: pid('renan'), status: 'pending', at: iso(nowMs - 2 * hour) },
+        { playerId: pid('renan'), status: 'accepted', at: iso(nowMs - 2 * hour) },
         { playerId: pid('davi'), status: 'pending', at: iso(nowMs - 40 * minute) },
       ],
     },
@@ -2481,7 +2499,19 @@ export function createSeed(now: Date): Seed {
     photos: real.photos,
   })
   const seed = Seed.parse({
-    players: placed.players,
+    players: [
+      ...placed.players,
+      {
+        id: visitorId,
+        firstName: 'Renan',
+        lastName: 'Albuquerque',
+        ageBand: 'adult',
+        groupId: seedIds.group,
+        personId: pid('renan'),
+        linkedAt: iso(nowMs - 2 * hour),
+        standing: { kind: 'visitor' },
+      },
+    ],
     people: placed.people,
     venues: [...venues, ...real.venues],
     venueChanges: [...venueChanges, ...real.venueChanges],
