@@ -1,4 +1,4 @@
-import { isPublished, presetFor, type StageNames } from '@repo/domain'
+import { CompetitionId, isPublished, presetFor, type StageNames } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { membershipsOf } from '../src/standing'
 import { harness, ids, people, type Harness, type Person } from './fixture'
@@ -182,7 +182,7 @@ describe('an open championship', () => {
     world.ok('createCompetition', openCup(), ana)
     const made = world.db.get('competitions', 'cup-open')
     if (made === undefined) throw new Error('Not created')
-    const before = { ...made, id: 'cup-before' }
+    const before = { ...made, id: CompetitionId.parse('cup-before') }
     delete before.groupId
     delete before.slug
     world.db.put('competitions', before)
