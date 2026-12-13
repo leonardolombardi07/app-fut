@@ -7,8 +7,10 @@ import {
   knownToFeed,
   publicChannelAt,
   readerChannels,
-  goalTargetOf,
-  rotationRulesOf,
+  sessionMatchOf,
+  sessionMatchStarted,
+  teamsAfterMix,
+  type DayToStart,
   readdressed,
   slugProblem,
   slugsInUseOf,
@@ -151,7 +153,6 @@ import {
   mayResetGame,
   resetTargets,
   sideOf,
-  sessionTeamOrdinal,
   competitionTeamOrdinal,
   sideAtKickOff,
   askedReinforcements,
@@ -176,7 +177,6 @@ import {
   startersOf,
   tieKey,
   hiredDays,
-  withoutPlayers,
   availabilityDays,
   availabilityOpen,
   DayPeriod,
@@ -1219,81 +1219,29 @@ function newSessionMatch(
       }
     }
   }
-  const place = input.place ?? matchPlaceAt(session.venueId, session.courtId)
-  if (input.place !== undefined) checkInPlaces(ctx, sessionPlaces(session), place)
-  /* A team new to the board joins it after the others, as `teamsFollow` puts it there. */
-  const rows = ctx.db.rows('teams').filter((row) => row.sessionId === session.id)
-  const last = Math.max(-1, ...rows.map((row) => row.order))
-  const board = [
-    ...rows,
-    ...[home, away]
-      .filter((team) => !rows.some((row) => row.id === team.id))
-      .map((team, index) => ({ id: team.id, order: last + 1 + index })),
-  ]
-  return {
-    id: input.matchId,
-    context: {
-      kind: 'session',
-      sessionId: session.id,
-      place,
-      sides: {
-        home: sideOf(home, sessionTeamOrdinal(board, home.id)),
-        away: sideOf(away, sessionTeamOrdinal(board, away.id)),
-      },
-    },
-    homeTeamId: home.id,
-    awayTeamId: away.id,
-  }
+  if (input.place !== undefined) checkInPlaces(ctx, sessionPlaces(session), input.place)
+  return sessionMatchOf(input, {
+    session,
+    teams: ctx.db.rows('teams').filter((row) => row.sessionId === session.id),
+  })
 }
 
-/**
- * The number of goals the session's next match is played to by its rules:
- * the first match's own when no match of the day was played yet (one thrown
- * away does not count).
- */
-function dayGoalTarget(ctx: Context, session: Session): number | undefined {
-  const group = ctx.db.get('groups', session.groupId)
-  const first = !ctx.db
-    .rows('matches')
-    .some(
-      (row) =>
-        row.status !== 'discarded' &&
-        row.context.kind === 'session' &&
-        row.context.sessionId === session.id,
-    )
-  return goalTargetOf(rotationRulesOf(session, group), first)
+/** The rows of a day that a start reads (`sessionMatchStarted`). */
+function dayToStart(ctx: Context, session: Session): DayToStart {
+  return {
+    session,
+    group: ctx.db.get('groups', session.groupId),
+    teams: ctx.db.rows('teams').filter((team) => team.sessionId === session.id),
+    matches: ctx.db
+      .rows('matches')
+      .filter((row) => row.context.kind === 'session' && row.context.sessionId === session.id),
+  }
 }
 
 /** After a mix the session's teams follow the lineups; whoever joined leaves their old team. */
 function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: TeamSheet): void {
-  const moved = new Set([...squadOf(home.lineup), ...squadOf(away.lineup)])
-  for (const team of ctx.db.rows('teams')) {
-    if (team.sessionId !== session.id || team.id === home.id || team.id === away.id) continue
-    if (!squadOf(team.lineup).some((id) => moved.has(id))) continue
-    ctx.db.put('teams', { ...team, lineup: withoutPlayers(team.lineup, moved) })
-  }
-  for (const team of [home, away]) {
-    const row = ctx.db.get('teams', team.id)
-    const others = ctx.db.rows('teams').filter((other) => other.sessionId === session.id)
-    /* A team keeps its own colours: a match's own (other shirts in a clash) never follow it back. */
-    const colours = row ? row.colours : team.colours
-    const avatar = row ? row.avatar : team.avatar
-    ctx.db.put('teams', {
-      id: team.id,
-      ...(team.name === undefined ? {} : { name: team.name }),
-      ...(colours === undefined ? {} : { colours }),
-      ...(avatar === undefined ? {} : { avatar }),
-      /* A match plays the lineup in use; the formations kept beside it stay the team's. */
-      ...(row?.formations === undefined ? {} : { formations: row.formations }),
-      lineup: team.lineup,
-      /* Reforcos the team carried stay marked while they stay in it. */
-      ...(reinforcementsOf(team).length === 0 ? {} : { reinforcements: reinforcementsOf(team) }),
-      sessionId: session.id,
-      /* A mix keeps the column where it was. */
-      order: row?.order ?? Math.max(-1, ...others.map((other) => other.order)) + 1,
-      cardOrder: row?.cardOrder ?? [],
-    })
-  }
+  const board = ctx.db.rows('teams').filter((team) => team.sessionId === session.id)
+  for (const team of teamsAfterMix(board, home, away, session.id)) ctx.db.put('teams', team)
 }
 
 /** One match at a time per session. */
@@ -3563,7 +3511,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
     if (session.status === 'finished') refuse('conflict', 'This session is over')
-    const match = newSessionMatch(ctx, session, input)
+    newSessionMatch(ctx, session, input)
     const running = ctx.db
       .rows('matches')
       .some(
@@ -3573,15 +3521,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           row.context.sessionId === session.id,
       )
     if (running) refuse('conflict', 'A match is already being played')
-    const goalLimit =
-      input.goalLimit === undefined ? dayGoalTarget(ctx, session) : (input.goalLimit ?? undefined)
-    const context =
-      match.context.kind === 'session' && goalLimit !== undefined
-        ? { ...match.context, goalLimit }
-        : match.context
-    ctx.db.put('matches', { ...match, context, status: 'live', startedAt: input.at })
-    if (session.status === 'scheduled') ctx.db.put('sessions', { ...session, status: 'live' })
-    if (input.keepAsTeams) teamsFollow(ctx, session, input.home, input.away)
+    /* The rows are the device's own at the tap (`sessionMatchStarted`): a start made offline shows as stored. */
+    const written = sessionMatchStarted(input, dayToStart(ctx, session))
+    ctx.db.put('matches', written.match)
+    if (written.session) ctx.db.put('sessions', written.session)
+    for (const team of written.teams) ctx.db.put('teams', team)
     /* The plan described this match: it never applies twice. */
     ctx.db.remove('nextMatches', session.id)
   },
@@ -4056,6 +4000,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (match.status === 'scheduled') {
       refuse('conflict', 'This match has not started: start it, or record its result')
     }
+    /* An end sent from a device that was offline must not bring back a game thrown away meanwhile. */
+    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
     ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
   },
 
