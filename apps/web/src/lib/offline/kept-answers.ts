@@ -8,6 +8,7 @@ import {
   type Answered,
   type AnswerTag,
 } from '@/lib/data'
+import { currentPlayerId } from '@/lib/data/persona'
 import { reportCaught } from '@/lib/telemetry'
 
 /*
@@ -128,8 +129,6 @@ function rowOf(account: string, answered: Answered, at: number): Kept | undefine
     answered.kind === 'named' ? answered.data : answered.kind === 'history' ? answered.page : {}
   if (!isRecord(answer)) return undefined
   const rows = answered.kind === 'slice' ? [...answered.rows] : undefined
-  /* Every key names its viewer third: another's answer is never kept as this account's. */
-  if (answered.queryKey[2] !== account) return undefined
   let key: string
   try {
     key = JSON.stringify(answered.queryKey)
@@ -210,7 +209,13 @@ function listen(): void {
   if (listening) return
   listening = true
   onNamedAnswer((answered) => {
-    if (started === undefined) return
+    /*
+     * Whose it is: the account signed in as it lands, never the viewer its
+     * key names. Inside a group that is the person's Player there, which is
+     * not their account's id for anyone with a Player of their own in that
+     * group or hired into it (seen 2026-12-13: such answers were never kept).
+     */
+    if (started === undefined || currentPlayerId() !== started) return
     const row = rowOf(started, answered, Date.now())
     if (row === undefined) return
     mine.set(row.key, row)
