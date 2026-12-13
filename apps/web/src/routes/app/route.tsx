@@ -1,6 +1,6 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Outlet, createFileRoute, redirect, useLocation, useParams } from '@tanstack/react-router'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ToastAnchor } from '@/lib/toast-region'
 import {
@@ -22,7 +22,7 @@ import { BottomNav } from './-route/bottom-nav'
 import { PageClock } from './-route/page-clock'
 import { QueueIndicator } from './-route/queue-indicator'
 import { UploadsIndicator } from './-route/uploads-indicator'
-import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
+import { AppSkeleton, RailSkeleton, skeletonDrawnFor } from './-route/shell-skeleton'
 import { useHistoryTrail } from './-shared/history-trail'
 import { pageHead } from '@/lib/head'
 import { appCard } from '@/lib/link-preview/cards'
@@ -91,9 +91,22 @@ export const Route = createFileRoute('/app')({
   pendingMinMs: 0,
 })
 
+function neverChanges(): () => void {
+  return () => undefined
+}
+
 function AppPending() {
   const pathname = useLocation({ select: (location) => location.pathname })
-  return <AppSkeleton pathname={pathname} immersive={isImmersive(pathname)} />
+  /*
+   * Hydration draws what the document holds, then the address's own skeleton:
+   * the page the offline worker serves was drawn for /app, whatever the address.
+   */
+  const drawn = useSyncExternalStore(
+    neverChanges,
+    () => pathname,
+    () => skeletonDrawnFor() ?? pathname,
+  )
+  return <AppSkeleton pathname={drawn} immersive={isImmersive(drawn)} />
 }
 
 /*
