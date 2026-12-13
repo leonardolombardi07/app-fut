@@ -1,0 +1,137 @@
+# The match day offline: stage E's plan (C22.7)
+
+Written on 2026-12-12 for stage E of [data-loading.md](data-loading.md) (its sections 6, 8, 11 and 16). That file says what is kept on the device and why there is no sync engine; this one says how the app itself gets onto the device and stays there for a day. `docs/architecture.md` section 9 carries the outcome; where they differ, architecture.md wins.
+
+Three things make a day work with no connection, and each has one owner in the code:
+
+| What | Where it lives | Built by |
+|---|---|---|
+| The day's rows | The subject store's SQLite file (OPFS), per account | Piece 9 (`apps/web/src/lib/data/subjects/`) |
+| The taps not yet sent | The outbox (IndexedDB), led by one tab | Piece 9 |
+| The app: its page, code, texts, fonts and faces | A service worker's caches | This stage (`apps/web/src/lib/offline/`, `apps/web/vite/offline-worker.ts`) |
+
+Stage E adds the third, holds the first for as long as a day is not finished, and shows the second to the person.
+
+## 1. Journeys
+
+Ana organizes Thursday's pelada. Bruno plays in it.
+
+- **At home, on Wi-Fi.** Ana opens the app, then Thursday's day. Nothing asks her anything. In the background the phone keeps the app's page and, because she opened a day, that day's screens, sheets, texts and the faces of its players. The day's rows are already on the device (piece 9).
+- **At the court, no signal.** Ana opens the app from her home screen. The board opens as it did at home. She makes teams, starts the match, records goals. A pill at the foot of the screen says "3 a enviar"; tapping it lists what waits. Nothing else looks different.
+- **She closes the app at half-time and the phone restarts.** She opens it again, still with no signal: the board, the score and the three waiting actions are there.
+- **Back in range.** The waiting actions go in the order she made them; the pill counts down and leaves. Bruno's phone shows the goals within a second.
+- **Bruno, on his own phone, also offline**, marked himself present and recorded a goal for his team. His actions go when his phone has signal; goals are appends with ids made on the device, so the two phones never refuse each other.
+- **A new release came out on Wednesday.** Ana's phone fetched it in the background on Wednesday night and set it aside. It takes over the next time she opens the app with a connection, nothing waiting to be sent and no match under way. It never takes over at the court in the middle of her day, and never by reloading a screen she is using.
+- **Ana signs out, or leaves the group.** The faces kept for her days are removed with her rows. The app's own page and code stay: they are the same for everyone and say nothing about her.
+
+## 2. What is cached, and when
+
+One worker, `/sw.js`, registered with scope `/app`: it controls the signed-in area only. The landing page, public pages (`/c`, `/i`, `/p`), sign-in and the legal pages are never touched by it, online or offline.
+
+| Set | Holds | Fetched | Removed |
+|---|---|---|---|
+| **Shell** (per release) | The app's one page for every address under `/app`; the first script and what it imports; the `/app` layout and what it loads on demand; the stylesheet and the Latin fonts it names; the icons and the manifest; the device store's SQLite worker and WebAssembly | When the worker installs: all or nothing | When a later release has taken over |
+| **Day** (per release) | The code of every screen under `/app/pelada/$sessionId` and everything those screens load on demand: sheets, side panels, message areas, the celebration fonts | The first time any day is opened under that release; and at a new release's install, if the release before it held a day | With its release |
+| **Faces** (not per release) | The photos of the players of the days held on the device (section 5), by photo id and width | When a day is opened, and again when its people change | When no held day names them; at sign-out; when another account signs in |
+| **Used code** (per release) | Any other hashed file under `/assets/` a screen fetched | As it is fetched | With its release |
+
+What the worker never keeps: anything under `/api/` other than a photo by id (which is immutable: a new picture is a new id), a named query's answer, a subject, a command. Rows and answers belong to the device store, which checks `access`; a second copy in a cache would be read under no rule at all.
+
+What it answers:
+
+- **A navigation to an address under `/app`**: the shell of the release in use, from the cache, without the network. The page then reads its own address, as it does today (the area is `ssr: false`).
+- **A hashed file under `/assets/`**: from the cache; on a miss, from the network, and kept.
+- **A photo**: from the faces if held; otherwise the network, untouched.
+- **Everything else**: not answered by the worker. The browser does what it does without one.
+
+### Why the shell is one page
+
+`/app` is rendered in the browser only: the server answers every address under it with the document's head and the shell's skeleton, and nothing of the person (the head's share card is told from the address alone, `appCard`). The worker keeps one such page and serves it for every address under `/app`. That page is TanStack Start's own shell (its `spa` option): only the root route is rendered and handed to the browser, which then matches the address it is really at, so no screen is hydrated against another screen's HTML.
+
+**A signed-in shell offline**: there is no such thing. The page holds no session and no data. Whether someone is signed in is told in the browser from the viewer cookie (`/app`'s `beforeLoad`), as today; with the cookie present the app opens on what the device holds, and the first request that reaches the API says whether the session still stands (a session the server no longer knows removes what the device keeps, piece 9).
+
+## 3. A new release
+
+The rule in data-loading.md: taken on the next open, never in the middle of a day with unsent commands. Two facts make the plain service-worker lifecycle wrong for it:
+
+- A waiting worker takes over by itself as soon as no tab is open, which is exactly when Ana closes the app at half-time.
+- A release that changes what the device keeps (`keptFormat`) removes the old file at start and reads its subjects whole again. With no connection that empties the day.
+
+So **the worker's code and the release it serves are two things.**
+
+- The worker script updates freely (it activates at once): it is a small loader with no screen code.
+- Each release is a set of caches with its own list. The worker records which release is **in use** and which is **set aside**. A new release is downloaded whole into its own caches at install (the shell; and the day's code if the release in use holds a day) and set aside.
+- **It takes over only at a navigation into `/app`** (an open, a reload) and only when all of these hold:
+  1. no other tab of the app is open (one release at a time on a device);
+  2. nothing waits in the outbox, and no held day is live, as the page last told the worker;
+  3. the server answers a small probe within 1.5 s (so a changed `keptFormat` can read its subjects again).
+  Then that navigation is answered with the new shell: no reload, no prompt, nothing to press. Otherwise the release in use answers and the new one waits for the next open.
+- The page tells the worker when it is busy (waiting commands, a live held day) every time that changes. A page that dies while busy leaves the mark set: the update waits one more open. The mark can delay a release, never lose a tap: the outbox is stored apart from both the rows and the caches and is shared by every release.
+- **A screen whose code is neither cached nor on the server any more** (an old release asking for a file a deploy removed): `stale-build.ts` asks the registration to check for the new release, waits for it to be set aside, and reloads; the navigation takes it under the same three conditions. With taps waiting, that one screen fails until they are sent; the day's own screens are all cached and keep working.
+- An old release keeps talking to a newer API: the contract only adds (docs/backend.md, "Version skew"), and a queued command is stored with its contract version (data-loading.md section 6).
+
+Not chosen: a "new version, update now" prompt. It asks the person to decide something the app can decide, and toasts are for failures and removals only (`AGENTS.md`).
+
+## 4. How the build's list reaches the worker
+
+The worker must know the exact hashed names of this build's files, and which of them the shell and a day need. Both are known only when the browser's bundle is complete.
+
+- **`apps/web/vite/offline-worker.ts`**, a plugin on the browser's build only, in `generateBundle` (before Nitro copies the output into `.output/public` or `.vercel/output/static`, as `source-maps.ts` does):
+  - walks the bundle's graph. **Shell** = everything the entry imports statically, plus everything the `/app` layout route imports, statically or on demand. **Day** = everything the route files under `routes/app/pelada/$sessionId/` import, statically or on demand, minus the shell. Each chunk brings its stylesheets and the files it names (workers, WebAssembly); a stylesheet brings its Latin fonts.
+  - writes `sw.js`: the worker's source (`apps/web/src/lib/offline/worker.ts`, one file with no imports, so it is a classic script every browser takes) with the lists and the release's name in front. The release's name is the commit and a hash of the lists.
+  - fails the build if a list is empty, names a file that is not in the bundle, or the shell passes a size budget (so a stray import that drags the whole app into the shell is seen at once).
+- The lists follow the routes: a new screen under the day's folder, or a new sheet a day's screen loads on demand, is in the next build's list with no one editing anything.
+- **The shell page** is written by TanStack Start's prerender step at the end of the build (`/app-shell.html`), from the built server.
+- **No source map**: the worker is emitted as it is, with no `sourceMappingURL`; `scripts/prototype-left-out.mjs` reads it like every other script. Nothing of the prototype can be in it: it imports nothing.
+- **Under the Vercel preset** `sw.js` and the shell page are static files in `.vercel/output/static`. The worker script is fetched past the HTTP cache on every update check (`updateViaCache: 'none'`).
+
+## 5. The day held on the device
+
+- **Which days**: a day is held from the moment anyone opens it on that device until its row says finished. Opening includes the day's read-ahead before kick-off.
+- **What holding means**: the day's subject, its group's core and the reader's own subject are never released (the store lets a subject go 30 s after nothing shows it, and at start for what no screen holds: a held day is held by the app itself at every start). The day is read whole when opened and again before kick-off.
+- **Against eviction**: the first time a day is held the app asks the browser to keep the site's storage (`navigator.storage.persist()`); browsers grant it without asking when the app is installed or used often, and the answer is counted. Where it is refused, storage can still be cleared by the browser under pressure (and by iOS Safari after seven days without a visit, unless the app is on the home screen): fine for an evening, and the reason waiting actions stay visible until sent.
+- **Everyone, not only organizers**: a role removes actions, nothing else.
+- **A held day blocks a release from taking over only while it is live.**
+
+## 6. The queue indicator
+
+- One pill in the shell, where the uploads line is, on every screen: how many actions wait to be sent. Nothing shows while nothing waits. Plain register (it is about trust in what was recorded).
+- Tapping it opens a sheet: what waits, in order, with when each was made; the actions kept more than thirty days without being sent (`NotSentActions`), with "send again" and "discard"; and whether the day is kept on this device.
+- The board, the scoreboard and every other screen look the same online and offline. A confirmed-first action (money, trust) without a connection fails at once with its clear message, as section 6 of data-loading.md says.
+
+## 7. Development and the prototype
+
+- **The worker is registered only by a real production build** (`import.meta.env.PROD` and `VITE_PROTOTYPE === '0'`, as a literal). The prototype's mock server is itself a service worker at scope `/` (`mockServiceWorker.js`); a worker of ours on `/app` would take the app's requests away from it.
+- **`pnpm dev` and prototype builds serve a `/sw.js` that retires**: it removes every cache of ours, unregisters itself and reloads the pages it controlled. A browser that met a real build on the same address (a production build run on `localhost:3000` for a proof, then `pnpm dev` on the same port) checks `/sw.js` on its next navigation, gets the retiring one, and is clean one reload later. The same file is the way back in production: shipping it removes the worker from every device.
+- Proofs on this machine run the production build on a port of their own, with the real API (`pnpm local`'s setup), never the mock.
+
+## 8. What can and cannot be proven here
+
+Proven on this machine, on a production build in a real browser:
+
+- the lists (what is in the shell and the day, and their sizes);
+- offline (the server stopped): a reload on a day's address gets the shell and its code from the cache; faces show; the device store's worker and WebAssembly load;
+- a new release set aside, and taken at an open only under the three conditions;
+- the retiring worker cleans up; `pnpm dev` is not served stale;
+- both outputs (`.output`, `.vercel/output`) pass `prototype-left-out.mjs`.
+
+Not provable without phones, and written as steps for the owner:
+
+- iOS Safari and the installed app: that the worker and its caches survive the app being closed and the phone restarted; what `persist()` answers; storage after days away;
+- Android Chrome: the same, and a restart with waiting actions;
+- two phones offline at once, then online: order, no refusal between appends, the second phone seeing the first's goals;
+- real loss of signal (not a stopped server): `navigator.onLine`, captive Wi-Fi, a connection that answers slowly.
+
+**Depends on piece 9.** Until the day's screens read the subject store and write through the outbox (piece 9, step 3), "with the network off, a reload on the board opens the board" cannot be true in the real app: the shell and the code arrive, and the old lists then fail to load. This stage does not cache lists to pretend otherwise.
+
+## 9. For the owner
+
+Decided here under the standing delegation, open to a veto: everything above. Three choices are his:
+
+1. **Installing the app.** iOS clears a site's storage after seven days without a visit unless the app is on the home screen. Journey: Bruno opens the app in Safari once a month; his held day and its faces may be gone the next time, and if he was offline with actions waiting more than a week, so are they. Options: (a) say nothing; (b) recommended: the first time a day is held on an iPhone that is not installed, the sheet behind the pill carries one line with how to add the app to the home screen, and the account screen says what is kept; (c) a prompt on opening a day.
+2. **Mobile data.** Opening a day downloads that day's code and faces once per release (the sizes are in section 10). Journey: Ana opens Thursday's day on the bus on a prepaid plan. Options: (a) recommended: always, since a day that is not kept is the failure this stage exists to prevent; (b) only on Wi-Fi where the browser says so (`navigator.connection`, which Safari does not have).
+3. **Saying a day is kept.** Journey: before leaving home Ana wants to know the court's bad signal will not matter. Options: (a) recommended: the sheet behind the pill and the day's "..." menu say "Guardado neste aparelho" once the code, faces and rows are all there; (b) nothing is said.
+
+## 10. Measurements
+
+Filled in as each step is built.
