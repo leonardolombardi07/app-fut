@@ -29,7 +29,7 @@ import {
   useRoster,
   useStanding,
   useToday,
-  useVenues,
+  useGroupVenues,
 } from '@/lib/data'
 import { PlayerRow } from '../../../-shared/player-row'
 import { Screen, Section } from '../../../-shared/screen'
@@ -135,7 +135,7 @@ function NextSession({
   const { session } = item
   const group = useGroup(session.groupId)
   const roster = useRoster(session.id, session.capacity)
-  const venues = useVenues()
+  const venues = useGroupVenues(session.groupId)
   if (!group) return null
   return (
     <Card className="flex flex-col gap-4" data-testid="next-session">
@@ -249,7 +249,11 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     }
   }, [source])
   const leadItems = useMemo(() => (lead === undefined ? [] : [lead]), [lead])
-  const leadFacts = useFacts(leadItems, source.status === 'ready' ? source.served : undefined)
+  const leadFacts = useFacts(
+    groupId,
+    leadItems,
+    source.status === 'ready' ? source.served : undefined,
+  )
 
   /* The pelada the home leads with is the likeliest press: its screen is fetched once this one is drawn. */
   const router = useRouter()

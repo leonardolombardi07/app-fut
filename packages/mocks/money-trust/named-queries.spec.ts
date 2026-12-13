@@ -148,10 +148,18 @@ describe('an open call asked for by id', () => {
         'startsAt',
         'status',
         'timeZone',
+        'venue',
         'venueId',
       ].filter((key) => key !== 'capacity' || limited),
     )
     const totals = typeof row === 'object' && row !== null ? row : {}
+    /* Where it is played, as the directory tells anyone signed in (piece 9): its name and neighbourhood alone. */
+    const venue: unknown = Reflect.get(totals, 'venue')
+    expect(Object.keys(typeof venue === 'object' && venue !== null ? venue : {}).sort()).toEqual([
+      'name',
+      'neighborhood',
+      'venueId',
+    ])
     expect(typeof Reflect.get(totals, 'groupDays')).toBe('number')
     expect(typeof Reflect.get(totals, 'groupHired')).toBe('number')
     /* The group's clock, so a page across groups shows the day as the group does (C25.16): no secret. */

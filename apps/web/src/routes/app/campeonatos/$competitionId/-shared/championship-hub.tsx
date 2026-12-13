@@ -16,7 +16,15 @@ import { chipClass } from '@/components/ui/chip'
 import { Menu, MenuLink } from '@/components/ui/menu'
 import { lazySheet } from '@/components/ui/sheet'
 import { StripArrows } from '@/components/ui/strip-arrows'
-import { useGroups, useMemberships, useStanding, useVenues, useViewer } from '@/lib/data'
+import {
+  useGroups,
+  useMemberships,
+  useStanding,
+  coreSubject,
+  cupSubject,
+  useNamedVenues,
+  useViewer,
+} from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { GroupMark } from '../../../-shared/group-mark'
 import { dot } from '@/lib/punctuation'
@@ -265,7 +273,10 @@ export function useManages(competition: Competition): boolean {
 
 /** With more than one venue, each court's name says which venue it is at. */
 export function useCourts(competition: Competition): readonly Court[] {
-  const venues = useVenues()
+  const venues = useNamedVenues([
+    cupSubject(competition.id),
+    ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
+  ])
   const listed = placeCourts(venues, competitionPlaces(competition))
   if (listed.length <= 1) return listed[0]?.courts ?? []
   return listed.flatMap(({ venue, courts }) =>
@@ -292,7 +303,10 @@ export function ChampionshipHub({
   children: ReactNode
 }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useNamedVenues([
+    cupSubject(competition.id),
+    ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
+  ])
   const manages = useManages(competition)
   const group = useGroups().find((row) => row.id === competition.groupId)
   const hasTable = competition.stages.some(isTableStage)

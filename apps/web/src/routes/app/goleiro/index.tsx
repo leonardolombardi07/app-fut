@@ -22,7 +22,6 @@ import {
   useNetworkCards,
   useNow,
   usePersonPlayers,
-  useVenues,
   useViewer,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -282,9 +281,9 @@ function OfferRow({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const venues = useVenues()
   const group = row.group
-  const venue = venues.find((item) => item.id === row.session.venueId)
+  /* Named by the served day: the keeper holds no subject of a group that is not theirs. */
+  const venue = row.session.venue
   const price =
     row.application === undefined ? row.call.pays : agreedPrice(row.call, row.application)
   const body = (
@@ -366,7 +365,7 @@ function OfferRow({
         {venue === undefined ? null : (
           <Link
             to="/app/campo/$venueId"
-            params={{ venueId: venue.id }}
+            params={{ venueId: venue.venueId }}
             className="text-sm font-semibold underline-offset-4 hover:underline"
           >
             <FormattedMessage id="discover.details.venue" values={{ venue: venue.name }} />

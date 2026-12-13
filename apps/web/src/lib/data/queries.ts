@@ -32,7 +32,7 @@ import {
 import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
-import { useWholeHistory } from './named-queries'
+import { useGroupFactsKept, useWholeHistory } from './named-queries'
 import { useReady } from './ready'
 import { useSubject, useSubjectsReady } from './subjects/ready'
 import { coreSubject, distinctKeys, meSubject, useSubjectRows } from './subjects/rows'
@@ -501,6 +501,25 @@ export function useGroupOpenCalls(groupId: GroupId): OpenCall[] {
         : q.from({ row: rows }).where(({ row }) => eq(row.groupId, groupId)),
     ).data ?? noCalls
   )
+}
+
+/**
+ * The venues a group's screens name, for looking one up by id: those its
+ * core names (its days still open, its usual places) and those the days
+ * and championships served to it name (`groupFacts`), however old. Never a
+ * list to offer: a place to choose is the directory's.
+ */
+export function useGroupVenues(groupId: GroupId): Venue[] {
+  const named = useNamedVenues([coreSubject(groupId)])
+  const facts = useGroupFactsKept(groupId)
+  const served = facts.status === 'ready' ? facts.venues : noVenues
+  return useMemo(() => {
+    if (served.length === 0) return named
+    const byId = new Map(served.map((venue) => [venue.id, venue]))
+    /* A held venue is the newer copy: the served answer may be up to half a minute old. */
+    for (const venue of named) byId.set(venue.id, venue)
+    return [...byId.values()]
+  }, [named, served])
 }
 
 /**

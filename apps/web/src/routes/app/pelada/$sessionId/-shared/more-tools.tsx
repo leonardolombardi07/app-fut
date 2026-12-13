@@ -6,7 +6,7 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem, MenuLink, MenuSeparator } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
-import { useRoster, useVenues } from '@/lib/data'
+import { useRoster, coreSubject, daySubject, useNamedVenues } from '@/lib/data'
 import { foldedTools } from '../../../-shared/hub-fold'
 import { useOpenSide } from '../../../-shared/player-peek'
 import { type Squad } from '../../../-shared/use-squad'
@@ -164,7 +164,7 @@ function ParticipantsItem({ session }: { session: Session }) {
 
 function PlacesItem({ session, onPlaces }: { session: Session; onPlaces: () => void }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useNamedVenues([daySubject(session.id), coreSubject(session.groupId)])
   const listed = placeCourts(venues, sessionPlaces(session))
   const courts = listed.reduce((sum, row) => sum + row.courts.length, 0)
   return (

@@ -7,7 +7,7 @@ import {
   type ScheduleCourt,
 } from '@repo/domain'
 import { useCallback, useMemo } from 'react'
-import { useVenues } from '@/lib/data'
+import { coreSubject, cupSubject, useNamedVenues } from '@/lib/data'
 
 /**
  * Each with the opening hours of its venue. Hours nobody filled in rule
@@ -16,7 +16,10 @@ import { useVenues } from '@/lib/data'
 export function useScheduleCourts(
   competition: Competition,
 ): (courts: readonly Court[]) => ScheduleCourt[] {
-  const venues = useVenues()
+  const venues = useNamedVenues([
+    cupSubject(competition.id),
+    ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
+  ])
   const hours = useMemo(
     () =>
       new Map<CourtId, ScheduleCourt['hours']>(

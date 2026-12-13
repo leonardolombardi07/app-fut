@@ -22,7 +22,9 @@ import { Slug } from './address'
 import { Competition, Ruling } from './competition'
 import { Match, MatchEvent } from './match'
 import { Series } from './series'
-import { Venue } from './venue'
+import { Club, Venue, VenueChange } from './venue'
+import { Booking } from './booking'
+import { VenueMedia } from './media'
 import { VenueDirectoryAnswer, VenueDirectoryInput } from './venue-directory'
 import { Session, SessionMinutes, TeamColours } from './session'
 import { GameFormat } from './game-format'
@@ -877,7 +879,7 @@ export const queries = {
       subjectKey('history', input.groupId),
       ...(input.before === undefined ? [cupsHead(input.groupId)] : []),
     ],
-    revision: 3,
+    revision: 4,
     days: true,
     description:
       "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject. Paged like a history page: pass 'next' as 'before' for older days; null: no more. A later page holds no championships. A cursor this query did not give is refused as invalid.",
@@ -908,6 +910,11 @@ export const queries = {
           mvp: PlayerId.optional(),
         }),
       ),
+      /**
+       * The venues these days and championships name, whole: a list names
+       * where each was played however old, as a subject's named rows do.
+       */
+      venues: z.array(Venue),
       championships: z.array(
         z.object({
           competitionId: CompetitionId,
@@ -1384,6 +1391,10 @@ export const queries = {
           startsAt: Instant,
           status: Session.shape.status,
           venueId: VenueId,
+          /** Where it is, for a reader who holds no subject naming it. Absent: no such venue, or an API before it. */
+          venue: z
+            .object({ venueId: VenueId, name: z.string(), neighborhood: z.string() })
+            .optional(),
           courtId: CourtId.optional(),
           playersPerTeam: z.number().int(),
           /** `null`: matches without a set length. */
@@ -1407,6 +1418,24 @@ export const queries = {
       "The venue directory, for anyone signed in choosing a place: every venue whose name, neighbourhood, city or address holds each word of 'text', nearest first from 'near' (venues with no pin after, by name) or by name, a page at a time ('cursor' is a page's 'nextCursor'). Each venue whole, as its page shows it. A venue a group, day or championship already uses comes with that instead.",
     input: VenueDirectoryInput,
     output: VenueDirectoryAnswer,
+  }),
+
+  venuePage: query({
+    description:
+      "One venue's own page, for anyone signed in: the venue whole, the club that runs it (with its managers) or null, whether the reader manages it and may edit it, who changed it (newest first), its own photos and videos (taken-down ones included, as the page decides what to show), and every booking of its courts, whatever became of it. The directory's rows: what any signed-in reader may see. Who plays and the days themselves are the agenda's (`venueAgenda`).",
+    input: z.object({ venueId: VenueId }),
+    output: z.object({
+      /** Null: no such venue, which its page says as a page not found; the rest is then empty. */
+      venue: Venue.nullable(),
+      club: Club.nullable(),
+      /** Answers bookings and holds courts for the venue itself. */
+      manages: z.boolean(),
+      /** May edit it, by the rule `editVenue` checks (`mayEditVenue`). */
+      editable: z.boolean(),
+      changes: z.array(VenueChange),
+      media: z.array(VenueMedia),
+      bookings: z.array(Booking),
+    }),
   }),
 
   venueAgenda: query({
@@ -1570,6 +1599,10 @@ export const queries = {
             /** How long it lasts. Absent: not said. */
             durationMinutes: SessionMinutes.optional(),
             venueId: VenueId,
+            /** Where it is, for a reader who holds no subject naming it. Absent: no such venue, or an API before it. */
+            venue: z
+              .object({ venueId: VenueId, name: z.string(), neighborhood: z.string() })
+              .optional(),
             capacity: z.number().int().optional(),
             confirmed: z.number().int(),
             /** How many wait for a place: a count. */

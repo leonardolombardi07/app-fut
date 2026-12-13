@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { RequiredMark, TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
-import { newSlotId, setGroupSlot, useVenues } from '@/lib/data'
+import { newSlotId, setGroupSlot, useGroupVenues } from '@/lib/data'
 import { weekdays } from '@/lib/weekday'
 import { PlaceSelect, type Place } from '../../../../-shared/place-select'
 import { NewVenueSheet } from '../../../../-shared/places/new-venue-sheet'
@@ -76,7 +76,7 @@ function SlotSheetFrom({
 }) {
   const intl = useIntl()
   const formId = useId()
-  const venues = useVenues()
+  const venues = useGroupVenues(group.id)
   /* A new day starts from the main one: often the same place, another weekday. */
   const [draft, setDraft] = useState<Draft>(() => ({
     weekday: main.weekday,

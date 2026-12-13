@@ -20,7 +20,7 @@ import {
   useHomeGroupId,
   useMemberships,
   useStanding,
-  useVenues,
+  useGroupVenues,
   useViewer,
 } from '@/lib/data'
 import { pageHead } from '@/lib/head'
@@ -101,7 +101,7 @@ function NewChampionship({ group }: { group: Group }) {
   const intl = useIntl()
   const navigate = useNavigate()
   const names = useStageNames()
-  const venues = useVenues()
+  const venues = useGroupVenues(group.id)
   const usual = useGroupPlay(group.id)
   const memberships = useMemberships(group.id)
   const competitions = useGroupCompetitions(group.id)
@@ -115,9 +115,7 @@ function NewChampionship({ group }: { group: Group }) {
   /* What a new one can start from: the latest first, by when they start. */
   const sources = useMemo(
     () =>
-      [...competitions]
-        .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
-        .slice(0, sourcesShown),
+      [...competitions].sort((a, b) => b.startsAt.localeCompare(a.startsAt)).slice(0, sourcesShown),
     [competitions],
   )
 
@@ -189,12 +187,7 @@ function NewChampionship({ group }: { group: Group }) {
 
   async function create(): Promise<void> {
     const [first] = missing
-    if (
-      first !== undefined ||
-      !usable ||
-      dates === undefined ||
-      draft.matchMinutes === undefined
-    ) {
+    if (first !== undefined || !usable || dates === undefined || draft.matchMinutes === undefined) {
       setShowError(true)
       go(first === undefined ? 'formato' : stepOf[first])
       return

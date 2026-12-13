@@ -15,7 +15,6 @@ import {
   joinByInvite,
   prototypeEnabled,
   useInviteView,
-  useVenues,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
@@ -201,7 +200,6 @@ function OpenInvite({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const venues = useVenues()
 
   const [name, setName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -214,7 +212,8 @@ function OpenInvite({
   /* With its area code, however it is punctuated. */
   const validPhone = phone.replace(/\D/g, '').length >= 10
 
-  const venue = venues.find((row) => row.id === session.venueId)
+  /* Named by the served invitation: whoever holds the link is usually not in the group. */
+  const venue = session.venue
   /*
    * Only the prototype has a phone step. On the real API no code is sent: a
    * visitor without a session is sent to sign in before this page reads

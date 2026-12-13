@@ -8,6 +8,7 @@ import {
   type QueryResult,
   type ResourceName,
   type Row,
+  type Venue,
 } from '@repo/domain'
 import {
   QueryClient,
@@ -122,6 +123,8 @@ const answeredFrom = {
   contacts: ['players', 'people', 'attendances', 'sessions', 'openCalls', 'availabilities'],
   /* A venue renamed, moved or added shows at the next ask. */
   venueDirectory: ['venues'],
+  /* A venue's own page: its edits, club, photos and bookings, asked again after each of these. */
+  venuePage: ['venues', 'venueChanges', 'clubs', 'venueMedia', 'bookings'],
   venueAgenda: [
     'sessions',
     'competitions',
@@ -834,8 +837,10 @@ export function useGroupFactsPages(groupId: GroupId) {
   }, [stale, queryKey])
   const { pages } = query.data
   const days = useMemo(() => pages.flatMap((page) => page.days), [pages])
+  const venues = useMemo(() => venuesOfPages(pages), [pages])
   return {
     days,
+    venues,
     championships: pages[0]?.championships ?? [],
     hasMore: query.hasNextPage,
     loading: query.isFetchingNextPage,
@@ -848,6 +853,13 @@ export function useGroupFactsPages(groupId: GroupId) {
 
 export type GroupFactsPages = ReturnType<typeof useGroupFactsPages>
 
+/** Each venue the pages name, once. */
+function venuesOfPages(pages: readonly QueryResult<'groupFacts'>[]): Venue[] {
+  const byId = new Map<Venue['id'], Venue>()
+  for (const page of pages) for (const venue of page.venues) byId.set(venue.id, venue)
+  return [...byId.values()]
+}
+
 /** The pages read so far, for a read that must not take its page down. */
 export type GroupFactsKept =
   | { status: 'waiting' }
@@ -856,6 +868,7 @@ export type GroupFactsKept =
   | {
       status: 'ready'
       days: GroupFactsPages['days']
+      venues: GroupFactsPages['venues']
       championships: GroupFactsPages['championships']
       hasMore: boolean
     }
@@ -877,10 +890,12 @@ export function useGroupFactsKept(groupId: GroupId): GroupFactsKept {
   )
   const pages = query.data?.pages
   const days = useMemo(() => pages?.flatMap((page) => page.days) ?? [], [pages])
+  const venues = useMemo(() => venuesOfPages(pages ?? []), [pages])
   if (pages === undefined) return query.isError ? { status: 'failed' } : { status: 'waiting' }
   return {
     status: 'ready',
     days,
+    venues,
     championships: pages[0]?.championships ?? [],
     hasMore: query.hasNextPage,
   }

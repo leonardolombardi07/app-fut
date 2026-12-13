@@ -18,7 +18,7 @@ import {
   setCompetitionDescription,
   useMemberships,
   usePlayers,
-  useVenues,
+  useNamedVenues,
 } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { AboutCard } from '../../../-shared/about/about-card'
@@ -36,7 +36,10 @@ export function AboutBlock({
   manages: boolean
 }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useNamedVenues([
+    cupSubject(competition.id),
+    ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
+  ])
   const players = usePlayers([
     cupSubject(competition.id),
     ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
