@@ -67,15 +67,12 @@ export {
   seedHistoryPage,
   seedHistorySlice,
   seedNamedAnswer,
+  confirmKept,
+  type KeptConfirmed,
   type Answered,
   type AnswerTag,
 } from './named-queries'
-export {
-  confirmSubjects,
-  onSubjectLost,
-  type Confirmed,
-  type SubjectLoss,
-} from './subjects/store'
+export { onSubjectLost, type SubjectLoss } from './subjects/store'
 export { intentProps, readAheadAround, type IntentProps } from './subjects/prefetch'
 export { resetMockData } from './backend'
 export { newId, now, useNow, useToday } from './clock'
