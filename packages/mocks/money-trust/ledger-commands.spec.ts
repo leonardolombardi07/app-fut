@@ -1,4 +1,4 @@
-import { PlayerId, balances, positions, presetFor, type CommandName } from '@repo/domain'
+import { PlayerId, balances, positions, presetFor, queries, type CommandName } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { appendsOnly, harness, ids, people, start, type Harness } from './fixture'
 
@@ -659,7 +659,9 @@ describe('the opening balance and who outside the group was paid', () => {
   }
   function pot(world: Harness, as: 'admin' | 'member' = 'admin') {
     const answer = world.query('groupMoney', { groupId: group }, as)
-    return answer.status === 200 ? answer.body.result.pot : undefined
+    return answer.status === 200
+      ? queries.groupMoney.output.parse(answer.body.result).pot
+      : undefined
   }
 
   it("records the opening as the pot's cash, once per command id, and moves nobody's balance", () => {
