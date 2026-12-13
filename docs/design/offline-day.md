@@ -120,14 +120,20 @@ Proven on this machine on 2026-12-12, on a production build (`VITE_PROTOTYPE=0`,
 - a prototype build writes the retiring worker as `/sw.js`;
 - the Vercel preset's output holds `app-shell.html` and `sw.js` as static files, routed by the filesystem before any function, and passes both scripts.
 
+- the rule inside one tab, with a release set aside (a stand-in: the same build under another release name): a plain reload keeps the release in use; marked busy, a reload the page announced (`leaving`) is refused; a page that loads reports itself not busy; then an announced reload is answered by the new release;
+- the held day's rows: after a reload the store asks the server about `day:<session>`, `core:<group>` and `me:<account>` with the version it kept (`since`), not whole; the same after 45 seconds open with both servers stopped (past the 30 seconds after which the store lets an unheld subject go), and again once they are back;
+- the pill and its sheet at 360, 768, 1280 and 1920, with two actions put in the outbox by hand and commands kept from reaching the server: "2 ações a enviar", bottom left over the actions on a phone and bottom right from 768 up; the sheet lists them in order with their times and says the day is kept and that this browser may clear it. Let through, the outbox sent both at once and the pill went.
+- the kept page against the server's answer for a day's address: they differ only in the link preview's title and picture and in the shape of the waiting skeleton.
+
 Built and not yet proven here:
 
 - faces (the sample data has no photos);
-- that a release is refused while actions wait or a live day is held (the one try was inside a tab, where nothing takes over anyway);
-- the app reloading itself into a release after thirty minutes away, and the `stale-build.ts` path;
+- that waiting actions and a live held day make the page report itself busy (the worker's side of it is proven above; no screen sends through the outbox until piece 9's switch, and no day was started);
+- the app reloading itself into a release after thirty minutes away, and the `stale-build.ts` path, in their own code (the worker's answer to them is the announced reload above);
 - `pnpm dev` itself on a port a real build used (the middleware serves the same retiring script);
-- a deployed Vercel build: the headers its static files get, and the page really served at `/app-shell.html`;
-- the pill and its sheet with actions waiting (no screen sends through the outbox until piece 9's switch).
+- a deployed Vercel build: the headers its static files get, and the page really served at `/app-shell.html`.
+
+Seen and left as it is: on a phone the pill sits where the uploads line already sat, over the bottom-left of the content above the actions; with both showing they stack. The proof screens under `/dev` are not in a real build, so the store was read through its requests.
 
 The Claude desktop app's browser pane cannot register a service worker ("An unknown error occurred when fetching the script", for any script): a proof needs a real Chrome.
 
