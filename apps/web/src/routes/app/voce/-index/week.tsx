@@ -34,6 +34,7 @@ import {
   useNamedVenues,
   coreSubject,
   daySubject,
+  intentProps,
   useViewer,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -294,6 +295,7 @@ export function Week({
                   <Link
                     to="/app/pelada/$sessionId"
                     params={{ sessionId: session.id }}
+                    {...intentProps(daySubject(session.id))}
                     data-testid={`week-${session.id}`}
                     className={rowClass}
                   >

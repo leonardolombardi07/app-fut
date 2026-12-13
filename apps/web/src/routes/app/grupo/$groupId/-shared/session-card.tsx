@@ -12,6 +12,7 @@ import { ScoreChip } from '../../../-shared/skill/score-chip'
 import { type SessionFacts } from './use-session-facts'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
+import { daySubject, intentProps } from '@/lib/data'
 
 /** Above the title's stretched link, so it is its own target. */
 const factLinkClass =
@@ -122,6 +123,7 @@ export function SessionCard({
                 <Link
                   to="/app/pelada/$sessionId"
                   params={{ sessionId: session.id }}
+                  {...intentProps(daySubject(session.id))}
                   data-testid={`session-${session.id}`}
                   className={cn(
                     'outline-none after:absolute after:inset-0 after:rounded-2xl',

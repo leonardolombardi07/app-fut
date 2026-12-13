@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import {
   cupSubject,
+  intentProps,
   groupEventsByMatch,
   startSeason,
   useGroupCompetitions,
@@ -203,6 +204,7 @@ function SeriesView({
                   <Link
                     to="/app/campeonatos/$competitionId"
                     params={{ competitionId: competition.id }}
+                    {...intentProps(cupSubject(competition.id))}
                     className="flex min-h-20 items-center gap-3 rounded-2xl border border-border p-4 hover:bg-surface-muted"
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
