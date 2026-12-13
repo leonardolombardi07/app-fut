@@ -22,6 +22,11 @@ export type Waiting = {
   rows: Mutation[]
   madeAt: number
   /**
+   * The tab it was tapped in (`tabId`), which says its refusal to the person
+   * there; the leader says it when that tab is gone. Absent in older records.
+   */
+  tab?: string
+  /**
    * When the outbox stopped sending it (`tooOldToSend`). Kept so the stop
    * stays: a clock moved back never sends it after it was shown as not sent.
    */
