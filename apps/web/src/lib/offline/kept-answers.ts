@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  confirmKept,
   onNamedAnswer,
   onSubjectLost,
   seedHistoryPage,
@@ -8,6 +9,7 @@ import {
   type Answered,
   type AnswerTag,
 } from '@/lib/data'
+import { onOwnStanding, ownStanding, ownVersion, type OwnStanding } from '@/lib/data/own-standing'
 import { currentPlayerId } from '@/lib/data/persona'
 import { reportCaught } from '@/lib/telemetry'
 
@@ -28,8 +30,10 @@ import { reportCaught } from '@/lib/telemetry'
  *
  * Whose they are: an answer is kept under the account that asked. At start
  * every other account's are removed, as they are on the way to signing out;
- * an answer read from a subject this reader lost (a membership gone, another
- * access) goes with it.
+ * an answer read under another access goes with it; and one whose reader may
+ * no longer have it goes when the server says so (`review`): the device
+ * never decides that by itself, since a player hired from outside rightly
+ * keeps answers read from a group whose rows he is not sent.
  */
 
 const databaseName = 'kept-answers'
@@ -176,6 +180,8 @@ const signOutPath = '/sair'
 let started: string | undefined
 const mine = new Map<string, Kept>()
 let listening = false
+/** The device's rows are read and put back: a review before that would find none. */
+let ready = false
 
 /*
  * The client drops an answer no screen has watched for some minutes, a copy
@@ -205,6 +211,166 @@ async function read(account: string): Promise<Kept[]> {
   return kept
 }
 
+function drop(keys: readonly string[]): void {
+  for (const key of keys) {
+    mine.delete(key)
+    doubted.delete(key)
+    confirmed.delete(key)
+  }
+  void remove(keys).catch(reportCaught)
+}
+
+/* ------------------------- Whose answers they still are ------------------------- */
+
+/*
+ * An answer is kept for as long as the server would still give it to this
+ * reader. Removed from a group, a person must not go on reading its caixa
+ * from their phone; and their phone may have let the group's rows go long
+ * before, so no loss is ever heard for them (the owner, 2026-12-13). So, once
+ * the account's own subject is on the device and there is a connection, the
+ * server is asked again for:
+ *
+ * - every answer about a group where the account's role is not what it was
+ *   when last reviewed (left, removed, promoted, demoted, or never a member);
+ * - every answer about a day or a championship that names no group;
+ * - every answer read from a subject the store has just lost.
+ *
+ * A refusal removes it, here and from the screen; an answer keeps it (and
+ * brings it up to date); no connection leaves it for the next review. What a
+ * member reads from their own groups is not asked: their role there is
+ * unchanged, and a changed role is exactly what is asked. The account's own
+ * answers (their calls, their groups, their career) name no one else's.
+ */
+
+/** The groups an answer is about: those it read from, and the one its question names. */
+function groupsOf(row: Kept): string[] {
+  const groups = new Set<string>()
+  if (row.tag !== undefined && row.tag.reads !== 'everything') {
+    for (const subject of row.tag.reads) {
+      const at = subject.indexOf(':')
+      const kind = subject.slice(0, at)
+      if (kind === 'core' || kind === 'history' || kind === 'cups')
+        groups.add(subject.slice(at + 1))
+    }
+  }
+  for (const part of row.queryKey) {
+    if (isRecord(part) && typeof part.groupId === 'string') groups.add(part.groupId)
+  }
+  /* A history list names its group fourth, bare. */
+  const [kind, , , fourth] = row.queryKey
+  if (kind === 'history' && typeof fourth === 'string') groups.add(fourth)
+  return [...groups]
+}
+
+/** Whether an answer is about nobody but the account: read from its own subject, or asked with nothing. */
+function ownOnly(row: Kept): boolean {
+  if (row.tag !== undefined && row.tag.reads !== 'everything') {
+    return row.tag.reads.every((subject) => subject.startsWith('me:'))
+  }
+  return row.queryKey.every((part) => !isRecord(part) || Object.keys(part).length === 0)
+}
+
+const standingPrefix = 'kept-answers:standing:'
+const standingSchema = z.object({ version: z.number(), roles: z.record(z.string(), z.string()) })
+
+/** The standing the kept answers were last reviewed under; none on a device never reviewed. */
+function reviewedUnder(account: string): OwnStanding | undefined {
+  try {
+    const stored = window.localStorage.getItem(standingPrefix + account)
+    const parsed = standingSchema.safeParse(stored === null ? undefined : JSON.parse(stored))
+    return parsed.success ? parsed.data : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function reviewed(account: string, standing: OwnStanding): void {
+  try {
+    window.localStorage.setItem(standingPrefix + account, JSON.stringify(standing))
+  } catch {
+    /* Reviewed again next time: more asked, nothing wrong. */
+  }
+}
+
+/** Read from a subject just lost: asked whatever the standing says. */
+const doubted = new Set<string>()
+/** Asked and answered since this page loaded, under the standing below. */
+const confirmed = new Set<string>()
+let confirmedUnder: number | undefined
+/** The version of the account's own subject the last whole review ran under. */
+let settledAt: number | undefined
+let reviewing = false
+let reviewAgain = false
+const askedAtOnce = 4
+
+function review(): void {
+  if (reviewing) {
+    reviewAgain = true
+    return
+  }
+  const account = started
+  if (account === undefined || !ready || !window.navigator.onLine) return
+  if (currentPlayerId() !== account) return
+  const standing = ownStanding(currentPlayerId())
+  if (standing === undefined) return
+  if (confirmedUnder !== standing.version) {
+    /* The account's own subject moved: a hire may have ended with it, so those are asked again. */
+    confirmed.clear()
+    confirmedUnder = standing.version
+  }
+  const before = reviewedUnder(account)
+  const due = [...mine.values()].filter((row) => {
+    if (confirmed.has(row.key)) return false
+    if (doubted.has(row.key)) return true
+    const groups = groupsOf(row)
+    if (groups.length === 0) return !ownOnly(row)
+    return groups.some(
+      (group) =>
+        standing.roles[group] === undefined || standing.roles[group] !== before?.roles[group],
+    )
+  })
+  if (due.length === 0) {
+    if (before?.version !== standing.version) reviewed(account, standing)
+    settledAt = standing.version
+    return
+  }
+  reviewing = true
+  void ask(account, due)
+    .then((all) => {
+      /* Only a review that reached the server for every answer settles this standing. */
+      if (!all || started !== account) return
+      reviewed(account, standing)
+      settledAt = standing.version
+    })
+    .catch(reportCaught)
+    .finally(() => {
+      reviewing = false
+      if (!reviewAgain) return
+      reviewAgain = false
+      review()
+    })
+}
+
+/** Ask the server for each again, a few at a time; whether every one was answered or refused. */
+async function ask(account: string, rows: readonly Kept[]): Promise<boolean> {
+  let all = true
+  const waiting = [...rows]
+  async function next(): Promise<void> {
+    for (let row = waiting.shift(); row !== undefined; row = waiting.shift()) {
+      const said = await confirmKept(row.queryKey)
+      if (started !== account) return
+      if (said === 'unreachable') all = false
+      else if (said === 'refused') drop([row.key])
+      else {
+        confirmed.add(row.key)
+        doubted.delete(row.key)
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: askedAtOnce }, next))
+  return all
+}
+
 function listen(): void {
   if (listening) return
   listening = true
@@ -221,11 +387,22 @@ function listen(): void {
     mine.set(row.key, row)
     void keep(row).catch(reportCaught)
   })
-  onSubjectLost((subject) => {
-    const gone = [...mine.values()].filter((row) => readFrom(row, subject)).map((row) => row.key)
-    for (const key of gone) mine.delete(key)
-    void remove(gone).catch(reportCaught)
+  onSubjectLost((subject, why) => {
+    const read = [...mine.values()].filter((row) => readFrom(row, subject)).map((row) => row.key)
+    if (why === 'access') {
+      /* Read under an access the reader no longer has: computed for someone they are not now. */
+      drop(read)
+      return
+    }
+    /* Not theirs to open, which is not yet 'not theirs to be answered': the server says which. */
+    for (const key of read) doubted.add(key)
+    review()
   })
+  /* The store tells of every change (each goal of a live game): only the account's own subject moving matters. */
+  onOwnStanding(() => {
+    if (started !== undefined && ownVersion(currentPlayerId()) !== settledAt) review()
+  })
+  window.addEventListener('online', review)
   /* On the way to signing out: the store's own listener holds the page until its part is gone. */
   document.addEventListener(
     'click',
@@ -233,6 +410,11 @@ function listen(): void {
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null
       if (!(link instanceof HTMLAnchorElement)) return
       if (new URL(link.href).pathname !== signOutPath) return
+      try {
+        if (started !== undefined) window.localStorage.removeItem(standingPrefix + started)
+      } catch {
+        /* Nothing was kept. */
+      }
       started = undefined
       mine.clear()
       void clear().catch(reportCaught)
@@ -252,13 +434,19 @@ export async function startKeptAnswers(account: string): Promise<void> {
   if (typeof indexedDB === 'undefined') return
   if (started !== account) {
     started = account
+    ready = false
     mine.clear()
+    doubted.clear()
+    confirmed.clear()
+    settledAt = undefined
     listen()
     try {
       for (const row of await read(account)) if (started === account) mine.set(row.key, row)
     } catch (error) {
       reportCaught(error)
     }
+    ready = started === account
   }
   putBack()
+  review()
 }

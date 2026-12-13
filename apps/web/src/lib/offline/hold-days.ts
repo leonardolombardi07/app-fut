@@ -1,6 +1,6 @@
 import { subjectKey } from '@repo/domain'
-import { hold } from '@/lib/data/subjects/store'
-import { heldDays, onHeldDays } from './held-days'
+import { hold, onSubjectLost } from '@/lib/data/subjects/store'
+import { heldDays, onHeldDays, releaseDay } from './held-days'
 
 /*
  * A held day's rows stay on the device (docs/design/offline-day.md, section
@@ -55,10 +55,23 @@ export function holdHeldDays(account: string): () => void {
   }
   reconcile()
   const stop = onHeldDays(reconcile)
+  /*
+   * A day the server says is not there, or not this reader's any more (they
+   * were removed from the group, the hire fell through, the day was deleted):
+   * nothing of it stays held, live or not, so its faces go and it no longer
+   * keeps a new release waiting. Another access is still theirs to see.
+   */
+  const stopLosses = onSubjectLost((key, why) => {
+    if (why !== 'missing') return
+    for (const day of heldDays(account)) {
+      if (key === subjectKey('day', day.sessionId)) releaseDay(account, day.sessionId)
+    }
+  })
   /* Another tab held or finished a day. */
   window.addEventListener('storage', reconcile)
   return function letAllGo() {
     stop()
+    stopLosses()
     window.removeEventListener('storage', reconcile)
     for (const release of letGo.values()) release()
     letGo.clear()
