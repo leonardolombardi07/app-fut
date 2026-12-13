@@ -8,8 +8,9 @@ import {
   historyPageLimit,
   idsNamedBy,
   isHistoryResource,
-  involves,
   ledgerAccess,
+  ledgerSeenBy,
+  PlayerId,
   groupAsRead,
   hiredDays,
   personAsRead,
@@ -173,8 +174,12 @@ const outsiderReads: ReadonlySet<ResourceName> = new Set([
   'polls',
 ])
 
-/** Bumped when what a role reads changes, so every device reads its subjects whole again. */
-const rulesVersion = 2
+/**
+ * Bumped when what a role reads changes, so every device reads its subjects
+ * whole again. 3: under the pot's spending, an expense between other players
+ * is no longer sent (C27.4); a device that held one drops it on that read.
+ */
+const rulesVersion = 3
 
 /**
  * A short digest of what this reader may see in a subject (section 4,
@@ -327,7 +332,11 @@ function goneFor(
   return out
 }
 
-/** The caixa's visibility (`ledgerAccess`): everything, where the pot's money went, or one's own. */
+/**
+ * The caixa's visibility (`ledgerAccess`): everything, where the pot's money
+ * went, or one's own. The domain's rule (`ledgerSeenBy`), the one the caixa's
+ * answer and the screens follow, so a subject never sends what they hide.
+ */
 function ledgerSeen(
   reader: SubjectReader,
   context: SubjectContext,
@@ -338,16 +347,12 @@ function ledgerSeen(
   const access = ledgerAccess(role, context.group.ledger)
   if (access.manage || access.sees === 'everything') return [...rows]
   if (access.sees === 'none') return []
-  function mine(entry: Row<'ledger'>): boolean {
-    for (const self of reader.selves) if (involves(entry, self as never)) return true
-    return false
-  }
+  /* A person may stand behind more than one Player: what any of them sees. */
+  const rules = [...reader.selves].map((self) => ledgerSeenBy(PlayerId.parse(self), access))
   const seen = new Set<string>()
   for (const entry of rows) {
     if (entry.kind === 'reversal') continue
-    /* The opening is the pot's cash, which `spending` shows: it travels with it. */
-    const spending = entry.kind === 'expense' || entry.kind === 'opening'
-    if (mine(entry) || (access.sees === 'spending' && spending)) seen.add(entry.id)
+    if (rules.some((rule) => rule(entry))) seen.add(entry.id)
   }
   /* A reversal travels with what it reverses. */
   return rows.filter((entry) =>
