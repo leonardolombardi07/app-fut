@@ -6,7 +6,7 @@ decisions of 2026-12-12 (19, 20 and 22). Nothing here was run by an agent: no cl
 touched to write it. Values are names, regions and addresses read from the code, never a secret.
 Account ids are written as `<account id>`.
 
-Release numbers are those of `docs/release-plan.md`, "The releases, in order".
+Release numbers are those of the earlier plan of 28 releases. They now ship as one release in two hops, and each is a section of `docs/release-plan.md`, "What each piece carries".
 
 ## At a glance
 
@@ -434,4 +434,4 @@ C21.15 (an invite link that needs an account) waits for this (decision 22).
 - **Moving the accounts** off the personal account: deferred by the owner on 2026-12-10
   (`docs/accounts.md`).
 - **Per-release steps** (the export before, the read-only SQL, the health checks): in
-  `docs/release-plan.md`, "The same for every release".
+  `docs/release-plan.md`, "Before the release" and "After the release".
