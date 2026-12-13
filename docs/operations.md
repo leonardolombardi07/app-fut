@@ -822,9 +822,10 @@ cannot load until they are reloaded, which brings the older build. Their device'
 waits: taps not yet sent stay on the device, unseen by the older build, until a build that
 reads by subject serves again (then they are sent, or after 30 days shown as not sent). A tap
 redone by hand on the older build meanwhile is then sent twice with different command ids:
-a goal, card, substitution, moment, clock or period mark, or a team draft, is recorded twice,
-and a presence, attributes or playstyles set then overwrites what was set since. Changes of
-teams, of the next match and of a draft name what they expected and are refused instead.
+a goal, card, substitution, moment or a team draft is recorded twice, and a presence,
+attributes or playstyles set then overwrites what was set since. Changes of teams, of the next
+match and of a draft name what they expected and are refused instead, as are a clock or period
+mark once the match is no longer live and a kick already taken.
 
 After an import into a store on `typed`, the typed tables are behind (`engine.behind` is the
 imported `seq`) until the first request, which takes the rows in; `verify` then says
