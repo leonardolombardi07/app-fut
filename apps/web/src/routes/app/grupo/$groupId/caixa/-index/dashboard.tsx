@@ -71,7 +71,7 @@ export function Dashboard({
       )}
       {onOpening === undefined ? null : (
         <Card className="flex flex-wrap items-center gap-3" data-testid="ledger-opening-prompt">
-          <p className="min-w-0 flex-1 text-sm text-text-muted">
+          <p className="min-w-0 flex-1 basis-48 text-sm text-text-muted">
             <FormattedMessage id="ledger.opening.startHint" />
           </p>
           <Button
