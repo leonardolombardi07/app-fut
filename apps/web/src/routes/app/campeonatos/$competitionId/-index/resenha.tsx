@@ -2,7 +2,7 @@ import {
   awardVote,
   awardVoteDays,
   awardVoting,
-  bestOf,
+  bestOfServed,
   bestOfWinner,
   competitionAwards,
   displayName,
@@ -121,7 +121,7 @@ export function Resenha({
       competitionAwards.map((award) => ({
         award,
         winner: bestOfWinner(
-          bestOf(polls.find((row) => row.award === award)?.ballots ?? []).standings,
+          bestOfServed(polls.find((row) => row.award === award) ?? { ballots: [] }).standings,
         ),
       })),
     [polls],

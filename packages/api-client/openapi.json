@@ -13450,6 +13450,179 @@
                                     "at"
                                   ]
                                 }
+                              },
+                              "result": {
+                                "type": "object",
+                                "properties": {
+                                  "best": {
+                                    "type": "object",
+                                    "properties": {
+                                      "standings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "playerId": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "place": {
+                                              "type": "integer",
+                                              "exclusiveMinimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "score": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "firsts": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            }
+                                          },
+                                          "required": [
+                                            "playerId",
+                                            "place",
+                                            "score",
+                                            "firsts"
+                                          ]
+                                        }
+                                      },
+                                      "parts": {
+                                        "type": "object",
+                                        "properties": {
+                                          "organizer": {
+                                            "type": "object",
+                                            "properties": {
+                                              "voice": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "organizer",
+                                                  "player"
+                                                ]
+                                              },
+                                              "ballots": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "weight": {
+                                                "type": "number",
+                                                "minimum": 0
+                                              },
+                                              "standings": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "playerId": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "place": {
+                                                      "type": "integer",
+                                                      "exclusiveMinimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "score": {
+                                                      "type": "number",
+                                                      "minimum": 0
+                                                    },
+                                                    "firsts": {
+                                                      "type": "number",
+                                                      "minimum": 0
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "playerId",
+                                                    "place",
+                                                    "score",
+                                                    "firsts"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "voice",
+                                              "ballots",
+                                              "weight",
+                                              "standings"
+                                            ]
+                                          },
+                                          "player": {
+                                            "type": "object",
+                                            "properties": {
+                                              "voice": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "organizer",
+                                                  "player"
+                                                ]
+                                              },
+                                              "ballots": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "weight": {
+                                                "type": "number",
+                                                "minimum": 0
+                                              },
+                                              "standings": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "playerId": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "place": {
+                                                      "type": "integer",
+                                                      "exclusiveMinimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "score": {
+                                                      "type": "number",
+                                                      "minimum": 0
+                                                    },
+                                                    "firsts": {
+                                                      "type": "number",
+                                                      "minimum": 0
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "playerId",
+                                                    "place",
+                                                    "score",
+                                                    "firsts"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "voice",
+                                              "ballots",
+                                              "weight",
+                                              "standings"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "organizer",
+                                          "player"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "standings",
+                                      "parts"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "best"
+                                ]
                               }
                             },
                             "required": [
@@ -13506,6 +13679,35 @@
                                     "choiceId"
                                   ]
                                 }
+                              },
+                              "result": {
+                                "type": "object",
+                                "properties": {
+                                  "tally": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "choiceId": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "votes": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "choiceId",
+                                        "votes"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "tally"
+                                ]
                               }
                             },
                             "required": [
@@ -13643,6 +13845,179 @@
                                 "at"
                               ]
                             }
+                          },
+                          "result": {
+                            "type": "object",
+                            "properties": {
+                              "best": {
+                                "type": "object",
+                                "properties": {
+                                  "standings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "playerId": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "place": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "score": {
+                                          "type": "number",
+                                          "minimum": 0
+                                        },
+                                        "firsts": {
+                                          "type": "number",
+                                          "minimum": 0
+                                        }
+                                      },
+                                      "required": [
+                                        "playerId",
+                                        "place",
+                                        "score",
+                                        "firsts"
+                                      ]
+                                    }
+                                  },
+                                  "parts": {
+                                    "type": "object",
+                                    "properties": {
+                                      "organizer": {
+                                        "type": "object",
+                                        "properties": {
+                                          "voice": {
+                                            "type": "string",
+                                            "enum": [
+                                              "organizer",
+                                              "player"
+                                            ]
+                                          },
+                                          "ballots": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "weight": {
+                                            "type": "number",
+                                            "minimum": 0
+                                          },
+                                          "standings": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "playerId": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "place": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "score": {
+                                                  "type": "number",
+                                                  "minimum": 0
+                                                },
+                                                "firsts": {
+                                                  "type": "number",
+                                                  "minimum": 0
+                                                }
+                                              },
+                                              "required": [
+                                                "playerId",
+                                                "place",
+                                                "score",
+                                                "firsts"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "voice",
+                                          "ballots",
+                                          "weight",
+                                          "standings"
+                                        ]
+                                      },
+                                      "player": {
+                                        "type": "object",
+                                        "properties": {
+                                          "voice": {
+                                            "type": "string",
+                                            "enum": [
+                                              "organizer",
+                                              "player"
+                                            ]
+                                          },
+                                          "ballots": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "weight": {
+                                            "type": "number",
+                                            "minimum": 0
+                                          },
+                                          "standings": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "playerId": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "place": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "score": {
+                                                  "type": "number",
+                                                  "minimum": 0
+                                                },
+                                                "firsts": {
+                                                  "type": "number",
+                                                  "minimum": 0
+                                                }
+                                              },
+                                              "required": [
+                                                "playerId",
+                                                "place",
+                                                "score",
+                                                "firsts"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "voice",
+                                          "ballots",
+                                          "weight",
+                                          "standings"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "organizer",
+                                      "player"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "standings",
+                                  "parts"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "best"
+                            ]
                           }
                         },
                         "required": [

@@ -12,6 +12,10 @@ import {
   PlayerId,
   Poll,
   Ruling,
+  bestOf,
+  competitionPollAsRead,
+  pollAsRead,
+  tallyVotes,
   SessionId,
   callsHead,
   channelsOfSubject,
@@ -129,6 +133,51 @@ function payment(entryId: string, from: string, amount: number) {
   return { entryId, groupId: ids.group, from, to: 'pot', amount, method: 'cash' }
 }
 
+/** The outsider answered "in" for the day being played, and a poll is open on it. */
+function playing(world: Harness, hire?: { role: 'outfield' | 'goalkeeper'; pays?: number }) {
+  world.db.put(
+    'attendances',
+    Attendance.parse({
+      id: 'a-outsider-live',
+      sessionId: ids.live,
+      playerId: people.outsider,
+      answer: 'in',
+      answeredAt: '2026-12-09T13:00:00.000Z',
+      present: null,
+    }),
+  )
+  world.db.put(
+    'polls',
+    Poll.parse({
+      id: 'poll-live',
+      sessionId: ids.live,
+      kind: 'bestGoal',
+      status: 'open',
+      votes: [{ voterId: people.member, choiceId: people.admin }],
+    }),
+  )
+  world.db.put('nextMatches', { sessionId: SessionId.parse(ids.live) })
+  if (hire === undefined) return
+  world.db.put(
+    'openCalls',
+    OpenCall.parse({
+      id: `call-${hire.role}`,
+      groupId: ids.group,
+      policy: { kind: 'open' },
+      status: 'filled',
+      openedAt: '2026-12-09T12:00:00.000Z',
+      spots: 1,
+      kind: 'session',
+      sessionId: ids.live,
+      role: hire.role,
+      ...(hire.pays === undefined ? {} : { pays: hire.pays }),
+      applications: [
+        { playerId: people.outsider, status: 'accepted', at: '2026-12-09T12:30:00.000Z' },
+      ],
+    }),
+  )
+}
+
 describe('opening a subject', () => {
   it('opens a group to its members and nobody else, as if it were not there', async () => {
     const world = harness({ subjects: true, shared: true })
@@ -151,51 +200,6 @@ describe('opening a subject', () => {
     const unknown = await read(world, 'member', [{ key: 'core:no-such-group' }])
     expect(unknown.subjects).toEqual([{ kind: 'missing', key: 'core:no-such-group' }])
   })
-
-  /** The outsider answered "in" for the day being played, and a poll is open on it. */
-  function playing(world: Harness, hire?: { role: 'outfield' | 'goalkeeper'; pays?: number }) {
-    world.db.put(
-      'attendances',
-      Attendance.parse({
-        id: 'a-outsider-live',
-        sessionId: ids.live,
-        playerId: people.outsider,
-        answer: 'in',
-        answeredAt: '2026-12-09T13:00:00.000Z',
-        present: null,
-      }),
-    )
-    world.db.put(
-      'polls',
-      Poll.parse({
-        id: 'poll-live',
-        sessionId: ids.live,
-        kind: 'bestGoal',
-        status: 'open',
-        votes: [{ voterId: people.member, choiceId: people.admin }],
-      }),
-    )
-    world.db.put('nextMatches', { sessionId: SessionId.parse(ids.live) })
-    if (hire === undefined) return
-    world.db.put(
-      'openCalls',
-      OpenCall.parse({
-        id: `call-${hire.role}`,
-        groupId: ids.group,
-        policy: { kind: 'open' },
-        status: 'filled',
-        openedAt: '2026-12-09T12:00:00.000Z',
-        spots: 1,
-        kind: 'session',
-        sessionId: ids.live,
-        role: hire.role,
-        ...(hire.pays === undefined ? {} : { pays: hire.pays }),
-        applications: [
-          { playerId: people.outsider, status: 'accepted', at: '2026-12-09T12:30:00.000Z' },
-        ],
-      }),
-    )
-  }
 
   it('opens a day to an outsider hired to play it, its polls too, with no money or media of the group', async () => {
     const world = harness({ subjects: true, shared: true })
@@ -4002,6 +4006,205 @@ describe("a hired reader's own groups and the group they were hired by (C27.10)"
     for (const name of ['groupForm', 'groupBonds'] as const) {
       expect((await ask(world, 'otherAdmin', name, { groupId: ids.group })).status, name).toBe(404)
       expect((await ask(world, 'member', name, { groupId: ids.group })).status, name).toBe(200)
+    }
+  })
+})
+
+describe('polls by subject (C27.9)', () => {
+  /** Of a poll row as sent: the voters it names. */
+  function votersOf(row: unknown): string[] {
+    const poll = Poll.parse(row)
+    return poll.kind === 'bestGoal'
+      ? poll.votes.map((vote) => vote.voterId)
+      : poll.ballots.map((ballot) => ballot.voterId)
+  }
+
+  /** A poll row as sent: the reader's own vote at most, and the count of the stored row, all of it. */
+  function expectSent(world: Harness, as: Person, rows: readonly unknown[] | undefined): number {
+    for (const row of rows ?? []) {
+      const sent = Poll.parse(row)
+      const stored = world.db.get('polls', sent.id)
+      if (stored === undefined) throw new Error(`no poll ${sent.id}`)
+      const selves = new Set<string>(
+        as === 'outsider' ? [people.outsider, visitorOf] : [people[as]],
+      )
+      expect(
+        votersOf(sent).every((voter) => selves.has(voter)),
+        `${sent.id} to ${as}`,
+      ).toBe(true)
+      expect(sent, `${sent.id} to ${as}`).toEqual(pollAsRead(selves, stored))
+      if (stored.kind === 'bestGoal' && sent.kind === 'bestGoal') {
+        expect(sent.result?.tally, sent.id).toEqual(tallyVotes(stored.votes))
+      }
+      if (stored.kind === 'bestPlayer' && sent.kind === 'bestPlayer') {
+        expect(sent.result?.best, sent.id).toEqual(bestOf(stored.ballots))
+      }
+    }
+    return rows?.length ?? 0
+  }
+
+  const readers = ['admin', 'member', 'monthly', 'guest', 'outsider'] as const
+  /** The hired player's Player in the group, which his votes name. */
+  const visitorOf = 'p-outsider-visit'
+
+  it("sends every reader their own vote and the server's count, never who voted for whom, on every path", async () => {
+    const world = harness({ subjects: true, shared: true })
+    playing(world, { role: 'outfield' })
+    /* Three votes on the open best goal: a member's (the fixture's), an organizer's, the hired player's. */
+    world.ok('castVote', { pollId: 'poll-live', choiceId: people.member }, 'admin')
+    /* As a hire writes it (`admitPlayer`): his visitor Player in the group, linked to his Person, votes. */
+    world.db.put(
+      'players',
+      Player.parse({
+        id: 'p-outsider-visit',
+        firstName: 'Hugo',
+        ageBand: 'adult',
+        groupId: ids.group,
+        personId: people.outsider,
+        linkedAt: '2026-12-09T12:30:00.000Z',
+        standing: { kind: 'visitor' },
+      }),
+    )
+    world.ok('castVote', { pollId: 'poll-live', choiceId: people.admin }, 'outsider')
+    const stored = world.db.get('polls', 'poll-live')
+    expect(stored?.kind === 'bestGoal' ? stored.votes.length : 0).toBe(3)
+
+    /* The hired player is sent his own vote back: his visitor Player is one of his selves. */
+    const his = (await whole(world, 'outsider', day)).rows.polls ?? []
+    expect(votersOf(his[0])).toEqual([visitorOf])
+    /* Whole, while open: everyone who may read the day, the hired player too. */
+    const before = new Map<Person, Awaited<ReturnType<typeof whole>>>()
+    for (const as of readers) {
+      const opened = await whole(world, as, day)
+      before.set(as, opened)
+      expect(expectSent(world, as, opened.rows.polls), as).toBe(1)
+    }
+
+    /* The day finishes; two ranked ballots, then the organizer closes the vote. */
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-best', courtEntryId: 'court-best' },
+      'admin',
+    )
+    world.ok(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-best', ranking: [people.monthly] },
+      'admin',
+    )
+    world.ok(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-best', ranking: [people.monthly, people.hired] },
+      'member',
+    )
+
+    /* A command's rows: the member changes his vote; what comes back is his own and the count. */
+    const answered = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'castVote',
+            commandId: 'c-vote',
+            input: { pollId: 'poll-live', choiceId: people.outsider },
+          },
+        ],
+      },
+      people.member,
+    )
+    if (answered.status !== 200) throw new Error(JSON.stringify(answered.body))
+    const [outcome] = answered.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error(JSON.stringify(outcome))
+    const wrote = outcome.wrote.find((entry) => entry.subject === day)
+    expect(expectSent(world, 'member', wrote?.changed.polls)).toBe(1)
+
+    const closed = await world.backend.executeBatch(
+      { commands: [{ name: 'closePoll', commandId: 'c-close', input: { pollId: 'poll-best' } }] },
+      people.admin,
+    )
+    if (closed.status !== 200) throw new Error(JSON.stringify(closed.body))
+    const [shut] = closed.body.outcomes
+    if (shut?.outcome !== 'applied') throw new Error(JSON.stringify(shut))
+    expect(
+      expectSent(world, 'admin', shut.wrote.find((entry) => entry.subject === day)?.changed.polls),
+    ).toBe(1)
+    expect(world.db.get('polls', 'poll-best')?.status).toBe('closed')
+
+    for (const as of readers) {
+      /* "Since" what each device held: the polls that moved, cut alike. */
+      const held = before.get(as)
+      if (held === undefined) throw new Error(as)
+      const [since] = (
+        await read(world, as, [{ key: day, since: held.version, access: held.access }])
+      ).subjects
+      if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
+      expect(expectSent(world, as, since.changed.polls), as).toBe(2)
+      /* Whole again, one open and one closed. */
+      expect(expectSent(world, as, (await whole(world, as, day)).rows.polls), as).toBe(2)
+    }
+    /* The history's answers count the closed vote and name no voter: no row of a poll travels there. */
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    for (const as of ['admin', 'member', 'monthly', 'guest'] as const) {
+      expect((await whole(world, as, history)).rows.polls, as).toBeUndefined()
+      for (const [name, input] of [
+        ['groupFacts', { groupId: ids.group, limit: 10 }],
+        ['groupForm', { groupId: ids.group }],
+        ['career', {}],
+      ] as const) {
+        const answer = await answerQueryBySubject(
+          mockSubjectSource(world.db, log),
+          mockSubjectReader(world.db, people[as], Instant.parse(world.now().toISOString())),
+          name,
+          input,
+          null,
+          world.now(),
+        )
+        expect(answer.status, `${name} to ${as}`).toBe(200)
+        expect(JSON.stringify(answer), `${name} to ${as}`).not.toContain('voterId')
+      }
+    }
+  })
+
+  it("sends a championship's award vote cut alike: the reader's own ballot and everyone's ranking", async () => {
+    const world = harness({ subjects: true, shared: true })
+    const fit = presetFor('knockout', 4, stageNames)
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId: 'cup-award',
+        name: 'Copa',
+        format: 'society',
+        groupId: ids.group,
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: ['a', 'b', 'c', 'd'].map((letter) => ({ teamId: `award-${letter}`, name: letter })),
+      },
+      'admin',
+    )
+    const at = '2026-07-01T12:00:00.000Z'
+    const stored = {
+      id: 'poll-award',
+      competitionId: CompetitionId.parse('cup-award'),
+      award: 'bestPlayer' as const,
+      ballots: [
+        { voterId: people.admin, voice: 'organizer' as const, ranking: [people.member], at },
+        { voterId: people.member, voice: 'player' as const, ranking: [people.monthly], at },
+        { voterId: people.monthly, voice: 'player' as const, ranking: [people.member], at },
+      ],
+    }
+    world.db.put('competitionPolls', stored as unknown as Row<'competitionPolls'>)
+    const row = world.db.get('competitionPolls', 'poll-award')
+    if (row === undefined) throw new Error('no award poll')
+    for (const as of ['admin', 'member', 'guest'] as const) {
+      const sent = (await whole(world, as, 'cup:cup-award')).rows.competitionPolls ?? []
+      expect(sent, as).toEqual([competitionPollAsRead(new Set([people[as]]), row)])
+      const [poll] = sent as Row<'competitionPolls'>[]
+      expect(
+        poll?.ballots.every((ballot) => ballot.voterId === people[as]),
+        as,
+      ).toBe(true)
+      expect(poll?.result?.best, as).toEqual(bestOf(row.ballots))
     }
   })
 })

@@ -1,4 +1,6 @@
-import { takesPrice, type OpenCall } from './community'
+import { bestOf } from './best-of'
+import { takesPrice, tallyVotes, type OpenCall, type Poll } from './community'
+import { type CompetitionPoll } from './competition-awards'
 import { contactAsSeen } from './contact'
 import { type ResourceName } from './contract'
 import { keeperViewOf, type Group } from './group'
@@ -615,6 +617,40 @@ export function personAsRead(reader: Reader, row: Person, at: Instant): Person {
 export function sessionAsRead(reader: Reader, row: Session): Session {
   if (reader.groups.has(row.groupId)) return row
   return { ...row, courtCost: centavos(0) }
+}
+
+/**
+ * A poll as the reader gets it (C27.9, the owner's decision): their own vote
+ * or ballot and what all of them add up to, computed here from every one
+ * (the tally, or the ranking with each voice's part), never who voted for
+ * whom. The same for everyone who may read the poll, its organizers included,
+ * open or closed. The result is computed on every read and never stored.
+ */
+export function pollAsRead(selves: ReadonlySet<string>, row: Poll): Poll {
+  if (row.kind === 'bestPlayer') {
+    return {
+      ...row,
+      ballots: row.ballots.filter((ballot) => selves.has(ballot.voterId)),
+      result: { best: bestOf(row.ballots) },
+    }
+  }
+  return {
+    ...row,
+    votes: row.votes.filter((vote) => selves.has(vote.voterId)),
+    result: { tally: tallyVotes(row.votes) },
+  }
+}
+
+/** A championship's award vote as the reader gets it, by `pollAsRead`'s rule. */
+export function competitionPollAsRead(
+  selves: ReadonlySet<string>,
+  row: CompetitionPoll,
+): CompetitionPoll {
+  return {
+    ...row,
+    ballots: row.ballots.filter((ballot) => selves.has(ballot.voterId)),
+    result: { best: bestOf(row.ballots) },
+  }
 }
 
 /**
