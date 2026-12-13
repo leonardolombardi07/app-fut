@@ -68,6 +68,19 @@ export const scopeFacts = [
 ] as const
 export type ScopeFact = (typeof scopeFacts)[number]
 
+/**
+ * A stored scope a command writes that its input's rows do not place, so the
+ * scoped runner locks it before planning (`guessScopes` in `apps/api`);
+ * without it the plan finds the scope unlocked and runs again holding it.
+ * The groups a declaration's `core` and `whole` name, and a membership's
+ * group, are locked from the declaration itself and need no entry here.
+ * `me`: the actor's own Person. `people`: the Persons of the people it names
+ * (a person named only to be read, such as a payer, is not locked).
+ * `address`: the one address lock (a day or championship gets or changes an
+ * address).
+ */
+export type ScopeWrite = 'me' | 'people' | 'address'
+
 export type ScopeAsk = {
   /** Groups whose core is read: the group, its Players and memberships, invites, ties, pools, series, vouches, open calls, competitions, open sessions. */
   readonly core?: readonly ScopeRef[]
@@ -83,6 +96,8 @@ export type ScopeAsk = {
   readonly people?: readonly (string | ScopeRef)[]
   readonly probes?: readonly ScopeProbe[]
   readonly facts?: readonly ScopeFact[]
+  /** Stored scopes it writes that neither its input's rows nor its groups place. */
+  readonly writes?: readonly ScopeWrite[]
 }
 
 function group(id: string): ScopeRef {
@@ -175,7 +190,12 @@ export const commandScopes = {
     people: ids(...input.players.map((player) => player.from?.playerId)),
   }),
   updatePlayer: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
-  claimProfile: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
+  claimProfile: (input) => ({
+    core: [row('players', input.playerId)],
+    people: [input.playerId],
+    /* The claimant's own Person takes the profile. */
+    writes: ['me'],
+  }),
   joinByInvite: (input) => ({
     core: [row('invites', input.inviteId)],
     game: refs(row('invites', input.inviteId), optional('sessions', input.sessionId)),
@@ -198,12 +218,12 @@ export const commandScopes = {
   answerGroupInvitation: (input) => ({ whole: [row('groupInvitations', input.invitationId)] }),
 
   /* The actor alone */
-  updatePerson: () => ({}),
-  setContact: () => ({}),
-  verifyIdentity: (input) => ({ people: [input.playerId] }),
-  postAvailability: () => ({}),
-  withdrawAvailability: () => ({}),
-  setPersonCode: () => ({ probes: ['codeFree'] }),
+  updatePerson: () => ({ writes: ['me'] }),
+  setContact: () => ({ writes: ['me'] }),
+  verifyIdentity: (input) => ({ people: [input.playerId], writes: ['people'] }),
+  postAvailability: () => ({ writes: ['me'] }),
+  withdrawAvailability: () => ({ writes: ['me'] }),
+  setPersonCode: () => ({ probes: ['codeFree'], writes: ['me'] }),
 
   /* A group's core */
   removeMember: (input) => ({
@@ -318,6 +338,8 @@ export const commandScopes = {
     ),
     game: [competition(input.competitionId)],
     probes: ['addressFree'],
+    /* It always gets an address; a new group is locked from `core`. */
+    writes: ['address'],
   }),
   changeCompetitionPlayers: (input) => gameOf(competition(input.competitionId)),
   changeCompetitionTeams: (input) => gameOf(competition(input.competitionId)),
