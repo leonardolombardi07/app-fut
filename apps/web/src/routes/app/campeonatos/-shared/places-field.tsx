@@ -32,7 +32,8 @@ export function PlacesField({
   value,
   onChange,
 }: {
-  groupId: GroupId
+  /** Absent: a championship of no group, whose places are found by search alone. */
+  groupId: GroupId | undefined
   /** The main place first. Empty: no fixed place. */
   value: readonly VenueUse[]
   onChange: (next: VenueUse[]) => void

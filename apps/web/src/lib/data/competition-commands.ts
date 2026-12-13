@@ -1,6 +1,8 @@
 import {
   CompetitionId,
+  GroupId,
   MatchEventId,
+  MembershipId,
   MatchId,
   RulingId,
   resetTargets,
@@ -70,14 +72,37 @@ export async function createChampionship(input: {
   teams: { name?: string; colours?: TeamColours }[]
   /** Picked one by one: never the whole group by default. */
   players?: PlayerId[]
+  /** Made beforehand when something asks about it first, as whether an address is free for it. */
+  competitionId?: CompetitionId
+  /**
+   * A championship of no group the creator had: a group is made for it, the
+   * creator its organizer (C27.2). Its page is published from the start, by
+   * `address`.
+   */
+  newGroup?: { name: string }
+  address?: Slug
 }): Promise<CompetitionId | undefined> {
-  const competitionId = CompetitionId.parse(newId())
+  const { competitionId = newCompetitionId(), newGroup, ...rest } = input
   const applied = await send('createCompetition', {
-    ...input,
+    ...rest,
     competitionId,
+    ...(newGroup === undefined
+      ? {}
+      : {
+          newGroup: {
+            groupId: GroupId.parse(newId()),
+            membershipId: MembershipId.parse(newId()),
+            name: newGroup.name,
+          },
+        }),
     teams: input.teams.map((team) => ({ ...team, teamId: TeamId.parse(newId()) })),
   })
   return applied ? competitionId : undefined
+}
+
+/** A championship's id, made by the caller (architecture.md section 5). */
+export function newCompetitionId(): CompetitionId {
+  return CompetitionId.parse(newId())
 }
 
 /**

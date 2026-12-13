@@ -91,6 +91,7 @@ export {
   editCompetitionTeams,
   issueRuling,
   markNoticesSeen,
+  newCompetitionId,
   planGames,
   recordWalkover,
   recordResult,

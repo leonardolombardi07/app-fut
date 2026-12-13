@@ -47,7 +47,8 @@ export function VenueUsesField({
   error,
   testId,
 }: {
-  groupId: GroupId
+  /** Absent: no group's places to offer first (a championship of no group). */
+  groupId: GroupId | undefined
   /** The main place first. */
   value: readonly VenueUse[]
   onChange: (next: VenueUse[]) => void

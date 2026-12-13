@@ -151,6 +151,7 @@ export const common = {
   'you.goalkeeper': 'Agenda do goleiro',
   'you.goalkeeper.hint': 'Peladas marcadas e o que você tem a receber',
   'you.newGroup': 'Criar outro grupo',
+  'you.newChampionship': 'Novo campeonato',
   'you.dev': 'Índice de telas',
   'you.dev.hint': 'Protótipo: trocar de pessoa e zerar dados',
 } as const

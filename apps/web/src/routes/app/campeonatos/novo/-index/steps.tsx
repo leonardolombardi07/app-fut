@@ -1,6 +1,7 @@
 import { type Competition, type GroupId, type Venue } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { CalendarDays, Flag, Timer, Users, Workflow, type LucideIcon } from 'lucide-react'
+import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TextField } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
@@ -18,13 +19,10 @@ import { fewestTeams, type Draft } from './draft'
  */
 export type StepId = 'basico' | 'participantes' | 'formato' | 'quando' | 'regras'
 
-export const stepIds: readonly StepId[] = [
-  'basico',
-  'participantes',
-  'formato',
-  'quando',
-  'regras',
-]
+export const stepIds: readonly StepId[] = ['basico', 'participantes', 'formato', 'quando', 'regras']
+
+/** A championship of no group: its creator is the only one in it yet, so nobody to pick. */
+export const openStepIds: readonly StepId[] = stepIds.filter((id) => id !== 'participantes')
 
 export const stepById: Record<StepId, { label: MessageKey; icon: LucideIcon }> = {
   basico: { label: 'championship.new.step.basics', icon: Flag },
@@ -47,11 +45,14 @@ export function BasicsStep({
   showError,
   sources,
   onStartFrom,
+  address,
 }: StepProps & {
   /** The latest championships of the group, newest first. */
   sources: readonly Competition[]
   /** Undefined: from nothing. */
   onStartFrom: (source: Competition | undefined) => void
+  /** A championship of no group: its address, under the name it is made from. */
+  address?: ReactNode
 }) {
   const intl = useIntl()
   const nameError = draft.name.trim().length < 2
@@ -82,7 +83,10 @@ export function BasicsStep({
                   )}
                 >
                   {source ? (
-                    <FormattedMessage id="create.championship.from" values={{ name: source.name }} />
+                    <FormattedMessage
+                      id="create.championship.from"
+                      values={{ name: source.name }}
+                    />
                   ) : (
                     <FormattedMessage id="create.championship.fresh" />
                   )}
@@ -108,6 +112,7 @@ export function BasicsStep({
           }}
         />
       </div>
+      {address}
       <div className="@container">
         <TeamsField
           teams={draft.teams}
@@ -151,7 +156,7 @@ export function WhenStep({
   showError,
   groupId,
   datesOk,
-}: StepProps & { groupId: GroupId; datesOk: boolean }) {
+}: StepProps & { groupId: GroupId | undefined; datesOk: boolean }) {
   const intl = useIntl()
   const empty = draft.dates.startDay === '' || draft.dates.endDay === ''
   return (
