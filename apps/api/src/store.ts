@@ -148,8 +148,16 @@ const cache = {
  * `writes` to 12 (past 9 to 11, so it ships after their write halves) and
  * stops writing it, and stops knowing it: a row written again loses it. No
  * row upgrade: a row that has one keeps it, unread, until it is written.
+ *
+ * Shape 13: the caixa's opening balance, a ledger entry of kind `opening`,
+ * and an expense's `payee`, who outside the group was paid (C27.3). A build
+ * that does not know `opening` fails to parse such a row, so it is learned
+ * one release (the readers and screens show both, nothing writes them) and
+ * written from the next, which raises `writes` to 13 and adds
+ * `recordOpening` and `recordExpense`'s `payee`. No row upgrade: nothing
+ * older holds either.
  */
-export const rowShape = { reads: 12, writes: 12 } as const
+export const rowShape = { reads: 13, writes: 12 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {

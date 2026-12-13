@@ -119,7 +119,7 @@ function filterSql(resource: HistoryResource, filter: HistoryFilter, params: Par
         : fieldsOn(row, fields, at),
     )
     if (zone !== undefined) {
-      const day = `(CASE WHEN (${row}.body ->> 'kind') = 'expense' AND (${row}.body ->> 'date') IS NOT NULL
+      const day = `(CASE WHEN (${row}.body ->> 'kind') IN ('expense', 'opening') AND (${row}.body ->> 'date') IS NOT NULL
         THEN ${row}.body ->> 'date'
         ELSE to_char(((${row}.body ->> 'at')::timestamptz) AT TIME ZONE ${zone}, 'YYYY-MM-DD') END)`
       if (from !== undefined) parts.push(`${day} >= ${from}`)

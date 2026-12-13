@@ -5,6 +5,7 @@ import { isKnownTimeZone } from './zoned-time'
 import {
   effectiveEntries,
   involves,
+  type ChargeEntry,
   type LedgerAccess,
   type LedgerEntry,
   type MoneyEntry,
@@ -49,16 +50,18 @@ export const QueryZone = z.string().min(3).max(60).refine(isKnownTimeZone, 'Not 
 /** The calendar day an instant falls on, in the zone the view is read in. */
 export type DayOf = (instant: string) => string
 
-/** The calendar day an entry counts on: an expense's own date, else when it was recorded. */
+/** The calendar day an entry counts on: an expense's or the opening's own date, else when it was recorded. */
 export function dayOfEntry(entry: MoneyEntry, dayOf: DayOf): string {
-  return entry.kind === 'expense' ? entry.date : dayOf(entry.at)
+  return entry.kind === 'expense' || entry.kind === 'opening' ? entry.date : dayOf(entry.at)
 }
 
 /** The fee a payment marks as paid, if any. */
-type ChargeOf = (entry: MoneyEntry) => MoneyEntry | undefined
+type ChargeOf = (entry: MoneyEntry) => ChargeEntry | undefined
 
 function inScope(entry: MoneyEntry, scope: LedgerScope | undefined, chargeOf: ChargeOf): boolean {
   if (scope === undefined) return true
+  /* The opening is the whole caixa's: no pelada, championship or rateio holds it. */
+  if (entry.kind === 'opening') return false
   switch (scope.kind) {
     /*
      * An entry counts in the pelada or championship it was recorded for; a
@@ -75,7 +78,7 @@ function inScope(entry: MoneyEntry, scope: LedgerScope | undefined, chargeOf: Ch
 }
 
 function chargeLookup(effective: readonly MoneyEntry[]): ChargeOf {
-  const charges = new Map<string, MoneyEntry>()
+  const charges = new Map<string, ChargeEntry>()
   for (const entry of effective) if (entry.kind === 'charge') charges.set(entry.id, entry)
   return (entry) =>
     entry.kind === 'payment' && entry.settles !== undefined ? charges.get(entry.settles) : undefined
@@ -118,6 +121,8 @@ export function ledgerSeenBy(
   const all = access.sees === 'everything'
   return function seen(entry) {
     if (all || involves(entry, viewer)) return true
+    /* Who sees where the pot's money went sees what it began with: its cash counts both. */
+    if (access.sees === 'spending' && entry.kind === 'opening') return true
     return access.sees === 'spending' && entry.kind === 'expense' && involves(entry, 'pot')
   }
 }

@@ -13,12 +13,16 @@ import {
   effectOn,
   effectiveEntries,
   ledgerAccess,
+  ledgerEntriesIn,
+  ledgerSeenBy,
   mayAmend,
   mayEditPool,
   mayRecordExpense,
+  mayRecordOpening,
   mayRecordPayment,
   pairwiseDebts,
   paidCharges,
+  payeesOf,
   poolProblem,
   positions,
   postings,
@@ -27,10 +31,12 @@ import {
   seesPool,
   settlePlan,
   standingEntriesFor,
+  standingOpening,
   summarize,
   type ChargeEntry,
   type ExpenseEntry,
   type LedgerEntry,
+  type OpeningEntry,
   type Party,
   type PaymentEntry,
   type ReversalEntry,
@@ -110,6 +116,23 @@ function expense(
     date: day,
     method: split.method,
     shares: resolved.shares,
+    ...more,
+  }
+}
+
+function opening(
+  id: string,
+  minute: number,
+  amount: number,
+  more: Partial<OpeningEntry> = {},
+): OpeningEntry {
+  return {
+    ...base,
+    id: LedgerEntryId.parse(id),
+    at: at(minute),
+    kind: 'opening',
+    amount: centavos(amount),
+    date: LocalDate.parse('2026-11-01'),
     ...more,
   }
 }
@@ -248,6 +271,7 @@ describe('reversals and replacements', () => {
 describe('the totals', () => {
   it('summarizes what is owed, received, spent and in the pot', () => {
     expect(summarize(month)).toEqual({
+      opening: 0,
       outstanding: 3333 + 3333,
       received: 3000,
       spent: 80000,
@@ -392,5 +416,99 @@ describe('who may record and correct', () => {
     expect(mayEditPool(open, ana, pool)).toBe(false)
     expect(seesPool(open, ana, pool)).toBe(true)
     expect(seesPool(open, bia, pool)).toBe(false)
+  })
+})
+
+/*
+ * C27.3: Ana's group had R$ 340 in the kitty before the app, and she pays the
+ * court's owner, who is not in the group. The opening is the pot's cash and
+ * nobody's debt; a payee is a name on an expense, never a party.
+ */
+describe('the opening balance and who outside the group was paid', () => {
+  const kitty = deepFreeze([...month, opening('o-kitty', 8, 34000)])
+
+  it('adds the opening to the pot cash and moves nobody\'s position', () => {
+    expect(postings(opening('o', 1, 34000))).toEqual([])
+    expect(positions(kitty)).toEqual(positions(month))
+    expect(balances(kitty)).toEqual(balances(month))
+    expect(pairwiseDebts(kitty)).toEqual(pairwiseDebts(month))
+    expect(potCash(kitty)).toBe(potCash(month) + 34000)
+    expect(summarize(kitty)).toEqual({ ...summarize(month), opening: 34000, cash: 3000 - 80000 + 34000 })
+  })
+
+  it('lets one opening stand: a correction replaces it, a reversal takes it out', () => {
+    expect(standingOpening(month)).toBeUndefined()
+    expect(standingOpening(kitty)?.amount).toBe(34000)
+    const fixed = [
+      ...kitty,
+      opening('o-fixed', 9, 43000, { replacesId: LedgerEntryId.parse('o-kitty') }),
+    ]
+    expect(standingOpening(fixed)?.id).toBe('o-fixed')
+    expect(potCash(fixed)).toBe(potCash(month) + 43000)
+    const gone = [...fixed, reversal('r-fixed', 10, 'o-fixed')]
+    expect(standingOpening(gone)).toBeUndefined()
+    expect(potCash(gone)).toBe(potCash(month))
+  })
+
+  it('keeps the opening to the whole caixa, on its own date', () => {
+    const dayOf = (instant: string) => instant.slice(0, 10)
+    expect(ledgerEntriesIn(kitty, { scope: { kind: 'session', id: session } }, dayOf)).not.toContainEqual(
+      expect.objectContaining({ kind: 'opening' }),
+    )
+    expect(ledgerEntriesIn(kitty, { from: '2026-11-01', to: '2026-11-01' }, dayOf).map((entry) => entry.id)).toEqual(['o-kitty'])
+    expect(ledgerEntriesIn(kitty, { person: leo }, dayOf)).not.toContainEqual(
+      expect.objectContaining({ kind: 'opening' }),
+    )
+  })
+
+  it('shows the opening to who sees the pot cash, never to who sees only their own', () => {
+    const entry = opening('o', 1, 34000)
+    for (const visibility of ['spending', 'everything'] as const) {
+      const access = ledgerAccess('member', { recording: 'organizers', visibility })
+      expect(ledgerSeenBy(leo, access)(entry)).toBe(true)
+    }
+    expect(ledgerSeenBy(leo, ledgerAccess('member', { recording: 'members', visibility: 'own' }))(entry)).toBe(false)
+    expect(ledgerSeenBy(leo, ledgerAccess('guest', defaultLedgerSettings))(entry)).toBe(false)
+  })
+
+  it('lets only who manages the caixa set or correct the opening', () => {
+    const own = { ...opening('o', 1, 34000), recordedBy: leo }
+    for (const recording of ['organizers', 'members'] as const) {
+      const member = ledgerAccess('member', { recording, visibility: 'everything' })
+      expect(mayRecordOpening(member)).toBe(false)
+      expect(mayAmend(member, leo, own)).toBe(false)
+    }
+    const admin = ledgerAccess('admin', defaultLedgerSettings)
+    expect(mayRecordOpening(admin)).toBe(true)
+    expect(mayAmend(admin, organizer, own)).toBe(true)
+  })
+
+  it('names who outside the group was paid without making them a party', () => {
+    const court = expense(
+      'e-ze',
+      9,
+      'pot',
+      18000,
+      { method: 'equal', among: ['pot'] },
+      { category: 'court', payee: 'Seu Zé' },
+    )
+    expect(postings(court)).toEqual(
+      postings({ ...court, payee: undefined }),
+    )
+    expect(positions([...month, court])).toEqual(positions([...month, { ...court, payee: undefined }]))
+  })
+
+  it('suggests the payees most used first, as they were last typed', () => {
+    const paid = (id: string, minute: number, payee: string) =>
+      expense(id, minute, 'pot', 100, { method: 'equal', among: ['pot'] }, { payee })
+    const entries = [
+      paid('a', 1, 'Seu Zé'),
+      paid('b', 2, 'Juiz Carlos'),
+      paid('c', 3, 'seu zé'),
+      paid('d', 4, 'Arena Sul'),
+      paid('e', 5, 'Removido'),
+      reversal('r-e', 6, 'e'),
+    ]
+    expect(payeesOf(entries)).toEqual(['seu zé', 'Arena Sul', 'Juiz Carlos'])
   })
 })

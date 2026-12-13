@@ -815,6 +815,7 @@ function LedgerBody({
         </>
       }
       cash={whole.cash}
+      opening={whole.opening}
       outstanding={whole.outstanding}
       spentThisMonth={spentThisMonth}
       monthName={monthName(thisMonth)}

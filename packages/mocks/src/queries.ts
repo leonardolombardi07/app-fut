@@ -100,6 +100,8 @@ import {
   sideStart,
   slotsOf,
   squadOf,
+  standingOpening,
+  payeesOf,
   summarize,
   teamRoster,
   timelineOf,
@@ -1348,8 +1350,16 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           }),
       myBalance: owed.get(me) ?? 0,
       ...(everything || access.sees === 'spending'
-        ? { pot: { cash: summary.cash, received: summary.received, spent: summary.spent } }
+        ? {
+            pot: {
+              cash: summary.cash,
+              received: summary.received,
+              spent: summary.spent,
+              ...(standingOpening(entries) === undefined ? {} : { opening: summary.opening }),
+            },
+          }
         : {}),
+      ...(access.manage || access.recordOwn ? { payees: payeesOf(entries.filter(seen)) } : {}),
       ...(everything
         ? {
             outstanding: summary.outstanding,

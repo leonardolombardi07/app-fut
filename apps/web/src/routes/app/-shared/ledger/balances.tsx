@@ -84,11 +84,14 @@ export function TileGrid({ tiles, testId }: { tiles: readonly ReactElement[]; te
 
 export function SummaryTiles({
   cash,
+  opening,
   outstanding,
   spentThisMonth,
   monthName,
 }: {
   cash: Centavos
+  /** What the pot began with, part of the cash: the tile says so. */
+  opening: Centavos | undefined
   /** Absent: the reader does not see what others owe, so the tile is not there. */
   outstanding: Centavos | undefined
   spentThisMonth: number
@@ -104,7 +107,14 @@ export function SummaryTiles({
           key="cash"
           label={intl.formatMessage({ id: 'ledger.cash' })}
           value={format.money(cash)}
-          hint={intl.formatMessage({ id: 'ledger.cash.hint' })}
+          hint={
+            opening === undefined
+              ? intl.formatMessage({ id: 'ledger.cash.hint' })
+              : intl.formatMessage(
+                  { id: 'ledger.cash.hintOpening' },
+                  { amount: format.money(opening) },
+                )
+          }
           tone={cash > 0 ? 'positive' : cash < 0 ? 'danger' : 'neutral'}
         />,
         ...(outstanding === undefined

@@ -345,7 +345,9 @@ function ledgerSeen(
   const seen = new Set<string>()
   for (const entry of rows) {
     if (entry.kind === 'reversal') continue
-    if (mine(entry) || (access.sees === 'spending' && entry.kind === 'expense')) seen.add(entry.id)
+    /* The opening is the pot's cash, which `spending` shows: it travels with it. */
+    const spending = entry.kind === 'expense' || entry.kind === 'opening'
+    if (mine(entry) || (access.sees === 'spending' && spending)) seen.add(entry.id)
   }
   /* A reversal travels with what it reverses. */
   return rows.filter((entry) =>

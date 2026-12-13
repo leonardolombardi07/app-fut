@@ -6,7 +6,15 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { useMonthName } from './describe'
-import { byMonth, categoryIcon, chargeIcon, itemEffect, paymentIcon, type FeedItem } from './model'
+import {
+  byMonth,
+  categoryIcon,
+  chargeIcon,
+  itemEffect,
+  openingIcon,
+  paymentIcon,
+  type FeedItem,
+} from './model'
 import { type NameOf } from './parties'
 import { useVirtualList } from '../virtual-list'
 
@@ -25,6 +33,8 @@ function iconOf(item: FeedItem) {
       return paymentIcon
     case 'charges':
       return chargeIcon[item.reason]
+    case 'opening':
+      return openingIcon
   }
 }
 
@@ -44,7 +54,22 @@ function Subtitle({
       const { entry } = item
       const absorbed =
         entry.paidBy === 'pot' && entry.shares.every((share) => share.party === 'pot')
-      if (absorbed) return <FormattedMessage id="ledger.row.absorbed" />
+      /* Who outside the group got the money: the line's first fact after who paid. */
+      const payee =
+        entry.payee === undefined ? null : (
+          <>
+            {dot}
+            <FormattedMessage id="ledger.row.payee" values={{ name: entry.payee }} />
+          </>
+        )
+      if (absorbed) {
+        return (
+          <>
+            <FormattedMessage id="ledger.row.absorbed" />
+            {payee}
+          </>
+        )
+      }
       return (
         <>
           {entry.paidBy === 'pot' ? (
@@ -55,6 +80,7 @@ function Subtitle({
               values={{ name: nameOf(entry.paidBy), amount: format.money(entry.amount) }}
             />
           )}
+          {payee}
           {dot}
           {/* The pot's part is no person: a court split leaves monthly members' parts to it. */}
           <FormattedMessage
@@ -76,6 +102,8 @@ function Subtitle({
       )
     case 'payments':
       return <FormattedMessage id="ledger.charge.people" values={{ count: item.entries.length }} />
+    case 'opening':
+      return <FormattedMessage id="ledger.opening.row" />
     case 'charges': {
       /* Fees are the one thing marked paid: amber while some are open, green once all are. */
       const settled = item.entries.filter((entry) => paid.has(entry.id)).length
@@ -169,7 +197,7 @@ function Row({
         <span
           className={cn(
             'flex size-9 shrink-0 items-center justify-center rounded-xl @md/feed:size-10',
-            item.kind === 'payment' || item.kind === 'payments'
+            item.kind === 'payment' || item.kind === 'payments' || item.kind === 'opening'
               ? 'bg-surface-muted text-positive'
               : 'bg-surface-muted text-text',
           )}
