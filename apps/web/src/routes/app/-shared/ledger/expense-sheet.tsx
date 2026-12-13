@@ -154,6 +154,7 @@ function PayeeField({
           {offered.map((name) => (
             <Chip
               key={name}
+              active={false}
               className="shrink-0"
               onClick={() => {
                 onChange(name)
