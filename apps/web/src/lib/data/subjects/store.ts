@@ -107,6 +107,34 @@ let rereading = false
 
 const listeners = new Set<() => void>()
 
+/** Why a subject's rows no longer stand for this reader: gone (a lost membership) or read under another access. */
+export type SubjectLoss = 'missing' | 'access'
+
+const lossListeners = new Set<(key: SubjectKey, why: SubjectLoss) => void>()
+
+/**
+ * Told when a subject is lost to this reader, never on a plain release: what
+ * keeps a copy of answers read from it (C22.7, offline) drops that copy. Told
+ * in the tab that leads, which is the one that reads the server.
+ */
+export function onSubjectLost(listener: (key: SubjectKey, why: SubjectLoss) => void): () => void {
+  lossListeners.add(listener)
+  return function stop() {
+    lossListeners.delete(listener)
+  }
+}
+
+function lost(key: SubjectKey, why: SubjectLoss): void {
+  for (const listener of lossListeners) {
+    /* One listener failing must not keep the others from hearing. */
+    try {
+      listener(key, why)
+    } catch (error) {
+      reportCaught(error)
+    }
+  }
+}
+
 export function onStore(listener: () => void): () => void {
   listeners.add(listener)
   return function stop() {
@@ -941,9 +969,11 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
       index.forgetSubject(subject.key)
       writes.mark(subject.key, undefined)
       states.set(subject.key, { kind: 'missing' })
+      lost(subject.key, 'missing')
       continue
     }
     const held = index.subject(subject.key)
+    if (held !== undefined && held.access !== subject.access) lost(subject.key, 'access')
     const from = askedFrom.get(subject.key)
     askedFrom.delete(subject.key)
     if (sameEpoch && held !== undefined && held.version > subject.version) {
@@ -1112,6 +1142,7 @@ export function applyWrote(wrote: readonly Wrote[]): void {
     if (held === undefined || held.version >= entry.version) continue
     if (held.access !== entry.access) {
       countReread('access')
+      lost(key.data, 'access')
       askWhole.add(key.data)
       wanted.add(key.data)
     } else if (held.version === entry.from) {
