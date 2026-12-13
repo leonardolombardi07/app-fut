@@ -27,6 +27,7 @@ import { use, useEffect, useMemo } from 'react'
 import { onHeard, type Heard } from './live'
 import { useViewer } from './viewer'
 import { prototypeEnabled } from './prototype'
+import { startRealtime } from './signals'
 import { ApiRequestError, type AnswerReads, type HistoryPage } from '@repo/api-client'
 
 /*
@@ -341,6 +342,12 @@ async function ask<Name extends ScreenQuery>(
   input: QueryInput<Name>,
   at?: KeptAt,
 ): Promise<QueryResult<Name>> {
+  /*
+   * A tagged answer is asked again only when a move is heard (`onHeard`), so
+   * something must be listening before the first answer: a page that reads
+   * named answers alone (`/c`) holds no subject that would start it.
+   */
+  startRealtime()
   const since = movesHeard
   const held = at === undefined ? undefined : heldAt(name, at)
   /* Every query here answers an object, which a tag is kept by. */
