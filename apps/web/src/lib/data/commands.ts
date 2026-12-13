@@ -530,7 +530,7 @@ export function setSessionTiming(input: {
   timing: SessionTiming
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
-  const session = collections().sessions.get(sessionId)
+  const session = rowNow('sessions', sessionId)
   if (!session) return Promise.resolve(reportStale())
   return send('setSessionTiming', {
     sessionId,
@@ -556,8 +556,10 @@ type TallyValue = { totalGoals: number; scorers: { playerId: string; goals: numb
 /** The day's goals without matches. Each save appends: the latest stands. */
 export function saveTally(input: { sessionId: string } & TallyValue): Promise<boolean> {
   const id = SessionId.parse(input.sessionId)
+  /* The next position counts the day's tallies: never guessed for a day this tab does not hold. */
+  if (rowNow('sessions', id) === undefined) return Promise.resolve(reportStale())
   function rows() {
-    return collections().tallies.toArray.filter((tally) => tally.sessionId === id)
+    return rowsNow('tallies').filter((tally) => tally.sessionId === id)
   }
   return send('saveTally', {
     totalGoals: input.totalGoals,
@@ -1074,7 +1076,9 @@ export function submitBallot(input: {
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
   /* The session's poll, or the id of the one the first ballot creates. */
-  const poll = [...collections().polls.values()].find(
+  /* A day this tab does not hold would start a second poll beside the one it has. */
+  if (rowNow('sessions', sessionId) === undefined) return Promise.resolve(reportStale())
+  const poll = rowsNow('polls').find(
     (row) => row.sessionId === sessionId && row.kind === 'bestPlayer',
   )
   return send('submitBallot', {

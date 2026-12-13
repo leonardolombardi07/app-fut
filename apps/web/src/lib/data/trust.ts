@@ -9,7 +9,8 @@ import {
 import { useMemo } from 'react'
 import { useMatchEvents, useMatches } from './day-rows'
 import { useNamedQueryKept } from './named-queries'
-import { useSessions, useTallies } from './queries'
+import { useSessions } from './queries'
+import { useTallies } from './day-rows'
 import { useReady } from './ready'
 import { daySubject } from './subjects/rows'
 

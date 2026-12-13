@@ -15,7 +15,8 @@ import {
 import { useMemo } from 'react'
 import { useMatchEvents, useMatches } from './day-rows'
 import { useNamedQueries } from './named-queries'
-import { useMemberships, usePlayers, useSessions, useTallies } from './queries'
+import { useMemberships, usePlayers, useSessions } from './queries'
+import { useTallies } from './day-rows'
 import { useReady } from './ready'
 import { daySubject } from './subjects/rows'
 

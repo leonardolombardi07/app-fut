@@ -1,6 +1,11 @@
 import {
   sameDraftContext,
   type Attendance,
+  type MediaContext,
+  type MediaId,
+  type MediaNote,
+  type Poll,
+  type Session,
   type Competition,
   type CompetitionId,
   type GroupId,
@@ -16,6 +21,7 @@ import {
   type TeamDraft,
   type TeamDraftContext,
   type SubjectKey,
+  type Row,
 } from '@repo/domain'
 import { and, eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
@@ -45,6 +51,88 @@ const noCompetitions: Competition[] = []
 const noDrafts: TeamDraft[] = []
 const noMatches: Match[] = []
 const noEvents: MatchEvent[] = []
+const noTallies: Row<'tallies'>[] = []
+const noPolls: Poll[] = []
+const noNotes: MediaNote[] = []
+
+/** A pelada itself, from its day: what every screen of the day starts from. */
+export function useSession(sessionId: SessionId): Session | undefined {
+  useSubjectsReady(daySubject(sessionId))
+  const rows = useSubjectRows('sessions')
+  return useLiveQuery((q) =>
+    rows === undefined
+      ? undefined
+      : q
+          .from({ row: rows })
+          .where(({ row }) => eq(row.id, sessionId))
+          .findOne(),
+  ).data
+}
+
+/** The tallies of the peladas named, each from its own day. */
+export function useTallies(sessionIds: SessionId[]): Row<'tallies'>[] {
+  useSubjectsReady(...distinctKeys(sessionIds.map(daySubject)))
+  const rows = useSubjectRows('tallies')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined || sessionIds.length === 0
+        ? undefined
+        : q.from({ row: rows }).where(({ row }) => inArray(row.sessionId, sessionIds)),
+    ).data ?? noTallies
+  )
+}
+
+export function usePolls(sessionId: SessionId): Poll[] {
+  return usePollsOfSessions([sessionId])
+}
+
+/** The polls of many peladas at once, e.g. a list of days with their winners. */
+export function usePollsOfSessions(sessionIds: SessionId[]): Poll[] {
+  useSubjectsReady(...distinctKeys(sessionIds.map(daySubject)))
+  const rows = useSubjectRows('polls')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined || sessionIds.length === 0
+        ? undefined
+        : q.from({ row: rows }).where(({ row }) => inArray(row.sessionId, sessionIds)),
+    ).data ?? noPolls
+  )
+}
+
+/** The subject a media item's notes travel with: its pelada's day or its championship. */
+function subjectOfMedia(context: MediaContext): SubjectKey {
+  return context.kind === 'session'
+    ? daySubject(context.sessionId)
+    : cupSubject(context.competitionId)
+}
+
+/** One item's notes, removed ones included: callers use `shownNotes`. */
+export function useMediaNotes(context: MediaContext, mediaId: MediaId): MediaNote[] {
+  useSubjectsReady(subjectOfMedia(context))
+  const rows = useSubjectRows('mediaNotes')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined
+        ? undefined
+        : q.from({ row: rows }).where(({ row }) => eq(row.mediaId, mediaId)),
+    ).data ?? noNotes
+  )
+}
+
+/** How many notes each item of a pelada's or a championship's media has, removed ones left out. */
+export function useNoteCounts(context: MediaContext): Map<MediaId, number> {
+  useSubjectsReady(subjectOfMedia(context))
+  const rows = useSubjectRows('mediaNotes')
+  const data = useLiveQuery((q) => (rows === undefined ? undefined : q.from({ row: rows }))).data
+  return useMemo(() => {
+    const counts = new Map<MediaId, number>()
+    for (const note of data ?? noNotes) {
+      if (note.removedAt !== undefined) continue
+      counts.set(note.mediaId, (counts.get(note.mediaId) ?? 0) + 1)
+    }
+    return counts
+  }, [data])
+}
 
 /**
  * The games of the days and championships named (`daySubject`, `cupSubject`), each

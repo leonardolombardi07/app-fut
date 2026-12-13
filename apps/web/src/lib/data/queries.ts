@@ -14,7 +14,6 @@ import {
   PlayerId,
   type RotationRules,
   type Session,
-  type SessionId,
   type VenueId,
 } from '@repo/domain'
 import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
@@ -244,16 +243,6 @@ export function useAllSessions() {
   return useLiveQuery((q) => q.from({ row: collections().sessions })).data
 }
 
-export function useSession(sessionId: SessionId) {
-  useReady('sessions')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().sessions })
-      .where(({ row }) => eq(row.id, sessionId))
-      .findOne(),
-  ).data
-}
-
 /**
  * The rules a day prepares its next match by: its own, else its group's,
  * else the defaults (`rotationRulesOf`). Takes the session the screen already
@@ -315,13 +304,6 @@ export function useSessionPlay(
   )
 }
 
-export function useTallies(sessionIds: SessionId[]) {
-  useReady('tallies')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().tallies }).where(({ row }) => inArray(row.sessionId, sessionIds)),
-  ).data
-}
-
 /** Who to keep together or apart. For organizers: gate the caller on `ties.view`. */
 export function useTies(groupId: GroupId) {
   useReady('ties')
@@ -366,21 +348,6 @@ export function useGroupSeries(groupId: GroupId) {
   useReady('series')
   return useLiveQuery((q) =>
     q.from({ row: collections().series }).where(({ row }) => eq(row.groupId, groupId)),
-  ).data
-}
-
-export function usePolls(sessionId: SessionId) {
-  useReady('polls')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().polls }).where(({ row }) => eq(row.sessionId, sessionId)),
-  ).data
-}
-
-/** The polls of many sessions at once, e.g. a list of days with their winners. */
-export function usePollsOfSessions(sessionIds: SessionId[]) {
-  useReady('polls')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().polls }).where(({ row }) => inArray(row.sessionId, sessionIds)),
   ).data
 }
 

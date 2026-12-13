@@ -32,7 +32,7 @@ function carriesFiles(event: DragEvent): boolean {
 export function MediaGallery({ scope, media }: { scope: MediaScope; media: readonly Media[] }) {
   const intl = useIntl()
   const viewer = useMediaViewer()
-  const notes = useNoteCounts()
+  const notes = useNoteCounts(scope.context)
   const textOf = useCardText(scope)
   const [kind, setKind] = useState<KindFilter>('all')
   const [match, setMatch] = useState<string>(allMatches)

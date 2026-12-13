@@ -32,7 +32,7 @@ export function MediaHighlights({
   offerWhenEmpty?: boolean
 }) {
   const viewer = useMediaViewer()
-  const notes = useNoteCounts()
+  const notes = useNoteCounts(scope.context)
   const textOf = useCardText(scope)
   const [adding, setAdding] = useState(false)
   const canAdd = can(scope.standing, 'media.add')
