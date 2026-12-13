@@ -983,6 +983,7 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
   `__Secure-` prefix on https. Origin is checked on every write to `/api/auth` and
   `/api/account`; `/sair` refuses a cross-site request and clears the cookies even when the
   server's sign-out fails.
+- **A read answered 401 sends to sign-in** (`apiFetch`): any read, a list, a page or a file (`GET`), a subject or a named query (a `POST` that writes nothing), on any path, means the session is gone or there never was one, so the web sends the person to `/entrar` and back to the page once signed in (an open championship's page reloads as a visitor instead). A write's 401 never leaves the page: the outbox keeps it, a form says so. With no connection there is no answer, so a held day stays on screen. Until C27.17 only a `GET` did, and the invite link, read by named query, showed the error screen to a newcomer.
 - **Return after sign-in**: `return-to` (15 minutes) takes a path on this site only, at most 512
   characters, never `/api`, `/sair` or a sign-in page (a claim link excepted). A claim link's
   secret never goes in a cookie: it waits in `localStorage` for the same quarter of an hour.
