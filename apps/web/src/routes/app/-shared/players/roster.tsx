@@ -356,6 +356,11 @@ function PeopleList({
   }, [blocks, search])
   const total = place.people.length
   const visible = shown.reduce((sum, block) => sum + block.people.length, 0)
+  /*
+   * Someone outside the group is sent each person's card and not the group's
+   * view of them: a position missing there is not theirs to know, never "none".
+   */
+  const outside = place.member === undefined
 
   return (
     <>
@@ -380,7 +385,11 @@ function PeopleList({
       ) : (
         shown.map((block) =>
           block.people.length === 0 ? null : (
-            <Section key={block.key} title={block.title}>
+            <Section
+              key={block.key}
+              title={block.title}
+              {...(outside ? { help: intl.formatMessage({ id: 'players.hint.outside' }) } : {})}
+            >
               <ul className="*:border-b *:border-border md:grid md:grid-cols-2 md:gap-x-8 xl:grid-cols-3">
                 {block.people.map(({ membership, player }) => (
                   <PlayerRow
@@ -388,7 +397,9 @@ function PeopleList({
                     player={player}
                     detail={
                       <>
-                        <FormattedMessage id={`position.${player.position ?? 'none'}`} />
+                        {outside && player.position === undefined ? null : (
+                          <FormattedMessage id={`position.${player.position ?? 'none'}`} />
+                        )}
                         {/* A billing nobody set is no label of the person. */}
                         {membership === undefined || billingOf(membership) === 'unset' ? null : (
                           <>
