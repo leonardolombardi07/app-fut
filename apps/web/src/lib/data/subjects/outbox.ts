@@ -6,6 +6,7 @@ import {
   type CommandInput,
   type CommandName,
   type Wrote,
+  isHistoryResource,
 } from '@repo/domain'
 import { createTransaction } from '@tanstack/react-db'
 import { reportCaught } from '@/lib/telemetry'
@@ -239,8 +240,14 @@ function settle(commandId: string, settled: Settled): void {
     const waiting = shown.get(commandId)?.waiting
     if (waiting !== undefined) {
       const asked = askNamedAgain(waiting.name)
-      /* Only a command with rows has a layer to hold. */
-      if (waiting.rows.length > 0) askedAfter.set(commandId, asked)
+      /*
+       * Only rows in a history kind wait for the lists: those are read by
+       * query, not held. A board tap's rows are all in held subjects, so its
+       * layer lifts as soon as they are here, never on a list's answer.
+       */
+      if (waiting.rows.some((row) => isHistoryResource(row.resource))) {
+        askedAfter.set(commandId, asked)
+      }
     }
   } else if (settled.kind === 'refused') {
     askHeldAgain()

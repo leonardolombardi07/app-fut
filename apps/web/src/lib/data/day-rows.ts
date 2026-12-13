@@ -69,6 +69,22 @@ export function useSession(sessionId: SessionId): Session | undefined {
   ).data
 }
 
+/**
+ * A day already held, by id, without waiting: for a reader that waits for
+ * the day itself beside other reads (a review sheet over the day it is about).
+ */
+export function useHeldSession(sessionId: SessionId | undefined): Session | undefined {
+  const rows = useSubjectRows('sessions')
+  return useLiveQuery((q) =>
+    rows === undefined || sessionId === undefined
+      ? undefined
+      : q
+          .from({ row: rows })
+          .where(({ row }) => eq(row.id, sessionId))
+          .findOne(),
+  ).data
+}
+
 /** The tallies of the peladas named, each from its own day. */
 export function useTallies(sessionIds: SessionId[]): Row<'tallies'>[] {
   useSubjectsReady(...distinctKeys(sessionIds.map(daySubject)))

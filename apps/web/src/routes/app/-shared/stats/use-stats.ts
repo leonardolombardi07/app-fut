@@ -9,7 +9,7 @@ import {
   type Session,
 } from '@repo/domain'
 import { useMemo } from 'react'
-import { useAskGroupStats, useGroup, useGroupStats, useNow, useSessions } from '@/lib/data'
+import { useAskGroupStats, useGroup, useGroupStats, useNow } from '@/lib/data'
 import { wallClockIn } from '@/lib/local-time'
 import { daysOf, type Period } from './period'
 import { weekdays, type Choice, type Sources, type Weekday } from './scope'
@@ -134,20 +134,20 @@ export function useStats(
     [groupId, period, sources, detail, playerId, today, zone],
   )
   const served = useGroupStats(ask)
-  const sessions = useSessions(groupId)
   const options = useMemo((): SourceOptions => {
-    const byId = new Map(sessions.map((session) => [session.id, session]))
     return {
-      sessions: served.options.sessions.map(
-        ({ sessionId, startsAt }) => byId.get(sessionId) ?? { id: sessionId, startsAt },
-      ),
+      sessions: served.options.sessions.map(({ sessionId, startsAt, name }) => ({
+        id: sessionId,
+        startsAt,
+        ...(name === undefined ? {} : { name }),
+      })),
       competitions: served.options.competitions.map(({ competitionId, name }) => ({
         id: competitionId,
         name,
       })),
       weekdays: served.options.weekdays.filter(isWeekday),
     }
-  }, [served.options, sessions])
+  }, [served.options])
   return {
     stats: served.stats,
     allTime: served.allTime === undefined ? served.stats : { players: served.allTime },

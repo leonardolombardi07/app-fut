@@ -34,7 +34,7 @@ import {
   useMatchEvents,
   useMemberships,
   usePlayers,
-  useSessions,
+  useHeldSession,
   useToday,
   useViewer,
 } from '@/lib/data'
@@ -140,7 +140,6 @@ const noSessionIds: SessionId[] = []
  * Nothing for no link. Enough for `useRefusalWith` to answer about it.
  */
 export function useAboutRows(groupId: GroupId, about: ReviewAbout | undefined): AboutHistory {
-  const sessions = useSessions(groupId)
   const competitions = useGroupCompetitions(groupId)
   /* A sheet about one game opens over that game's page, which holds its subject. */
   const linked = useHeldMatch(about?.kind === 'match' ? about.matchId : undefined)
@@ -163,8 +162,8 @@ export function useAboutRows(groupId: GroupId, about: ReviewAbout | undefined): 
     [anchor],
   )
   const allMatches = useMatches(held)
-  const session =
-    anchor?.kind === 'session' ? sessions.find((row) => row.id === anchor.id) : undefined
+  /* Its day is held: `useMatches(held)` waited for it. */
+  const session = useHeldSession(anchor?.kind === 'session' ? anchor.id : undefined)
   const competition =
     anchor?.kind === 'competition' ? competitions.find((row) => row.id === anchor.id) : undefined
   const matches = useMemo(

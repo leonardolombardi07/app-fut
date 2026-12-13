@@ -16,7 +16,7 @@ import { TextArea } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { openCall, prototypeEnabled, useGroupCompetitions, useSessions } from '@/lib/data'
+import { openCall, prototypeEnabled, useGroupCompetitions, useGroupOpenSessions } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { identityShown } from '@/lib/unfinished'
 import { sessionWhen } from '../session-panel'
@@ -82,7 +82,7 @@ export function OpenCallSheet({
   const intl = useIntl()
   const formId = useId()
   const format = useFormat()
-  const allSessions = useSessions(groupId)
+  const allSessions = useGroupOpenSessions(groupId)
   const allCompetitions = useGroupCompetitions(groupId)
   const sessions = useMemo(
     () =>

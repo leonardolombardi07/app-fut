@@ -704,7 +704,10 @@ export const queries = {
       hasCompetitions: z.boolean(),
       /** What can be picked in the period, whatever is picked. */
       options: z.object({
-        sessions: z.array(z.object({ sessionId: SessionId, startsAt: Instant })),
+        /** `name`: what its group calls the day, when it has one. */
+        sessions: z.array(
+          z.object({ sessionId: SessionId, startsAt: Instant, name: z.string().optional() }),
+        ),
         competitions: z.array(z.object({ competitionId: CompetitionId, name: z.string() })),
         weekdays: z.array(z.number().int().min(0).max(6)),
       }),
