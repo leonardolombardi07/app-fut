@@ -1,5 +1,6 @@
 import {
-  bestOf,
+  ballotCount,
+  bestOfServed,
   displayName,
   initials,
   type BestPlayerPoll,
@@ -45,8 +46,9 @@ export function BestOfCard({
 }: {
   words: BestOfWords
   onSubmit: SubmitRanking
-  /** None until the first ballot. */
-  poll: (Pick<BestPlayerPoll, 'ballots'> & { status?: BestPlayerPoll['status'] }) | undefined
+  /** None until the first ballot. Its ballots are the viewer's own; `result` is everyone's, as the server counted it. */
+  poll:
+    (Pick<BestPlayerPoll, 'ballots' | 'result'> & { status?: BestPlayerPoll['status'] }) | undefined
   /** For a vote whose closing is not the poll's own state (a championship's): overrides it. */
   closed?: boolean
   candidates: readonly PlayerId[]
@@ -60,11 +62,10 @@ export function BestOfCard({
   const name = useId()
   const [view, setView] = useState<View>('all')
   const [open, setOpen] = useState(false)
-  const ballots = useMemo(() => poll?.ballots ?? [], [poll])
-  const result = useMemo(() => bestOf(ballots), [ballots])
+  const result = useMemo(() => bestOfServed(poll ?? { ballots: [] }), [poll])
   const mine = useMemo(
-    () => ballots.find((ballot) => ballot.voterId === viewerId)?.ranking ?? [],
-    [ballots, viewerId],
+    () => poll?.ballots.find((ballot) => ballot.voterId === viewerId)?.ranking ?? [],
+    [poll, viewerId],
   )
   const closed = closedByCaller ?? poll?.status === 'closed'
   const standings =
@@ -75,7 +76,7 @@ export function BestOfCard({
         : result.parts.player.standings
   const votes =
     view === 'all'
-      ? ballots.length
+      ? ballotCount(result)
       : view === 'organizer'
         ? result.parts.organizer.ballots
         : result.parts.player.ballots
@@ -140,7 +141,7 @@ export function BestOfCard({
             values={{
               organizer: result.parts.organizer.weight,
               player: result.parts.player.weight,
-              count: ballots.length,
+              count: ballotCount(result),
             }}
           />
         ) : (
