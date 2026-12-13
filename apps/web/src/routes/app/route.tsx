@@ -71,9 +71,10 @@ export const Route = createFileRoute('/app')({
      */
     if (prototypeEnabled || typeof document === 'undefined') return
     await Promise.race([
-      import('@/lib/offline/kept-answers').then((module) =>
-        module.startKeptAnswers(currentPlayerId()),
-      ),
+      /* Never the reason a page fails: without the keeper the screens ask as they did. */
+      import('@/lib/offline/kept-answers')
+        .then((module) => module.startKeptAnswers(currentPlayerId()))
+        .catch(() => undefined),
       new Promise((resolve) => setTimeout(resolve, keptAnswersWaitMs)),
     ])
   },

@@ -165,46 +165,52 @@ function readFrom(row: Kept, subject: string): boolean {
 
 const signOutPath = '/sair'
 
+/** The account whose answers are here, and its rows by key: what is put back. */
 let started: string | undefined
+const mine = new Map<string, Kept>()
 let listening = false
 
-/**
- * Put the account's kept answers back and keep each new one from here on.
- * Resolves once they are back, so a screen that asks next finds them; a
- * device that cannot keep (no IndexedDB, a private window) resolves the same,
- * with nothing put back.
+/*
+ * The client drops an answer no screen has watched for some minutes, a copy
+ * put back included, and nothing tells of it: so every copy is offered again
+ * each time the layout loads, which a navigation does. One already there is
+ * left alone, so this costs a lookup per answer.
  */
-export async function startKeptAnswers(account: string): Promise<void> {
-  if (started === account || typeof indexedDB === 'undefined') return
-  started = account
-  try {
-    const now = Date.now()
-    const rows = await all()
-    const mine = rows
-      .filter((row) => row.account === account && now - row.keptAt < keptForMs)
-      .sort((a, b) => b.keptAt - a.keptAt)
-    const kept = new Set(mine.slice(0, keptAtMost).map((row) => row.key))
-    for (const row of mine) {
-      if (!kept.has(row.key)) continue
-      if (row.kind === 'named') seedNamedAnswer(row.queryKey, row.answer, tagOf(row))
-      else seedHistoryPage(row.queryKey, row.answer, tagOf(row))
-    }
-    /* Another account's, the old and the ones past the most kept: not awaited, nothing reads them. */
-    void remove(rows.filter((row) => !kept.has(row.key)).map((row) => row.key)).catch(reportCaught)
-  } catch (error) {
-    reportCaught(error)
+function putBack(): void {
+  for (const row of mine.values()) {
+    if (row.kind === 'named') seedNamedAnswer(row.queryKey, row.answer, tagOf(row))
+    else seedHistoryPage(row.queryKey, row.answer, tagOf(row))
   }
+}
+
+/** The account's rows, newest first, no more than are kept; the rest are removed from the device. */
+async function read(account: string): Promise<Kept[]> {
+  const now = Date.now()
+  const rows = await all()
+  const kept = rows
+    .filter((row) => row.account === account && now - row.keptAt < keptForMs)
+    .sort((a, b) => b.keptAt - a.keptAt)
+    .slice(0, keptAtMost)
+  const keys = new Set(kept.map((row) => row.key))
+  /* Another account's, the old and the ones past the most kept: not awaited, nothing reads them. */
+  void remove(rows.filter((row) => !keys.has(row.key)).map((row) => row.key)).catch(reportCaught)
+  return kept
+}
+
+function listen(): void {
   if (listening) return
   listening = true
   onNamedAnswer((answered) => {
     if (started === undefined) return
     const row = rowOf(started, answered, Date.now())
-    if (row !== undefined) void keep(row).catch(reportCaught)
+    if (row === undefined) return
+    mine.set(row.key, row)
+    void keep(row).catch(reportCaught)
   })
   onSubjectLost((subject) => {
-    void all()
-      .then((rows) => remove(rows.filter((row) => readFrom(row, subject)).map((row) => row.key)))
-      .catch(reportCaught)
+    const gone = [...mine.values()].filter((row) => readFrom(row, subject)).map((row) => row.key)
+    for (const key of gone) mine.delete(key)
+    void remove(gone).catch(reportCaught)
   })
   /* On the way to signing out: the store's own listener holds the page until its part is gone. */
   document.addEventListener(
@@ -214,8 +220,31 @@ export async function startKeptAnswers(account: string): Promise<void> {
       if (!(link instanceof HTMLAnchorElement)) return
       if (new URL(link.href).pathname !== signOutPath) return
       started = undefined
+      mine.clear()
       void clear().catch(reportCaught)
     },
     { capture: true },
   )
+}
+
+/**
+ * Put the account's kept answers back and keep each new one from here on.
+ * Called each time the layout loads: the first call reads the device, the
+ * next ones offer again what the client dropped. Resolves once they are back,
+ * so a screen that asks next finds them; a device that cannot keep (no
+ * IndexedDB, a private window) resolves the same, with nothing put back.
+ */
+export async function startKeptAnswers(account: string): Promise<void> {
+  if (typeof indexedDB === 'undefined') return
+  if (started !== account) {
+    started = account
+    mine.clear()
+    listen()
+    try {
+      for (const row of await read(account)) if (started === account) mine.set(row.key, row)
+    } catch (error) {
+      reportCaught(error)
+    }
+  }
+  putBack()
 }
