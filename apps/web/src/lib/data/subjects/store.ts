@@ -396,7 +396,7 @@ function hydrate(): void {
     index.forgetSubject(key)
     writes.mark(key, undefined)
   }
-  writes.flush()
+  void writes.flush()
   for (const key of restored) if (holdsOf(key) === 0) releaseLater(key)
 }
 
@@ -667,7 +667,7 @@ export function release(key: SubjectKey): void {
   writes.letGoAll(key)
   index.forgetSubject(key)
   writes.mark(key, undefined)
-  writes.flush()
+  void writes.flush()
   states.delete(key)
   wanted.delete(key)
   unconfirmed.delete(key)
@@ -872,7 +872,9 @@ class Writes {
     this.#marks.set(subject, marker)
   }
 
-  flush(): void {
+  /** Writes everything; resolves once it is visible, or `undefined` when it already is. */
+  flush(): Promise<void> | undefined {
+    const pending: Promise<void>[] = []
     const marksIn = new Map<ResourceName, [SubjectKey, Marker | undefined][]>()
     for (const [subject, marker] of this.#marks) {
       const kind = subjectOf(subject)?.kind
@@ -898,11 +900,13 @@ class Writes {
         else if (!held && present) feed.remove(key)
       }
       for (const [subject, marker] of marksIn.get(resource) ?? []) feed.mark(subject, marker)
-      feed.commit()
+      const visible = feed.commit()
+      if (visible !== true) pending.push(visible)
     }
     if (this.dropped > 0) {
       reportCaught(new Error(`${String(this.dropped)} subject rows did not match the contract`))
     }
+    return pending.length === 0 ? undefined : Promise.all(pending).then(() => undefined)
   }
 }
 
@@ -925,6 +929,8 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
 
   /* What each subject's rows in this answer name, to tell who holds a named row. */
   const namers = new Map<SubjectKey, Set<string>>()
+  /* Subjects this answer makes ready, set once their rows are visible. */
+  const readied: [SubjectKey, SubjectState & { kind: 'ready' }][] = []
   const sinceSubjects: SubjectKey[] = []
 
   for (const subject of answer.subjects) {
@@ -997,7 +1003,7 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
       access: subject.access,
       epoch: answer.epoch,
     })
-    states.set(subject.key, { kind: 'ready', version: subject.version, access: subject.access })
+    readied.push([subject.key, { kind: 'ready', version: subject.version, access: subject.access }])
   }
 
   /* The rows the answer names, taken first: who holds them is settled below. */
@@ -1049,7 +1055,27 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
     }
   }
 
-  writes.flush()
+  const visible = writes.flush()
+  /*
+   * A subject read for the first time turns ready only once its rows are
+   * visible: the device's file commits after a turn, and a screen that waits
+   * for the subject would otherwise find nothing (a deep link's "not found").
+   * One already shown keeps showing what it has meanwhile.
+   */
+  if (visible === undefined) for (const [key, state] of readied) states.set(key, state)
+  else {
+    for (const [key, state] of readied)
+      if (states.get(key)?.kind === 'ready') states.set(key, state)
+    void visible.then(() => {
+      let any = false
+      for (const [key, state] of readied) {
+        if (index.subject(key)?.version !== state.version) continue
+        states.set(key, state)
+        any = true
+      }
+      if (any) changed()
+    })
+  }
 
   /* A move heard while this answer was on its way: ask again for it. */
   for (const key of answered) {

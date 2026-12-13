@@ -62,7 +62,8 @@ export type Feed = {
   remove: (key: string) => void
   /** Set or clear a subject's marker, in this commit. */
   mark: (subject: string, marker: Marker | undefined) => void
-  commit: () => void
+  /** `true` when the rows written are visible, else a promise that resolves when they are; never rejects. */
+  commit: () => true | Promise<void>
   /** What the device kept here (nothing in memory). */
   kept: () => Kept
   /**
@@ -188,7 +189,7 @@ function createSubjectCollection<Name extends ResourceName>(
     commit() {
       parsed.clear()
       /* Applied in order whatever the receipt says; with no abort signal it never rejects. */
-      void live().commit()
+      return live().commit()
     },
     marker(subject) {
       const parsed = Marker.safeParse(controls?.metadata?.collection.get(`v:${subject}`))
