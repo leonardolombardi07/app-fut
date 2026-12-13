@@ -47,5 +47,5 @@ export const notSent = {
   'notSent.refused.title': 'Ações não aceitas',
   /** Read before acting: discarding forgets them on this device. */
   'notSent.refused.about':
-    '{count, plural, one {Esta ação foi feita} other {Estas ações foram feitas}} sem conexão e o servidor não {count, plural, one {aceitou} other {aceitou}} quando ela voltou: o jogo já não podia começar ou terminar (outro estava em jogo, ou a pelada foi encerrada). Confira o que ficou de fora e registre de novo, se for o caso.',
+    '{count, plural, one {Esta ação foi feita} other {Estas ações foram feitas}} sem conexão e o servidor não {count, plural, one {a aceitou} other {as aceitou}} quando a conexão voltou: o jogo já não podia começar ou terminar (outro estava em jogo, ou a pelada foi encerrada). Confira o que ficou de fora e registre de novo, se for o caso.',
 }
