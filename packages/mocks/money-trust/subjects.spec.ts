@@ -3915,3 +3915,93 @@ describe("a person's coming championship games by subject", () => {
     return answer.etag
   }
 })
+
+describe("a hired reader's own groups and the group they were hired by (C27.10)", () => {
+  async function ask(
+    world: Harness,
+    as: Person,
+    name: 'myGroups' | 'startFromCandidates' | 'groupForm' | 'groupBonds',
+    input: object,
+  ): Promise<TaggedQueryResponse> {
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    const now = world.now()
+    /* No whole store: the slice the API reads, which is where a group that will not open is felt. */
+    return await answerQueryBySubject(
+      mockSubjectSource(world.db, log),
+      mockSubjectReader(world.db, people[as], Instant.parse(now.toISOString())),
+      name,
+      input,
+      null,
+      now,
+    )
+  }
+
+  function groupsOf(answer: TaggedQueryResponse): string[] {
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    return queries.myGroups.output.parse(answer.body.result).groups.map((row) => row.groupId)
+  }
+
+  /** Domingo's organizer, hired from outside for a day of Quinta: a visitor Player there now. */
+  function hired(): Harness {
+    const world = harness({ subjects: true, shared: true })
+    world.ok(
+      'openCall',
+      {
+        kind: 'session',
+        callId: 'call-c27',
+        groupId: ids.group,
+        sessionId: ids.ahead,
+        role: 'outfield',
+        spots: 1,
+        policy: { kind: 'open' },
+      },
+      'admin',
+    )
+    world.ok('applyToCall', { callId: 'call-c27' }, 'otherAdmin')
+    world.ok(
+      'decideApplication',
+      {
+        callId: 'call-c27',
+        playerId: people.otherAdmin,
+        decision: 'accepted',
+        attendanceId: 'a-c27',
+        membershipId: 'm-c27',
+        teamId: 't-c27',
+      },
+      'admin',
+    )
+    return world
+  }
+
+  it('keeps every group of theirs for someone hired by another, and leaves the hiring group out', async () => {
+    const world = hired()
+    const answer = await ask(world, 'otherAdmin', 'myGroups', {})
+    expect(answer.status).toBe(200)
+    expect(groupsOf(answer)).toEqual([ids.otherGroup])
+    expect(answer.etag).toBeDefined()
+    /* Starting a Player in Domingo from their other groups: Quinta, where they only visit, is no roster of theirs. */
+    const candidates = await ask(world, 'otherAdmin', 'startFromCandidates', {
+      groupId: ids.otherGroup,
+      text: 'Ada',
+    })
+    expect(candidates.status).toBe(200)
+    expect(candidates.body).toEqual({ result: { players: [] } })
+  })
+
+  it('keeps the rest for someone who left one group', async () => {
+    const world = harness({ subjects: true, shared: true })
+    const membershipId = world.player('member')?.membershipId
+    if (membershipId === undefined) throw new Error('The member has no membership')
+    world.ok('removeMember', { membershipId }, 'admin')
+    expect(groupsOf(await ask(world, 'member', 'myGroups', {}))).toEqual([ids.otherGroup])
+  })
+
+  it("still refuses the hired reader the group's form and bonds, which are its members'", async () => {
+    const world = hired()
+    for (const name of ['groupForm', 'groupBonds'] as const) {
+      expect((await ask(world, 'otherAdmin', name, { groupId: ids.group })).status, name).toBe(404)
+      expect((await ask(world, 'member', name, { groupId: ids.group })).status, name).toBe(200)
+    }
+  })
+})

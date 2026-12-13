@@ -22,6 +22,7 @@ import {
   usePlayers,
   useRoster,
   useSession,
+  useInGroup,
   useStanding,
   useViewer,
 } from '@/lib/data'
@@ -80,6 +81,8 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
   const intl = useIntl()
   const viewer = useViewer()
   const { can } = useStanding(session.groupId, viewer.playerId)
+  /* From outside the group a position not on someone's own card is not known, never "none". */
+  const inGroup = useInGroup(session.groupId)
   const roster = useRoster(session.id, session.capacity)
   const players = usePlayers([daySubject(session.id), coreSubject(session.groupId)])
   const memberships = useMemberships(session.groupId)
@@ -214,7 +217,9 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
             <PlayerRow
               key={player.id}
               player={player}
-              detail={<FormattedMessage id={`position.${player.position ?? 'none'}`} />}
+              {...(inGroup || player.position !== undefined
+                ? { detail: <FormattedMessage id={`position.${player.position ?? 'none'}`} /> }
+                : {})}
               {...(numbered
                 ? {
                     leading: (

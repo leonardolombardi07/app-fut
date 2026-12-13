@@ -284,6 +284,18 @@ function SessionDetail({ session }: { session: Session }) {
             />
           )}
         </Section>
+      ) : seesDay ? (
+        /* Played from outside: the group's ratings are its members', and the block says so. */
+        <Section title={intl.formatMessage({ id: 'players.title' })}>
+          <Card className="flex flex-col gap-2 p-4" data-testid="session-players-outside">
+            <p className="text-sm text-text-muted">
+              <FormattedMessage id="players.outside" />
+            </p>
+            <AreaLink area="players" sessionId={sessionId}>
+              <FormattedMessage id="players.outside.open" />
+            </AreaLink>
+          </Card>
+        </Section>
       ) : null}
 
       {can('board.operate') && session.status !== 'cancelled' ? recording.sheets : null}
