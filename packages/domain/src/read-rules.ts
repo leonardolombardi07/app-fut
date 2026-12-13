@@ -3,13 +3,20 @@ import { contactAsSeen } from './contact'
 import { type ResourceName } from './contract'
 import { keeperViewOf, type Group } from './group'
 import { type Instant } from './ids'
-import { defaultLedgerSettings } from './ledger'
+import {
+  defaultLedgerSettings,
+  ledgerAccess,
+  type LedgerEntry,
+  type LedgerSettings,
+} from './ledger'
+import { ledgerRowsSeen, receiptsNamedBy } from './ledger-view'
 import { centavos } from './money'
 import { can } from './permissions'
 import { type Person } from './person'
 import { shownPhoto } from './photo'
 import { type Player } from './player'
 import { type Session } from './session'
+import { type PaymentClaim } from './payment-claim'
 import { type MemberRole } from './player-standing'
 
 /*
@@ -44,6 +51,8 @@ export type Reader = {
   selves: ReadonlySet<string>
   /** The groups one of their Players is a member of, any role (rule 1). */
   groups: ReadonlySet<string>
+  /** Their role in each of those groups: the strongest, should two of their Players be there. */
+  roles: ReadonlyMap<string, MemberRole>
   /** Groups where they may see `ties`. */
   ties: ReadonlySet<string>
   /** Groups whose roster they manage: they see that group's invitations to others. */
@@ -98,9 +107,14 @@ export function readerFrom(input: {
   const caixa = new Set<string>()
   const policy = new Set<string>()
   const callGroups = new Set<string>()
+  const roles = new Map<string, MemberRole>()
   for (const member of input.members) {
     if (!selves.has(member.playerId)) continue
     groups.add(member.groupId)
+    const held = roles.get(member.groupId)
+    if (held === undefined || roleRank[member.role] > roleRank[held]) {
+      roles.set(member.groupId, member.role)
+    }
     if (can(member.role, 'ties.view')) ties.add(member.groupId)
     if (can(member.role, 'roster.edit')) roster.add(member.groupId)
     if (can(member.role, 'board.operate')) board.add(member.groupId)
@@ -120,6 +134,7 @@ export function readerFrom(input: {
     actor,
     selves,
     groups,
+    roles,
     ties,
     roster,
     calls: callGroups.size > 0,
@@ -132,6 +147,8 @@ export function readerFrom(input: {
     days: new Set(input.days ?? []),
   }
 }
+
+const roleRank: Record<MemberRole, number> = { guest: 0, member: 1, admin: 2 }
 
 /** Whether a call for a pelada took one of `selves`: their answer was accepted. */
 function hiredThrough(call: OpenCall, selves: ReadonlySet<string>): boolean {
@@ -222,6 +239,50 @@ export type RowFacts = {
   shownPhotoOf: (playerId: string) => string | undefined
   /** A group's picture, for a media file: a group's face shows that one alone. */
   avatarOf: (groupId: string) => string | undefined
+  /** What of the caixa the reader is sent (`caixaSeen`). Asked at most once a request. */
+  caixa: () => CaixaSeen
+}
+
+/** The caixa's entries and receipts a reader is sent, by id. */
+export type CaixaSeen = { entries: ReadonlySet<string>; receipts: ReadonlySet<string> }
+
+/**
+ * What of the caixa a reader is sent in their groups, as a subject sends it
+ * (`@repo/mocks` `subjects.ts` asks the same rules): the entries their
+ * visibility lets them see (`ledgerRowsSeen`, C27.4), and the receipts those
+ * entries and the payment claims they read name (C27.5). `ledger` and
+ * `claims` are the stored rows, any group's.
+ */
+export function caixaSeen(
+  reader: Reader,
+  settingsOf: (groupId: string) => LedgerSettings | undefined,
+  ledger: readonly LedgerEntry[],
+  claims: readonly PaymentClaim[],
+): CaixaSeen {
+  const byGroup = new Map<string, LedgerEntry[]>()
+  for (const entry of ledger) {
+    if (!reader.groups.has(entry.groupId)) continue
+    const list = byGroup.get(entry.groupId) ?? []
+    list.push(entry)
+    byGroup.set(entry.groupId, list)
+  }
+  const entries: LedgerEntry[] = []
+  for (const [groupId, rows] of byGroup) {
+    const role = reader.roles.get(groupId)
+    if (role === undefined) continue
+    const access = ledgerAccess(role, settingsOf(groupId) ?? defaultLedgerSettings)
+    entries.push(...ledgerRowsSeen(reader.selves, access, rows))
+  }
+  const read = claims.filter((claim) => seesClaim(reader, claim))
+  return {
+    entries: new Set(entries.map((entry) => entry.id)),
+    receipts: receiptsNamedBy([...entries, ...read]),
+  }
+}
+
+/** Rule 2, and rule 1 for who manages the caixa. */
+function seesClaim(reader: Reader, claim: { playerId: string; groupId: string }): boolean {
+  return reader.selves.has(claim.playerId) || reader.caixa.has(claim.groupId)
 }
 
 type Decide = (reader: Reader, row: unknown, facts: RowFacts) => boolean
@@ -314,7 +375,10 @@ const access: Record<ResourceName, Decide> = {
     own(reader, row, 'personId') || reader.roster.has(fieldOf(row, 'groupId') ?? ''),
   /* Rule 2, and rule 1 for who manages the caixa. */
   paymentClaims: (reader, row) =>
-    own(reader, row, 'playerId') || reader.caixa.has(fieldOf(row, 'groupId') ?? ''),
+    seesClaim(reader, {
+      playerId: fieldOf(row, 'playerId') ?? '',
+      groupId: fieldOf(row, 'groupId') ?? '',
+    }),
   /* A venue's pictures are the directory's (rule 3); a group's file is its members' (rule 1). */
   mediaFiles: (reader, row, facts) => {
     const owner: unknown =
@@ -353,8 +417,13 @@ const access: Record<ResourceName, Decide> = {
   tallies: dayData,
   matches: dayData,
   matchEvents: dayData,
-  ledger: groupData,
-  attachments: groupData,
+  /* Rule 1, cut by the caixa's visibility (C27.4). */
+  ledger: (reader, row, facts) =>
+    groupData(reader, row, facts) && facts.caixa().entries.has(fieldOf(row, 'id') ?? ''),
+  /* A receipt goes where what it is attached to goes, and to whoever uploaded it (C27.5). */
+  attachments: (reader, row, facts) =>
+    groupData(reader, row, facts) &&
+    (own(reader, row, 'uploadedBy') || facts.caixa().receipts.has(fieldOf(row, 'id') ?? '')),
   media: groupData,
   mediaNotes: groupData,
   pools: groupData,

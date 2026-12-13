@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   Group,
   Instant,
+  LedgerEntry,
+  PaymentClaim,
+  caixaSeen,
   OpenCall,
   Person,
   Player,
@@ -69,6 +72,7 @@ function facts(scope: string | null, more: Partial<RowFacts> = {}): RowFacts {
     named: () => new Set(),
     shownPhotoOf: () => undefined,
     avatarOf: () => undefined,
+    caixa: () => ({ entries: new Set(), receipts: new Set() }),
     ...more,
   }
 }
@@ -92,7 +96,8 @@ describe('deny by default', () => {
 describe('rule 1: a group data is read only by its members', () => {
   it('lets the members of Quinta read its days, and nobody else', () => {
     expect(readers('sessions', { id: 's' }, quintaRow)).toEqual(['ana', 'bruno'])
-    expect(readers('ledger', { id: 'l' }, quintaRow)).toEqual(['ana', 'bruno'])
+    const seenByAll = { caixa: () => ({ entries: new Set(['l']), receipts: new Set<string>() }) }
+    expect(readers('ledger', { id: 'l' }, facts(`g:${quinta}`, seenByAll))).toEqual(['ana', 'bruno'])
     expect(readers('reviews', { id: 'r' }, quintaRow)).toEqual(['ana', 'bruno'])
   })
 
@@ -519,5 +524,98 @@ describe('named queries: a call and a network card asked for by id', () => {
       'carlos',
       'edu',
     ])
+  })
+})
+
+describe("the caixa's rows and receipts (C27.4, C27.5)", () => {
+  const at = '2026-12-10T12:00:00.000Z'
+  function expense(id: string, paidBy: string, among: string[], attachments: string[]) {
+    return LedgerEntry.parse({
+      id,
+      groupId: quinta,
+      at,
+      recordedBy: 'ana',
+      attachments,
+      kind: 'expense',
+      category: 'referee',
+      amount: 6000,
+      paidBy,
+      date: '2026-12-10',
+      method: 'equal',
+      shares: among.map((party) => ({ party, amount: 6000 / among.length })),
+    })
+  }
+  /* Ana and Carlos split a referee, the pot not in it; the pot paid the court; Ana took one back. */
+  const ledger = [
+    expense('side', 'ana', ['ana', 'carlos~quinta'], ['side-receipt']),
+    expense('court', 'pot', ['pot'], ['court-receipt']),
+    LedgerEntry.parse({
+      id: 'undo',
+      groupId: quinta,
+      at,
+      recordedBy: 'ana',
+      kind: 'reversal',
+      reversesId: 'side',
+    }),
+  ]
+  const claims = [
+    PaymentClaim.parse({
+      id: 'claim',
+      groupId: quinta,
+      playerId: 'bruno',
+      amount: 5000,
+      attachments: ['pix'],
+      at,
+      state: 'pending',
+    }),
+  ]
+  function receipt(id: string, uploadedBy: string) {
+    return {
+      id,
+      groupId: quinta,
+      name: 'r.jpg',
+      contentType: 'image/jpeg',
+      size: 1,
+      uploadedBy,
+      at,
+    }
+  }
+  function sees(
+    who: Who,
+    resource: 'ledger' | 'attachments',
+    row: { id: string },
+    visibility = 'spending',
+  ) {
+    const settings = { recording: 'organizers' as const, visibility: visibility as 'spending' }
+    const seen = caixaSeen(as[who], () => settings, ledger, claims)
+    return seesRow(as[who], resource, row, facts(`g:${quinta}`, { caixa: () => seen }))
+  }
+
+  it('sends an expense between others, its reversal and its receipt to who is in it, never to who sees only the pot', () => {
+    expect(sees('ana', 'ledger', { id: 'side' })).toBe(true)
+    expect(sees('ana', 'ledger', { id: 'undo' })).toBe(true)
+    expect(sees('ana', 'attachments', receipt('side-receipt', 'ana'))).toBe(true)
+    expect(sees('bruno', 'ledger', { id: 'side' })).toBe(false)
+    expect(sees('bruno', 'ledger', { id: 'undo' })).toBe(false)
+    /* The file is downloaded only by who sees this row (`mayReadFile`): Bruno cannot fetch it. */
+    expect(sees('bruno', 'attachments', receipt('side-receipt', 'ana'))).toBe(false)
+    expect(sees('edu', 'attachments', receipt('side-receipt', 'ana'))).toBe(false)
+  })
+
+  it("sends a pot expense's receipt to everyone the expense reaches", () => {
+    expect(sees('bruno', 'ledger', { id: 'court' })).toBe(true)
+    expect(sees('bruno', 'attachments', receipt('court-receipt', 'ana'))).toBe(true)
+    expect(sees('bruno', 'attachments', receipt('court-receipt', 'ana'), 'own')).toBe(false)
+    expect(sees('bruno', 'attachments', receipt('side-receipt', 'ana'), 'everything')).toBe(true)
+    expect(sees('edu', 'attachments', receipt('court-receipt', 'ana'))).toBe(false)
+  })
+
+  it("sends a claim's receipt to the claimant and who manages the caixa, and a lone upload to its uploader", () => {
+    expect(sees('bruno', 'attachments', receipt('pix', 'bruno'))).toBe(true)
+    expect(sees('ana', 'attachments', receipt('pix', 'bruno'))).toBe(true)
+    /* Seeing everyone's entries is not reading another's claim. */
+    expect(sees('ana', 'attachments', receipt('pix', 'bruno'), 'own')).toBe(true)
+    expect(sees('bruno', 'attachments', receipt('loose', 'bruno'))).toBe(true)
+    expect(sees('ana', 'attachments', receipt('loose', 'bruno'))).toBe(false)
   })
 })
