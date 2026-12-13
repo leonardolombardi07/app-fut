@@ -1,3 +1,4 @@
+import { keptFormat } from '@repo/domain'
 import { z } from 'zod'
 import {
   confirmKept,
@@ -292,6 +293,24 @@ function reviewed(account: string, standing: OwnStanding): void {
   }
 }
 
+const formatKey = 'kept-answers:format'
+
+/**
+ * Whether the answers on the device were kept under this build's kept format
+ * (`keptFormat`, which also names the device store's file). Under another,
+ * what an answer may carry has changed: none is put back, as no row is. A
+ * device that cannot say (no storage) keeps none across a start anyway.
+ */
+function sameFormat(): boolean {
+  try {
+    if (window.localStorage.getItem(formatKey) === keptFormat) return true
+    window.localStorage.setItem(formatKey, keptFormat)
+  } catch {
+    /* Nothing says under which format they were kept. */
+  }
+  return false
+}
+
 /** Another account's standing goes when its answers do: at the start of this one. */
 function forgetOthersStanding(account: string): void {
   try {
@@ -467,6 +486,7 @@ export async function startKeptAnswers(account: string): Promise<void> {
     forgetOthersStanding(account)
     listen()
     try {
+      if (!sameFormat()) await clear()
       for (const row of await read(account)) if (started === account) mine.set(row.key, row)
     } catch (error) {
       reportCaught(error)

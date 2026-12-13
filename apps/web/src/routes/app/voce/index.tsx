@@ -22,6 +22,7 @@ import { Reviews } from './-index/reviews'
 import { Week } from './-index/week'
 import { PlayerAvatar } from '../-shared/player-avatar'
 import { Block } from '../-shared/screen-skeleton'
+import { DeviceButton } from '../-shared/queue/kept-day'
 import { UserSwitcher } from '../-shared/user-switcher'
 import { pageHead } from '@/lib/head'
 
@@ -66,7 +67,12 @@ function YouScreen() {
         )
       }
       /* The rail has it beside Voce from tablets up; phones have no rail. */
-      actions={<UserSwitcher look="button" className="md:hidden" />}
+      actions={
+        <>
+          <DeviceButton />
+          <UserSwitcher look="button" className="md:hidden" />
+        </>
+      }
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">

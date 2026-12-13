@@ -1,12 +1,12 @@
 import { CloudOff, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { lazySheet } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useViewer } from '@/lib/data'
 import { startQueueSummary, useQueueSummary } from '@/lib/offline/queue-summary'
 import { space } from '@/lib/punctuation'
+import { Queue } from '../-shared/queue/queue-lazy'
 
 /*
  * On every screen while actions made on this device are not yet sent, or
@@ -15,10 +15,6 @@ import { space } from '@/lib/punctuation'
  * waits. It reads the count only; the outbox and the list load with the
  * sheet. Plain register: it is about trust in what was recorded.
  */
-
-const Queue = lazySheet(() =>
-  import('../-shared/queue/queue-sheet').then((module) => module.QueueSheet),
-)
 
 /** `compact`: in a header, the icon and the count alone; the words are in its name and tooltip. */
 export function QueueIndicator({ compact = false }: { compact?: boolean }) {

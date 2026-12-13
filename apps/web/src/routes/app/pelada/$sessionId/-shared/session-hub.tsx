@@ -42,6 +42,7 @@ import { PlacesButton } from '../../../-shared/places/places-button'
 import { PlacesSummary } from '../../../-shared/places/places-summary'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { type Squad } from '../../../-shared/use-squad'
+import { KeptDayButton } from '../../../-shared/queue/kept-day'
 import { MoreTools } from './more-tools'
 import { ParticipantsButton } from './presence/participants-button'
 import { SessionReview } from './review/session-review'
@@ -266,6 +267,13 @@ export function SessionHub({
                   data-testid="hub-tools"
                 >
                   <ShareSession session={session} />
+                  {/* Someone from outside has no "..." to fold it into. */}
+                  <span
+                    {...foldAttribute('kept')}
+                    className={organizer || access === 'member' ? shownFrom.kept : 'flex'}
+                  >
+                    <KeptDayButton sessionId={session.id} className={tool} />
+                  </span>
                   {/* A called-off day keeps its cog: deleting it is in there. */}
                   {organizer ? (
                     <span {...foldAttribute('settings')} className={shownFrom.settings}>
@@ -323,6 +331,7 @@ export function SessionHub({
                       className={hubMoreUntil(
                         organizer,
                         squad !== undefined && access === 'member',
+                        true,
                       )}
                       onSettings={() => {
                         openSettings('general')

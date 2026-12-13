@@ -19,6 +19,9 @@ export const queue = {
   'queue.kept.saving': 'Guardando a pelada neste aparelho.',
   'queue.kept.none':
     'Nenhuma pelada guardada. Abra uma pelada com conexão e ela fica neste aparelho até terminar.',
+  /** Only on an iPhone or iPad where the app is not on the home screen, once a day is kept. */
+  'queue.kept.install':
+    'No iPhone, coloque o app na Tela de Início: toque em Compartilhar e depois em "Adicionar à Tela de Início". Sem isso, o Safari apaga o que está guardado depois de sete dias sem abrir o app.',
   'queue.kept.mayBeCleared':
     'O navegador pode apagar o que está guardado se o aparelho ficar sem espaço ou muitos dias sem abrir o app.',
 }
