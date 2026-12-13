@@ -9,5 +9,14 @@ export const Route = createFileRoute('/app/campeonatos/$competitionId')({
   params: { parse: (raw) => ({ competitionId: CompetitionId.parse(raw.competitionId) }) },
   /* A photo or video open over any of its areas. */
   validateSearch: MediaSearch,
+  /*
+   * Not awaited, and imported on demand, as the signed-in area's own loader:
+   * the championship travels in the account's first request instead of after it.
+   */
+  loader: ({ params }) => {
+    void import('@/lib/data/warm').then((module) => {
+      module.warmChampionship(params.competitionId)
+    })
+  },
   component: Outlet,
 })

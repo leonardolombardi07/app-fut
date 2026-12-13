@@ -108,6 +108,7 @@ const abilitiesSkeleton = <Block className="h-80" />
 
 /* Title and the card of four figures. */
 const myNumbersSkeleton = <Block className="h-44" />
+const recapSkeleton = <Block className="h-64" />
 
 const recentSkeleton = (
   <div className="@container/pair">
@@ -425,10 +426,13 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
               </Suspense>
             </div>
             <div className="order-8 @3xl/screen:order-none">
-              {last ? (
+              {/* Not there yet is not "none played": the empty block waits for the answer. */}
+              {source.status === 'loading' ? (
+                recapSkeleton
+              ) : last ? (
                 <RecapCard
                   session={last}
-                  day={source.status === 'ready' ? source.served?.days.get(last.id) : undefined}
+                  day={source.served?.days.get(last.id)}
                   players={players}
                 />
               ) : (

@@ -20,7 +20,6 @@ import {
   replaceEqualDeep,
   skipToken,
   useInfiniteQuery,
-  usePrefetchQuery,
   useQueries,
   useQuery,
   useSuspenseInfiniteQuery,
@@ -500,11 +499,22 @@ function askAgainIfMoved(at: KeptAt | undefined, since: number, tag: Tag): void 
 /**
  * Start asking now, without waiting: called before a read that suspends, so
  * the answers a screen needs travel together instead of one after another.
+ * No input asks nothing: a reader who is not sent the answer is not made to
+ * ask for it.
  */
-export function useAskAhead<Name extends ScreenQuery>(name: Name, input: QueryInput<Name>): void {
+export function useAskAhead<Name extends ScreenQuery>(
+  name: Name,
+  input: QueryInput<Name> | undefined,
+): void {
   const viewer = useViewer().playerId
+  /* What `usePrefetchQuery` does, which cannot be told to skip: in render, so it starts before the first read suspends. */
+  if (input === undefined) return
   const queryKey = keyOf(name, viewer, input)
-  usePrefetchQuery({ queryKey, queryFn: () => ask(name, input, { queryKey }) }, namedQueryClient)
+  if (namedQueryClient.getQueryState(queryKey) !== undefined) return
+  /* A failure is the read's to report when it asks: here it is only let go. */
+  namedQueryClient
+    .query({ queryKey, queryFn: () => ask(name, input, { queryKey }) })
+    .catch(() => undefined)
 }
 
 /**

@@ -14,6 +14,7 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import { useMatchEvents, useMatches } from './day-rows'
+import { useInGroup } from './in-group'
 import { useNamedQueries } from './named-queries'
 import { useMemberships, usePlayers, useGroupOpenSessions } from './queries'
 import { useTallies } from './day-rows'
@@ -37,9 +38,16 @@ export type GroupForm = {
 }
 
 const noIds: SessionId[] = []
+const noInputs: { groupId: GroupId }[] = []
 
+/**
+ * Empty for a reader outside the group (`useInGroup`): its form is not asked,
+ * and one day they were hired for is not counted either, which would read as
+ * the group's form. The screen says it is not shown to them.
+ */
 export function useGroupForm(groupId: GroupId): GroupForm {
-  const [served] = useNamedQueries('groupForm', [{ groupId }])
+  const inGroup = useInGroup(groupId)
+  const [served] = useNamedQueries('groupForm', inGroup ? [{ groupId }] : noInputs)
   const sessions = useGroupOpenSessions(groupId)
   const memberships = useMemberships(groupId)
   const players = usePlayers([coreSubject(groupId)])
@@ -59,12 +67,13 @@ export function useGroupForm(groupId: GroupId): GroupForm {
 
   /* Only the days the answer has not counted: their tallies and finished games. */
   const open = useMemo(() => {
+    if (!inGroup) return noIds
     const counted = new Set<SessionId>()
     for (const record of servedRecords.values()) {
       for (const id of record.sessionIds) counted.add(id)
     }
     return sessions.flatMap((session) => (counted.has(session.id) ? [] : [session.id]))
-  }, [sessions, servedRecords])
+  }, [inGroup, sessions, servedRecords])
   const openTallies = useTallies(open.length === 0 ? noIds : open)
   /* The days not counted, each from its own subject. */
   const openDays = useMemo(() => open.map(daySubject), [open])

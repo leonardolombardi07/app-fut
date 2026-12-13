@@ -4,24 +4,30 @@ import {
   type GroupId,
   type MatchEvent,
   type MatchId,
+  type Session,
   type SessionId,
 } from '@repo/domain'
 import { useMemo } from 'react'
 import { useAttendancesOfSessions, useMatchEvents, useMatches } from './day-rows'
+import { useInGroup } from './in-group'
 import { useAskAhead, useNamedQueries } from './named-queries'
 import { useGroupOpenSessions, useTies } from './queries'
 import { daySubject } from './subjects/rows'
 
 const noIds: SessionId[] = []
+const noInputs: { groupId: GroupId }[] = []
+const noSessions: Session[] = []
 
 /**
  * Asks for a group's form and bonds at once. A screen that reads both
  * (`useGroupForm`, then `useGroupBonds`) calls this first, so it waits for one
  * round trip and not two: each read suspends until its own answer is in.
+ * Nothing for a reader outside the group, who is never sent them.
  */
 export function useAskGroupFormAndBonds(groupId: GroupId): void {
-  useAskAhead('groupForm', { groupId })
-  useAskAhead('groupBonds', { groupId })
+  const input = useInGroup(groupId) ? { groupId } : undefined
+  useAskAhead('groupForm', input)
+  useAskAhead('groupBonds', input)
 }
 
 /**
@@ -32,8 +38,11 @@ export function useAskGroupFormAndBonds(groupId: GroupId): void {
  * for anyone else, an organizer on a screen that never shows ties included.
  */
 export function useGroupBonds(groupId: GroupId, seesTies: boolean): Bonds {
-  const [served] = useNamedQueries('groupBonds', [{ groupId }])
-  const sessions = useGroupOpenSessions(groupId)
+  /* Empty outside the group, as `useGroupForm` is: one day hired for is not the group's bonds. */
+  const inGroup = useInGroup(groupId)
+  const [served] = useNamedQueries('groupBonds', inGroup ? [{ groupId }] : noInputs)
+  const groupSessions = useGroupOpenSessions(groupId)
+  const sessions = inGroup ? groupSessions : noSessions
   const ties = useTies(groupId)
 
   /* Which days the answer counted is read from the answer, never from a day's status. */
