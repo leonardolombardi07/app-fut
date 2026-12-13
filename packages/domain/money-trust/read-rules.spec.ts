@@ -113,6 +113,10 @@ describe('rule 1: a group data is read only by its members', () => {
     expect(readers('reviews', { id: 'r', reviewerId: 'ana' }, quintaRow)).toEqual(['ana'])
   })
 
+  it('sends invite links to who hands them out, never to the rest of the group (C27.7)', () => {
+    expect(readers('invites', { id: 'ab12cd34' }, quintaRow)).toEqual(['ana'])
+  })
+
   it('opens ties to who may see them (ties.view) and drafts to who may make them', () => {
     expect(readers('ties', { id: 't' }, quintaRow)).toEqual(['ana'])
     const draft = { id: 'd', context: { kind: 'session', sessionId: 's' } }

@@ -10,6 +10,7 @@ import {
   isHistoryResource,
   ledgerAccess,
   ledgerRowsSeen,
+  readsInvites,
   readsReview,
   receiptsNamedBy,
   receiptsSeen,
@@ -203,6 +204,7 @@ function accessOf(reader: SubjectReader, opening: Opening, context: SubjectConte
       : [
           can(role, 'ties.view') ? 't' : '',
           can(role, 'roster.edit') ? 'r' : '',
+          can(role, 'session.manage') ? 's' : '',
           can(role, 'board.operate') ? 'b' : '',
           can(role, 'competition.manage') ? 'c' : '',
           can(role, 'ledger.edit') ? 'l' : '',
@@ -306,7 +308,7 @@ function readsAny(
   }
   /* Only these resources are closed to some members; the rest are every member's. */
   if (resource === 'ties') return allowed('ties.view')
-  if (resource === 'invites') return allowed('roster.edit')
+  if (resource === 'invites') return readsInvites(role)
   if (resource === 'teamDrafts')
     return allowed(kind === 'cup' ? 'competition.manage' : 'board.operate')
   if (resource === 'overrides') return allowed('policy.edit')
