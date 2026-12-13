@@ -1,5 +1,5 @@
 import { stableHash } from './hash'
-import { historyDayContent, subjectContent } from './subjects'
+import { historyDayContent, namedResources, subjectContent } from './subjects'
 
 /*
  * What a device's kept subjects were made under (docs/design/data-loading.md
@@ -16,7 +16,10 @@ import { historyDayContent, subjectContent } from './subjects'
 /**
  * Raised by hand when what a subject carries changes in a way the content
  * lists below do not show: which subject a placement puts a row in, which
- * rows a subject names, what a kept marker means.
+ * rows of a named kind a subject names, what a kept marker means. Which
+ * kinds travel named is in the content (`namedResources`): a device that
+ * held a championship before its league travelled beside it would read it
+ * "since" and never get the league.
  */
 export const keptRevision = 1
 
@@ -26,4 +29,8 @@ export function keptFormatOf(revision: number, content: unknown): string {
 }
 
 /** This build's format. */
-export const keptFormat = keptFormatOf(keptRevision, { subjectContent, historyDayContent })
+export const keptFormat = keptFormatOf(keptRevision, {
+  subjectContent,
+  historyDayContent,
+  namedResources,
+})
