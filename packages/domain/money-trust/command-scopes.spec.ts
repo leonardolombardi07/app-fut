@@ -126,8 +126,9 @@ describe('what each command reads', () => {
    * person named only to be read (a payer, an applicant) is never locked.
    */
   it('locks the Person a trust command writes (the claimant, the one verified), and no person it only reads', () => {
-    const writing = (kind: 'me' | 'people') =>
-      commandNames.filter((name) => (declared(name).writes ?? []).includes(kind)).sort()
+    function writing(kind: 'me' | 'people'): CommandName[] {
+      return commandNames.filter((name) => (declared(name).writes ?? []).includes(kind)).sort()
+    }
     expect(writing('people')).toEqual(['verifyIdentity'])
     expect(writing('me')).toEqual(
       [
