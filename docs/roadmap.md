@@ -173,7 +173,6 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 
 ### Seen and left open (screens)
 
-- Championship games started with no date before C27.1 keep none (a row upgrade would date them by their start; not written). Since C27.1 `startMatch` dates such a game, and a postponed one, at its start, even outside the championship's dates; new dates must then still cover it, as for any game played.
 - The icon sweep outside the navigation surfaces was not done.
 - `/app/voce/estatisticas` has no defence tile.
 - The product owner's review of the screens built before wave 4 (the skeleton and the depth slices) is not recorded; waves 4 to 8 were reviewed on 2026-12-05.

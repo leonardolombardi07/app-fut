@@ -155,6 +155,7 @@ import {
   competitionTeamOrdinal,
   sideAtKickOff,
   askedReinforcements,
+  datedAtStart,
   matchTimesOf,
   reinforcementsOf,
   sameNextPlan,
@@ -3879,14 +3880,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (after.startedAt !== null) next.startedAt = after.startedAt
     if (after.endedAt !== null) next.endedAt = after.endedAt
     /* A championship game dated by its start (`startMatch`) keeps that date on the corrected start. */
-    if (
-      match.context.kind === 'competition' &&
-      now.scheduledAt !== null &&
-      now.scheduledAt === now.startedAt &&
-      after.startedAt !== null
-    ) {
-      next.scheduledAt = after.startedAt
-    }
+    if (datedAtStart(match) && after.startedAt !== null) next.scheduledAt = after.startedAt
     ctx.db.put('matches', next)
   },
 

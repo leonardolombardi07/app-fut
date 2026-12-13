@@ -187,6 +187,18 @@ export function matchTimesProblem(times: {
   return undefined
 }
 
+/**
+ * Whether a championship game's date is its start: it was started with none, or
+ * postponed (`startMatch`). Its plan then says nothing the start does not.
+ */
+export function datedAtStart(match: Pick<Match, 'context' | 'scheduledAt' | 'startedAt'>): boolean {
+  return (
+    match.context.kind === 'competition' &&
+    match.scheduledAt !== undefined &&
+    match.scheduledAt === match.startedAt
+  )
+}
+
 /** A match's times as the value `setMatchTimes` compares and sets. */
 export function matchTimesOf(match: Match): MatchTimes {
   return {
