@@ -722,7 +722,9 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
     return false
   }
   failures = 0
-  const kept = keptRefusals(batch, outcomes)
+  const kept = outcomes.some((outcome) => outcome.outcome === 'refused')
+    ? keptRefusals(batch, outcomes, await refusedStartsOf(account))
+    : new Set<string>()
   const answered = outcomes.filter((outcome) => !kept.has(outcome.commandId))
   await forget(answered.map((outcome) => outcome.commandId)).catch(reportCaught)
   await markRefused(
@@ -788,8 +790,25 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
  * (`not-sent-actions.tsx`). Any other refusal is undone and said, as before.
  */
 
-/** The games whose start was refused, so what was logged in them after is known as theirs. */
-const refusedStarts = new Set<string>()
+/**
+ * The games whose start was refused, kept on the device (`markRefused`): what
+ * was logged in them is known as theirs in a later batch, by another leader
+ * or after the browser was closed between the two.
+ */
+async function refusedStartsOf(account: string): Promise<Set<string>> {
+  const starts = new Set<string>()
+  try {
+    for (const waiting of await waitingFor(account)) {
+      const matchId = matchIdOf(waiting.input)
+      if (waiting.name === 'startSessionMatch' && waiting.refused !== undefined && matchId) {
+        starts.add(matchId)
+      }
+    }
+  } catch (error) {
+    reportCaught(error)
+  }
+  return starts
+}
 
 function matchIdOf(input: unknown): string | undefined {
   if (typeof input !== 'object' || input === null || !('matchId' in input)) return undefined
@@ -797,7 +816,11 @@ function matchIdOf(input: unknown): string | undefined {
 }
 
 /** The refusals of a batch that are kept, by command id, in the order the commands were made. */
-function keptRefusals(batch: readonly Waiting[], outcomes: readonly BatchOutcome[]): Set<string> {
+function keptRefusals(
+  batch: readonly Waiting[],
+  outcomes: readonly BatchOutcome[],
+  refusedStarts: Set<string>,
+): Set<string> {
   const kept = new Set<string>()
   for (const outcome of outcomes) {
     if (outcome.outcome !== 'refused') continue
