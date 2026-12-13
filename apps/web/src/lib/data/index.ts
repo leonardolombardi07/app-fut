@@ -73,6 +73,7 @@ export {
   type AnswerTag,
 } from './named-queries'
 export { onSubjectLost, type SubjectLoss } from './subjects/store'
+export { useSubjectOpen } from './subject-open'
 export { intentProps, readAheadAround, type IntentProps } from './subjects/prefetch'
 export { resetMockData } from './backend'
 export { newId, now, useNow, useToday } from './clock'

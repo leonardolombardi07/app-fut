@@ -1,5 +1,5 @@
 import { subjectKey } from '@repo/domain'
-import { hold, onSubjectLost } from '@/lib/data/subjects/store'
+import { hold, onStore, stateOf } from '@/lib/data/subjects/store'
 import { heldDays, onHeldDays, releaseDay } from './held-days'
 
 /*
@@ -61,12 +61,16 @@ export function holdHeldDays(account: string): () => void {
    * nothing of it stays held, live or not, so its faces go and it no longer
    * keeps a new release waiting. Another access is still theirs to see.
    */
-  const stopLosses = onSubjectLost((key, why) => {
-    if (why !== 'missing') return
+  function letLostGo(): void {
     for (const day of heldDays(account)) {
-      if (key === subjectKey('day', day.sessionId)) releaseDay(account, day.sessionId)
+      if (stateOf(subjectKey('day', day.sessionId)).kind === 'missing') {
+        releaseDay(account, day.sessionId)
+      }
     }
-  })
+  }
+  /* By its state, not by the moment it is lost: a day held after the answer came is let go too. */
+  const stopLosses = onStore(letLostGo)
+  letLostGo()
   /* Another tab held or finished a day. */
   window.addEventListener('storage', reconcile)
   return function letAllGo() {

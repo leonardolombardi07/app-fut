@@ -3,10 +3,12 @@ import { CatchBoundary } from '@tanstack/react-router'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import {
   coreSubject,
+  daySubject,
   photoUrl,
   useMemberships,
   usePlayers,
   useSession,
+  useSubjectOpen,
   useToday,
   useViewer,
 } from '@/lib/data'
@@ -49,12 +51,18 @@ function tell(error: unknown): void {
 function Kept({ sessionId }: Readonly<{ sessionId: SessionId }>) {
   const account = useViewer().accountId
   const session = useSession(sessionId)
+  /*
+   * The day's row may be here without the day being theirs to open (sent
+   * beside their own career after they left the group): only a day the server
+   * opens to this reader is held.
+   */
+  const open = useSubjectOpen(daySubject(sessionId))
   const [faces, setFaces] = useState<readonly string[]>()
   const groupId = session?.groupId
   const status = session?.status
   /* The day is held by what the day itself says: the faces come when, and if, they can. */
   useEffect(() => {
-    if (groupId === undefined || status === undefined) return
+    if (!open || groupId === undefined || status === undefined) return
     if (status === 'finished' || status === 'cancelled') releaseDay(account, sessionId)
     else {
       /* Until the faces are read again, the ones held stand: with no connection they could not be fetched back. */
@@ -66,8 +74,8 @@ function Kept({ sessionId }: Readonly<{ sessionId: SessionId }>) {
         faces: [...(faces ?? held?.faces ?? [])],
       })
     }
-  }, [account, sessionId, groupId, status, faces])
-  if (groupId === undefined) return null
+  }, [account, sessionId, open, groupId, status, faces])
+  if (!open || groupId === undefined) return null
   return (
     <CatchBoundary getResetKey={() => groupId} errorComponent={Nothing} onCatch={tell}>
       <Suspense fallback={null}>
