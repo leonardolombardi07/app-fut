@@ -330,9 +330,12 @@ export const commandScopes = {
   removeTeamDraft: (input) => gameOf(row('teamDrafts', input.draftId)),
   restoreTeamDraft: (input) => gameOf(row('teamDrafts', input.draftId)),
 
-  /* A group's core and one championship (the championship alone when no group hosts it) */
+  /* A group's core and one championship; a new group's, as `createGroup` reads it */
   createCompetition: (input) => ({
-    core: refs(input.groupId === undefined ? undefined : group(input.groupId)),
+    core: refs(
+      input.groupId === undefined ? undefined : group(input.groupId),
+      input.newGroup === undefined ? undefined : group(input.newGroup.groupId),
+    ),
     game: [competition(input.competitionId)],
     probes: ['addressFree'],
     /* It always gets an address; with no group it is a new scope of its own. */
