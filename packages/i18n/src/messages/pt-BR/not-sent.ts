@@ -30,6 +30,7 @@ export const notSent = {
   'notSent.command.changeTeams': 'Mudança nos times',
   'notSent.command.planNextMatch': 'Próxima partida',
   'notSent.command.createTeamDraft': 'Novo rascunho de times',
+  'notSent.command.createCompetitionTeamDraft': 'Novo rascunho de times do campeonato',
   'notSent.command.changeTeamDraft': 'Mudança num rascunho de times',
   'notSent.command.renameTeamDraft': 'Nome de um rascunho de times',
   'notSent.command.removeTeamDraft': 'Remoção de um rascunho de times',

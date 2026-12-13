@@ -16,15 +16,16 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import {
+  cupSubject,
   groupEventsByMatch,
   startSeason,
-  useCompetitions,
   useGroupCompetitions,
   useGroups,
-  useMatchEvents,
   useMatches,
+  useMatchEvents,
   useMemberships,
   useRulingsIn,
+  useSeriesCompetitions,
   useSeriesList,
   useSeriesTable,
   useViewer,
@@ -82,12 +83,10 @@ function GroupSeries({ series, groupId }: { series: Series; groupId: GroupId }) 
  * them, until championships move to their own subjects.
  */
 function OpenSeries({ series }: { series: Series }) {
-  const competitions = useCompetitions()
-  const ids = useMemo(
-    () => competitions.flatMap((row) => (row.series?.seriesId === series.id ? [row.id] : [])),
-    [competitions, series.id],
-  )
-  const all = useMatches()
+  const competitions = useSeriesCompetitions(series.id, series.groupId)
+  const ids = useMemo(() => competitions.map((row) => row.id), [competitions])
+  const held = useMemo(() => ids.map(cupSubject), [ids])
+  const all = useMatches(held)
   const matches = useMemo(
     () =>
       all.filter(
@@ -96,7 +95,10 @@ function OpenSeries({ series }: { series: Series }) {
       ),
     [all, ids],
   )
-  const log = useMatchEvents(useMemo(() => matches.map((match) => match.id), [matches]))
+  const log = useMatchEvents(
+    held,
+    useMemo(() => matches.map((match) => match.id), [matches]),
+  )
   const rulings = useRulingsIn(ids)
   const league = useMemo(
     () => leagueSeasons(series.id, competitions, matches, groupEventsByMatch(log), rulings),

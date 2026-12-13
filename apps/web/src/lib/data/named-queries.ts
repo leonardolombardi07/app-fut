@@ -157,6 +157,11 @@ const answeredFrom = {
    * games' events, as for `groupFacts`: no table here moves while a game is
    * played.
    */
+  seriesCompetitions: ['series', 'competitions'],
+  /* Where a pelada's address leads: its addresses, and who is in its group (the players). */
+  sessionAt: ['sessions', 'groups', 'players'],
+  /* Taken by another championship or pelada, now or before. */
+  addressFree: ['competitions', 'sessions'],
   seriesTable: ['series', 'competitions', 'matches', 'rulings'],
   /* The offer itself, and what moves the offered Player's days and balance. */
   linkOffer: ['groupInvitations', 'players', 'groups', 'ledger', 'sessions', 'competitions'],
@@ -517,6 +522,56 @@ export function useNamedQueryKept<Name extends ScreenQuery>(
   input: QueryInput<Name>,
 ): QueryResult<Name> | undefined {
   return useKept(name, input, () => true).data
+}
+
+/**
+ * A championship's public page (`championshipPage`), the same answer for
+ * everyone. Waits for it; a refusal (no such championship a visitor may see)
+ * throws to the page's boundary, as any failure does.
+ */
+export function useChampionshipPage(address: string): QueryResult<'championshipPage'> {
+  const inputs = useMemo(() => [{ address }], [address])
+  const [page] = useNamedQueries('championshipPage', inputs)
+  if (page === undefined) throw new Error('championshipPage: no answer')
+  return page
+}
+
+/** Where a pelada's address leads this reader (`sessionAt`). Waits for its answer. */
+export function useSessionLanding(address: string): QueryResult<'sessionAt'> | undefined {
+  const inputs = useMemo(() => [{ address }], [address])
+  const [landing] = useNamedQueries('sessionAt', inputs)
+  return landing
+}
+
+/**
+ * Whether an address being typed may be the owner's (`addressFree`): never
+ * suspends, `undefined` while nothing is asked (`input` undefined) or before
+ * the first answer; the last answer stands while the next is asked.
+ */
+export function useAddressFree(input: QueryInput<'addressFree'> | undefined): {
+  answer: QueryResult<'addressFree'> | undefined
+  current: boolean
+  failed: boolean
+} {
+  const viewer = useViewer().playerId
+  const queryKey = keyOf('addressFree', viewer, input ?? null)
+  const query = useQuery(
+    {
+      queryKey,
+      queryFn: input === undefined ? skipToken : () => ask('addressFree', input, { queryKey }),
+      placeholderData: keepPreviousData,
+      /* Taken a moment ago is no promise: asked again whenever it is shown anew. */
+      staleTime: 0,
+    },
+    namedQueryClient,
+  )
+  /* `current`: the answer is this input's, not the one standing in for it. */
+  return {
+    answer: input === undefined ? undefined : query.data,
+    current: query.data !== undefined && !query.isPlaceholderData,
+    /* This input could not be asked: saving still checks it. */
+    failed: input !== undefined && query.isError,
+  }
 }
 
 /**

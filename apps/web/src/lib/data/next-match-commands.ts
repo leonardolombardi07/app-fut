@@ -1,6 +1,6 @@
 import { SessionId, isEmptyNextPlan, sameNextPlan, type NextMatchPlan } from '@repo/domain'
-import { collections } from './collections'
-import { sendOptimistic } from './send'
+import { puts, removes, sendWaiting } from './send-waiting'
+import { rowNow } from './subjects/rows'
 
 /*
  * What was said about a session's next match (architecture.md 18 "The next
@@ -9,7 +9,7 @@ import { sendOptimistic } from './send'
 
 /** `null`: nothing was said, the next match is the proposal. */
 export function currentNextPlan(sessionId: SessionId): NextMatchPlan | null {
-  return collections().nextMatches.get(sessionId) ?? null
+  return rowNow('nextMatches', sessionId) ?? null
 }
 
 export function applyNextPlan(
@@ -17,18 +17,14 @@ export function applyNextPlan(
   before: NextMatchPlan | null,
   after: NextMatchPlan | null,
 ): Promise<boolean> {
-  return sendOptimistic('planNextMatch', { sessionId, before, after }, () => {
-    const { nextMatches } = collections()
-    const exists = nextMatches.has(sessionId)
-    if (after === null) {
-      if (exists) void nextMatches.utils.writeDelete(sessionId)
-    } else if (exists) {
-      /* Upserted whole: a field taken back, such as a pick, must go. */
-      void nextMatches.utils.writeUpsert(after)
-    } else {
-      void nextMatches.utils.writeInsert(after)
-    }
-  }).saved
+  /* Put whole: a field taken back, such as a pick, must go. */
+  const rows =
+    after === null
+      ? before === null
+        ? []
+        : removes('nextMatches', sessionId)
+      : puts('nextMatches', after)
+  return sendWaiting('planNextMatch', { sessionId, before, after }, rows).saved
 }
 
 /**

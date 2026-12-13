@@ -1,18 +1,13 @@
 import {
+  type Competition,
   accountFactsOf,
   type AccountFacts,
-  rowAt,
-  sameDraftContext,
-  type SlugsInUse,
-  type TeamDraftContext,
   groupPlay,
   playOn,
   rotationRulesOf,
   sessionPlay,
-  type CompetitionId,
   type GroupId,
   type InviteId,
-  type MatchId,
   type Play,
   type Player,
   PersonId,
@@ -26,6 +21,8 @@ import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
 import { useReady } from './ready'
+import { useSubject } from './subjects/ready'
+import { coreSubject, useSubjectRows } from './subjects/rows'
 
 /*
  * Read side. Each hook is one narrow live query: it re-renders its caller only
@@ -257,67 +254,6 @@ export function useSession(sessionId: SessionId) {
   ).data
 }
 
-export function useAttendances(sessionId: SessionId) {
-  useReady('attendances')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().attendances }).where(({ row }) => eq(row.sessionId, sessionId)),
-  ).data
-}
-
-export function useAttendancesOfSessions(sessionIds: SessionId[]) {
-  useReady('attendances')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().attendances })
-      .where(({ row }) => inArray(row.sessionId, sessionIds)),
-  ).data
-}
-
-/** One person's answers everywhere: the peladas they were on the list of, in any group. */
-export function useAttendancesOf(playerId: PlayerId) {
-  useReady('attendances')
-  const ids = useSamePerson(playerId)
-  return useLiveQuery((q) =>
-    q.from({ row: collections().attendances }).where(({ row }) => inArray(row.playerId, ids)),
-  ).data
-}
-
-export function useSessionTeams(sessionId: SessionId) {
-  useReady('teams')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().teams }).where(({ row }) => eq(row.sessionId, sessionId)),
-  ).data
-}
-
-/**
- * What was said about the session's next match, shared by everyone on the
- * day. `undefined`: nothing was said, so the next match is the proposal.
- */
-export function useNextMatch(sessionId: SessionId) {
-  useReady('nextMatches')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().nextMatches }).where(({ row }) => eq(row.sessionId, sessionId)),
-  ).data[0]
-}
-
-/**
- * The drafts of a day's or a championship's teams, oldest first
- * (architecture.md section 18, "Team drafts"). Only who may edit the teams is shown them.
- * Drafts are few, so the context is matched here rather than in the query;
- * the caller keeps `context` stable (the compiler memoizes its literal).
- */
-export function useTeamDrafts(context: TeamDraftContext) {
-  useReady('teamDrafts')
-  const rows = useLiveQuery((q) => q.from({ row: collections().teamDrafts })).data
-  return useMemo(
-    () =>
-      rows
-        .filter((draft) => sameDraftContext(draft.context, context))
-        .sort((a, b) => a.number - b.number || a.id.localeCompare(b.id)),
-    [rows, context],
-  )
-}
-
 /**
  * The rules a day prepares its next match by: its own, else its group's,
  * else the defaults (`rotationRulesOf`). Takes the session the screen already
@@ -394,19 +330,6 @@ export function useTies(groupId: GroupId) {
   ).data
 }
 
-/** All matches. Callers filter by context, which is a nested union the query builder cannot index. */
-export function useMatches() {
-  useReady('matches')
-  return useLiveQuery((q) => q.from({ row: collections().matches })).data
-}
-
-export function useMatchEvents(matchIds: MatchId[]) {
-  useReady('matchEvents')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().matchEvents }).where(({ row }) => inArray(row.matchId, matchIds)),
-  ).data
-}
-
 export function useLedger(groupId: GroupId) {
   useReady('ledger')
   return useLiveQuery((q) =>
@@ -431,134 +354,6 @@ export function usePools(groupId: GroupId) {
   return useLiveQuery((q) =>
     q.from({ row: collections().pools }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
-}
-
-export function useCompetitions() {
-  useReady('competitions')
-  return useLiveQuery((q) => q.from({ row: collections().competitions })).data
-}
-
-/** The championships one group runs; none while no group is named (a booking for the venue itself). */
-export function useGroupCompetitions(groupId: GroupId | undefined) {
-  useReady('competitions')
-  const { data } = useLiveQuery((q) =>
-    q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId ?? '')),
-  )
-  return useMemo(() => (groupId === undefined ? [] : data), [data, groupId])
-}
-
-export function useCompetition(competitionId: CompetitionId) {
-  useReady('competitions')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().competitions })
-      .where(({ row }) => eq(row.id, competitionId))
-      .findOne(),
-  ).data
-}
-
-/**
- * The championship an address names: `/c/{id}`, `/c/{slug}` or an address it
- * had (`by: 'former'`, for the page to send on). The id is looked up first, so
- * an address that is another championship's id never wins. Reads every
- * championship in sight: few, and a former address cannot be queried by value.
- */
-export function useCompetitionAt(address: string) {
-  useReady('competitions')
-  const rows = useLiveQuery((q) => q.from({ row: collections().competitions })).data
-  return useMemo(() => rowAt(rows, address), [rows, address])
-}
-
-/** The pelada an address names, as `useCompetitionAt` does for a championship. */
-export function useSessionAt(address: string) {
-  useReady('sessions')
-  const rows = useLiveQuery((q) => q.from({ row: collections().sessions })).data
-  return useMemo(() => rowAt(rows, address), [rows, address])
-}
-
-/**
- * Every address and id this client can see, for checking an address before
- * it is sent (`slugProblem`). The server checks against all of them; this
- * catches what is in sight without a round trip. Read only where an address
- * is being edited: it reads every championship and pelada.
- */
-export function useSlugsInUse(owner: string): SlugsInUse {
-  useReady('competitions', 'sessions')
-  const competitions = useLiveQuery((q) => q.from({ row: collections().competitions })).data
-  const sessions = useLiveQuery((q) => q.from({ row: collections().sessions })).data
-  return useMemo(() => {
-    const slugs = new Set<string>()
-    const ids = new Set<string>()
-    for (const row of [...competitions, ...sessions]) {
-      if (row.id === owner) continue
-      ids.add(row.id.toLowerCase())
-      if (row.slug !== undefined) slugs.add(row.slug)
-      for (const former of row.formerSlugs ?? []) slugs.add(former)
-    }
-    return { slugs, ids }
-  }, [competitions, sessions, owner])
-}
-
-/**
- * The group behind an open pelada or championship, for the shell, which knows
- * only the ids in the address. Either may be absent, and an open championship
- * has no group.
- */
-export function useGroupIdBehind(
-  sessionId: SessionId | undefined,
-  competitionId: CompetitionId | undefined,
-): GroupId | undefined {
-  useReady('sessions', 'competitions')
-  const sessionIds = useMemo(() => (sessionId === undefined ? [] : [sessionId]), [sessionId])
-  const competitionIds = useMemo(
-    () => (competitionId === undefined ? [] : [competitionId]),
-    [competitionId],
-  )
-  const sessions = useLiveQuery((q) =>
-    q.from({ row: collections().sessions }).where(({ row }) => inArray(row.id, sessionIds)),
-  ).data
-  const competitions = useLiveQuery((q) =>
-    q.from({ row: collections().competitions }).where(({ row }) => inArray(row.id, competitionIds)),
-  ).data
-  return sessions[0]?.groupId ?? competitions[0]?.groupId
-}
-
-export function useRulings(competitionId: CompetitionId) {
-  useReady('rulings')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().rulings }).where(({ row }) => eq(row.competitionId, competitionId)),
-  ).data
-}
-
-/** The rulings of several championships, e.g. the divisions of a season. */
-export function useRulingsIn(competitionIds: CompetitionId[]) {
-  useReady('rulings')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().rulings })
-      .where(({ row }) => inArray(row.competitionId, competitionIds)),
-  ).data
-}
-
-/** A championship's history, oldest first. */
-export function useCompetitionLog(competitionId: CompetitionId) {
-  useReady('competitionLog')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().competitionLog })
-      .where(({ row }) => eq(row.competitionId, competitionId))
-      .orderBy(({ row }) => row.at, 'asc'),
-  ).data
-}
-
-/** When the viewer last read a championship's notices. */
-export function useNoticesSeen(competitionId: CompetitionId, playerId: PlayerId) {
-  useReady('noticesSeen')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().noticesSeen })
-      .where(({ row }) => and(eq(row.competitionId, competitionId), eq(row.playerId, playerId))),
-  ).data.at(0)
 }
 
 export function useSeriesList() {
@@ -638,16 +433,23 @@ export function useAttributeChanges(groupId: GroupId) {
  * skeleton instead of mistaking "not yet" for "none".
  */
 export function useRecentSource(groupId: GroupId) {
-  useReady('sessions', 'competitions')
+  useReady('sessions')
   const sessions = useLiveQuery((q) =>
     q.from({ row: collections().sessions }).where(({ row }) => eq(row.groupId, groupId)),
   )
+  /* The championships are the group's core: held here without suspending, like the rest. */
+  const core = useSubject(coreSubject(groupId))
+  const rows = useSubjectRows('competitions')
   const competitions = useLiveQuery((q) =>
-    q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId)),
-  )
-  const ready = sessions.isReady && competitions.isReady
+    rows === undefined
+      ? undefined
+      : q.from({ row: rows }).where(({ row }) => eq(row.groupId, groupId)),
+  ).data
+  const ready = sessions.isReady && core.kind !== 'loading' && competitions !== undefined
   return useMemo(
-    () => ({ ready, sessions: sessions.data, competitions: competitions.data }),
-    [ready, sessions.data, competitions.data],
+    () => ({ ready, sessions: sessions.data, competitions: competitions ?? noCompetitions }),
+    [ready, sessions.data, competitions],
   )
 }
+
+const noCompetitions: Competition[] = []

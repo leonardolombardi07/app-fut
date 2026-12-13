@@ -34,10 +34,11 @@ import {
   type SubstitutionEvent,
 } from '@repo/domain'
 import { newId, now } from './clock'
-import { collections } from './collections'
 import { currentPlayerIdIn } from './persona'
 import { isLoan, sideTeamNow } from './side-teams'
-import { reportStale, send, sendOptimistic } from './send'
+import { reportStale, send } from './send'
+import { puts, sendWaiting } from './send-waiting'
+import { rowNow, rowsNow } from './subjects/rows'
 import { showRemoved } from './toast-store'
 
 /*
@@ -47,18 +48,17 @@ import { showRemoved } from './toast-store'
  */
 
 function eventsOf(matchId: MatchId): MatchEvent[] {
-  return collections().matchEvents.toArray.filter((event) => event.matchId === matchId)
+  return rowsNow('matchEvents').filter((event) => event.matchId === matchId)
 }
 
 /** The group a match is played for: its pelada's or its championship's, as far as loaded. */
 function groupOfMatch(matchId: MatchId): string | null {
-  const { matches, sessions, competitions } = collections()
-  const context = matches.get(matchId)?.context
+  const context = rowNow('matches', matchId)?.context
   if (context === undefined) return null
   const group =
     context.kind === 'session'
-      ? sessions.get(context.sessionId)?.groupId
-      : competitions.get(context.competitionId)?.groupId
+      ? rowNow('sessions', context.sessionId)?.groupId
+      : rowNow('competitions', context.competitionId)?.groupId
   return group ?? null
 }
 
@@ -101,13 +101,13 @@ function minuteFor(
 ): { minute?: MatchMinute } {
   if (given === null) return {}
   if (given !== undefined) return { minute: given }
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   if (match?.status !== 'live' || match.startedAt === undefined) return {}
   return { minute: minuteAt(match.startedAt, now(), eventsOf(matchId)) }
 }
 
 function extraTimeFor(matchId: MatchId, given: boolean | undefined): { extraTime?: true } {
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   const flagged =
     given ?? (match !== undefined && phaseOf(match, eventsOf(matchId)) === 'extraTime')
   return flagged ? { extraTime: true } : {}
@@ -119,9 +119,7 @@ export function descriptionOf(text: string | undefined): { description?: Markdow
 }
 
 function append(event: PlayEvent): { shown: Promise<unknown>; saved: Promise<boolean> } {
-  function write() {
-    return collections().matchEvents.utils.writeInsert(event)
-  }
+  const write = puts('matchEvents', event)
   const { id: eventId, matchId, at, seq } = event
   const base = {
     eventId,
@@ -135,7 +133,7 @@ function append(event: PlayEvent): { shown: Promise<unknown>; saved: Promise<boo
   }
   switch (event.type) {
     case 'goal':
-      return sendOptimistic(
+      return sendWaiting(
         'recordGoal',
         {
           ...base,
@@ -148,7 +146,7 @@ function append(event: PlayEvent): { shown: Promise<unknown>; saved: Promise<boo
         write,
       )
     case 'ownGoal':
-      return sendOptimistic(
+      return sendWaiting(
         'recordOwnGoal',
         {
           ...base,
@@ -159,19 +157,19 @@ function append(event: PlayEvent): { shown: Promise<unknown>; saved: Promise<boo
         write,
       )
     case 'card':
-      return sendOptimistic(
+      return sendWaiting(
         'recordCard',
         { ...base, teamId: event.teamId, playerId: event.playerId, card: event.card },
         write,
       )
     case 'substitution':
-      return sendOptimistic(
+      return sendWaiting(
         'recordSubstitution',
         { ...base, teamId: event.teamId, change: event.change },
         write,
       )
     case 'moment':
-      return sendOptimistic(
+      return sendWaiting(
         'recordMoment',
         {
           ...base,
@@ -187,15 +185,15 @@ function append(event: PlayEvent): { shown: Promise<unknown>; saved: Promise<boo
 /** False if it is no longer standing. */
 function takeOut(id: MatchEventId): Promise<boolean> {
   const targetId = standing(id)
-  const target = collections().matchEvents.get(targetId)
+  const target = rowNow('matchEvents', targetId)
   if (!target || !effectiveEvents(eventsOf(target.matchId)).some((row) => row.id === targetId)) {
     return Promise.resolve(reportStale())
   }
   const base = stamp(target.matchId)
-  return sendOptimistic(
+  return sendWaiting(
     'voidEvent',
     { eventId: base.id, matchId: base.matchId, at: base.at, seq: base.seq, targetId },
-    () => collections().matchEvents.utils.writeInsert({ ...base, type: 'void', targetId }),
+    puts('matchEvents', { ...base, type: 'void', targetId }),
   ).saved
 }
 
@@ -318,7 +316,7 @@ export async function recordMoment(input: {
 function withLoanMarked(matchId: MatchId, teamId: TeamId, change: LineupChange): LineupChange {
   if (change.kind !== 'swap' && change.kind !== 'in' && change.kind !== 'join') return change
   if (change.reinforcement !== undefined) return change
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   if (!match) return change
   const side = teamId === match.homeTeamId ? 'home' : 'away'
   const now = sideNow(match, eventsOf(matchId), side)
@@ -398,7 +396,7 @@ function replaceLine(original: EditableEvent, content: PlayContent) {
     status: original.status,
   }
   replacedBy.set(original.id, line.id)
-  const { shown } = sendOptimistic(
+  const { shown } = sendWaiting(
     'amendEvent',
     {
       eventId: base.id,
@@ -409,11 +407,7 @@ function replaceLine(original: EditableEvent, content: PlayContent) {
       replacementId: line.id,
       content,
     },
-    () =>
-      collections().matchEvents.utils.writeInsert([
-        { ...base, type: 'void', targetId: original.id },
-        line,
-      ]),
+    puts('matchEvents', { ...base, type: 'void', targetId: original.id }, line),
   )
   return { line, shown }
 }
@@ -426,7 +420,7 @@ export async function amendEvent(input: {
   eventId: string
   content: PlayContent
 }): Promise<MatchEventId | undefined> {
-  const original = collections().matchEvents.get(standing(MatchEventId.parse(input.eventId)))
+  const original = rowNow('matchEvents', standing(MatchEventId.parse(input.eventId)))
   if (!isEditable(original)) return undefined
   const { line, shown } = replaceLine(original, input.content)
   await shown
@@ -439,7 +433,7 @@ export async function amendGoal(input: {
   scorerId?: string | null
   assistId?: string | null
 }): Promise<MatchEventId | undefined> {
-  const original = collections().matchEvents.get(standing(MatchEventId.parse(input.eventId)))
+  const original = rowNow('matchEvents', standing(MatchEventId.parse(input.eventId)))
   if (original?.type !== 'goal') return undefined
   function next(given: string | null | undefined, current: PlayerId | undefined) {
     if (given === undefined) return current
@@ -490,10 +484,10 @@ function takeOutLine(matchId: MatchId, targetId: MatchEventId): Promise<boolean>
   const standing = standingLines(eventsOf(matchId), ['period', 'shootout', 'kick', 'decider'])
   if (!standing.some((line) => line.id === targetId)) return Promise.resolve(reportStale())
   const base = stamp(matchId)
-  return sendOptimistic(
+  return sendWaiting(
     'voidEvent',
     { eventId: base.id, matchId, at: base.at, seq: base.seq, targetId },
-    () => collections().matchEvents.utils.writeInsert({ ...base, type: 'void', targetId }),
+    puts('matchEvents', { ...base, type: 'void', targetId }),
   ).saved
 }
 
@@ -505,10 +499,10 @@ export async function startExtraTime(input: {
   const base = stamp(MatchId.parse(input.matchId))
   const golden = input.goldenGoal === true ? { goldenGoal: true as const } : {}
   const event: PeriodEvent = { ...base, type: 'period', period: 'extraTime', ...golden }
-  await sendOptimistic(
+  await sendWaiting(
     'recordPeriod',
     { eventId: base.id, matchId: base.matchId, at: base.at, seq: base.seq, ...golden },
-    () => collections().matchEvents.utils.writeInsert(event),
+    puts('matchEvents', event),
   ).shown
   return event.id
 }
@@ -519,10 +513,10 @@ export async function startExtraTime(input: {
 export function setClockRunning(input: { matchId: string; running: boolean }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
   const event: ClockEvent = { ...base, type: 'clock', running: input.running }
-  return sendOptimistic(
+  return sendWaiting(
     'recordClock',
     { eventId: base.id, matchId: base.matchId, at: base.at, seq: base.seq, running: input.running },
-    () => collections().matchEvents.utils.writeInsert(event),
+    puts('matchEvents', event),
   ).saved
 }
 
@@ -541,7 +535,7 @@ export async function startShootout(input: {
     bestOf: input.bestOf,
     first,
   }
-  await sendOptimistic(
+  await sendWaiting(
     'recordShootout',
     {
       eventId: base.id,
@@ -552,7 +546,7 @@ export async function startShootout(input: {
       bestOf: input.bestOf,
       first,
     },
-    () => collections().matchEvents.utils.writeInsert(event),
+    puts('matchEvents', event),
   ).shown
   return event.id
 }
@@ -580,10 +574,10 @@ export async function recordKick(input: {
     ...people,
   }
   const event: KickEvent = { ...base, type: 'kick', ...content }
-  await sendOptimistic(
+  await sendWaiting(
     'recordKick',
     { eventId: base.id, matchId: base.matchId, at: base.at, seq: base.seq, ...content },
-    () => collections().matchEvents.utils.writeInsert(event),
+    puts('matchEvents', event),
   ).shown
   return event.id
 }
@@ -593,7 +587,7 @@ export async function amendKick(input: {
   kick: KickEvent
   content: { teamId: TeamId; outcome: KickOutcome; takerId?: PlayerId; keeperId?: PlayerId }
 }): Promise<MatchEventId | undefined> {
-  const original = collections().matchEvents.get(standing(input.kick.id))
+  const original = rowNow('matchEvents', standing(input.kick.id))
   if (original?.type !== 'kick') {
     reportStale()
     return undefined
@@ -613,7 +607,7 @@ export async function amendKick(input: {
     status: original.status,
   }
   replacedBy.set(original.id, line.id)
-  await sendOptimistic(
+  await sendWaiting(
     'amendKick',
     {
       eventId: base.id,
@@ -624,11 +618,7 @@ export async function amendKick(input: {
       replacementId: line.id,
       content: input.content,
     },
-    () =>
-      collections().matchEvents.utils.writeInsert([
-        { ...base, type: 'void', targetId: original.id },
-        line,
-      ]),
+    puts('matchEvents', { ...base, type: 'void', targetId: original.id }, line),
   ).shown
   return line.id
 }
@@ -639,7 +629,7 @@ export async function amendKick(input: {
  */
 export function undoLastKick(input: { matchId: string }): boolean {
   const matchId = MatchId.parse(input.matchId)
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   if (!match) return false
   const shootout = deciderOf(match, eventsOf(matchId))
   const last = shootout?.kind === 'shootout' ? shootout.kicks.at(-1) : undefined

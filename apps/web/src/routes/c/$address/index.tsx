@@ -5,12 +5,21 @@ import {
   displayName,
   planOf,
   presetIds,
+  rowAt,
   type Competition,
+  type QueryResult,
   isTableStage,
   isBracketStage,
 } from '@repo/domain'
-import { Navigate, createFileRoute, redirect } from '@tanstack/react-router'
-import { useState } from 'react'
+import { ApiRequestError } from '@repo/api-client'
+import {
+  CatchBoundary,
+  Navigate,
+  createFileRoute,
+  redirect,
+  type ErrorComponentProps,
+} from '@tanstack/react-router'
+import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
@@ -21,15 +30,9 @@ import { StageBracket } from '@/lib/competition/stage-bracket'
 import { FixtureRow } from '@/lib/competition/fixture-row'
 import { settledTies } from '@/lib/competition/tie-of'
 import { StandingsTable } from '@/lib/competition/standings-table'
-import { useChampionship, type Championship } from '@/lib/competition/use-championship'
+import { useChampionshipOf, type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
-import {
-  DataGate,
-  useCompetitionAt,
-  usePlayers,
-  useVenues,
-  useVisitorRowsLeaveWithPage,
-} from '@/lib/data'
+import { useChampionshipPage } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { pageHead } from '@/lib/head'
@@ -80,35 +83,49 @@ export const Route = createFileRoute('/c/$address/')({
   component: GatedCompetition,
 })
 
+/* Everything on it is its own answer, as a visitor reads it: no list of the app's is read. */
 function GatedCompetition() {
-  useVisitorRowsLeaveWithPage()
+  const { address } = Route.useParams()
   return (
-    <DataGate>
-      <PublicCompetition />
-    </DataGate>
+    <CatchBoundary getResetKey={() => address} errorComponent={PageError}>
+      <Suspense fallback={<PageSkeleton />}>
+        <PublicCompetition />
+      </Suspense>
+    </CatchBoundary>
   )
 }
 
-function PublicCompetition() {
-  const intl = useIntl()
-  const { address } = Route.useParams()
-  const at = useCompetitionAt(address)
-  if (at?.by === 'former') {
-    return <Navigate to="/c/$address" params={{ address: at.row.slug ?? at.row.id }} replace />
+/** No championship a visitor may see at this address; any other failure is the app's. */
+function PageError({ error }: ErrorComponentProps) {
+  if (error instanceof ApiRequestError && error.code === 'notFound') {
+    return (
+      <PageFrame>
+        <Missing />
+      </PageFrame>
+    )
   }
-  const competition = at?.row
+  throw error
+}
+
+function PageSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className="flex min-h-dvh w-full flex-col gap-5 px-4 py-8 md:px-8"
+      data-testid="competition-loading"
+    >
+      <div className="h-10 w-2/3 animate-pulse rounded-lg bg-surface-muted" />
+      <div className="h-11 w-full max-w-md animate-pulse rounded-xl bg-surface-muted" />
+      <div className="h-64 animate-pulse rounded-2xl bg-surface-muted" />
+    </div>
+  )
+}
+
+function PageFrame({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-dvh w-full flex-col gap-5 px-4 py-8 md:px-8">
-      {competition ? (
-        <TeamNamesProvider place={{ kind: 'competition', competition }}>
-          <Loaded competition={competition} />
-        </TeamNamesProvider>
-      ) : (
-        <EmptyState
-          title={intl.formatMessage({ id: 'competition.missing' })}
-          action={<NotFoundActions home="/" />}
-        />
-      )}
+      {children}
       <p className="mt-auto pt-6 text-center text-xs text-text-muted">
         <FormattedMessage id="competition.public.footer" />
       </p>
@@ -116,12 +133,45 @@ function PublicCompetition() {
   )
 }
 
+function Missing() {
+  const intl = useIntl()
+  return (
+    <EmptyState
+      title={intl.formatMessage({ id: 'competition.missing' })}
+      action={<NotFoundActions home="/" />}
+    />
+  )
+}
+
+function PublicCompetition() {
+  const { address } = Route.useParams()
+  const page = useChampionshipPage(address)
+  const at = rowAt(page.rows.competitions, address)
+  if (at?.by === 'former') {
+    return <Navigate to="/c/$address" params={{ address: at.row.slug ?? at.row.id }} replace />
+  }
+  const competition = at?.row
+  return (
+    <PageFrame>
+      {competition ? (
+        <TeamNamesProvider place={{ kind: 'competition', competition }}>
+          <Loaded competition={competition} rows={page.rows} />
+        </TeamNamesProvider>
+      ) : (
+        <Missing />
+      )}
+    </PageFrame>
+  )
+}
+
 type Tab = 'table' | 'bracket' | 'games' | 'scorers'
 
-function Loaded({ competition }: { competition: Competition }) {
+type PageRows = QueryResult<'championshipPage'>['rows']
+
+function Loaded({ competition, rows }: { competition: Competition; rows: PageRows }) {
   const intl = useIntl()
   const teamName = useTeamName()
-  const championship = useChampionship(competition)
+  const championship = useChampionshipOf(competition, rows.matches, rows.matchEvents, rows.rulings)
   const preset = presetIds.find((id) => id === competition.preset)
   const champion = championship.view.champion
     ? championship.teams.get(championship.view.champion)
@@ -186,18 +236,30 @@ function Loaded({ competition }: { competition: Competition }) {
       <h2 className="sr-only">
         <FormattedMessage id={`public.tab.${tab}`} />
       </h2>
-      <PublicTab championship={championship} tab={tab} />
+      <PublicTab championship={championship} tab={tab} rows={rows} />
     </>
   )
 }
 
-function PublicTab({ championship, tab }: { championship: Championship; tab: Tab }) {
+function PublicTab({
+  championship,
+  tab,
+  rows,
+}: {
+  championship: Championship
+  tab: Tab
+  rows: PageRows
+}) {
   const intl = useIntl()
-  const players = usePlayers()
-  const venues = useVenues()
+  /* All from the page's own answer, as a visitor reads it. */
+  const players = useMemo(
+    () => new Map(rows.players.map((player) => [player.id, player])),
+    [rows.players],
+  )
+  const venues = rows.venues
   const { competition, view, teams, matches, events } = championship
   const settled = settledTies(view)
-  const zonesFor = useZonesFor(competition)
+  const zonesFor = useZonesFor(competition, rows.competitions, rows.series)
   /* Every venue's courts, named with their venue when there is more than one (section 18). */
   const listed = placeCourts(venues, competitionPlaces(competition))
   const courts = listed.flatMap(({ venue, courts: here }) =>

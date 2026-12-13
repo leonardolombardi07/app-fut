@@ -12,12 +12,12 @@ import {
   type Rating,
   type SessionId,
 } from '@repo/domain'
-import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
-import { collections } from './collections'
+import { useMatchEvents, useMatches } from './day-rows'
 import { useNamedQueries } from './named-queries'
-import { useMatchEvents, useMemberships, usePlayers, useSessions, useTallies } from './queries'
+import { useMemberships, usePlayers, useSessions, useTallies } from './queries'
 import { useReady } from './ready'
+import { daySubject } from './subjects/rows'
 
 /**
  * How each player of a group stands: the served form of its finished days
@@ -39,7 +39,7 @@ export type GroupForm = {
 const noIds: SessionId[] = []
 
 export function useGroupForm(groupId: GroupId): GroupForm {
-  useReady('sessions', 'matches', 'matchEvents', 'tallies', 'players', 'memberships')
+  useReady('sessions', 'tallies', 'players', 'memberships')
   const [served] = useNamedQueries('groupForm', [{ groupId }])
   const sessions = useSessions(groupId)
   const memberships = useMemberships(groupId)
@@ -67,21 +67,21 @@ export function useGroupForm(groupId: GroupId): GroupForm {
     return sessions.flatMap((session) => (counted.has(session.id) ? [] : [session.id]))
   }, [sessions, servedRecords])
   const openTallies = useTallies(open.length === 0 ? noIds : open)
+  /* The days not counted, each from its own subject. */
+  const openDays = useMemo(() => open.map(daySubject), [open])
+  const dayMatches = useMatches(openDays)
   /* Finished only: a game being played changes on every tap of the board. */
-  const finished = useLiveQuery((q) =>
-    q.from({ row: collections().matches }).where(({ row }) => eq(row.status, 'finished')),
-  ).data
   const openMatches = useMemo(() => {
     const ids = new Set(open)
-    return finished.filter(
-      (match) => match.context.kind === 'session' && ids.has(match.context.sessionId),
+    return dayMatches.filter(
+      (match) =>
+        match.status === 'finished' &&
+        match.context.kind === 'session' &&
+        ids.has(match.context.sessionId),
     )
-  }, [finished, open])
-  const openMatchIds = useMemo<MatchId[]>(
-    () => openMatches.map((match) => match.id),
-    [openMatches],
-  )
-  const openEvents = useMatchEvents(openMatchIds)
+  }, [dayMatches, open])
+  const openMatchIds = useMemo<MatchId[]>(() => openMatches.map((match) => match.id), [openMatches])
+  const openEvents = useMatchEvents(openDays, openMatchIds)
 
   return useMemo(() => {
     const records = withOpenDays(servedRecords, {

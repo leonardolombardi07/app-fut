@@ -28,8 +28,8 @@ import { useSplitView } from '@/components/ui/side-panel'
 import {
   chargeMonthly,
   useAttendancesOfSessions,
-  useCompetitions,
   useGroup,
+  useGroupCompetitions,
   useGroupMoney,
   useMemberships,
   useNow,
@@ -207,7 +207,7 @@ function LedgerBody({
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   const sessions = useSessions(groupId)
-  const allCompetitions = useCompetitions()
+  const allCompetitions = useGroupCompetitions(groupId)
   const { standing } = useStanding(groupId, viewer)
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const nameOf = usePartyNames(players, viewer)

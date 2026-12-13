@@ -11,10 +11,11 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  daySubject,
   groupEventsByMatch,
   useAttendancesOfSessions,
-  useMatchEvents,
   useMatches,
+  useMatchEvents,
   usePollsOfSessions,
   useTallies,
 } from '@/lib/data'
@@ -37,7 +38,8 @@ function statsOf(input: GroupStatsInput): SubjectStats {
 /** Finished matches only, while it is played and after. */
 export function useSessionStats(session: Session): SubjectStats {
   const ids = useMemo(() => [session.id], [session.id])
-  const allMatches = useMatches()
+  const day = useMemo(() => [daySubject(session.id)], [session.id])
+  const allMatches = useMatches(day)
   const matches = useMemo(
     () =>
       allMatches.filter(
@@ -49,7 +51,7 @@ export function useSessionStats(session: Session): SubjectStats {
     [allMatches, session.id],
   )
   const matchIds = useMemo(() => matches.map((match) => match.id), [matches])
-  const events = useMatchEvents(matchIds)
+  const events = useMatchEvents(day, matchIds)
   const tallies = useTallies(ids)
   const attendances = useAttendancesOfSessions(ids)
   const polls = usePollsOfSessions(ids)

@@ -1736,6 +1736,14 @@ export const queries = {
     }),
   }),
 
+  seriesCompetitions: query({
+    forPages: true,
+    description:
+      "The championships of one league, every season and division: what a league's page opens one by one. A league of a group only to the group's members (refused as not found otherwise); a league of no group to anyone signed in, as its championships are.",
+    input: z.object({ seriesId: SeriesId }),
+    output: z.object({ competitions: z.array(Competition) }),
+  }),
+
   seriesTable: query({
     forPages: true,
     /* The league and its championships are the core's; their games and rulings, each championship's. */

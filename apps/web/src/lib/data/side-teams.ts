@@ -7,8 +7,8 @@ import {
   type TeamId,
 } from '@repo/domain'
 import { eq, useLiveQuery } from '@tanstack/react-db'
-import { collections } from './collections'
-import { useReady } from './ready'
+import { useSubjectsReady } from './subjects/ready'
+import { rowNow, rowsNow, subjectOfMatch, useSubjectRows } from './subjects/rows'
 
 /*
  * The team a side of a match plays for, as it stands now: a pelada's board
@@ -40,33 +40,41 @@ export function isLoan(team: SideTeam, playerId: PlayerId): boolean {
   return team.own === undefined ? team.elsewhere.includes(playerId) : !team.own.includes(playerId)
 }
 
-/** Outside a component, as the collections hold it now: for the command. */
+/** Outside a component, as the held subjects show it now: for the command. */
 export function sideTeamNow(match: Match, teamId: TeamId): SideTeam {
   const { context } = match
   if (context.kind === 'session') {
     const { sessionId } = context
     return sideTeamOf(
       teamId,
-      collections().teams.toArray.filter((team) => team.sessionId === sessionId),
+      rowsNow('teams').filter((team) => team.sessionId === sessionId),
     )
   }
-  return sideTeamOf(teamId, collections().competitions.get(context.competitionId)?.teams ?? [])
+  return sideTeamOf(teamId, rowNow('competitions', context.competitionId)?.teams ?? [])
 }
 
+/** The teams of a match's day or championship, from the subject that holds the match. */
 export function useMatchTeams(match: Match): readonly BoardTeam[] {
-  useReady('teams', 'competitions')
+  useSubjectsReady(subjectOfMatch(match))
   const { context } = match
   const sessionId = context.kind === 'session' ? context.sessionId : undefined
   const competitionId = context.kind === 'competition' ? context.competitionId : undefined
+  const teams = useSubjectRows('teams')
+  const competitions = useSubjectRows('competitions')
   const sessionTeams = useLiveQuery((q) =>
-    q.from({ row: collections().teams }).where(({ row }) => eq(row.sessionId, sessionId)),
+    teams === undefined || sessionId === undefined
+      ? undefined
+      : q.from({ row: teams }).where(({ row }) => eq(row.sessionId, sessionId)),
   ).data
-  /* A championship is one row with its teams inside: few rows, read whole and picked here. */
-  const competition = useLiveQuery((q) => q.from({ row: collections().competitions })).data.find(
-    (row) => row.id === competitionId,
-  )
-  return competition?.teams ?? sessionTeams
+  const competition = useLiveQuery((q) =>
+    competitions === undefined || competitionId === undefined
+      ? undefined
+      : q.from({ row: competitions }).where(({ row }) => eq(row.id, competitionId)),
+  ).data?.[0]
+  return competition?.teams ?? sessionTeams ?? noTeams
 }
+
+const noTeams: BoardTeam[] = []
 
 export function useSideTeams(match: Match): Record<Side, SideTeam> {
   const teams = useMatchTeams(match)

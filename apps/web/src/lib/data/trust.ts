@@ -6,12 +6,12 @@ import {
   type SessionId,
   type TrustProfile,
 } from '@repo/domain'
-import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
-import { collections } from './collections'
+import { useMatchEvents, useMatches } from './day-rows'
 import { useNamedQueryKept } from './named-queries'
-import { useMatchEvents, useSessions, useTallies } from './queries'
+import { useSessions, useTallies } from './queries'
 import { useReady } from './ready'
+import { daySubject } from './subjects/rows'
 
 const noIds: SessionId[] = []
 
@@ -24,27 +24,31 @@ const noIds: SessionId[] = []
  * entry itself either way.
  */
 export function useTrustProfile(groupId: GroupId, playerId: PlayerId): TrustProfile | undefined {
-  useReady('sessions', 'matches', 'matchEvents', 'tallies')
+  useReady('sessions', 'tallies')
   const answer = useNamedQueryKept('trustProfile', { groupId, playerIds: [playerId] })
   const sessions = useSessions(groupId)
   /* The days the answer did not count, by its own list: a day finished since counts here until it does. */
+  /* None before the first answer: every day would be open, and each is a subject to hold. */
   const open = useMemo(() => {
-    const counted = new Set(answer?.sessionIds)
+    if (answer === undefined) return noIds
+    const counted = new Set(answer.sessionIds)
     return sessions.flatMap((session) => (counted.has(session.id) ? [] : [session.id]))
   }, [answer, sessions])
   const openTallies = useTallies(open.length === 0 ? noIds : open)
+  const openDays = useMemo(() => open.map(daySubject), [open])
+  const dayMatches = useMatches(openDays)
   /* Finished only: a game being played changes on every tap of the board. */
-  const finished = useLiveQuery((q) =>
-    q.from({ row: collections().matches }).where(({ row }) => eq(row.status, 'finished')),
-  ).data
   const openMatches = useMemo(() => {
     const ids = new Set(open)
-    return finished.filter(
-      (match) => match.context.kind === 'session' && ids.has(match.context.sessionId),
+    return dayMatches.filter(
+      (match) =>
+        match.status === 'finished' &&
+        match.context.kind === 'session' &&
+        ids.has(match.context.sessionId),
     )
-  }, [finished, open])
+  }, [dayMatches, open])
   const openMatchIds = useMemo<MatchId[]>(() => openMatches.map((match) => match.id), [openMatches])
-  const openEvents = useMatchEvents(openMatchIds)
+  const openEvents = useMatchEvents(openDays, openMatchIds)
 
   return useMemo(() => {
     const served = answer?.players.find((entry) => entry.playerId === playerId)

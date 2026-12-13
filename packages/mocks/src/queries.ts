@@ -2738,6 +2738,19 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  seriesCompetitions(ctx, input) {
+    signedIn(ctx)
+    const series = ctx.rows('series').find((row) => row.id === input.seriesId)
+    if (series === undefined) return refuse('notFound', 'No such league')
+    /* A group's league is its members' alone, as its core is. */
+    if (series.groupId !== undefined) groupFor(ctx, series.groupId)
+    return {
+      competitions: ctx
+        .rows('competitions')
+        .filter((row) => row.series?.seriesId === series.id && row.groupId === series.groupId),
+    }
+  },
+
   seriesTable(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
     const series = ctx

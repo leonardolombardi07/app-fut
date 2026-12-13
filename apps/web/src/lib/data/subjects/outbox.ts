@@ -1,6 +1,7 @@
 import { ApiRequestError } from '@repo/api-client'
 import {
   ApiError,
+  commands,
   type BatchOutcome,
   type CommandInput,
   type CommandName,
@@ -70,6 +71,7 @@ export const optimisticCommands = [
   'changeTeams',
   'planNextMatch',
   'createTeamDraft',
+  'createCompetitionTeamDraft',
   'changeTeamDraft',
   'renameTeamDraft',
   'removeTeamDraft',
@@ -220,10 +222,31 @@ function settle(commandId: string, settled: Settled): void {
   if (settled.kind === 'applied') {
     if (settled.wrote.length > 0) applyWrote(settled.wrote)
     else askHeldAgain()
+    const name = shown.get(commandId)?.waiting.name
+    if (name !== undefined) askNamedAgain(name)
   } else if (settled.kind === 'refused') askHeldAgain()
   if (settled.kind === 'notSent') listNotSent(commandId)
   else if (notSent.delete(commandId)) changed()
   shown.get(commandId)?.settle(settled)
+}
+
+/**
+ * The named queries answered from what an applied command touches: the
+ * account's own writes are not heard back on the socket, so each tab asks
+ * them itself, as a confirmed command does (`send.ts`). A tagged answer still
+ * current costs a `304`. Dynamic: the named queries reach the store.
+ */
+function askNamedAgain(name: string): void {
+  if (!isCommandName(name)) return
+  const { touches } = commands[name]
+  void import('../named-queries').then(({ askAgain }) => {
+    askAgain(touches)
+  }, reportCaught)
+}
+
+/** A kept command's name is a string: one of another build may be gone from this contract. */
+function isCommandName(name: string): name is CommandName {
+  return Object.hasOwn(commands, name)
 }
 
 /** List a command as not sent: from what this tab shows, else from storage. */
