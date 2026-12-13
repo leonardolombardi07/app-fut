@@ -144,7 +144,10 @@ Not proven: a lost subject dropping its answers (no membership was removed; its 
 
 Built and not yet proven here:
 
-- **the day's screens opening with no connection**: they still read the group, its players, memberships, venues and more through the old lists, which piece 9's block B moves to subjects. With servers stopped the board and the group home still say "Não deu para carregar", kept answers or not;
+- **the rest of the day with no connection** (2026-12-13, after piece 9's block B, build of `2eb901a1`, both servers stopped). What opens: a reload on the board (`/campo`: "Quem veio" and "Times") and on the scoreboard (`/placar`). What does not, and why, both in piece 9's files and asked of it:
+  - the board's step "Jogo" before a game starts says "Não deu para carregar": it still reads the old lists `venues` and `sessions`;
+  - every day tab under the app's shell (overview, Partidas, Times, Jogadores, Resenha, Caixa, Mídia) ends in "Algo quebrou aqui", opened online before or not. Failing one kind of request at a time with the rest of the API up shows the one read that breaks them: the day's slice of the ledger (`useHistorySlice`), a third shape of answer the seam does not hand over yet, so no copy of it is kept;
+  - so a game started and a goal recorded after a reload with no connection is not proven (it was proven without the reload, above);
 - a second device seeing the goals arrive (one browser here);
 
 - faces (the sample data has no photos);
