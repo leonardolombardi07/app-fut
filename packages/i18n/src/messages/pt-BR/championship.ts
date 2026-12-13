@@ -552,6 +552,25 @@ export const championship = {
   'championship.new.missing.format': 'um formato que caiba nos times',
   'championship.new.missing.dates': 'as datas',
   'championship.new.missing.minutes': 'os minutos por jogo',
+  'championship.new.missing.address': 'o endereço da página',
+  'championship.new.summary.noAddress': 'Sem endereço ainda',
+  'championship.new.address': 'Endereço da página',
+  'championship.new.address.help':
+    'O campeonato ganha uma página com este endereço, para mandar a quem joga e a quem torce. Dá para trocar depois nas configurações, e o endereço antigo continua levando a ele.',
+  'championship.new.address.link': 'Link: {link}',
+  'championship.new.address.checking': 'Vendo se {link} está livre…',
+  'championship.new.address.required': 'Escolha um endereço para a página',
+  'championship.new.address.public':
+    'A página fica aberta a quem tiver o link desde já. O campeonato ganha um grupo com o mesmo nome, organizado por você.',
+  'championship.new.whose.title': 'De qual grupo?',
+  'championship.new.whose.help':
+    'Um campeonato nasce dentro de um grupo. Criar um grupo novo, ou um campeonato com um grupo só para ele, é só por convite por enquanto.',
+  'championship.new.whose.none': 'Nenhum: um grupo só para ele',
+  'championship.new.whose.none.hint':
+    'O campeonato ganha um grupo com o mesmo nome, organizado por você.',
+  'championship.new.notOffered.title': 'Campeonatos nascem dentro de um grupo',
+  'championship.new.notOffered.description':
+    'Quem organiza um grupo cria o campeonato pela página dele. Criar um grupo novo é só por convite, por enquanto.',
   'championship.new.summary.noFormat': 'Nenhum formato escolhido',
   'championship.new.summary.noDates': 'Sem datas',
   'championship.new.summary.noMinutes': 'Sem duração de jogo',

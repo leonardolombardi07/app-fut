@@ -1,5 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
+import { useViewer } from './viewer'
 import { prototypeEnabled } from './prototype'
 
 /*
@@ -30,15 +31,21 @@ async function askFounding(): Promise<boolean> {
   return state.success && state.data.account?.mayFoundGroup === true
 }
 
-/** `undefined` until known: offer nothing meanwhile, rather than an action that may vanish. */
+/**
+ * `undefined` until known: offer nothing meanwhile, rather than an action
+ * that may vanish. Not answered at all (offline, the API down): not offered.
+ */
 export function useMayFoundGroup(): boolean | undefined {
-  const { data } = useQuery(
+  /* Each account its own answer: one signed in after another is asked anew. */
+  const account = useViewer().accountId
+  const { data, isError } = useQuery(
     {
-      queryKey: ['mayFoundGroup'],
+      queryKey: ['mayFoundGroup', account],
       queryFn: askFounding,
       enabled: !prototypeEnabled,
     },
     foundingClient,
   )
-  return prototypeEnabled ? true : data
+  if (prototypeEnabled) return true
+  return isError ? false : data
 }

@@ -1,5 +1,14 @@
 import { courtsInUse, type Stage, type Venue, type VenueUse } from '@repo/domain'
-import { CalendarDays, CircleAlert, MapPin, Timer, Trophy, Users, Workflow } from 'lucide-react'
+import {
+  CalendarDays,
+  CircleAlert,
+  Link2,
+  MapPin,
+  Timer,
+  Trophy,
+  Users,
+  Workflow,
+} from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { cn } from '@/lib/cn'
@@ -108,6 +117,7 @@ export function Summary({
   matchMinutes,
   restMinutes,
   missing,
+  address,
   onGo,
 }: {
   name: string
@@ -117,7 +127,8 @@ export function Summary({
   stages: readonly Stage[] | undefined
   estimate: { games: number; dates: number } | undefined
   teams: number
-  players: number
+  /** Absent: a championship of no group, whose players are signed up once it exists. */
+  players: number | undefined
   places: readonly VenueUse[]
   venues: readonly Venue[]
   play: PlayPick
@@ -126,6 +137,8 @@ export function Summary({
   matchMinutes: number | undefined
   restMinutes: number
   missing: readonly Missing[]
+  /** A championship of no group: the address its page opens at. */
+  address?: string | undefined
   onGo: (step: StepId) => void
 }) {
   const intl = useIntl()
@@ -136,6 +149,7 @@ export function Summary({
     { type: 'conjunction' },
   )
   const icon = 'size-4'
+  const pagePath = `/c/${address ?? ''}`
   return (
     <div className="flex min-w-0 flex-col gap-1 text-sm" data-testid="championship-summary">
       <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
@@ -158,14 +172,36 @@ export function Summary({
         <Row
           icon={<Users aria-hidden="true" className={icon} />}
           label={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
-          step={missing.includes('teams') ? 'basico' : 'participantes'}
+          step={missing.includes('teams') || players === undefined ? 'basico' : 'participantes'}
           onGo={onGo}
           tone={missing.includes('teams') ? 'danger' : 'normal'}
         >
           <FormattedMessage id="championship.new.summary.teams" values={{ count: teams }} />
-          {dot}
-          <FormattedMessage id="championship.new.participants.count" values={{ count: players }} />
+          {players === undefined ? null : (
+            <>
+              {dot}
+              <FormattedMessage
+                id="championship.new.participants.count"
+                values={{ count: players }}
+              />
+            </>
+          )}
         </Row>
+        {address === undefined ? null : (
+          <Row
+            icon={<Link2 aria-hidden="true" className={icon} />}
+            label={intl.formatMessage({ id: 'championship.new.address' })}
+            step="basico"
+            onGo={onGo}
+            tone={missing.includes('address') ? 'danger' : 'normal'}
+          >
+            {missing.includes('address') ? (
+              <FormattedMessage id="championship.new.summary.noAddress" />
+            ) : (
+              <span className="block truncate font-mono">{pagePath}</span>
+            )}
+          </Row>
+        )}
         <Row
           icon={<Workflow aria-hidden="true" className={icon} />}
           label={intl.formatMessage({ id: 'championship.new.format' })}
@@ -248,7 +284,10 @@ export function Summary({
           data-testid="championship-summary-missing"
         >
           <CircleAlert aria-hidden="true" className={cn(icon, 'mt-0.5 shrink-0')} />
-          <FormattedMessage id="championship.new.summary.missingList" values={{ list: missingText }} />
+          <FormattedMessage
+            id="championship.new.summary.missingList"
+            values={{ list: missingText }}
+          />
         </p>
       )}
     </div>

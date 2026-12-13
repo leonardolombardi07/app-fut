@@ -462,6 +462,9 @@ export const group = {
   'newGroup.organizers.you': 'Você',
   'newGroup.organizers.guest': 'Sem conta ainda',
   'newGroup.invite': 'Criar um link de convite',
+  'newGroup.notOffered.title': 'Criar grupo é só por convite, por enquanto',
+  'newGroup.notOffered.description':
+    'Entre num grupo por um link de convite, ou procure onde jogar.',
   'newGroup.invite.help':
     'O link fica pronto em Sobre o grupo, em Autorizações, para mandar a quem vai jogar. Quem entra por ele é membro; organizador é quem já é do grupo e for escolhido.',
   'newGroup.invite.requires': 'O que o link pede',

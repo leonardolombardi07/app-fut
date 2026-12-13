@@ -4,6 +4,8 @@ export const session = {
   'home.noGroup.title': 'Você ainda não está em nenhum grupo',
   'home.noGroup.description': 'Crie um grupo ou abra um link de convite.',
   'home.noGroup.action': 'Criar grupo',
+  'home.noGroup.description.joinOnly': 'Abra um link de convite ou procure onde jogar.',
+  'home.noGroup.championship': 'Criar campeonato',
   'home.next': 'Próxima pelada',
   'home.noSession.description': 'Marque a próxima e mande o link no grupo.',
   'home.schedule': 'Marcar pelada',
