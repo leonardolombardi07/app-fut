@@ -98291,6 +98291,7 @@
                           }
                         },
                         "venues": {
+                          "default": [],
                           "type": "array",
                           "items": {
                             "type": "object",

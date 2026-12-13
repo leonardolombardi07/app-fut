@@ -916,8 +916,10 @@ export const queries = {
       /**
        * The venues these days and championships name, whole: a list names
        * where each was played however old, as a subject's named rows do.
+       * Absent from an API before revision 4: none, and the web looks them
+       * up by id as before (a newer web must read an older API's answer).
        */
-      venues: z.array(Venue),
+      venues: z.array(Venue).default([]),
       championships: z.array(
         z.object({
           competitionId: CompetitionId,
