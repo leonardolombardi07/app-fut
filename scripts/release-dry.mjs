@@ -106,22 +106,31 @@ job.steps.forEach((step, index) => {
     for (const line of fill(step.run).trimEnd().split('\n')) console.log(`    | ${line}`)
   }
 })
+
+/** The index of the first step whose name matches, or -1. */
+function stepAt(pattern) {
+  return job.steps.findIndex((step) => pattern.test(String(step.name ?? '')))
+}
+
 /** The steps that must keep their place for the web's way back after two hops. */
 function wayBackProblems() {
-  const at = (pattern) => job.steps.findIndex((step) => pattern.test(String(step.name ?? '')))
-  const build = at(/^Build via's web app/)
-  const close = at(/^Close the store$/)
-  const finish = at(/^Finish the window$/)
-  const deploy = at(/^Deploy via's web app/)
+  const build = stepAt(/^Build via's web app/)
+  const close = stepAt(/^Close the store$/)
+  const finish = stepAt(/^Finish the window$/)
+  const deploy = stepAt(/^Deploy via's web app/)
   const found = []
   if (build === -1) found.push("no step builds via's web app")
-  else if (close !== -1 && build > close) found.push("via's web app is built after the store is closed")
+  else if (close !== -1 && build > close)
+    found.push("via's web app is built after the store is closed")
   if (deploy === -1) found.push("no step deploys via's web app")
   else {
     const step = job.steps[deploy]
-    if (finish === -1 || deploy < finish) found.push("via's web app is deployed before the window is finished")
-    if (step['continue-on-error'] !== true) found.push("deploying via's web app could fail a release that succeeded")
-    if (typeof step['timeout-minutes'] !== 'number') found.push("deploying via's web app has no timeout")
+    if (finish === -1 || deploy < finish)
+      found.push("via's web app is deployed before the window is finished")
+    if (step['continue-on-error'] !== true)
+      found.push("deploying via's web app could fail a release that succeeded")
+    if (typeof step['timeout-minutes'] !== 'number')
+      found.push("deploying via's web app has no timeout")
   }
   return found
 }
