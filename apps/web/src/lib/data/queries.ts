@@ -9,6 +9,7 @@ import {
   type Tie,
   type Venue,
   type OpenCall,
+  type Booking,
   type Review,
   type SubjectKey,
   accountFactsOf,
@@ -324,11 +325,30 @@ export function useGroupOpenSessions(groupId: GroupId): Session[] {
   )
 }
 
-export function useSessions(groupId: GroupId) {
-  useReady('sessions')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().sessions }).where(({ row }) => eq(row.groupId, groupId)),
-  ).data
+/**
+ * Every day of a group: those still to play or being played from its core,
+ * the finished and cancelled ones from its served history, every page.
+ */
+export function useSessions(groupId: GroupId): Session[] {
+  const open = useGroupOpenSessions(groupId)
+  const { rows: past } = useWholeHistory('sessions', groupId, {})
+  return useMemo(() => {
+    const ids = new Set(open.map((session) => session.id))
+    return [...open, ...past.filter((session) => !ids.has(session.id))]
+  }, [open, past])
+}
+
+/** A group's own court bookings, from its core: a booking for the venue itself is in no group's. */
+export function useGroupBookings(groupId: GroupId): Booking[] {
+  useSubjectsReady(coreSubject(groupId))
+  const rows = useSubjectRows('bookings')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined
+        ? undefined
+        : q.from({ row: rows }).where(({ row }) => eq(row.groupId, groupId)),
+    ).data ?? noBookings
+  )
 }
 
 /** Every day still to play or being played, of every group read: never a finished one. */
@@ -555,6 +575,7 @@ const noCompetitions: Competition[] = []
 const noPlayers: Player[] = []
 const noSessions: Session[] = []
 const noCalls: OpenCall[] = []
+const noBookings: Booking[] = []
 const noInvites: Invite[] = []
 const noVenues: Venue[] = []
 const noTies: Tie[] = []

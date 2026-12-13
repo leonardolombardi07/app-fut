@@ -20,6 +20,8 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { Tooltip } from '@/components/ui/tooltip'
 import {
+  coreSubject,
+  daySubject,
   discardMatch,
   editTeams,
   setMatchPlace,
@@ -27,7 +29,7 @@ import {
   useMediaOfMatch,
   useMemberships,
   useSession,
-  useVenues,
+  useNamedVenues,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -113,7 +115,7 @@ function MatchDetail({
   const [deleting, setDeleting] = useState(false)
   const teamPages = useTeamPages(session)
   const mediaScope = useSessionMediaScope(session, day.play)
-  const venues = useVenues()
+  const venues = useNamedVenues([daySubject(session.id), coreSubject(session.groupId)])
   const lineMedia = useLineMedia(mediaScope)
   const members = useMemberships(session.groupId)
 

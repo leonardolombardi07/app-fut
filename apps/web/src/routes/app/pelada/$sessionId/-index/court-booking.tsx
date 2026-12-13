@@ -4,12 +4,12 @@ import { CalendarCheck, CalendarPlus } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
-import { useBookings, useVenues } from '@/lib/data'
+import { daySubject, useGroupBookings, useNamedVenues } from '@/lib/data'
 
 /** The booking is the venue's side of the day; the pelada works without one. */
 export function CourtBooking({ session }: { session: Session }) {
-  const venue = useVenues().find((row) => row.id === session.venueId)
-  const booking = useBookings(session.venueId).find(
+  const venue = useNamedVenues([daySubject(session.id)]).find((row) => row.id === session.venueId)
+  const booking = useGroupBookings(session.groupId).find(
     (row) =>
       row.purpose.kind === 'session' && row.purpose.sessionId === session.id && holdsCourt(row),
   )
