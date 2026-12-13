@@ -1262,6 +1262,110 @@ describe('named queries by subject', () => {
     expect(world.query('dayLabels', input, null)).toMatchObject({ status: 401 })
   })
 
+  it('answers the receipts asked by id as the history sends them, to each reader (C27.15)', async () => {
+    const world = harness({ subjects: true, shared: true })
+    function upload(id: string, by: string, groupId: string = ids.group) {
+      world.db.put('attachments', {
+        id: AttachmentId.parse(id),
+        groupId: GroupId.parse(groupId),
+        name: 'comprovante.jpg',
+        contentType: 'image/jpeg',
+        size: 1000,
+        uploadedBy: PlayerId.parse(by),
+        at: Instant.parse(start),
+      })
+    }
+    upload('side-receipt', people.hired)
+    upload('court-receipt', people.admin)
+    upload('pix', people.member)
+    upload('loose', people.monthly)
+    upload('elsewhere', people.otherAdmin, ids.otherGroup)
+    function spent(entryId: string, paidBy: string, among: string[], attachments: string[]) {
+      return {
+        entryId,
+        groupId: ids.group,
+        category: 'referee',
+        amount: 6000,
+        paidBy,
+        date: '2026-12-10',
+        split: { method: 'equal', among },
+        attachments,
+      }
+    }
+    world.ok(
+      'recordExpense',
+      spent('side', people.monthly, [people.monthly, people.dropIn], ['side-receipt']),
+      'admin',
+    )
+    world.ok('recordExpense', spent('court', 'pot', ['pot'], ['court-receipt']), 'admin')
+    /* A reversed entry keeps its receipt, as it keeps its place in the history. */
+    world.ok('reverseEntry', { entryId: 'court-back', targetId: 'court' }, 'admin')
+    world.ok(
+      'claimPayment',
+      { claimId: 'claim', groupId: ids.group, amount: 2500, method: 'pix', attachments: ['pix'] },
+      'member',
+    )
+    const input = {
+      groupId: ids.group,
+      ids: ['side-receipt', 'court-receipt', 'pix', 'loose', 'elsewhere', 'unknown'],
+    }
+    const readers = ['admin', 'member', 'monthly', 'dropIn', 'hired', 'guest'] as const
+    /* The oracle: what the group's history sends this reader, of the ids asked. */
+    async function fromHistory(as: Person): Promise<string[]> {
+      const sent = keysOf('attachments', (await whole(world, as, history)).rows.attachments)
+      return sent.filter((id) => input.ids.includes(id)).sort()
+    }
+    async function answered(as: Person): Promise<string[]> {
+      const answer = await bySubject(world, as, 'receipts', null, input)
+      expect({ status: answer.status, body: answer.body }, as).toEqual(
+        world.query('receipts', input, as),
+      )
+      const result: unknown = answer.status === 200 ? Reflect.get(answer.body, 'result') : undefined
+      const rows: unknown =
+        typeof result === 'object' && result !== null ? Reflect.get(result, 'receipts') : []
+      return keysOf('attachments', Array.isArray(rows) ? rows : [])
+    }
+    async function same(): Promise<Map<string, string[]>> {
+      const each = new Map<string, string[]>()
+      for (const as of readers) {
+        const got = await answered(as)
+        expect(got, as).toEqual(await fromHistory(as))
+        each.set(as, got)
+      }
+      return each
+    }
+    /* The default, `spending`: the pot's receipt to everyone, the split's to its players. */
+    let each = await same()
+    expect(each.get('member')).toEqual(['court-receipt', 'pix'])
+    expect(each.get('monthly')).toEqual(['court-receipt', 'loose', 'side-receipt'])
+    expect(each.get('admin')).toEqual(['court-receipt', 'pix', 'side-receipt'])
+    /* Never another group's file, though its id is asked; nor an unknown one. */
+    for (const got of each.values()) expect(got).not.toContain('elsewhere')
+    world.ok(
+      'setLedgerSettings',
+      { groupId: ids.group, settings: { recording: 'organizers', visibility: 'own' } },
+      'admin',
+    )
+    each = await same()
+    expect(each.get('member')).toEqual(['pix'])
+    expect(each.get('dropIn')).toEqual(['side-receipt'])
+    world.ok(
+      'setLedgerSettings',
+      { groupId: ids.group, settings: { recording: 'organizers', visibility: 'everything' } },
+      'admin',
+    )
+    each = await same()
+    /* Seeing everyone's entries is not reading another's claim. */
+    expect(each.get('monthly')).toEqual(['court-receipt', 'loose', 'side-receipt'])
+    /* Someone in no group of ours, the other group's organizer, someone who left: not found. */
+    world.ok('removeMember', { membershipId: `m-${people.dropIn}-${ids.group}` }, 'admin')
+    for (const as of ['outsider', 'otherAdmin', 'dropIn'] as const) {
+      expect((await bySubject(world, as, 'receipts', null, input)).status, as).toBe(404)
+      expect(world.query('receipts', input, as), as).toMatchObject({ status: 404 })
+    }
+    expect(world.query('receipts', input, null)).toMatchObject({ status: 401 })
+  })
+
   it('tells a device that holds the days named so, until one of them finishes', async () => {
     const world = harness({ subjects: true, shared: true })
     const input = { groupId: ids.group, sessionIds: [ids.live], latest: 3 }

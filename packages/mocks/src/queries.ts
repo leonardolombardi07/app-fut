@@ -1,5 +1,7 @@
 import {
   aboutNamesOf,
+  caixaSeen,
+  receiptsSeen,
   aboutKey,
   type AboutNames,
   type Review,
@@ -1906,6 +1908,28 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         })),
     }
   },
+  receipts(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    function ofGroup<Row extends { groupId: string }>(rows: readonly Row[]): Row[] {
+      return rows.filter((row) => row.groupId === group.id)
+    }
+    /* The caixa's own rule (C27.5): what the entries and claims this reader may see name, and their own uploads. */
+    const seen = caixaSeen(
+      ctx.reader(),
+      (groupId) => (groupId === group.id ? group.ledger : undefined),
+      ofGroup(ctx.rows('ledger')),
+      ofGroup(ctx.rows('paymentClaims')),
+    )
+    const asked = new Set<string>(input.ids)
+    const files = ofGroup(ctx.rows('attachments')).filter((file) => asked.has(file.id))
+    return {
+      groupId: group.id,
+      receipts: receiptsSeen(ctx.reader().selves, seen.receipts, files).sort((a, b) =>
+        a.id.localeCompare(b.id),
+      ),
+    }
+  },
+
   venuePage(ctx, input) {
     const actor = signedIn(ctx)
     const venue = ctx.rows('venues').find((row) => row.id === input.venueId)

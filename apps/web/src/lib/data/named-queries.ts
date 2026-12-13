@@ -1,4 +1,6 @@
 import {
+  type Attachment,
+  type AttachmentId,
   type GroupId,
   type HistoryFilter,
   type HistoryResource,
@@ -130,6 +132,8 @@ const answeredFrom = {
   /* A venue's own page: its edits, club, photos and bookings, asked again after each of these. */
   /* A day put, moved, renamed or finished; who is a member, a Player row. */
   dayLabels: ['sessions', 'players'],
+  /* A file uploaded or named, an entry or claim seen or not (the caixa's settings, a member's role). */
+  receipts: ['attachments', 'ledger', 'paymentClaims', 'groups', 'players'],
   venuePage: ['venues', 'venueChanges', 'clubs', 'venueMedia', 'bookings'],
   venueAgenda: [
     'sessions',
@@ -634,6 +638,36 @@ export function seenDayLabels(groupId: GroupId): Map<string, DayLabelsAnswer['da
     for (const day of data.days) seen.set(day.id, day)
   }
   return seen
+}
+
+/** Every receipt of a group the `receipts` answers this device keeps have brought, by id. */
+export function seenReceipts(groupId: GroupId): Map<string, Attachment> {
+  const seen = new Map<string, Attachment>()
+  for (const [, data] of namedQueryClient.getQueriesData<QueryResult<'receipts'>>({
+    queryKey: ['named', 'receipts'],
+  })) {
+    if (data?.groupId !== groupId) continue
+    for (const file of data.receipts) seen.set(file.id, file)
+  }
+  return seen
+}
+
+/**
+ * Asks for these receipts and keeps the answer (`seenReceipts`): a file just
+ * uploaded is then known where it is picked, so the files picked before it
+ * show on, with no wait. Never throws: the read that shows it asks again.
+ */
+export async function learnReceipts(groupId: GroupId, ids: readonly AttachmentId[]): Promise<void> {
+  const input = { groupId, ids: [...ids] }
+  const queryKey = keyOf('receipts', currentPlayerId(), input)
+  try {
+    await namedQueryClient.query({
+      queryKey,
+      queryFn: () => ask('receipts', input, { queryKey }),
+    })
+  } catch {
+    /* The read that shows it asks again and reports. */
+  }
 }
 
 type DirectoryAnswer = QueryResult<'venueDirectory'>

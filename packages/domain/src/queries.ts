@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  AttachmentId,
   CompetitionId,
   CourtId,
   GroupId,
@@ -47,6 +48,7 @@ import { BillingPeriod } from './ledger'
 import { LedgerView, QueryZone } from './ledger-view'
 import { ExpenseCategory } from './expense-category'
 import { PaymentClaim } from './payment-claim'
+import { Attachment } from './attachment'
 import { cupsHead, publicHead, subjectKey, type SubjectKey } from './subjects'
 import { StatsPeriod } from './stats-period'
 import { GroupStatsAnswer, PlayerHistoryDayAnswer, PlayerStatsAnswer } from './group-stats-view'
@@ -136,6 +138,9 @@ function query<Input extends z.ZodType, Output extends z.ZodType>(
 
 /** How many days one `dayLabels` question names by id. */
 export const dayLabelsMax = 50
+
+/** How many receipts one `receipts` question names by id. */
+export const receiptsMax = 50
 
 /** A person as a result names them: the id to use in a command, and what to call them. */
 const person = z.object({ playerId: z.string(), name: z.string() })
@@ -1453,6 +1458,24 @@ export const queries = {
       days: z.array(
         Session.pick({ id: true, startsAt: true, name: true, venueId: true, status: true }),
       ),
+    }),
+  }),
+
+  receipts: query({
+    /* Who may ask, the core; the entries, claims and files that decide what is sent, the history. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
+    description:
+      "A group's receipts asked by id, the files an entry or a payment claim on screen names: each one the caller is sent where it is stored (the caixa's read rule, `caixaSeen`), those they uploaded and those the entries and claims they may see name. A file of another group, one they may not see and an unknown id are left out alike. Members of the group only, any role; anyone else is told the group is not found.",
+    input: z.object({
+      groupId: GroupId,
+      /** The files an entry or claim names, or the ones just picked: at most 50 a question. */
+      ids: z.array(AttachmentId).min(1).max(receiptsMax),
+    }),
+    output: z.object({
+      groupId: GroupId,
+      /** Each file once, by id. */
+      receipts: z.array(Attachment),
     }),
   }),
 
