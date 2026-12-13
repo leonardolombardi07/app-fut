@@ -1,231 +1,113 @@
-# Release plan: from what production runs to `staging`
+# Release plan: production to the candidate, in two hops
 
-Written 2026-12-11 and rewritten 2026-12-12 for the owner. The owner approves the release day as a whole (decision 1, "Release day" below), then each release that drops data on its own word. Nothing in this document has been run on production. Every push to `main`, every export, every Neon branch and every query on production waits for the owner's word.
+Written 2026-12-11 as twenty-eight releases, and re-cut on 2026-12-13 for the release that replaced them: **one run of `release.yml` in two hops**, from what production runs to the release candidate (`claude/w26-candidate-next`), through the `via` commit `dedc8211`. The owner accepted the two hops and their errors on 2026-12-12 (`docs/operations.md`, "Two hops in one release"). Nothing in this document has been run on production. Every push to `main`, every run of the release, every export, every Neon branch and every query on production waits for the owner's word.
 
-## What staging carries today
+The earlier plan's releases are now pieces of this one. Their sections stay below ("What each piece carries"), for what each changes and its read-only checks.
 
-`staging` (`9d0dbd16`, 2026-12-12) holds every release below except the last: no branch is held any more. Each release is a merge commit already on `staging`, in the order the merges landed. Release 11 is the exception: it is built from release 10 with `e730bfdc` cherry-picked. Each row is detailed in "The releases, in order" and "Each release".
+## What the release carries
 
-1. Waves 20 and 21, billing part two (`b0a71de2`).
-2. Seed photos out, time-ordered ids, the strict pipeline (`d63095cf`).
-3. Simulated identity checks refused, C23.6, alone (`27a13bd3`).
-4. Mock out of builds, Sentry, hired keeper, C20.10 read half (`34a8ac39`).
-5. Wave 23, the part twos of C20.10 and C21.17, C21.19 read half (`f2281164`).
-6. C21.19 part two, the career, wave 24 (`b05445ef`).
-7. Person and Player P1, the migration (`45a8638c`).
-8. P1's readers (`e1f21579`).
-9. Person and Player P2 (`382c0252`).
-10. Person and Player P3a (`45d29759`).
-11. C25.4 read half: release 10 plus `e730bfdc` cherry-picked.
-12. The rest of C25.4 (`01380c09`).
-13. Positions by drag, read rules, named queries (`fc2db3a3`).
-14. Stored overall, read half (`b57d5e0e`).
-15. Stage B core, reading by subject (`58389ef4`).
-16. Everything up to the write chain (`59f29c84`, 11 / 8). It carries:
-    - C25.15 A, day polls close (`20261211_polls_closed`);
-    - the C25.14 learn half (reads 11);
-    - the migration `subject_heads_by_version`;
-    - C25.16, pages across groups on each group's clock;
-    - the caixa view fix.
-16b. C25.15 B, a poll stores its deadline (`0ddeb215`, 11 / 10).
-17. Stored overall, write half, with the wave 26 review documents (`2717f5e3`, 11 / 10, `20261211_stored_overall`).
-17b. The C25.14 write half, a group sets its time zone (`d5d1af41`, 11 / 11, `20261211_group_time_zone`).
-18. Person and Player P3b, with the dress rehearsal's tool (`74747581`, 11 / 11, `person_id_backfill`, `20261212_person_player_settled`).
-19. P3c (`dedc8211`, 12 / 11, drops an index).
-20. P3d (`11d70aa5`, 12 / 12, drops `auth_user.player_id`).
-20b. The rest of `staging` (`9d0dbd16`, 12 / 12). It carries:
-    - the light branch check;
-    - decision 9b (an overall from the first rating);
-    - zone decisions 10 to 12;
-    - D2 pieces 4 and 5;
-    - C22.8 part 2, steps 1 to 4, with the migrations `scope_heads` and `probe_indexes`;
-    - the facts step.
-21. P3e, the membership tables go (`claude/w25-person-p3e`, not on `staging` yet, one migration).
+"Shape" is `rowShape` (reads / writes) in `apps/api/src/store.ts`.
 
-16b, 17b and 20b keep lettered numbers so the notes and the rehearsal's steps still match (`B`, `r17z`; the rehearsal named 20b `r21`). Every other number is as before.
+| | Commit | Shape | Migrations | Row upgrades |
+| --- | --- | --- | --- | --- |
+| Production | `73e808bf` (2026-12-09) | 4 / 1 | 13 applied | none recorded |
+| Hop 1: via | `dedc8211` (P3c, the earlier release 19) | 12 / 11 | 9 new | from `20261209_billing_unset` to `20261212_person_player_settled` |
+| Hop 2: the candidate | `claude/w26-candidate-next` | 13 / 12 | 8 new | `20261213_started_game_dated` |
 
-**Rehearsed** 2026-12-12 at these cuts, from production's shape through 20b, on a throwaway PGlite folder (`scripts/rehearse.ps1`, steps `B`, `r17z` and `r19` to `r21`; `docs/design/notes/w25-release-rehearsal.md`, "At staging's cuts"). Every check passed:
-- `shape.ok` at each step;
-- every migration rehearsed on a copy, then applied; no invalid index;
-- each row upgrade applied once;
-- `health` current after each step, and each rollback to the step before still served.
-
-The counts: release 16 closed 2 of 2 overdue polls; 17 stored 80 overalls; 17b gave 4 of 4 groups `America/Sao_Paulo`; 18 dropped 1 groupless Player (`loose_players` 1 to 0); 20 dropped `auth_user.player_id` with no account left without a Person; 20b applied `scope_heads` and `probe_indexes`.
-
-## Open before release
-
-Nothing is open from the local rehearsal: its four questions are settled.
-
-1. **Release 18 drops a Person's groupless Player.** Decided by the owner on 2026-12-12 (release 18 below). Production has no such account today (2 accounts, both with a live membership).
-2. **Release 12 leaves sessions without a duration, as it should.** `20261211_session_duration` rewrites only sessions holding an old time. Production's 7 sessions hold none and keep a start with no duration, which every reader accepts.
-3. **Production's store engine** is `typed` (2026-12-12). The SQL checks here apply as written.
-4. **The zone learn half goes live before its write half.** It does, by the cuts: release 16 (`59f29c84`) reads 11, so 17b writes 11 over 11. The rehearsal ran it in that order.
-
-What is open is for the owner, in "For the owner to decide": how long the observation interval is, and the gap that staging's order leaves between 17 and 17b and their fixes in 20b.
+- **Hop 1's migrations:**
+  - `payment_claims`;
+  - `person_player`, `validate_person_player_check`, `person_player_indexes` (concurrent);
+  - `subjects`, `subject_indexes` (concurrent), `subject_heads_by_version`;
+  - `person_id_backfill`;
+  - `auth_user_player_index`, which drops an index.
+- **Hop 2's migrations:**
+  - `auth_user_player_id`, which drops a column (P3d);
+  - `scope_heads`, `probe_indexes` (concurrent);
+  - `player_links`, `player_links_indexes` (concurrent);
+  - `membership_tables`, which drops the two membership tables (P3e);
+  - `20261212183300_reader_calls_index` (concurrent, written to run again);
+  - `20261212234256_subjects_read_at`, a nullable column on `store_meta` that `move --back` reads.
+- **Hop 2's row upgrade:** `20261213_started_game_dated` dates the games a pelada started.
+- **Hop 1 must run before hop 2.** Hop 2 drops what hop 1's upgrades still read, so production cannot take the candidate in one step.
+- **The read rules are at version 6** (`rulesVersion` in `@repo/mocks` `subjects.ts`; production's web reads lists, via's is at 2). Since 6 (C27.9), a poll is sent to each reader with only that reader's own vote, plus the result the server counted.
+- **The offline worker** (piece 9) comes with this release: the first build whose web app keeps itself on the device. It steps aside by itself on a web rollback (`docs/operations.md`, "The offline worker").
+- **The scoped runner's shadow** (C22.8 step 6) ships off. Owner decision 4 of 2026-12-13 turns it on with `SCOPED_SHADOW=1` in the API's production settings ("Shadow" below).
 
 ## Where things stand
 
 - **Production** runs `73e808bf` (pushed 2026-12-09). It reads shape 4 and writes shape 1; its stored rows are of shape 1.
 - **Production's counts** (read-only, 2026-12-12, on the owner's word):
-  - engine `typed`, stored shape 1, rows current; 13 migrations applied, no row upgrade recorded; no `people` table (production is before P2, release 9);
+  - engine `typed`, stored shape 1, rows current; 13 migrations applied, no row upgrade recorded; no `people` table;
   - 2 accounts, both with `player_id` and a live membership, so no account without a group;
-  - 3 groups, none with `timeZone` (17b fills all 3);
+  - 3 groups, none with `timeZone`;
   - 85 players, none carrying `groupId`; 87 memberships; 0 removed memberships;
-  - polls: 0 open, 0 to close (release 16's `20261211_polls_closed` will close none);
-  - 7 sessions: none with `endsAt`, `startedAt`, `endedAt` or `durationMinutes` (release 12's upgrade changes none).
-- **Local `main`** (`b05445ef`) holds 104 commits that never shipped: waves 20 to 24. They go out as releases 1 to 6, cut at local `main`'s own merge commits in the order they were merged. The owner's earlier plan of two releases would need the four part-two merges reverted, which conflicts in nine files and would ship hand-written code that never ran. Here every cut already exists, each part two lands after its part one, and nothing is reverted. This replaces the two-release decision, for the owner to confirm.
-- **`staging`** (`9d0dbd16`) holds local `main`, wave 25 and everything listed above up to release 20b.
-- **P3e** (release 21) is on `claude/w25-person-p3e`. It joins `staging` after 20b and ships after release 20's observation interval.
+  - polls: 0 open, 0 to close;
+  - 7 sessions: none with `endsAt`, `startedAt`, `endedAt` or `durationMinutes`.
+- **The candidate** is `claude/w26-candidate-next`, frozen for the release. A release runs from `main`, so the candidate reaches `main` first, on the owner's word.
 
-## The releases, in order
+## How the release runs
 
-"Shape" is `rowShape` (reads / writes) in `apps/api/src/store.ts`. A release refuses itself when its writes are above the reads of the release it replaces. "Next" is when the next release may go (decision 1): "same day" once this one is healthy, or "interval": the observation interval (proposed 7 days, the life of a `pre-release` branch) and a snapshot before the next release, which drops data.
+"Run workflow" on `main` with **mode** two hops and **via** `dedc8211200c9ccf0d78f7234b10dacf5db6c272` (`docs/operations.md`, "Deploying" and "Two hops in one release"). In order:
 
-| # | Release | Built from | Shape | SQL migrations | Row upgrades | Export and Neon branch | Next |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Waves 20 and 21: scoped reads, the feed, billing part two | `b0a71de2` | 5 / 4 | none | `20261209_billing_unset` | Yes, both | same day |
-| 2 | Seed photos out, time-ordered ids, the strict release pipeline | `d63095cf` | 5 / 4 | none | none | Export | same day |
-| 3 | Simulated identity checks refused (C23.6), alone | `27a13bd3` | 5 / 4 | none | `20261210_identity_unverified` | Yes, both | same day |
-| 4 | Mock out of builds, Sentry code, hired keeper, C20.10 read half | `34a8ac39` | 6 / 4 | none | none | Export | same day |
-| 5 | Wave 23 and the part twos of C20.10 and C21.17, C21.19 read half | `f2281164` | 6 / 6 | none | none | Export | same day |
-| 6 | C21.19 part two, the career, wave 24 | `b05445ef` (local `main`) | 6 / 6 | `payment_claims` (the first ever) | none | Yes, both | same day |
-| 7 | Person and Player P1: the migration | `45a8638c` | 6 / 6 | `person_player`, `validate_person_player_check`, `person_player_indexes` (concurrent) | none | Yes, both | same day |
-| 8 | P1: the readers, with `e1f21579` (`linkedAt`) | `e1f21579` | 7 / 6 | none | none | Export | same day |
-| 9 | Person and Player P2 | `382c0252` | 7 / 7 | none | `20261211_person_player` | Yes, both | same day |
-| 10 | Person and Player P3a | `45d29759` | 7 / 7 | none | `20261211_person_player_second` | Yes, both | same day |
-| 11 | C25.4 read half (sessions learn a duration) | To build: release 10 plus `e730bfdc` cherry-picked | 8 / 7 | none | none | Export | same day |
-| 12 | The rest of C25.4 (a start and a duration) | `01380c09` | 8 / 8 | none | `20261211_session_duration` | Yes, both | same day |
-| 13 | Positions by drag; read rules; named queries | `fc2db3a3` | 8 / 8 | none | none | Export | same day |
-| 14 | Stored overall, read half | `b57d5e0e` | 9 / 8 | none | none | Export | same day |
-| 15 | Stage B core: reading by subject | `58389ef4` | 9 / 8 | `subjects`, `subject_indexes` (concurrent) | none | Yes, both | same day |
-| 16 | Up to the write chain: C25.15 A, the C25.14 learn half, C25.16 | `59f29c84` | 11 / 8 | `subject_heads_by_version` | `20261211_polls_closed` | Yes, both | same day |
-| 16b | C25.15 B: a poll stores its deadline | `0ddeb215` | 11 / 10 | none | none | Export | same day |
-| 17 | Stored overall, write half | `2717f5e3` | 11 / 10 | none | `20261211_stored_overall` | Yes, both | same day |
-| 17b | C25.14 write half: a group sets its time zone | `d5d1af41` | 11 / 11 | none | `20261211_group_time_zone` | Yes, both | interval |
-| 18 | Person and Player P3b | `74747581` | 11 / 11 | `person_id_backfill` | `20261212_person_player_settled` | Yes, both | interval |
-| 19 | P3c: stop writing what only the old shape read | `dedc8211` | 12 / 11 | `20261212084546_auth_user_player_index` (drops an index) | none | Yes, both | interval |
-| 20 | P3d: the Player forgets `account`; `auth_user.player_id` goes | `11d70aa5` | 12 / 12 | `20261212092203_auth_user_player_id` (drops a column) | none (the fold's entries refuse a store of the old shape) | Yes, both | same day |
-| 20b | The rest of `staging`: 9b, zone decisions 10 to 12, C22.8 steps 1 to 4, D2 pieces 4 and 5 | `9d0dbd16` | 12 / 12 | `scope_heads`, `probe_indexes` (concurrent) | none | Yes, both | interval |
-| Links | C24.15 screens: linking, undoing and joining Players, the log of links | `staging` after 20b (merged from `claude/w25-link-players-screens`) | unchanged | `player_links`, `player_links_indexes` (concurrent) | none | Yes, both | 24 h |
-| 21 | P3e: the membership tables go | `claude/w25-person-p3e`, merged into `staging` after 20b and the log of links | 12 / 12 | `membership_tables` (drops two tables) | none | Yes, both | - |
-| Reader | C22.8 step 9a: the poll's reader finds hired calls by index | `staging` after 21 | unchanged | `reader_calls_index` (concurrent) | none | Yes, both | same day |
-| Ids | Applied command ids read by key, stored whole | `staging` after 21 | unchanged | none | none | Yes, both | same day |
-| Shadow | C22.8 step 6: the scoped runner plans every arrival beside the old one, storing nothing; `SCOPED_SHADOW=1` set in production | `staging` after Ids | unchanged | none | none | Export | a clean week |
-| Switch | C22.8 step 7: `execute` uses the scoped runner | To build after the shadow's clean week | unchanged | none | none | Yes, both | - |
+1. **Checks.** It refuses to start if a secret is missing. It lints, builds, type-checks and runs the money and trust suite.
+2. **Checks against production.** It checks each hop's migrations and row shape against production's commit.
+3. **Builds.** It builds via's API, the candidate's web app and via's web app, and checks that neither web build holds the prototype.
+4. **Rehearsal.** It runs both hops on a one-day copy of production, with the invariants before and after.
+5. **Snapshot.** It keeps `pre-release/<commit>`, then closes the store.
+6. **Hop 1.** Via's migrations; via's API, deployed and never promoted; its row upgrades; its health.
+7. **Hop 2.** The candidate's migrations; its API, deployed; its row upgrade; its health. Then it promotes the API, deploys and checks the web app and promotes it.
+8. **Finish.** `finish` opens the window.
+9. **The way back.** It deploys via's web app without an address. It never rolls back by itself.
 
-Twenty-eight releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
+**What people see meanwhile.**
+- **Hop 1.** From `close` on, production's pages load, but their writes answer with an error and nothing is lost.
+- **From hop 2's migration to the web app's promotion, no page loads.** It takes about 3 minutes, and up to 9 if the source-map upload hangs to its timeout. Production's API answers 500 to signed-in requests until the new API is promoted. Then production's web app asks for `/memberships`, which the new API no longer serves.
+- **The window stops refusing production's writes at the API's promotion,** although it stays closed until `finish`. From that promotion on, the new API takes the commands production's pages send. Only an account's change of player waits for `finish`.
+- **A tab opened before the release needs a reload.** It cannot load until the person reloads it; production's build reloads only on its "try again" button. Its taps are written meanwhile.
 
-Release order is forced by three things:
+## The way back
 
-1. **The row-shape guard.** A release may write only what the release it replaces reads. So every "learn" release (reads rises) goes live before its "write" release (writes rises):
-   - production before 1; 1 before 5 (C21.17); 4 before 5 (C20.10);
-   - 8 before 9; 11 before 12; 14 before 17; 16 before 16b and 17b (reads 11); 19 before 20 (reads 12).
+- **The web app: via's web app**, which the run deploys after `finish` and names in its summary (`vercel promote <deployment>`). The deployment the run began with cannot load on the new API. What is wrong on via's web against the new API is the poll results: it counts the votes it is sent, and each reader is sent only their own. A device that met the candidate leaves its offline worker by itself, within 5 minutes for a page left open and at once on its next open, with the outbox kept.
+- **The API: none.** No API before the candidate reads the store hop 2 leaves. Fix forward, or the owner restores `pre-release/<commit>`, kept 7 days, the state before the run.
+- **The database:** hop 2 drops a column and two tables, so only a restore takes it back.
+- **Before hop 1 migrated:** the run reopens the store itself. After it, the store stays closed until the owner decides: forward (fix and run the two hops again) or a restore (`docs/operations.md`, "Rolling back").
 
-   C21.19 has no shape number, but its part two (release 6) also waits for its read half (release 5).
-2. **Migrations before readers.** The Person and Player migration ships alone (7) before the code that reads the new columns (8).
-3. **Drops after an interval (decision 1).** A release that drops data (18, 19, 20, 21) goes only after the release before it has been live for the observation interval with no finding, and after a snapshot taken just before it. Everything else goes the same day.
+## Rehearsed
 
-## Release day (decision 1)
+- **On PGlite** (throwaway folders, nothing real): the release's own steps, read from `release.yml`. The candidate passed four runs at `de08d740`, `600ef3a7` and this branch's head:
+  - the production job, with a second run of the row upgrade;
+  - an abort before hop 1;
+  - a guest store;
+  - the copy job.
 
-The owner decided on 2026-12-12 how the releases go out:
+  Each run kept the invariants (ledger, centavos, members, no dangling Player). The notes are in the shared session notes, `w26-final-rehearsal.md`.
+- **On a real copy of production:** `copy.yml` ran both hops on 2026-12-12 (run 49041214309, at `70491b93`). It has not run on the candidate's current head, nor with via's web app.
+- **Only a real run proves:** via's web build on a runner (`vercel build` in a second checkout), its deployment, and its check against the promoted API. `copy.yml` proves them first.
 
-1. **A dress rehearsal first, on a copy of production** (the next section). It needs the owner's word: the owner makes the Neon branch. It runs the same cuts as this plan. If it fails, there is no release day until the cause is fixed and a new copy passes.
-2. **Release day: releases 1 to 17b, in order, the same day.** Each goes once the one before is healthy:
-   - the workflow run is green;
-   - `health --expect current` passes on its commit;
-   - the baseline SQL and the release's own "after" queries match;
-   - the owner has opened the screens its section names.
+## Before the release
 
-   The exports and Neon branches of the table are taken as each release says. A release that fails stops the day there: roll back to the release before (it reads everything after it, by the shape guard) and fix forward on another day.
-3. **Release 18, after an interval.** It drops the groupless Player P2 left beside an account. It goes once 17b has been live for the observation interval with no finding. Just before it, a snapshot: an export, and the `pre-release/<commit>` branch the workflow makes for its migration and upgrade.
-4. **Release 19 the same way, then release 20.** 19 drops an index, 20 a column. Each waits for the interval after the one before, with a snapshot just before.
-5. **Release 20b the same day as 20**, once 20 is healthy: it drops nothing. Its two migrations add a table and indexes.
-6. **Release 21 (P3e)** after 20b's interval, with a snapshot: its migration drops the two membership tables, and only a restore brings them back.
-
-**What the same day gives up.** The earlier plan's waits kept a learn release live for a day or more, so that open tabs reloaded onto it before its write release went. On one day that margin is gone: a tab opened before a learn release may stay open through its write release. The pairs are:
-- releases 5 and 6, `withheld`;
-- releases 8 and 9, the Person;
-- releases 11 and 12, a duration;
-- releases 14 and 17, the stored overall.
-
-Whether such a tab fails was never tested. The decision accepts the risk, and a reload clears it. Rolling back on release day goes one release at a time, web app first, since each release is live for minutes, not days.
-
-## The dress rehearsal on a copy of production (before release day)
-
-Decision 1 (2026-12-12): before release day, the whole chain runs on a real copy of production.
-It uses `scripts/rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setup.md`, item 9.
-
-- **What it is.** The owner makes a Neon branch `rehearsal/dress-<date>` from `production` and
-  resets its role's password, since a branch keeps its parent's passwords on the Free plan. The
-  script runs the local rehearsal's chain on it: the same steps, checks, rollback checks and
-  report. The address is read from `REHEARSAL_DATABASE_URL`, set at a masked prompt, and is
-  never printed or written.
-- **What it refuses, before any write:**
-  - a host that is not `*.neon.tech`, or a pooled endpoint;
-  - an endpoint other than `-Endpoint`, or equal to production's, which is recorded ahead of
-    the run in `scripts/rehearse/production.json` (it refuses while that is empty);
-  - a host already named by the window's database variables;
-  - a branch not named `rehearsal/...`;
-  - a confirmation that differs from the branch name.
-- **It stops before any write** on a copy that is not production as this plan last read it:
-  - engine, shape, 13 migrations, no row upgrade;
-  - the counts under "Where things stand", kept in `scripts/rehearse/production.json`.
-
-  Production moves as people use it. On the day, read the counts again with the report's
-  `production` query and update that file and this section in one commit.
-- **Before it runs:** the step table in `scripts/rehearse.ps1` names the commits this plan
-  ships: `staging`'s cuts through release 18 (2026-12-12). The rows for 19 to 21 come with the
-  P3e branch.
-- **What stays different from release day.**
-  - It runs the API's development build on the machine, against the branch's direct endpoint
-    only.
-  - No Vercel, no pooler, no `pre-release/<commit>` branch, no export bucket.
-  - The second copy that `release.yml` migrates first is skipped: the branch itself is the
-    copy.
-- **Proven on this machine** (2026-12-12), through a PGlite socket server standing in for
-  Postgres (`docs/design/notes/w25-release-rehearsal.md`, "The dress rehearsal"):
-  - a copy without production's counts stopped before any write;
-  - prod through release 16 passed every check.
-
-  Never proven against Neon: TLS, wake-up, volumes and timings (owner-setup.md item 9, "What
-  only your run proves").
-
-## How a release runs
-
-`.github/workflows/release.yml` runs when the owner starts it on `main` ("Run workflow"), one at a time and never cancelled (`docs/operations.md`, "Deploying"). Releases 1 to 15 carry the workflow that a push starts. From release 16 (`59f29c84`), the first cut whose workflow has only the "Run workflow" trigger, a push releases nothing, the push of release 16 included: GitHub runs the workflow file of the commit pushed. So release 16 and every one after it is pushed, then started by hand.
-
-1. It refuses to start if any of its secrets is missing.
-2. It lints, builds, type-checks and runs the money and trust suite.
-3. It asks the live API which commit production runs, then runs `pnpm db:check` against it: the migration chain, and the row-shape guard above.
-4. For migrations production lacks, it runs Squawk. For a release with a migration or a changed `upgrades.ts`, it rehearses the release on a one-day copy of production (`rehearsal/main-<run>`, deleted afterwards): the migrations, this commit's API on the copy, its row upgrades and health, and the invariants (ledger, centavos, members, no dangling Player) before and after.
-5. If the release carries a migration or changes `upgrades.ts`, it makes a Neon branch `pre-release/<commit>` and keeps it for 7 days. That branch is the way back. Only one is kept (earlier ones are deleted), and a rerun of the same commit keeps its own.
-6. It **migrates production before the deploy**.
-7. It deploys the API without its public address, then **runs the row upgrades through the new API** (`migrate.mjs upgrade`). A throwing upgrade writes nothing and stops the release, with nothing promoted.
-8. It checks the new API's health (`current`, this commit, nothing pending), then promotes the API.
-9. It builds the web app, checks that the build holds nothing of the prototype, sends source maps to Sentry, deploys and checks the home page, then promotes the web app.
-10. If anything fails after a promotion, it rolls back the web app first and then the API, to the deployments it noted before migrating. The database stays migrated.
-
-A release production cannot take in one step goes as **two hops** with a `via` commit (`docs/operations.md`, "Two hops in one release"): production to `via` with its upgrades, then this commit, in one run, the store closed meanwhile (`release-window.mjs`: no account changes its player, production's build is refused on every store write, so it answers with errors and loses nothing; the owner accepted the errors on 2026-12-12). It never rolls back by itself. Before it, the candidate can be tried by hand on a copy of production (`copy.yml`, "A copy of production to try").
-
-A push runs the workflow file of the commit pushed. Release 1 still carries the workflow from before C23.2, which checks less (no fail-closed start, no page check). From release 2 on, the workflow is the strict one described above, and release 2 is its first real run (its section names the steps to watch).
-
-## The same for every release
-
-### Before
-
-1. **The owner's word**, after reading the release's section below: once for release day (releases 1 to 17b), then for each release after it.
-2. **Build the release commit, if the table says "to build".** Then run `pnpm check` on it and `SHAPE_BASE=<the commit production runs> pnpm db:check` from `apps/api`. For a release that is an existing commit, check out that commit and run the same two commands. Most cuts were never checked on their own (one merge on local `main` says so); a cut that fails becomes a built release: a branch from it with the fix, checked again.
+1. **The owner's word.** Once the candidate is on `main`, the release is "Run workflow" with the inputs above.
+2. **A copy run on the candidate's head.** Put the `copy-of-production` label on its pull request, with `.github/copy-env.json` naming via. Then look at the copy's screens, signed in and signed out, and at via's web app the run names.
 3. **Production is healthy.** From `apps/api`, with the production variables of `docs/operations.md`, run `node scripts/backend.mjs health --expect current`.
-4. **Read-only checks.** These are the baseline queries below plus the release's own. The owner runs them, or gives the word for them to be run, on the production database in Neon's SQL editor. They only read.
-5. **An export**, where the table says so:
+4. **The baseline SQL below**, read-only, on the owner's word.
+5. **An export**:
    ```powershell
-   node scripts/backend.mjs export --out "$HOME\app-fut-exports\before-release-<n>.ndjson"
+   node scripts/backend.mjs export --out "$HOME\app-fut-exports\before-two-hops.ndjson"
    ```
-   It is the copy no vendor holds. Keep it with the earlier ones.
-6. **A Neon branch**, where the table says "both". The release makes `pre-release/<commit>` itself when it carries a migration or a row upgrade. Name it in the release notes. Make one by hand (`before-release-<n>`) only if the owner wants a second copy.
-7. **Push once.** Releases 1 to 6 are fast-forwards: `git push origin <commit>:main`. From release 7 on, `main` holds a commit `staging` does not have (release 11's cherry-pick), so each release is a `--no-ff` merge of the commit named in the table into `main`, then pushed. After merging, check that `git diff <commit> main` prints nothing (the built releases say what to compare instead).
+   It is the copy no vendor holds.
 
-### Baseline read-only SQL (before and after every release)
+## After the release
+
+1. The run is green. Its summary names the migrations and upgrades of each hop, and the web's way back.
+2. `node scripts/backend.mjs health --expect current --commit <the candidate>` passes.
+3. The site loads, signed in and signed out, on a phone and on a computer. Polls show the counted result.
+4. Sentry shows no new error in the first hour.
+5. The baseline SQL again: the migrations and upgrades listed, `shape` 12 after the first write, no invalid index.
+6. With `SCOPED_SHADOW=1` set: `backend.mjs shadow` each day, as "Shadow" below says.
+
+`store_meta.shape` is the highest shape written, so it moves with the first write after the deploy, not with the deploy.
+
+## Baseline read-only SQL (before and after)
 
 ```sql
 -- The store: which engine serves, how far it got, the highest row shape written.
@@ -242,27 +124,9 @@ SELECT relname, n_live_tup FROM pg_stat_user_tables ORDER BY n_live_tup DESC LIM
 
 The per-release queries read the typed tables (`players`, `memberships`, `groups`, `people` and so on, each with `key`, `gone` and a `body` in JSON). If the first query says `engine = 'rows'`, stop and ask for the queries in the `store_rows` form first. Every query here was run on a throwaway PGlite database: the baseline and the queries of releases 1 to 7 on production's 13 migrations, and all of them on every migration up to P3b's. Queries naming `people` or `auth_user.person_id` only work once release 7 has run.
 
-### After
+## What each piece carries
 
-1. The workflow run is green, and its summary names the migrations and upgrades it ran.
-2. `node scripts/backend.mjs health --expect current --commit <release commit>` passes.
-3. The site loads, signed in, on a phone and on a computer. The owner opens the screens named in the release's section.
-4. Sentry shows no new error in the first hour.
-5. The baseline SQL again: the migrations and upgrades listed, `shape` as expected, no invalid index. Then the release's own "after" queries.
-
-`store_meta.shape` is the highest shape written, so it moves with the first write after the deploy, not with the deploy. Read every "`shape` is N" below as "at most N, and N after the first write".
-
-### Rolling back (`docs/operations.md`, "Rolling back")
-
-- **The web app misbehaves:** promote the web project's deployment before (`vercel promote <deployment>`, always naming the deployment). The API of this release serves the web app before it.
-- **The API misbehaves:** roll back the web app first, then the API. Never the API alone while this release's web app is promoted.
-- **A migration failed:** nothing to do. It left nothing, and the release stopped before deploying. Fix it in a new commit.
-- **A migration or row upgrade was wrong:** a fix forward, or a restore from `pre-release/<commit>` (kept 7 days) or from the export (`docs/operations.md`, "Restoring").
-- **Writes answer 503 `outdated` after a rollback:** the rollback went below the shape the store now holds. Roll forward again.
-
-A rollback never touches the database.
-
-## Each release
+The earlier plan shipped these as separate releases; this release carries all of them at once, in two hops. Each section still says what the piece changes, what to read before and to check after. Their "Built from", "Wait" and "Roll back" lines describe releases that no longer go on their own: the way back is "The way back" above, and the numbers are the earlier plan's.
 
 ### Release 1: waves 20 and 21, with billing part two
 
@@ -895,15 +759,5 @@ SELECT count(*)::int AS loose_players,
 
 ## For the owner to decide
 
-1. **Six releases instead of two for local `main`.** The two-release plan needs the four part twos reverted, which conflicts in nine files. Cutting at the existing merges needs no new code, keeps C23.6 alone as the roadmap first said, and puts each part two after its part one. Releases 1 and 2, and 4 and 5, could be joined if fewer pushes matter more.
-2. **The observation interval.** Proposed: 7 days, the life of a `pre-release` branch, so the snapshot the workflow makes is still there for as long as a finding could send production back.
-3. **Staging's order puts fixes behind the drops.** Releases 17 and 17b ship on release day. Their follow-ups are in 20b, which waits behind the intervals of 18, 19 and 20 (three weeks at 7 days):
-   - decision 9b: until 20b, a player first rated in "Geral fica" mode gets the overall computed from that first rating stored, so the order of the first moves decides it, not the typical overall;
-   - decision 12: until 20b, an organizer who changes the group's time zone (17b's setting) moves its scheduled days by the change of offset;
-   - decision 11: until 20b, a championship's pages show its group's clock.
-
-   Production's 3 groups are all on São Paulo's clock, and nobody needs to change it. The choices:
-   - accept the gap;
-   - hold 17b's setting until 20b;
-   - ship those commits earlier as a built release. That is code which never ran in that order, so it needs its own check and rehearsal.
-4. **`staging` keeps moving.** Anything merged after `9d0dbd16` with a migration, a row upgrade or a shape change gets its own row here, after 20b; the rest rides with 20b only if the owner moves its cut.
+1. **The release.** The candidate's merge into `main`, then "Run workflow" with two hops through `dedc8211`, once a copy run on the candidate's head has been looked at.
+2. **The shadow.** Owner decision 4 of 2026-12-13 turns it on with this release (`SCOPED_SHADOW=1` in the API's production settings, "Shadow" above). It can also be set a day later, once the release is seen to be healthy: it needs no new release.

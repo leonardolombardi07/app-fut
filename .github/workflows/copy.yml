@@ -148,6 +148,30 @@ jobs:
           done
           if [ -z "$found" ]; then echo "::error::No web build output (.vercel/output/static) to check."; exit 1; fi
 
+      # Two hops: via's web app, the release's way back for the web (release.yml builds it the
+      # same way, from the Preview settings pulled above, and checks the same).
+      - name: Build via's web app
+        env:
+          NITRO_PRESET: vercel
+          VITE_PROTOTYPE: '0'
+        run: |
+          if [ ! -d "$RUNNER_TEMP/via" ]; then echo "One hop: nothing to build."; exit 0; fi
+          via=$(git -C "$RUNNER_TEMP/via" rev-parse HEAD)
+          mkdir -p "$RUNNER_TEMP/via/.vercel"
+          cp .vercel/project.json "$RUNNER_TEMP/via/.vercel/"
+          cp .vercel/.env.*.local "$RUNNER_TEMP/via/.vercel/"
+          cd "$RUNNER_TEMP/via"
+          npx --yes vercel@68.7.0 build
+          found=""
+          for output in .vercel/output apps/web/.vercel/output; do
+            if [ -d "$output/static" ]; then
+              found="yes"
+              node "$GITHUB_WORKSPACE/scripts/prototype-left-out.mjs" "$output"
+              if ! grep -rqs "${via::12}" "$output"; then echo "::error::via's web build does not carry via's commit ${via::12}."; exit 1; fi
+            fi
+          done
+          if [ -z "$found" ]; then echo "::error::No web build output for via (.vercel/output/static)."; exit 1; fi
+
   copy:
     needs: gate
     if: >-
@@ -238,14 +262,15 @@ jobs:
           fi
           echo "Production runs $commit; the copy goes ${VIA:+through $VIA }to $HEAD_SHA."
 
-      # Before anything is made: each copy is two deployments of the free plan's 100 a day,
-      # and a release must still fit after it. Vercel's API through this checkout's script,
+      # Before anything is made: each copy is two deployments of the free plan's 100 a day
+      # (three through via: its web app too), and a release must still fit after it. Vercel's API through this checkout's script,
       # with the Vercel token only.
-      - name: Room for two deployments today
+      - name: Room for this copy's deployments today
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-        run: node apps/api/scripts/copy-deployments.mjs budget --need 2 --reserve 10
+          VIA: ${{ steps.settings.outputs.via }}
+        run: node apps/api/scripts/copy-deployments.mjs budget --need "$([ -n "$VIA" ] && echo 3 || echo 2)" --reserve 10
 
       # The names (never the values) of the Preview variables both projects would add to the
       # copy, with the names this workflow passes: none may be a forbidden one. The owner
@@ -461,6 +486,31 @@ jobs:
           done
           if [ -z "$found" ]; then echo "::error::No web build output (.vercel/output/static) to check."; exit 1; fi
 
+      # Two hops: via's web app, the release's way back for the web (release.yml builds it the
+      # same way, from the Preview settings pulled above, and checks the same).
+      - name: Build via's web app
+        env:
+          NITRO_PRESET: vercel
+          VITE_PROTOTYPE: '0'
+          API_URL: ${{ steps.api.outputs.url }}
+        run: |
+          if [ ! -d "$RUNNER_TEMP/via" ]; then echo "One hop: nothing to build."; exit 0; fi
+          via=$(git -C "$RUNNER_TEMP/via" rev-parse HEAD)
+          mkdir -p "$RUNNER_TEMP/via/.vercel"
+          cp .vercel/project.json "$RUNNER_TEMP/via/.vercel/"
+          cp .vercel/.env.*.local "$RUNNER_TEMP/via/.vercel/"
+          cd "$RUNNER_TEMP/via"
+          npx --yes vercel@68.7.0 build
+          found=""
+          for output in .vercel/output apps/web/.vercel/output; do
+            if [ -d "$output/static" ]; then
+              found="yes"
+              node "$GITHUB_WORKSPACE/scripts/prototype-left-out.mjs" "$output"
+              if ! grep -rqs "${via::12}" "$output"; then echo "::error::via's web build does not carry via's commit ${via::12}."; exit 1; fi
+            fi
+          done
+          if [ -z "$found" ]; then echo "::error::No web build output for via (.vercel/output/static)."; exit 1; fi
+
       - name: Deploy the web copy
         id: web
         env:
@@ -501,6 +551,37 @@ jobs:
           if [ -z "$ok" ]; then exit 1; fi
           node apps/api/scripts/backend.mjs page --path / --marker 'data-testid="landing-open"'
 
+      # Two hops: via's web app, as the release deploys it after its window is finished, but
+      # here a failure fails the copy (and takes it down): this is where it is proved. It keeps
+      # no address; the run's page names it.
+      - name: Deploy via's web copy (the way back)
+        id: via-web
+        if: steps.settings.outputs.via != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --archive=tgz --cwd "$RUNNER_TEMP/via" --meta copyOf="$TAG" --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          node apps/api/scripts/copy-deployments.mjs protected "$url"
+
+      - name: Via's web copy must reach the copy's API and draw its home page
+        if: steps.settings.outputs.via != ''
+        env:
+          APP_URL: ${{ steps.via-web.outputs.url }}
+          VIA: ${{ steps.settings.outputs.via }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          ok=""
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if node apps/api/scripts/backend.mjs health --expect current --commit "$HEAD_SHA" --web-commit "$VIA"; then ok="yes"; break; fi
+            sleep 8
+          done
+          if [ -z "$ok" ]; then exit 1; fi
+          node apps/api/scripts/backend.mjs page --path / --marker 'data-testid="landing-open"'
+          echo "via's web app on the copy (the release's way back for the web): $APP_URL" >> "$GITHUB_STEP_SUMMARY"
+
       # Only once the new copy answers: an earlier copy's deployments go.
       - name: Remove the earlier copy's deployments
         env:
@@ -508,7 +589,7 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_API_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
-          KEEP: ${{ steps.api.outputs.url }},${{ steps.web.outputs.url }}
+          KEEP: ${{ steps.api.outputs.url }},${{ steps.web.outputs.url }},${{ steps.via-web.outputs.url }}
         run: node apps/api/scripts/copy-deployments.mjs remove --tag "$TAG" --keep "$KEEP"
 
       # The address goes on the run's page only, never in the pull request's text.
@@ -533,7 +614,7 @@ jobs:
       # copy's database was deleted at the start, so it would not work either. The Neon branch
       # stays until it expires or the label is removed, for reading what failed.
       - name: On failure, take the copy down
-        if: failure() && (steps.api.outputs.url != '' || steps.web.outputs.url != '')
+        if: failure() && (steps.api.outputs.url != '' || steps.web.outputs.url != '' || steps.via-web.outputs.url != '')
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}

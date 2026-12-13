@@ -438,7 +438,12 @@ use with no connection, and `/app-shell.html`, the one page it answers every add
   outbox serves again. A device with no connection learns nothing until it has one. On leaving,
   the app's files, faces, kept answers and device store are removed; the outbox never is.
   Releasing the retiring worker (`apps/web/worker/retire.ts`) as `/sw.js` does the same at once
-  and is not needed.
+  and is not needed. Measured on 2026-12-13 (headless Chrome, a device that kept the release,
+  rolled back to production's web and to via's): a page left open reloaded itself into the
+  older build within 5 minutes and a fresh open within seconds (the first answer still from the
+  device), with the outbox kept; that reloaded page still reports itself controlled until its
+  next open. The target must read this API: after the two-hop release that is via's web app
+  ("Two hops in one release").
 - **A release reaches a device** at its next open with nothing waiting to be sent and no live
   day held, never in the middle of one. A device can so run the release before for a day: the
   contract only adds between releases (`docs/backend.md`, "Version skew").
@@ -450,8 +455,8 @@ A production release is `.github/workflows/release.yml`, started by hand: "Run w
 A push to `main` releases nothing by itself, so unattended sessions, some in the cloud, cannot
 release by mistake; branch protection would be the other guard, and it is not on GitHub's free
 plan for a private repository. That holds for the very push that brings this trigger to `main`
-too: GitHub reads the workflow file of the commit pushed, so from that push on (release 16,
-`59f29c84`, in `docs/release-plan.md`) every release is "Run workflow". Releases run one at a time,
+too: GitHub reads the workflow file of the commit pushed, so from that push on (the candidate's,
+`docs/release-plan.md`) every release is "Run workflow". Releases run one at a time,
 never cancelled (Vercel's own deploy of `main` is off, `apps/web/vercel.json`). The API goes
 first and the web app after it. Before anything is installed, every secret and variable it uses
 must be set (the list is in "Switch-over and what is set up where"): one that is not fails the
@@ -492,8 +497,8 @@ release at once, naming it.
    release deletes the earlier ones once its own exists. A rerun of the same commit keeps the
    branch its first attempt made, which is still the state before that attempt migrated. Then
    the run notes which deployment answers each public address (`scripts/serving.mjs`), so a
-   rollback promotes exactly that one again. And the deployments it needs (two, three for two
-   hops) must fit in the last 24 hours' 100 (`copy-deployments.mjs budget`): one the quota
+   rollback promotes exactly that one again. And the deployments it needs (two, four for two
+   hops: via's API and via's web app too) must fit in the last 24 hours' 100 (`copy-deployments.mjs budget`): one the quota
    refuses after a migration would leave production half released.
 3. `migrate.mjs` on `production` (the direct connection). One JSON line per file; a file that
    fails leaves nothing and stops the release here, with both running apps untouched and
@@ -527,7 +532,9 @@ API and is rolled back first.
 `node scripts/release-dry.mjs [--two-hops --via <commit>]`, from the repository root, prints
 every step of the workflow in order with whether it runs in that mode, the secrets it would be
 given (named, never read) and its commands; it fails if the file does not parse or a step uses
-a secret the first step does not check.
+a secret the first step does not check, and with `--two-hops` also if the web's way back lost
+its place (via's web built before `Close the store`, deployed after `Finish the window` by a
+step with `continue-on-error` and a timeout).
 
 ### Two hops in one release
 
@@ -560,7 +567,10 @@ hours, never lost or wrong data). What keeps the data right is the closed store
 3. The state before is kept (`pre-release/<commit>`), then `close`. Hop 1: via's migrations on
    `production`, via's API deployed and never promoted, its row upgrades through it, its
    health `current` (only the migrations this commit adds after via may be unknown to it).
-   Hop 2: this commit as in an ordinary release, from step 3 above, then `finish`.
+   Hop 2: this commit as in an ordinary release, from step 3 above, then `finish`. Via's web
+   app is built with this commit's, before anything is migrated (the prototype left out, and
+   via's commit in the build, which its deployment reports as `x-web-commit`), and deployed
+   after `finish` without an address: that step has a timeout and never fails the run.
 4. It never rolls back by itself: once `production` is migrated, the builds before fail on its
    store. On a failure before hop 1 migrated, it runs `reopen`; after, the store stays closed
    and it prints what it had done and the two ways on: forward (fix on `main` and run the two
@@ -568,7 +578,31 @@ hours, never lost or wrong data). What keeps the data right is the closed store
    `pre-release/<commit>`), or back (restore `production` from `pre-release/<commit>`, which
    is open, then promote the deployments the run began with). Never put the builds before
    back on a database migrated past them.
-5. On success: look at the app.
+5. On success: look at the app. The run's summary names the web's way back.
+
+**The way back after two hops.**
+- **The web: via's web app**, deployed and checked against the new API but never promoted;
+  `vercel promote <its deployment>` from the run's summary. Never the deployment the run began
+  with: it reads what hop 2 removes and shows "Não deu para carregar". Via's web loads, reads
+  the lists and writes; what is wrong on it is the poll results (it counts the votes it is
+  sent, and since rules 6 a reader is sent only their own, so a closed poll shows "Ninguém
+  votou ainda" or the reader's ballot alone). A device that met the new web leaves its offline
+  worker by itself ("The offline worker"). If the summary names no checked deployment, the run
+  warned: deploy via's web by hand (its build as the run made it) before relying on it.
+- **The API: none.** No API before this release reads the store hop 2 leaves. Fix forward, or
+  the owner restores `pre-release/<commit>` (the state before the run, its data since lost).
+
+While the run is between hop 2's migration and the web app's promotion (about 3 minutes in a
+release run, up to 9 if the source-map upload hangs to its timeout), production's pages do not
+load: signed-in requests answer 500 until the API is promoted, then production's web app asks
+for `/memberships`, which the new API no longer serves (404). The window stays closed through
+all of it (`finish` runs after the web app's promotion and page check), but what it refuses
+changes at the API's promotion: before, production's API refuses every store write; after, the
+new API accepts the commands production's pages send (the version-skew rule), and only an
+account's change of player is still held until `finish`. A tab opened before the release keeps
+production's page until the person reloads it (production's build reloads only on its "try
+again" button): it can no longer load, but its taps are written. The figures are from the
+release run of 2026-12-09, whose steps after a migration are hop 2's.
 
 ### A copy of production to try
 
@@ -604,8 +638,9 @@ store (C26.3 audit).
   values) and refuses if one is there.
 - **What it does**, in order: a `gate` job with no secret but the Vercel token (to read the
   web project's Preview settings, before anything is installed) builds the API, via and the web
-  app and checks them (the mail fence, the prototype left out), so a failing build costs no
-  Neon branch, deployment or hop; then the copy job refuses if two more deployments would leave fewer than 10 of the
+  app, and via's web app when there is a via, and checks them (the mail fence, the prototype
+  left out, via's commit in its build), so a failing build costs no Neon branch, deployment or
+  hop; then the copy job refuses if its deployments (two, three through via) would leave fewer than 10 of the
   last 24 hours' 100 (`scripts/copy-deployments.mjs budget`); refuses a forbidden name; deletes
   an earlier copy and cuts `copy-<commit>` from `production`, expiring in 3 days (refused if the
   project would pass Neon's 10 branches); builds the API and refuses one without
@@ -617,7 +652,10 @@ store (C26.3 audit).
   (Vercel does not document that a deployment's value wins over a project's); deploys the web
   app at `<PREVIEW_ALIAS_PREFIX>copy.vercel.app`, never promoted; asks every address of the copy
   as a stranger and refuses unless Vercel's sign-in wall answers (public championship pages show
-  real names); checks both answer; removes the earlier copy's deployments. The address is on the
+  real names); checks both answer; through via, deploys via's web app on the copy's API, without
+  the address, as the release's way back for the web, and checks it the way the release does
+  (here a failure fails the copy, which is where those steps are proved); removes the earlier
+  copy's deployments. The address is on the
   run's page, never in the pull request's text.
 - **Teardown**: remove the label, or close the pull request: the Neon branches `copy-*`, the
   deployments tagged `copyOf=copy` and the address go. By hand: `neonctl branches delete
@@ -728,8 +766,8 @@ Rehearsed on PGlite, with production's build writing throughout. The notes are i
 
 | What | Do | Safe because |
 | --- | --- | --- |
-| The web app misbehaves | Its project: promote the deployment before (dashboard, `vercel promote <deployment>`, or `vercel rollback <deployment>`; always name the deployment) | The version-skew rule: the API serves the web app before |
-| The API misbehaves | Roll the web app back first, then the API's project | Migrations only add, so the API before runs on the newer tables and says `ahead` |
+| The web app misbehaves | Its project: promote the deployment before (dashboard, `vercel promote <deployment>`, or `vercel rollback <deployment>`; always name the deployment). After a two-hop release: via's web app, named in the run's summary, never the deployment the run began with (poll results are wrong on it) | The version-skew rule: the API serves the web app before. A two-hop release keeps it only for via's web, so via's is deployed as the way back |
+| The API misbehaves | Roll the web app back first, then the API's project. After a two-hop release there is no API to roll back to: fix forward, or the owner restores `pre-release/<commit>` | Migrations only add, so the API before runs on the newer tables and says `ahead`. Hop 2 drops what the APIs before it read |
 | The migration failed | Nothing: it left nothing. Fix it in a new commit | One transaction per file |
 | The migration applied and was wrong | A new migration forward | - |
 | After a rollback, writes answer 503 `outdated` | The release rolled back from had started writing a row shape the one before does not read. Roll forward (promote the newer deployment again), or fix forward | The guard refuses instead of stripping fields |
@@ -854,8 +892,9 @@ sync raised `typed_generation`), so none serves what it read before.
 Once a web build that reads by subject serves (piece 9), its pages read only `POST /subjects`
 and the named queries, which the `rows` engine refuses (503). So `move --back` is refused
 within a day of the last subject read (`store_meta.subjects_read_at`, stamped at most every 10
-minutes): `A page read by subject at ...`. Roll the web back first (an Instant Rollback to the
-build before piece 9: it reads the lists, which both engines serve), then
+minutes): `A page read by subject at ...`. Roll the web back first (promote the web deployment
+before piece 9 that reads this API's lists: after the two-hop release that is via's web app,
+named in that run's summary; production's earlier web cannot load on this API), then
 `node scripts/backend.mjs move --back --web-rolled-back`. Pages still open on the newer build
 cannot load until the older build replaces them: the offline worker brings it by itself (a
 reload alone would be answered from the device), at once on an open and within 5 minutes on a

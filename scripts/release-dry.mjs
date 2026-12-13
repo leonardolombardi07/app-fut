@@ -13,6 +13,10 @@
  * services answer only a real run proves. Exits 1 when the file does not parse
  * or a step names a secret that the first step does not check (the release
  * would then fail late instead of at once), except the optional Sentry token.
+ * Two hops also check the web's way back (docs/operations.md, "Two hops in one
+ * release"): via's web app is built before the store is closed, and deployed
+ * after the window is finished, by a step that can neither fail the release
+ * nor hang it.
  */
 
 import { readFileSync } from 'node:fs'
@@ -102,6 +106,32 @@ job.steps.forEach((step, index) => {
     for (const line of fill(step.run).trimEnd().split('\n')) console.log(`    | ${line}`)
   }
 })
+/** The steps that must keep their place for the web's way back after two hops. */
+function wayBackProblems() {
+  const at = (pattern) => job.steps.findIndex((step) => pattern.test(String(step.name ?? '')))
+  const build = at(/^Build via's web app/)
+  const close = at(/^Close the store$/)
+  const finish = at(/^Finish the window$/)
+  const deploy = at(/^Deploy via's web app/)
+  const found = []
+  if (build === -1) found.push("no step builds via's web app")
+  else if (close !== -1 && build > close) found.push("via's web app is built after the store is closed")
+  if (deploy === -1) found.push("no step deploys via's web app")
+  else {
+    const step = job.steps[deploy]
+    if (finish === -1 || deploy < finish) found.push("via's web app is deployed before the window is finished")
+    if (step['continue-on-error'] !== true) found.push("deploying via's web app could fail a release that succeeded")
+    if (typeof step['timeout-minutes'] !== 'number') found.push("deploying via's web app has no timeout")
+  }
+  return found
+}
+if (twoHops && file === 'release' && jobName === 'release') {
+  for (const problem of wayBackProblems()) {
+    console.log(`PROBLEM: ${problem}`)
+    problems += 1
+  }
+}
+
 for (const [secret, step] of named) {
   if (!checked.has(secret) && secret !== 'SENTRY_AUTH_TOKEN') {
     console.log(`PROBLEM: "${step}" uses ${secret}, which the first step does not check`)
