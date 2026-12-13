@@ -5,6 +5,8 @@ import {
   LedgerEntry,
   PaymentClaim,
   caixaSeen,
+  hiredDayReads,
+  resourceNames,
   OpenCall,
   Person,
   Player,
@@ -97,8 +99,24 @@ describe('rule 1: a group data is read only by its members', () => {
   it('lets the members of Quinta read its days, and nobody else', () => {
     expect(readers('sessions', { id: 's' }, quintaRow)).toEqual(['ana', 'bruno'])
     const seenByAll = { caixa: () => ({ entries: new Set(['l']), receipts: new Set<string>() }) }
-    expect(readers('ledger', { id: 'l' }, facts(`g:${quinta}`, seenByAll))).toEqual(['ana', 'bruno'])
-    expect(readers('reviews', { id: 'r' }, quintaRow)).toEqual(['ana', 'bruno'])
+    expect(readers('ledger', { id: 'l' }, facts(`g:${quinta}`, seenByAll))).toEqual([
+      'ana',
+      'bruno',
+    ])
+  })
+
+  it("sends a review's row to its author and who may see who reviewed whom, never to the rest (C27.6)", () => {
+    /* Bruno reviewed Duda: his row is his, and Ana's to answer for. */
+    expect(readers('reviews', { id: 'r', reviewerId: 'bruno' }, quintaRow)).toEqual([
+      'ana',
+      'bruno',
+    ])
+    /* Ana reviewed Bruno: Bruno reads only the summary, never that it was Ana. */
+    expect(readers('reviews', { id: 'r', reviewerId: 'ana' }, quintaRow)).toEqual(['ana'])
+  })
+
+  it('sends invite links to who hands them out, never to the rest of the group (C27.7)', () => {
+    expect(readers('invites', { id: 'ab12cd34' }, quintaRow)).toEqual(['ana'])
   })
 
   it('opens ties to who may see them (ties.view) and drafts to who may make them', () => {
@@ -372,6 +390,17 @@ describe('someone hired from outside: the day they play is theirs (rule 2, Keepe
   function dayRow(session: string): RowFacts {
     return facts(`g:${quinta}`, { session })
   }
+
+  it("opens a hired player exactly the day's own rows the subjects open him (C27.8)", () => {
+    const notHired = readerFrom({ actor: 'carlos', selves: carlosSelves, members, links })
+    for (const resource of resourceNames) {
+      const row = { id: 'r', context: { kind: 'session', sessionId: day } }
+      const gained =
+        seesRow(carlosOpened, resource, row, dayRow(day)) &&
+        !seesRow(notHired, resource, row, dayRow(day))
+      expect(gained, resource).toBe(hiredDayReads.has(resource))
+    }
+  })
 
   it('opens a keeper nothing by default, nor anyone a hire not yet accepted', () => {
     const accepted = [keeperCall('accepted')]

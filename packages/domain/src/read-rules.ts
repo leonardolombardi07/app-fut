@@ -280,6 +280,29 @@ export function caixaSeen(
   }
 }
 
+/**
+ * Who reads a review's row (architecture.md section 26): its author, and in
+ * its group whoever may see who reviewed whom (`reviews.view`). Everyone else
+ * in the group reads only the projections (`reviewSummary`, `reviewTrend`),
+ * by named query. The list and the subjects ask this (C27.6).
+ */
+export function readsReview(
+  role: MemberRole | undefined,
+  selves: ReadonlySet<string>,
+  review: { reviewerId: string },
+): boolean {
+  return (role !== undefined && can(role, 'reviews.view')) || selves.has(review.reviewerId)
+}
+
+/**
+ * Who reads a group's invite links: who makes and revokes them
+ * (`session.manage`). An invite's id is its link's code, so whoever reads the
+ * row could hand the link out. The list and the subjects ask this (C27.7).
+ */
+export function readsInvites(role: MemberRole | undefined): boolean {
+  return role !== undefined && can(role, 'session.manage')
+}
+
 /** Rule 2, and rule 1 for who manages the caixa. */
 function seesClaim(reader: Reader, claim: { playerId: string; groupId: string }): boolean {
   return reader.selves.has(claim.playerId) || reader.caixa.has(claim.groupId)
@@ -308,6 +331,22 @@ function groupData(reader: Reader, _row: unknown, { scope }: RowFacts): boolean 
   const group = groupOf(scope)
   return group !== undefined && reader.groups.has(group)
 }
+
+/**
+ * A day's own rows, the ones whoever was hired from outside to play it reads
+ * (`Reader.days`): the list opens these by `dayData`, and the subjects open
+ * these alone to such a reader (`@repo/mocks` `subjects.ts`, C27.8).
+ */
+export const hiredDayReads: ReadonlySet<ResourceName> = new Set<ResourceName>([
+  'sessions',
+  'attendances',
+  'teams',
+  'nextMatches',
+  'tallies',
+  'matches',
+  'matchEvents',
+  'polls',
+])
 
 /** Rule 1, and a day's own rows to whoever was hired from outside to play it (`Reader.days`). */
 function dayData(reader: Reader, row: unknown, facts: RowFacts): boolean {
@@ -408,7 +447,9 @@ const access: Record<ResourceName, Decide> = {
    */
   openCalls: groupData,
   attributeChanges: groupData,
-  invites: groupData,
+  /* Rule 1 for who hands the links out (C27.7). */
+  invites: (reader, row, facts) =>
+    groupData(reader, row, facts) && readsInvites(reader.roles.get(groupOf(facts.scope) ?? '')),
   /* A day's own rows, its polls included (the owner, 2026-12-11); its media and money stay the group's. */
   sessions: dayData,
   attendances: dayData,
@@ -435,7 +476,12 @@ const access: Record<ResourceName, Decide> = {
   polls: dayData,
   competitionPolls: groupData,
   vouches: groupData,
-  reviews: groupData,
+  /* Rule 1 for the reviews' readers, rule 2 for their author (C27.6). */
+  reviews: (reader, row, facts) =>
+    groupData(reader, row, facts) &&
+    readsReview(reader.roles.get(groupOf(facts.scope) ?? ''), reader.selves, {
+      reviewerId: fieldOf(row, 'reviewerId') ?? '',
+    }),
   /* Who was let past the entry policy is the organizers' to know, as the subjects cut it (C26.2). */
   overrides: groupDataWith((reader) => reader.policy),
 }
