@@ -3,12 +3,15 @@ import {
   AttachmentId,
   AttachmentType,
   maxAttachmentBytes,
+  receiptsMax,
   type Attachment,
   type GroupId,
+  type QueryInput,
+  type QueryResult,
 } from '@repo/domain'
 import { api } from './backend'
 import { newId } from './clock'
-import { askAgain, useWholeHistory } from './named-queries'
+import { learnReceipts, seenReceipts, useNamedQueries } from './named-queries'
 import { uploadNow } from './upload-queue'
 import { inOrder } from './write-queue'
 
@@ -76,8 +79,8 @@ export async function uploadAttachment(
     bytes: ready.bytes,
   })
   if (!stored) return { problem: 'failed' }
-  /* The receipts' history is asked again, so the new file shows where it is picked. */
-  await askAgain(['attachments']).catch(() => undefined)
+  /* Known before it shows where it is picked: the files picked before it never wait on it. */
+  await learnReceipts(groupId, [id])
   return { id }
 }
 
@@ -85,16 +88,40 @@ export function attachmentUrl(id: AttachmentId): string {
   return api.fileUrl(id)
 }
 
+/** The ids a screen shows, sorted, a question per `receiptsMax`. */
+function receiptInputs(
+  groupId: GroupId,
+  ids: readonly AttachmentId[],
+): QueryInput<'receipts'>[] {
+  const sorted = [...new Set(ids)].sort()
+  const inputs: QueryInput<'receipts'>[] = []
+  for (let start = 0; start < sorted.length; start += receiptsMax) {
+    inputs.push({ groupId, ids: sorted.slice(start, start + receiptsMax) })
+  }
+  return inputs
+}
+
+/** An answer the device can give already: every file it asks was brought by an earlier one. */
+function knownReceipts(groupId: GroupId) {
+  return function known(input: QueryInput<'receipts'>): QueryResult<'receipts'> | undefined {
+    const seen = seenReceipts(groupId)
+    const receipts = input.ids.flatMap((id) => seen.get(id) ?? [])
+    return receipts.length === input.ids.length ? { groupId, receipts } : undefined
+  }
+}
+
 /**
- * These receipts, from the group's served history of receipts (C27.5: those
- * the reader uploaded, and those the entries and claims they read name), read
- * whole, a page after another: a group keeps few files beside its entries.
- * Call it only with ids to show, so a sheet without files asks nothing.
+ * These receipts, asked by id (`receipts`, C27.15) under the caixa's own rule
+ * (C27.5): those the reader uploaded, and those the entries and claims they
+ * read name; any other is left out. In the order asked. Call it only with ids
+ * to show, so a sheet without files asks nothing.
  */
 export function useAttachments(groupId: GroupId, ids: readonly AttachmentId[]): Attachment[] {
-  const { rows } = useWholeHistory('attachments', groupId, {})
+  const inputs = useMemo(() => receiptInputs(groupId, ids), [groupId, ids])
+  const answers = useNamedQueries('receipts', inputs, knownReceipts(groupId))
   return useMemo(() => {
-    const wanted = new Set<string>(ids)
-    return rows.filter((row) => wanted.has(row.id))
-  }, [rows, ids])
+    const byId = new Map<string, Attachment>()
+    for (const answer of answers) for (const file of answer.receipts) byId.set(file.id, file)
+    return ids.flatMap((id) => byId.get(id) ?? [])
+  }, [answers, ids])
 }
