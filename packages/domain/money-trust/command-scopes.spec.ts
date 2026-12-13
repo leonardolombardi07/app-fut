@@ -144,9 +144,11 @@ describe('what each command reads', () => {
     expect(declared('claimProfile').people).toEqual(['p'])
   })
 
-  it('takes the address lock for a new championship, and its own scope when no group hosts it', () => {
+  it('takes the address lock for a new championship, and locks the group it makes', () => {
     const entry = commandScopes.createCompetition as (input: unknown) => ScopeAsk
     expect(entry({ competitionId: 'k', groupId: 'g' }).writes).toEqual(['address'])
-    expect(entry({ competitionId: 'k' }).writes).toEqual(['address', { cup: 'k' }])
+    const opened = entry({ competitionId: 'k', newGroup: { groupId: 'ng', membershipId: 'ms' } })
+    expect(opened.writes).toEqual(['address'])
+    expect(opened.core).toEqual([{ group: 'ng' }])
   })
 })

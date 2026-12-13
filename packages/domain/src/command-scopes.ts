@@ -77,9 +77,9 @@ export type ScopeFact = (typeof scopeFacts)[number]
  * `me`: the actor's own Person. `people`: the Persons of the people it names
  * (a person named only to be read, such as a payer, is not locked).
  * `address`: the one address lock (a day or championship gets or changes an
- * address). `cup`: a championship no group hosts, its own new scope.
+ * address).
  */
-export type ScopeWrite = 'me' | 'people' | 'address' | { readonly cup: string }
+export type ScopeWrite = 'me' | 'people' | 'address'
 
 export type ScopeAsk = {
   /** Groups whose core is read: the group, its Players and memberships, invites, ties, pools, series, vouches, open calls, competitions, open sessions. */
@@ -338,8 +338,8 @@ export const commandScopes = {
     ),
     game: [competition(input.competitionId)],
     probes: ['addressFree'],
-    /* It always gets an address; with no group it is a new scope of its own. */
-    writes: input.groupId === undefined ? ['address', { cup: input.competitionId }] : ['address'],
+    /* It always gets an address; a new group is locked from `core`. */
+    writes: ['address'],
   }),
   changeCompetitionPlayers: (input) => gameOf(competition(input.competitionId)),
   changeCompetitionTeams: (input) => gameOf(competition(input.competitionId)),

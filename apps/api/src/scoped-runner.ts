@@ -246,8 +246,8 @@ export function checkMeta(meta: Row): { seq: number; epoch: string } {
 
 /**
  * What a command's declaration says it writes, before anything is read
- * (`ScopeWrite` in `@repo/domain`): the groups its `core` and `whole` name,
- * the actor's Person, the address lock, a lone championship's new scope; and
+ * (`ScopeWrite` in `@repo/domain`): the groups its `core` and `whole` name
+ * (a group it creates too), the actor's Person, the address lock; and
  * the memberships and people whose scopes one statement resolves.
  */
 type DeclaredLocks = { scopes: string[]; memberships: string[]; people: string[] }
@@ -272,12 +272,12 @@ function declaredLocks(name: string, input: unknown, actor: string | null): Decl
     if (write === 'me') {
       if (actor !== null) locks.scopes.push(`p:${actor}`)
     } else if (write === 'address') locks.scopes.push(addressScope)
-    else if (write === 'people') {
+    else {
       for (const person of ask.people ?? []) {
         if (typeof person === 'string') locks.people.push(person)
         else if ('membership' in person) locks.memberships.push(person.membership)
       }
-    } else locks.scopes.push(`k:${write.cup}`)
+    }
   }
   return locks
 }
