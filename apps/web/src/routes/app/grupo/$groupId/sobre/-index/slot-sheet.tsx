@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { RequiredMark, TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
-import { newSlotId, setGroupSlot, useGroupVenues } from '@/lib/data'
+import { newSlotId, setGroupSlot, useVenuesById } from '@/lib/data'
 import { weekdays } from '@/lib/weekday'
 import { PlaceSelect, type Place } from '../../../../-shared/place-select'
 import { NewVenueSheet } from '../../../../-shared/places/new-venue-sheet'
@@ -76,7 +76,6 @@ function SlotSheetFrom({
 }) {
   const intl = useIntl()
   const formId = useId()
-  const venues = useGroupVenues(group.id)
   /* A new day starts from the main one: often the same place, another weekday. */
   const [draft, setDraft] = useState<Draft>(() => ({
     weekday: main.weekday,
@@ -88,6 +87,7 @@ function SlotSheetFrom({
   const [adding, setAdding] = useState(false)
   const [sending, setSending] = useState(false)
   const value: Draft = slot ?? draft
+  const venues = useVenuesById([value.venueId])
   const venue = venues.find((row) => row.id === value.venueId)
   /* The court the day is played on: the one named, else the venue's first. */
   const court = venue === undefined ? undefined : courtPlayedOn([value], [venue])
@@ -212,6 +212,7 @@ function SlotSheetFrom({
             <div className="flex flex-col gap-2">
               <PlaceSelect
                 required
+                groupId={group.id}
                 venues={venues}
                 value={placeOf(value)}
                 courtHelp={intl.formatMessage({ id: 'group.slot.court.help' })}

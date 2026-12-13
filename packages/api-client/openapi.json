@@ -105295,6 +105295,14 @@
                       "cursor": {
                         "type": "string",
                         "maxLength": 400
+                      },
+                      "ids": {
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
                       }
                     }
                   }

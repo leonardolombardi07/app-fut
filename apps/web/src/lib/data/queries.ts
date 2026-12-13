@@ -9,6 +9,8 @@ import {
   type Tie,
   type Venue,
   type OpenCall,
+  type VenueChange,
+  type VenueMedia,
   type AttributeChange,
   type Booking,
   type Review,
@@ -27,12 +29,14 @@ import {
   PlayerId,
   type RotationRules,
   type Session,
-  type VenueId,
+  VenueId,
 } from '@repo/domain'
 import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
-import { useGroupFactsKept, useWholeHistory } from './named-queries'
+import { seenVenues, useGroupFactsKept, useNamedQueries, useWholeHistory } from './named-queries'
+import { useVenuePage } from './venue-page'
+import { useOwnSubjects, useViewer } from './viewer'
 import { useReady } from './ready'
 import { useSubject, useSubjectsReady } from './subjects/ready'
 import { coreSubject, distinctKeys, meSubject, useSubjectRows } from './subjects/rows'
@@ -48,10 +52,20 @@ import { coreSubject, distinctKeys, meSubject, useSubjectRows } from './subjects
  * venue directory moves (piece 9, plan): a venue's managers, bookers and who
  * changed it belong to no subject. Goes with the old layer.
  */
-export function useLoadedPlayers(): Map<PlayerId, Player> {
-  useReady('players')
-  const { data } = useLiveQuery((q) => q.from({ row: collections().players }))
-  return useMemo(() => new Map(data.map((player) => [player.id, player])), [data])
+/**
+ * The Players of the viewer's own groups, and their own: the people a venue's
+ * page may name (who changed it, who runs it, who asked for a booking) as far
+ * as the viewer already knows them; anyone else is "someone".
+ */
+export function useKnownPlayers(): Map<PlayerId, Player> {
+  const viewer = useViewer()
+  const own = useOwnSubjects()
+  const mine = useMembershipsOf(viewer.playerId, own)
+  const keys = useMemo(
+    () => [...own, ...mine.map((membership) => coreSubject(membership.groupId))],
+    [own, mine],
+  )
+  return usePlayers(keys)
 }
 
 /**
@@ -134,51 +148,24 @@ export function useAccountFacts(playerId: PlayerId, keys: readonly SubjectKey[])
   )
 }
 
-export function useVenues() {
-  useReady('venues')
-  return useLiveQuery((q) => q.from({ row: collections().venues })).data
-}
-
-export function useVenue(venueId: VenueId) {
-  useReady('venues')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().venues })
-      .where(({ row }) => eq(row.id, venueId))
-      .findOne(),
-  ).data
+/** A venue by id: any venue, the directory's (`useVenuesById`). Its own screen reads `useVenuePage`. */
+export function useVenue(venueId: VenueId): Venue | undefined {
+  return useVenuesById([venueId])[0]
 }
 
 /** Who changed a shared venue, newest first. */
-export function useVenueChanges(venueId: VenueId) {
-  useReady('venueChanges')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().venueChanges })
-      .where(({ row }) => eq(row.venueId, venueId))
-      .orderBy(({ row }) => row.at, 'desc'),
-  ).data
-}
-
-export function useClubs() {
-  useReady('clubs')
-  return useLiveQuery((q) => q.from({ row: collections().clubs })).data
+export function useVenueChanges(venueId: VenueId): VenueChange[] {
+  return useVenuePage(venueId).changes
 }
 
 /** Every booking of a venue, whatever became of it: callers pick with `holdsCourt`. */
-export function useBookings(venueId: VenueId) {
-  useReady('bookings')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().bookings }).where(({ row }) => eq(row.venueId, venueId)),
-  ).data
+export function useBookings(venueId: VenueId): Booking[] {
+  return useVenuePage(venueId).bookings
 }
 
 /** A venue's own photos and videos, taken-down ones included: callers use `shownVenueMedia`. */
-export function useVenueMedia(venueId: VenueId) {
-  useReady('venueMedia')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().venueMedia }).where(({ row }) => eq(row.venueId, venueId)),
-  ).data
+export function useVenueMedia(venueId: VenueId): VenueMedia[] {
+  return useVenuePage(venueId).media
 }
 
 export function useGroups() {
@@ -530,6 +517,41 @@ export function useGroupVenues(groupId: GroupId): Venue[] {
 export function useNamedVenues(keys: readonly SubjectKey[]): Venue[] {
   useSubjectsReady(...distinctKeys(keys))
   return useHeldVenues()
+}
+
+/** At most this many venues per question (`venueDirectoryMax`). */
+const venuesPerQuestion = 50
+
+/**
+ * These venues by id, from what the device holds (the subjects' named rows,
+ * live) or has been told (`seenVenues`), else from the directory
+ * (`venueDirectory` with `ids`): a form's places, picked in the directory and
+ * held by no subject yet. Waits only for a venue the device has never seen.
+ */
+export function useVenuesById(venueIds: readonly VenueId[]): Venue[] {
+  const held = useHeldVenues()
+  const wanted = [...new Set(venueIds)].sort().join(' ')
+  const inputs = useMemo(() => {
+    const have = new Set<string>(held.map((venue) => venue.id))
+    const missing = wanted === '' ? [] : wanted.split(' ').filter((id) => !have.has(id))
+    const chunks: { ids: VenueId[]; limit: number }[] = []
+    for (let start = 0; start < missing.length; start += venuesPerQuestion) {
+      const ids = missing.slice(start, start + venuesPerQuestion).map((id) => VenueId.parse(id))
+      chunks.push({ ids, limit: ids.length })
+    }
+    return chunks
+  }, [wanted, held])
+  const answers = useNamedQueries('venueDirectory', inputs, (input) => {
+    const seen = seenVenues()
+    const venues = (input.ids ?? []).flatMap((id) => seen.get(id) ?? [])
+    return venues.length === (input.ids ?? []).length ? { venues, nextCursor: null } : undefined
+  })
+  return useMemo(() => {
+    const byId = new Map<string, Venue>()
+    for (const answer of answers) for (const venue of answer.venues) byId.set(venue.id, venue)
+    for (const venue of held) byId.set(venue.id, venue)
+    return wanted === '' ? noVenues : wanted.split(' ').flatMap((id) => byId.get(id) ?? [])
+  }, [answers, held, wanted])
 }
 
 export function useOpenCalls() {

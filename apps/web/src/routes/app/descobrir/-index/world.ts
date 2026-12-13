@@ -30,7 +30,7 @@ import {
   useCallSessions,
   useGroupsIn,
   useMembershipsOf,
-  useVenuesIn,
+  useVenuesById,
   type CallCompetition,
   type CallCompetitionTeam,
   type CallSession,
@@ -65,7 +65,7 @@ export function useWorld(calls: readonly OpenCall[]): World {
     ],
     [sessions, competitions],
   )
-  const venues = useVenuesIn(venueIds)
+  const venues = useVenuesById(venueIds)
   return useMemo(
     () => ({
       groups: new Map(groups.map((row) => [row.id, row])),

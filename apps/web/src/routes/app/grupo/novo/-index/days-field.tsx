@@ -29,7 +29,7 @@ export function DayFields({
   onNewVenue,
 }: {
   day: DayDraft
-  /** Every venue in the app: a day may be at any of them. */
+  /** At least the venues of the days. */
   venues: readonly Venue[]
   showError: boolean
   disabled: boolean
@@ -46,6 +46,7 @@ export function DayFields({
       <div className="flex flex-col gap-2">
         <PlaceSelect
           required
+          groupId={undefined}
           venues={venues}
           value={
             day.courtId === undefined

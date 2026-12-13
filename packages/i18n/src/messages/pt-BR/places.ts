@@ -66,6 +66,7 @@ export const places = {
   'places.picker.none': 'Nenhum local com esse nome. Cadastre-o.',
   'places.picker.new': 'Cadastrar local',
   'places.picker.use': 'Usar este local',
+  'places.picker.more': 'Mostrar mais locais',
   'places.picker.view': 'Como ver os locais',
   'places.picker.view.list': 'Lista',
   'places.picker.view.map': 'Mapa',

@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { createGroup, useVenues } from '@/lib/data'
+import { createGroup, useVenuesById } from '@/lib/data'
 import { pageHead } from '@/lib/head'
 import { NewVenueSheet } from '../../-shared/places/new-venue-sheet'
 import { Screen } from '../../-shared/screen'
@@ -44,11 +44,11 @@ type NewVenueFor = { day: DayDraft | undefined }
 function NewGroupScreen() {
   const intl = useIntl()
   const navigate = useNavigate()
-  const venues = useVenues()
   const form = useSteppedForm<StepId>('basico')
   const { go } = form
 
   const [draft, setDraft] = useState<GroupDraft>(blankDraft)
+  const venues = useVenuesById(draft.days.map((day) => day.venueId))
   const [showError, setShowError] = useState(false)
   const [sending, setSending] = useState(false)
   const [newVenueFor, setNewVenueFor] = useState<NewVenueFor>()

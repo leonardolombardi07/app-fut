@@ -15,7 +15,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
-import { cancelBooking, decideBooking, useLoadedPlayers, useViewer } from '@/lib/data'
+import { cancelBooking, decideBooking, useKnownPlayers, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { type VenueAccess } from '../../-shared/access'
 import { type BookingStart } from './booking-sheet'
@@ -62,7 +62,7 @@ export function BlockSheet({
   const intl = useIntl()
   const format = useFormat()
   const viewer = useViewer()
-  const players = useLoadedPlayers()
+  const players = useKnownPlayers()
   const [sending, setSending] = useState(false)
   const court = venue.courts.find((each) => each.id === item.courtId)
   const when = intl.formatMessage(

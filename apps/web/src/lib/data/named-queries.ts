@@ -9,6 +9,7 @@ import {
   type ResourceName,
   type Row,
   type Venue,
+  type VenueId,
 } from '@repo/domain'
 import {
   QueryClient,
@@ -26,6 +27,7 @@ import {
 } from '@tanstack/react-query'
 import { use, useEffect, useMemo } from 'react'
 import { onHeard, type Heard } from './live'
+import { currentPlayerId } from './persona'
 import { useViewer } from './viewer'
 import { prototypeEnabled } from './prototype'
 import { startRealtime } from './signals'
@@ -524,19 +526,68 @@ export function useNamedQueryUnwaited<Name extends ScreenQuery>(
 export function useNamedQueries<Name extends ScreenQuery>(
   name: Name,
   inputs: readonly QueryInput<Name>[],
+  /** An answer the device can already give, so the read waits for nothing; asked again once stale. */
+  known?: (input: QueryInput<Name>) => QueryResult<Name> | undefined,
 ): QueryResult<Name>[] {
   const viewer = useViewer().playerId
   return useSuspenseQueries(
     {
       queries: inputs.map((input) => {
         const queryKey = keyOf(name, viewer, input)
-        return { queryKey, queryFn: () => ask(name, input, { queryKey }) }
+        return {
+          queryKey,
+          queryFn: () => ask(name, input, { queryKey }),
+          ...(known === undefined
+            ? {}
+            : { initialData: () => known(input), initialDataUpdatedAt: 0 }),
+        }
       }),
       /* Kept the same while the answers are: what is built from them is not built again. */
       combine: (results) => results.map((result) => result.data),
     },
     namedQueryClient,
   )
+}
+
+type DirectoryAnswer = QueryResult<'venueDirectory'>
+
+/**
+ * Every venue the answers this device keeps have brought (the directory's
+ * pages, venues' own pages): a venue just seen in a list is known at once
+ * wherever it is looked up by id. Whoever asked: the directory is everyone's.
+ */
+export function seenVenues(): Map<string, Venue> {
+  const seen = new Map<string, Venue>()
+  for (const [, data] of namedQueryClient.getQueriesData<
+    DirectoryAnswer | InfiniteData<DirectoryAnswer, string | null>
+  >({ queryKey: ['named', 'venueDirectory'] })) {
+    const pages = data === undefined ? [] : 'pages' in data ? data.pages : [data]
+    for (const page of pages) for (const venue of page.venues) seen.set(venue.id, venue)
+  }
+  for (const [, data] of namedQueryClient.getQueriesData<QueryResult<'venuePage'>>({
+    queryKey: ['named', 'venuePage'],
+  })) {
+    if (data?.venue) seen.set(data.venue.id, data.venue)
+  }
+  return seen
+}
+
+/**
+ * Asks the directory for these venues and keeps the answer (`seenVenues`): a
+ * venue just put in is then known wherever it is looked up by id, with no
+ * wait. Never throws: on a failure the read that needs it asks again.
+ */
+export async function learnVenues(venueIds: readonly VenueId[]): Promise<void> {
+  const input = { ids: [...venueIds], limit: venueIds.length }
+  const queryKey = keyOf('venueDirectory', currentPlayerId(), input)
+  try {
+    await namedQueryClient.query({
+      queryKey,
+      queryFn: () => ask('venueDirectory', input, { queryKey }),
+    })
+  } catch {
+    /* The read that looks it up asks again and reports. */
+  }
 }
 
 /** The first answer of each key, settled either way: what a read that must not throw waits for. */
