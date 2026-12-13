@@ -33,7 +33,7 @@ export function UploadsIndicator() {
         }}
         {...Uploads.intent}
         className={cn(
-          'bottom-over-actions fixed left-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border bg-surface px-4 text-sm font-semibold shadow-md md:right-4 md:left-auto',
+          'pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border bg-surface px-4 text-sm font-semibold shadow-md',
           failing ? 'border-danger text-danger' : 'border-border text-text',
         )}
         data-testid="uploads-indicator"

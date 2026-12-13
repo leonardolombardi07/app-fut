@@ -30,8 +30,8 @@ One worker, `/sw.js`, registered with scope `/app`: it controls the signed-in ar
 
 | Set | Holds | Fetched | Removed |
 |---|---|---|---|
-| **Shell** (per release) | The app's one page for every address under `/app`; the first script and what it imports; the `/app` layout and what it loads on demand; the stylesheet and the Latin fonts it names; the icons and the manifest; the device store's SQLite worker and WebAssembly | When the worker installs: all or nothing | When a later release has taken over |
-| **Day** (per release) | The code of every screen under `/app/pelada/$sessionId` and everything those screens load on demand: sheets, side panels, message areas, the celebration fonts | The first time any day is opened under that release; and at a new release's install, if the release before it held a day | With its release |
+| **Shell** (per release) | The app's one page for every address under `/app`; the first script and what it imports; the `/app` layout and what its own files open on demand (its menus and sheets); the data layer with all it loads in turn; the stylesheet and the Latin fonts it names; the icons and the manifest; the device store's SQLite worker and WebAssembly | When the worker installs: all or nothing | When a later release has taken over |
+| **Day** (per release) | The code of every screen under `/app/pelada/$sessionId` and everything those screens load on demand: sheets, side panels, message areas, the celebration fonts. Not the map: it is nothing without its tiles | The first time any day is opened under that release; and at a new release's install, if the release before it held a day | With its release |
 | **Faces** (not per release) | The photos of the players of the days held on the device (section 5), by photo id and width | When a day is opened, and again when its people change | When no held day names them; at sign-out; when another account signs in |
 | **Used code** (per release) | Any other hashed file under `/assets/` a screen fetched | As it is fetched | With its release |
 
@@ -66,6 +66,7 @@ So **the worker's code and the release it serves are two things.**
   2. nothing waits in the outbox, and no held day is live, as the page last told the worker;
   3. the server answers a small probe within 1.5 s (so a changed `keptFormat` can read its subjects again).
   Then that navigation is answered with the new shell: no reload, no prompt, nothing to press. Otherwise the release in use answers and the new one waits for the next open.
+- **An app that is never closed is also opened**: a phone keeps the installed app alive for days. Coming back to front after thirty minutes or more away counts as an open: if a release is set aside, the device is online and nothing is busy, the page reloads into it before the person has touched anything.
 - The page tells the worker when it is busy (waiting commands, a live held day) every time that changes. A page that dies while busy leaves the mark set: the update waits one more open. The mark can delay a release, never lose a tap: the outbox is stored apart from both the rows and the caches and is shared by every release.
 - **A screen whose code is neither cached nor on the server any more** (an old release asking for a file a deploy removed): `stale-build.ts` asks the registration to check for the new release, waits for it to be set aside, and reloads; the navigation takes it under the same three conditions. With taps waiting, that one screen fails until they are sent; the day's own screens are all cached and keep working.
 - An old release keeps talking to a newer API: the contract only adds (docs/backend.md, "Version skew"), and a queued command is stored with its contract version (data-loading.md section 6).
@@ -77,9 +78,9 @@ Not chosen: a "new version, update now" prompt. It asks the person to decide som
 The worker must know the exact hashed names of this build's files, and which of them the shell and a day need. Both are known only when the browser's bundle is complete.
 
 - **`apps/web/vite/offline-worker.ts`**, a plugin on the browser's build only, in `generateBundle` (before Nitro copies the output into `.output/public` or `.vercel/output/static`, as `source-maps.ts` does):
-  - walks the bundle's graph. **Shell** = everything the entry imports statically, plus everything the `/app` layout route imports, statically or on demand. **Day** = everything the route files under `routes/app/pelada/$sessionId/` import, statically or on demand, minus the shell. Each chunk brings its stylesheets and the files it names (workers, WebAssembly); a stylesheet brings its Latin fonts.
+  - walks the bundle's graph. **Shell** = everything the entry imports statically; the `/app` layout with what its own files (`route.tsx`, `-route/`) open on demand; and what the first script loads on demand that is no screen (the data layer), with everything that code loads in turn. **Day** = everything the route files under `routes/app/pelada/$sessionId/` import, statically or on demand, minus the shell. Neither follows an import on demand into another screen or into code that needs the network to show anything (the map). A file shared between screens is not the layout's: what it opens on demand is kept when used (measured 2026-12-12: following every import on demand from the layout reaches 3.7 MB of screens' sheets, since a sheet opens a sheet). Each chunk brings its stylesheets and the files it names (workers, WebAssembly); a stylesheet brings its Latin fonts.
   - writes `sw.js`: the worker's source (`apps/web/src/lib/offline/worker.ts`, one file with no imports, so it is a classic script every browser takes) with the lists and the release's name in front. The release's name is the commit and a hash of the lists.
-  - fails the build if a list is empty, names a file that is not in the bundle, or the shell passes a size budget (so a stray import that drags the whole app into the shell is seen at once).
+  - fails the build if a list is empty, names a file that is not in the bundle, or the shell or the day passes its size budget (so a stray import that drags the whole app into either is seen at once).
 - The lists follow the routes: a new screen under the day's folder, or a new sheet a day's screen loads on demand, is in the next build's list with no one editing anything.
 - **The shell page** is written by TanStack Start's prerender step at the end of the build (`/app-shell.html`), from the built server.
 - **No source map**: the worker is emitted as it is, with no `sourceMappingURL`; `scripts/prototype-left-out.mjs` reads it like every other script. Nothing of the prototype can be in it: it imports nothing.
@@ -89,7 +90,7 @@ The worker must know the exact hashed names of this build's files, and which of 
 
 - **Which days**: a day is held from the moment anyone opens it on that device until its row says finished. Opening includes the day's read-ahead before kick-off.
 - **What holding means**: the day's subject, its group's core and the reader's own subject are never released (the store lets a subject go 30 s after nothing shows it, and at start for what no screen holds: a held day is held by the app itself at every start). The day is read whole when opened and again before kick-off.
-- **Against eviction**: the first time a day is held the app asks the browser to keep the site's storage (`navigator.storage.persist()`); browsers grant it without asking when the app is installed or used often, and the answer is counted. Where it is refused, storage can still be cleared by the browser under pressure (and by iOS Safari after seven days without a visit, unless the app is on the home screen): fine for an evening, and the reason waiting actions stay visible until sent.
+- **Against eviction**: the first time a day is held the app asks the browser to keep the site's storage (`navigator.storage.persist()`); browsers grant it without asking when the app is installed or used often, and the queue's sheet says so when it was refused. Where it is refused, storage can still be cleared by the browser under pressure (and by iOS Safari after seven days without a visit, unless the app is on the home screen): fine for an evening, and the reason waiting actions stay visible until sent.
 - **Everyone, not only organizers**: a role removes actions, nothing else.
 - **A held day blocks a release from taking over only while it is live.**
 
@@ -107,13 +108,22 @@ The worker must know the exact hashed names of this build's files, and which of 
 
 ## 8. What can and cannot be proven here
 
-Proven on this machine, on a production build in a real browser:
+Proven on this machine on 2026-12-12, on a production build (`VITE_PROTOTYPE=0`, Node preset, port 3410) against the real API on pglite (port 3411), in a Chrome with a profile of its own driven over its debugging port:
 
-- the lists (what is in the shell and the day, and their sizes);
-- offline (the server stopped): a reload on a day's address gets the shell and its code from the cache; faces show; the device store's worker and WebAssembly load;
-- a new release set aside, and taken at an open only under the three conditions;
-- the retiring worker cleans up; `pnpm dev` is not served stale;
-- both outputs (`.output`, `.vercel/output`) pass `prototype-left-out.mjs`.
+- the lists and their sizes (section 10), every file they name present in the output (`scripts/offline-worker-check.mjs`), and nothing of the prototype and no source map named in the output, the worker included (`scripts/prototype-left-out.mjs`);
+- the worker registers on `/app`, takes the page, and keeps the shell at install (139 entries);
+- opening a day marks it held for the account and keeps the day's code (710 entries, the worker's status says `dayKept`);
+- with both servers stopped, a reload on the day's address, on another screen of the day and on a screen outside it is answered from the cache: the page, 243 scripts, the stylesheet and the fonts, and the app runs to its own "could not load" screen, because the lists it still reads are not on the device (see "Depends on piece 9").
+
+Built and not yet proven here:
+
+- faces (the sample data has no photos);
+- a new release set aside, and taken at an open only under the three conditions (it needs a second build);
+- the retiring worker, and `pnpm dev` on a port a real build used;
+- the Vercel preset's output (`.vercel/output`): that the page is served as a static file there;
+- the pill and its sheet with actions waiting (no screen sends through the outbox until piece 9's switch).
+
+The Claude desktop app's browser pane cannot register a service worker ("An unknown error occurred when fetching the script", for any script): a proof needs a real Chrome.
 
 Not provable without phones, and written as steps for the owner:
 
@@ -134,4 +144,12 @@ Decided here under the standing delegation, open to a veto: everything above. Th
 
 ## 10. Measurements
 
-Filled in as each step is built.
+Build of 2026-12-12 (`scripts/offline-worker-check.mjs` prints them for any build):
+
+| | Files | Bytes | Compressed (gzip) | Fetched |
+| --- | --- | --- | --- | --- |
+| The page | 1 | 14 KB | 3 KB | at install |
+| Shell | 137 | 3553 KB | 1339 KB | at install, in the background, two seconds after the app is on screen |
+| Day | 570 | 3893 KB | 1371 KB | the first time a day is opened; again only for the files a new release changed |
+
+Of the shell, SQLite's WebAssembly is 1130 KB. Of the day's files, 259 are the flags of the phone field's countries (175 KB in all). A file whose name did not change between two releases is copied from the cache of the one before, not fetched again.

@@ -50,6 +50,8 @@ import { steps } from './steps'
 import { teams } from './teams'
 import { teamPage } from './team-page'
 import { uploads } from './uploads'
+import { queue } from './queue'
+import { queueBar } from './queue-bar'
 import { uploadsBar } from './uploads-bar'
 import { venue } from './venue'
 
@@ -106,6 +108,8 @@ export const ptBR = {
   ...teamPage,
   ...uploads,
   ...uploadsBar,
+  ...queue,
+  ...queueBar,
   ...notSent,
   ...venue,
   ...signIn,

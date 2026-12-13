@@ -404,6 +404,29 @@ GB free) does not have: those run one at a time, like full checks. An `apps/api`
 light check needs about 5.1 or 4.1 GB, so it can run beside a holder that is past its peak; the
 lock decides.
 
+## The offline worker
+
+A real build (`VITE_PROTOTYPE=0`) writes `/sw.js`, the service worker that keeps the app for
+use with no connection, and `/app-shell.html`, the one page it answers every address under
+`/app` with (`docs/design/offline-day.md`).
+
+- **Checking a build**: `node scripts/offline-worker-check.mjs <build output>` (`apps/web/.output`
+  or `apps/web/.vercel/output`) fails if the worker names a file the output does not hold, and
+  prints the sizes of what a device fetches at install and for a day. The build itself fails
+  when either passes its budget (`apps/web/vite/offline-worker.ts`): something dragged other
+  screens in. Not yet a step of the release or the previews.
+- **Trying it**: on a production build on a port of its own, against the real API (never the
+  mock, whose own worker owns the address), in a real Chrome: the desktop app's browser pane
+  cannot register a service worker.
+- **`pnpm dev` and prototype builds** serve a `/sw.js` that retires: a browser that met a real
+  build on the same address is clean one reload later.
+- **The way back**: releasing the retiring worker (`apps/web/worker/retire.ts`) as `/sw.js`
+  removes the worker and its caches from every device at its next open. What a person did
+  offline is not in those caches: it waits in the outbox, which the worker never touches.
+- **A release reaches a device** at its next open with nothing waiting to be sent and no live
+  day held, never in the middle of one. A device can so run the release before for a day: the
+  contract only adds between releases (`docs/backend.md`, "Version skew").
+
 ## Deploying
 
 A production release is `.github/workflows/release.yml`, started by hand: "Run workflow" on

@@ -19,12 +19,15 @@ import { PeekHost } from './-shared/player-peek'
 import { SkeletonFor } from './-shared/screen-skeleton'
 import { BottomNav } from './-route/bottom-nav'
 import { PageClock } from './-route/page-clock'
+import { QueueIndicator } from './-route/queue-indicator'
 import { UploadsIndicator } from './-route/uploads-indicator'
 import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
 import { useHistoryTrail } from './-shared/history-trail'
 import { pageHead } from '@/lib/head'
 import { appCard } from '@/lib/link-preview/cards'
+import { currentPlayerId } from '@/lib/data/persona'
 import { prototypeEnabled } from '@/lib/data/prototype'
+import { heldDays, onHeldDays } from '@/lib/offline/held-days'
 import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/domain/wire'
 
 /*
@@ -76,8 +79,58 @@ function AppPending() {
   return <AppSkeleton pathname={pathname} immersive={isImmersive(pathname)} />
 }
 
+/*
+ * The offline worker, in a real production build only (docs/design/offline-day.md):
+ * the prototype's mock server is itself a service worker, and `pnpm dev` must
+ * never be answered from a cache. Both tests are literals, so every other
+ * build drops the import. Started when the page has nothing else to do.
+ */
+function useOfflineWorker(): void {
+  useEffect(() => {
+    if (!import.meta.env.PROD || import.meta.env.VITE_PROTOTYPE !== '0') return
+    const timer = window.setTimeout(() => {
+      void import('@/lib/offline/register').then((module) => {
+        module.startOffline()
+      })
+    }, 2000)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [])
+}
+
+/**
+ * The days held on this device keep their rows (docs/design/offline-day.md,
+ * section 5). The code that holds them starts the subject store, so it loads
+ * only once a day is held.
+ */
+function useHeldDays(): void {
+  useEffect(() => {
+    const account = currentPlayerId()
+    let letGo: (() => void) | undefined
+    let gone = false
+    let loading = false
+    function start(): void {
+      if (loading || heldDays(account).length === 0) return
+      loading = true
+      void import('@/lib/offline/hold-days').then((module) => {
+        if (!gone) letGo = module.holdHeldDays(account)
+      })
+    }
+    start()
+    const stop = onHeldDays(start)
+    return () => {
+      gone = true
+      stop()
+      letGo?.()
+    }
+  }, [])
+}
+
 function AppLayout() {
   useAppTheme()
+  useOfflineWorker()
+  useHeldDays()
   /* Outside the data's boundary, so no step is missed while the shell loads. */
   useHistoryTrail()
   const pathname = useLocation({ select: (location) => location.pathname })
@@ -162,8 +215,15 @@ function Shell() {
             </PageClock>
           </PageGroup>
         </SideDock>
-        {/* Files still on their way, on whichever screen the person went to meanwhile. */}
-        <UploadsIndicator />
+        {/*
+         * What is still on its way, on whichever screen the person went to
+         * meanwhile: files, and actions made with no connection. One stack, so
+         * the two never sit on each other; only the pills take a press.
+         */}
+        <div className="bottom-over-actions pointer-events-none fixed left-4 z-30 flex flex-col items-start gap-2 md:right-4 md:left-auto md:items-end">
+          <QueueIndicator />
+          <UploadsIndicator />
+        </div>
       </div>
     </>
   )
