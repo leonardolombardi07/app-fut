@@ -10,6 +10,7 @@ import {
   isHistoryResource,
   ledgerAccess,
   ledgerRowsSeen,
+  hiredDayReads,
   readsInvites,
   readsReview,
   receiptsNamedBy,
@@ -167,23 +168,17 @@ function openingOf(
 }
 
 /** What an outsider playing a day reads of it: its polls too (the owner, 2026-12-11), no drafts, media or plans. */
-const outsiderReads: ReadonlySet<ResourceName> = new Set([
-  'sessions',
-  'attendances',
-  'teams',
-  'matches',
-  'matchEvents',
-  'tallies',
-  'polls',
-])
+const outsiderReads = hiredDayReads
 
 /**
  * Bumped when what a role reads changes, so every device reads its subjects
  * whole again. 3: under the pot's spending, an expense between other players
  * is no longer sent (C27.4); a device that held one drops it on that read.
  * 4: a receipt goes only where what names it goes, and to its uploader (C27.5).
+ * 5: a day's hired player is sent who plays next, as the list sends it (C27.8);
+ * a "since" would not send a plan that did not move, so his device reads whole.
  */
-const rulesVersion = 4
+const rulesVersion = 5
 
 /**
  * A short digest of what this reader may see in a subject (section 4,

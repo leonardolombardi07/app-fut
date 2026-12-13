@@ -5,6 +5,8 @@ import {
   LedgerEntry,
   PaymentClaim,
   caixaSeen,
+  hiredDayReads,
+  resourceNames,
   OpenCall,
   Person,
   Player,
@@ -388,6 +390,17 @@ describe('someone hired from outside: the day they play is theirs (rule 2, Keepe
   function dayRow(session: string): RowFacts {
     return facts(`g:${quinta}`, { session })
   }
+
+  it("opens a hired player exactly the day's own rows the subjects open him (C27.8)", () => {
+    const notHired = readerFrom({ actor: 'carlos', selves: carlosSelves, members, links })
+    for (const resource of resourceNames) {
+      const row = { id: 'r', context: { kind: 'session', sessionId: day } }
+      const gained =
+        seesRow(carlosOpened, resource, row, dayRow(day)) &&
+        !seesRow(notHired, resource, row, dayRow(day))
+      expect(gained, resource).toBe(hiredDayReads.has(resource))
+    }
+  })
 
   it('opens a keeper nothing by default, nor anyone a hire not yet accepted', () => {
     const accepted = [keeperCall('accepted')]

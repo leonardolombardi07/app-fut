@@ -332,6 +332,22 @@ function groupData(reader: Reader, _row: unknown, { scope }: RowFacts): boolean 
   return group !== undefined && reader.groups.has(group)
 }
 
+/**
+ * A day's own rows, the ones whoever was hired from outside to play it reads
+ * (`Reader.days`): the list opens these by `dayData`, and the subjects open
+ * these alone to such a reader (`@repo/mocks` `subjects.ts`, C27.8).
+ */
+export const hiredDayReads: ReadonlySet<ResourceName> = new Set<ResourceName>([
+  'sessions',
+  'attendances',
+  'teams',
+  'nextMatches',
+  'tallies',
+  'matches',
+  'matchEvents',
+  'polls',
+])
+
 /** Rule 1, and a day's own rows to whoever was hired from outside to play it (`Reader.days`). */
 function dayData(reader: Reader, row: unknown, facts: RowFacts): boolean {
   if (groupData(reader, row, facts)) return true

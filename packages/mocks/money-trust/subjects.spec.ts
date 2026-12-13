@@ -174,6 +174,7 @@ describe('opening a subject', () => {
         votes: [{ voterId: people.member, choiceId: people.admin }],
       }),
     )
+    world.db.put('nextMatches', { sessionId: SessionId.parse(ids.live) })
     if (hire === undefined) return
     world.db.put(
       'openCalls',
@@ -207,6 +208,8 @@ describe('opening a subject', () => {
     expect(played.rows.teamDrafts).toBeUndefined()
     /* The day's polls are theirs to read and vote in (the owner, 2026-12-11). */
     expect(keysOf('polls', played.rows.polls)).toEqual(['poll-live'])
+    /* Who plays next, as the list tells him (C27.8). */
+    expect(keysOf('nextMatches', played.rows.nextMatches)).toEqual([ids.live])
     const member = await whole(world, 'member', day)
     expect(member.rows.sessions?.map((row) => (row as { courtCost: number }).courtCost)).toEqual([
       12000,
