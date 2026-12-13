@@ -16,7 +16,7 @@ import { currentPlayerId } from '../persona'
 import { showNotSaved } from '../toast-store'
 import { layerOf } from './collections'
 import { countPendingWith, countRefused } from './counters'
-import { isLeading, onLeading } from './leader'
+import { isLeading, onLeading, openTabs, tabId } from './leader'
 import {
   forget,
   isNotSent,
@@ -233,10 +233,29 @@ function settle(commandId: string, settled: Settled): void {
     else askHeldAgain()
     const name = shown.get(commandId)?.waiting.name
     if (name !== undefined) askNamedAgain(name)
-  } else if (settled.kind === 'refused') askHeldAgain()
+  } else if (settled.kind === 'refused') {
+    askHeldAgain()
+    /* Said where it was tapped (section 6): the person is looking at this tab. */
+    if (shown.get(commandId)?.waiting.tab === tabId) notSavedHere(1)
+  }
   if (settled.kind === 'notSent') listNotSent(commandId)
   else if (notSent.delete(commandId)) changed()
   shown.get(commandId)?.settle(settled)
+}
+
+/* Refusals told in one turn are said in one toast. */
+let notSavedCount = 0
+
+function notSavedHere(count: number): void {
+  if (count === 0) return
+  const first = notSavedCount === 0
+  notSavedCount += count
+  if (!first) return
+  queueMicrotask(() => {
+    const said = notSavedCount
+    notSavedCount = 0
+    showNotSaved(said)
+  })
 }
 
 /**
@@ -504,6 +523,7 @@ export function enqueue<Name extends OptimisticCommand>(
     input,
     rows: [...rows],
     madeAt: Date.now(),
+    tab: tabId,
   }
   show(waiting)
   const saved = new Promise<boolean>((resolve) => {
@@ -524,8 +544,8 @@ export function enqueue<Name extends OptimisticCommand>(
       if (isLeading()) void drain()
     },
     (error: unknown) => {
-      /* Not kept, so never sent: undone at once, as a refusal would be. */
-      reportFailure(error)
+      /* Not kept, so never sent: undone at once and said as a refusal would be. */
+      reportCaught(error)
       shown.get(waiting.commandId)?.settle({
         kind: 'refused',
         code: 'unknown',
@@ -660,6 +680,8 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
   failures = 0
   await forget(outcomes.map((outcome) => outcome.commandId)).catch(reportCaught)
   let refused = 0
+  /* Refused taps whose tab is gone (closed, reloaded, or an older record): the leader says them. */
+  const orphans: string[] = []
   const reasons = new Set<string>()
   for (const outcome of outcomes) {
     const settled: Settled =
@@ -674,12 +696,17 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
     if (settled.kind === 'refused') {
       countRefused(settled.code)
       refused += 1
+      const tab = batch.find((waiting) => waiting.commandId === outcome.commandId)?.tab
+      if (tab !== tabId) orphans.push(tab ?? '')
       reasons.add(`${settled.code}: ${settled.message}`)
     }
     tell({ kind: 'settled', account, commandId: outcome.commandId, settled })
     settle(outcome.commandId, settled)
   }
-  if (refused > 0) showNotSaved(refused)
+  if (orphans.length > 0) {
+    const open = await openTabs()
+    notSavedHere(orphans.filter((tab) => open?.has(tab) !== true).length)
+  }
   logSend({
     at: Date.now(),
     commands: batch.length,

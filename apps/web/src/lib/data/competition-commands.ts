@@ -163,6 +163,7 @@ export function recordWalkover(input: {
   absent: 'home' | 'away' | 'both'
 }): Promise<boolean> {
   const base = stamp(input.matchId)
+  if (base === undefined) return Promise.resolve(false)
   return send('recordWalkover', {
     eventId: base.id,
     matchId: base.matchId,
@@ -249,6 +250,7 @@ export async function recordResult(
   ]
   for (const { teamId, extraTime } of scorers) {
     const base = stamp(input.matchId)
+    if (base === undefined) return false
     const ok = await send('recordGoal', {
       eventId: base.id,
       matchId: base.matchId,
@@ -281,6 +283,7 @@ export function abandonGame(input: {
   minute?: MatchMinute
 }): Promise<boolean> {
   const base = stamp(input.matchId)
+  if (base === undefined) return Promise.resolve(false)
   return send('abandonMatch', {
     eventId: base.id,
     matchId: base.matchId,

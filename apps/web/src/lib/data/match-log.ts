@@ -62,7 +62,17 @@ function groupOfMatch(matchId: MatchId): string | null {
   return group ?? null
 }
 
+/**
+ * A new line's id, time and place in the match's order. `undefined`, said as
+ * stale, when this tab does not hold the match: its lines are not here, so
+ * the place would be a guess (0) that the server keeps. A screen that records
+ * holds its match, so this is the guard for anything else.
+ */
 export function stamp(matchId: MatchId) {
+  if (rowNow('matches', matchId) === undefined) {
+    reportStale()
+    return undefined
+  }
   const seq = eventsOf(matchId).reduce((max, event) => Math.max(max, event.seq), -1) + 1
   return {
     id: MatchEventId.parse(newId()),
@@ -190,6 +200,7 @@ function takeOut(id: MatchEventId): Promise<boolean> {
     return Promise.resolve(reportStale())
   }
   const base = stamp(target.matchId)
+  if (base === undefined) return Promise.resolve(false)
   return sendWaiting(
     'voidEvent',
     { eventId: base.id, matchId: base.matchId, at: base.at, seq: base.seq, targetId },
@@ -198,7 +209,9 @@ function takeOut(id: MatchEventId): Promise<boolean> {
 }
 
 function putBack(event: PlayEvent): Promise<boolean> {
-  const copy: PlayEvent = { ...event, ...stamp(event.matchId) }
+  const base = stamp(event.matchId)
+  if (base === undefined) return Promise.resolve(false)
+  const copy: PlayEvent = { ...event, ...base }
   replacedBy.set(standing(event.id), copy.id)
   return append(copy).saved
 }
@@ -218,8 +231,9 @@ export async function recordGoal(input: {
   extraTime?: boolean
   minute?: MatchMinute | null
   description?: string
-}): Promise<MatchEventId> {
+}): Promise<MatchEventId | undefined> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return undefined
   const event: GoalEvent = {
     ...base,
     type: 'goal',
@@ -247,8 +261,9 @@ export async function recordOwnGoal(input: {
   extraTime?: boolean
   minute?: MatchMinute | null
   description?: string
-}): Promise<MatchEventId> {
+}): Promise<MatchEventId | undefined> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return undefined
   const event: OwnGoalEvent = {
     ...base,
     type: 'ownGoal',
@@ -269,8 +284,9 @@ export async function recordCard(input: {
   card: CardColour
   minute?: MatchMinute | null
   description?: string
-}): Promise<MatchEventId> {
+}): Promise<MatchEventId | undefined> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return undefined
   const event: CardEvent = {
     ...base,
     type: 'card',
@@ -292,8 +308,9 @@ export async function recordMoment(input: {
   players: readonly string[]
   minute?: MatchMinute | null
   description?: string
-}): Promise<MatchEventId> {
+}): Promise<MatchEventId | undefined> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return undefined
   const event: MomentEvent = {
     ...base,
     type: 'moment',
@@ -333,6 +350,7 @@ export async function recordSubstitution(input: {
   minute?: MatchMinute | null
 }): Promise<void> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return undefined
   const teamId = TeamId.parse(input.teamId)
   const event: SubstitutionEvent = {
     ...base,
@@ -385,6 +403,7 @@ export function contentOf(event: EditableEvent): PlayContent {
 /** Replace a line by a new version of it in the same position of the log. */
 function replaceLine(original: EditableEvent, content: PlayContent) {
   const base = stamp(original.matchId)
+  if (base === undefined) return undefined
   const line: PlayEvent = {
     ...content,
     id: MatchEventId.parse(newId()),
@@ -422,9 +441,10 @@ export async function amendEvent(input: {
 }): Promise<MatchEventId | undefined> {
   const original = rowNow('matchEvents', standing(MatchEventId.parse(input.eventId)))
   if (!isEditable(original)) return undefined
-  const { line, shown } = replaceLine(original, input.content)
-  await shown
-  return line.id
+  const replaced = replaceLine(original, input.content)
+  if (replaced === undefined) return undefined
+  await replaced.shown
+  return replaced.line.id
 }
 
 /** Give only what changes; `null` clears it. Resolves to the new version's id. */
@@ -464,6 +484,7 @@ export function correctLineups(input: {
 }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
   const base = stamp(matchId)
+  if (base === undefined) return Promise.resolve(false)
   return send('correctLineups', {
     matchId,
     at: base.at,
@@ -484,6 +505,7 @@ function takeOutLine(matchId: MatchId, targetId: MatchEventId): Promise<boolean>
   const standing = standingLines(eventsOf(matchId), ['period', 'shootout', 'kick', 'decider'])
   if (!standing.some((line) => line.id === targetId)) return Promise.resolve(reportStale())
   const base = stamp(matchId)
+  if (base === undefined) return Promise.resolve(false)
   return sendWaiting(
     'voidEvent',
     { eventId: base.id, matchId, at: base.at, seq: base.seq, targetId },
@@ -495,8 +517,9 @@ function takeOutLine(matchId: MatchId, targetId: MatchEventId): Promise<boolean>
 export async function startExtraTime(input: {
   matchId: string
   goldenGoal?: boolean
-}): Promise<MatchEventId> {
+}): Promise<MatchEventId | undefined> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return undefined
   const golden = input.goldenGoal === true ? { goldenGoal: true as const } : {}
   const event: PeriodEvent = { ...base, type: 'period', period: 'extraTime', ...golden }
   await sendWaiting(
@@ -512,6 +535,7 @@ export async function startExtraTime(input: {
  */
 export function setClockRunning(input: { matchId: string; running: boolean }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return Promise.resolve(false)
   const event: ClockEvent = { ...base, type: 'clock', running: input.running }
   return sendWaiting(
     'recordClock',
@@ -525,8 +549,9 @@ export async function startShootout(input: {
   bestOf: number
   style: ShootoutStyle
   firstTeamId: string
-}): Promise<MatchEventId> {
+}): Promise<MatchEventId | undefined> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return undefined
   const first = TeamId.parse(input.firstTeamId)
   const event: ShootoutEvent = {
     ...base,
@@ -560,8 +585,9 @@ export async function recordKick(input: {
   outcome: KickOutcome
   takerId?: string
   keeperId?: string
-}): Promise<MatchEventId> {
+}): Promise<MatchEventId | undefined> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return undefined
   const people = {
     ...(input.takerId === undefined ? {} : { takerId: PlayerId.parse(input.takerId) }),
     ...(input.keeperId === undefined ? {} : { keeperId: PlayerId.parse(input.keeperId) }),
@@ -593,6 +619,7 @@ export async function amendKick(input: {
     return undefined
   }
   const base = stamp(original.matchId)
+  if (base === undefined) return undefined
   const line: KickEvent = {
     ...input.content,
     type: 'kick',

@@ -61,6 +61,15 @@ export * from './competition-awards'
 export { useContacts } from './contact'
 export * from './ready'
 export { useHistoryPages, useVenueDirectoryPages } from './named-queries'
+/* The seam for a copy of answers kept off the network (C22.7). */
+export {
+  onNamedAnswer,
+  seedHistoryPage,
+  seedNamedAnswer,
+  type Answered,
+  type AnswerTag,
+} from './named-queries'
+export { onSubjectLost, type SubjectLoss } from './subjects/store'
 export { resetMockData } from './backend'
 export { newId, now, useNow, useToday } from './clock'
 export { prototypeEnabled } from './prototype'

@@ -318,6 +318,73 @@ import.meta.hot?.dispose(() => {
   namedQueryClient.unmount()
 })
 
+/*
+ * The seam for a copy kept off the network (C22.7, the match day offline):
+ * what answers here is told as it lands, and a kept copy is put back before
+ * the first ask, as if it had just been answered. The copy's keeping, its
+ * storage and its account are the keeper's; this module only hands answers
+ * over and takes them back. A tag comes with each, so the first ask online
+ * may come back `304`.
+ */
+
+/** What a named answer or a history page was read from, and its `ETag`. */
+export type AnswerTag = Tag
+
+/** An answer as it landed: a named query's (`['named', name, viewer, input]`) or a history list's first page (`['history', ...]`). */
+export type Answered =
+  | { kind: 'named'; queryKey: readonly unknown[]; data: unknown; tag: AnswerTag | undefined }
+  | { kind: 'history'; queryKey: readonly unknown[]; page: unknown; tag: AnswerTag | undefined }
+
+/** Told each time an answer lands from the server; never for one put back by `seedNamedAnswer`. */
+export function onNamedAnswer(listener: (answered: Answered) => void): () => void {
+  return namedQueryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success' || event.action.manual === true)
+      return
+    /* The cache's events carry any query: its key and data are read as unknown. */
+    const key: unknown = event.query.queryKey
+    const data: unknown = event.query.state.data
+    if (!Array.isArray(key)) return
+    const queryKey: readonly unknown[] = key
+    if (typeof data !== 'object' || data === null) return
+    if (queryKey[0] === 'named') {
+      listener({ kind: 'named', queryKey, data, tag: tags.get(data) })
+      return
+    }
+    if (queryKey[0] !== 'history' || !('pages' in data) || !Array.isArray(data.pages)) return
+    const pages: unknown[] = data.pages
+    const [page] = pages
+    if (typeof page !== 'object' || page === null) return
+    listener({ kind: 'history', queryKey, page, tag: tags.get(page) })
+  })
+}
+
+/**
+ * Put a kept named answer back under its key, unless one is already here (an
+ * answer from the server is never replaced by a copy). Marked stale, so a
+ * screen shows it at once and asks again when it can.
+ */
+export function seedNamedAnswer(
+  queryKey: readonly unknown[],
+  data: object,
+  tag: AnswerTag | undefined,
+): void {
+  if (queryKey[0] !== 'named' || namedQueryClient.getQueryData(queryKey) !== undefined) return
+  if (tag !== undefined) tags.set(data, tag)
+  namedQueryClient.setQueryData(queryKey, data, { updatedAt: 0 })
+}
+
+/** The same for a history list: its first page, from which more is read online. */
+export function seedHistoryPage(
+  queryKey: readonly unknown[],
+  page: object,
+  tag: AnswerTag | undefined,
+): void {
+  if (queryKey[0] !== 'history' || namedQueryClient.getQueryData(queryKey) !== undefined) return
+  if (tag !== undefined) tags.set(page, tag)
+  const data: InfiniteData<unknown, string | null> = { pages: [page], pageParams: [firstPage] }
+  namedQueryClient.setQueryData(queryKey, data, { updatedAt: 0 })
+}
+
 /** Where an answer is kept: a query's one answer, or one page of a paged query, by its cursor. */
 type KeptAt = { queryKey: readonly unknown[]; page?: string | null }
 

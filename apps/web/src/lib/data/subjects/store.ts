@@ -12,7 +12,7 @@ import {
 import { ApiRequestError } from '@repo/api-client'
 import { reportCaught } from '@/lib/telemetry'
 import { api, ensureBackend } from '../backend'
-import { onHeard } from '../live'
+import { onHeard, type Heard } from '../live'
 import { currentPlayerId } from '../persona'
 import { prototypeEnabled } from '../prototype'
 import { currentClientId, signedIn } from '../real-api'
@@ -91,6 +91,8 @@ const unconfirmed = new Set<SubjectKey>()
 const releaseTimers = new Map<SubjectKey, ReturnType<typeof setTimeout>>()
 /** The highest version heard of each subject, to ask again for one heard while its answer was on the way. */
 const heardVersions = new Map<SubjectKey, number>()
+/** The heard version a subject was asked again for once already (`apply`). */
+const askedAgainFor = new Map<SubjectKey, number>()
 
 const wanted = new Set<SubjectKey>()
 /** In the request now in flight. */
@@ -106,6 +108,34 @@ let rereading = false
 /* ------------------------------ Who listens ------------------------------- */
 
 const listeners = new Set<() => void>()
+
+/** Why a subject's rows no longer stand for this reader: gone (a lost membership) or read under another access. */
+export type SubjectLoss = 'missing' | 'access'
+
+const lossListeners = new Set<(key: SubjectKey, why: SubjectLoss) => void>()
+
+/**
+ * Told when a subject is lost to this reader, never on a plain release: what
+ * keeps a copy of answers read from it (C22.7, offline) drops that copy. Told
+ * in the tab that leads, which is the one that reads the server.
+ */
+export function onSubjectLost(listener: (key: SubjectKey, why: SubjectLoss) => void): () => void {
+  lossListeners.add(listener)
+  return function stop() {
+    lossListeners.delete(listener)
+  }
+}
+
+function lost(key: SubjectKey, why: SubjectLoss): void {
+  for (const listener of lossListeners) {
+    /* One listener failing must not keep the others from hearing. */
+    try {
+      listener(key, why)
+    } catch (error) {
+      reportCaught(error)
+    }
+  }
+}
 
 export function onStore(listener: () => void): () => void {
   listeners.add(listener)
@@ -167,23 +197,37 @@ function start(): void {
   startRealtime()
   opened = openStore()
   onHeard((heard) => {
-    if (!running()) return
-    if (heard.kind === 'everything') {
-      for (const key of index.subjects()) {
-        if (prototypeEnabled) askWhole.add(key)
-        wanted.add(key)
-      }
-    } else {
-      for (const moved of heard.moved) {
-        const key = SubjectKey.safeParse(moved.subject)
-        if (!key.success) continue
-        heardVersions.set(key.data, Math.max(heardVersions.get(key.data) ?? 0, moved.version))
-        const held = index.subject(key.data)
-        if (held !== undefined && moved.version > held.version) wanted.add(key.data)
-      }
+    /*
+     * Every tab polls while on screen, but only the leader asks the server:
+     * what a follower hears goes to the leader, which may be hidden and not
+     * polling (a message wakes a hidden tab at once, unlike its timers).
+     */
+    if (mode === 'follower') {
+      tell({ kind: 'heard', heard })
+      return
     }
-    void pump()
+    heardMoves(heard)
   })
+}
+
+/** The leader asks again for what moved past the version it holds. */
+function heardMoves(heard: Heard): void {
+  if (!running()) return
+  if (heard.kind === 'everything') {
+    for (const key of index.subjects()) {
+      if (prototypeEnabled) askWhole.add(key)
+      wanted.add(key)
+    }
+  } else {
+    for (const moved of heard.moved) {
+      const key = SubjectKey.safeParse(moved.subject)
+      if (!key.success) continue
+      heardVersions.set(key.data, Math.max(heardVersions.get(key.data) ?? 0, moved.version))
+      const held = index.subject(key.data)
+      if (held !== undefined && moved.version > held.version) wanted.add(key.data)
+    }
+  }
+  void pump()
 }
 
 /* ------------------------------ The device -------------------------------- */
@@ -419,6 +463,8 @@ type Told =
   | { kind: 'askHeld' }
   /** A follower's write landed with what it wrote: the leader applies it as its own. */
   | { kind: 'wrote'; wrote: Wrote[] }
+  /** What a follower's poll or socket heard: the leader, perhaps hidden, asks for it. */
+  | { kind: 'heard'; heard: Heard }
   | { kind: 'bye'; tab: string }
   /** The account signs out: close the file and remove it. */
   | { kind: 'forget' }
@@ -463,6 +509,7 @@ function heard(told: Told): void {
   } else if (told.kind === 'askAgain') askAgain(told.key, told.whole)
   else if (told.kind === 'askHeld') askHeldAgain()
   else if (told.kind === 'wrote') applyWrote(told.wrote)
+  else if (told.kind === 'heard') heardMoves(told.heard)
   else if (told.kind === 'bye') dropTab(told.tab)
 }
 
@@ -941,9 +988,11 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
       index.forgetSubject(subject.key)
       writes.mark(subject.key, undefined)
       states.set(subject.key, { kind: 'missing' })
+      lost(subject.key, 'missing')
       continue
     }
     const held = index.subject(subject.key)
+    if (held !== undefined && held.access !== subject.access) lost(subject.key, 'access')
     const from = askedFrom.get(subject.key)
     askedFrom.delete(subject.key)
     if (sameEpoch && held !== undefined && held.version > subject.version) {
@@ -1077,10 +1126,23 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
     })
   }
 
-  /* A move heard while this answer was on its way: ask again for it. */
+  /*
+   * A move heard while this answer was on its way: ask again for it, once.
+   * A version that is still not there after that is not coming (another
+   * tab's mock numbers its own, a version from before a restore): asking
+   * again on every answer would never stop.
+   */
   for (const key of answered) {
     const held = index.subject(key)
-    if (held !== undefined && (heardVersions.get(key) ?? 0) > held.version) wanted.add(key)
+    const heard = heardVersions.get(key) ?? 0
+    if (held === undefined || heard <= held.version) continue
+    if (askedAgainFor.get(key) === heard) {
+      heardVersions.delete(key)
+      askedAgainFor.delete(key)
+      continue
+    }
+    askedAgainFor.set(key, heard)
+    wanted.add(key)
   }
   return { rows: writes.rows, dropped: writes.dropped }
 }
@@ -1112,6 +1174,7 @@ export function applyWrote(wrote: readonly Wrote[]): void {
     if (held === undefined || held.version >= entry.version) continue
     if (held.access !== entry.access) {
       countReread('access')
+      lost(key.data, 'access')
       askWhole.add(key.data)
       wanted.add(key.data)
     } else if (held.version === entry.from) {

@@ -776,6 +776,7 @@ export function recordDecider(input: {
   by?: DeciderBy
 }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return Promise.resolve(false)
   return send('recordDecider', {
     eventId: base.id,
     matchId: base.matchId,
@@ -789,6 +790,7 @@ export function recordDecider(input: {
 /** Say that a score-only goal was yours. It counts once a teammate or the organizer confirms. */
 export function claimGoal(input: { matchId: string; goalId: string }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return Promise.resolve(false)
   return send('claimGoal', {
     eventId: base.id,
     matchId: base.matchId,
@@ -808,6 +810,7 @@ export function settleClaim(input: {
   decision: 'confirm' | 'reject'
 }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return Promise.resolve(false)
   return send(input.decision === 'confirm' ? 'confirmClaim' : 'rejectClaim', {
     eventId: base.id,
     matchId: base.matchId,
@@ -1392,10 +1395,12 @@ function shootoutCommand(shootout: NonNullable<DeciderInput['shootout']>) {
 export async function saveDecider(input: { matchId: string } & DeciderInput): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
   const base = stamp(matchId)
+  if (base === undefined) return false
+  const { at } = base
   /* One stamp for all: each line comes one `seq` after the last, read back yet or not. */
   let seq = base.seq
   function next() {
-    const line = { eventId: MatchEventId.parse(newId()), matchId, at: base.at, seq }
+    const line = { eventId: MatchEventId.parse(newId()), matchId, at, seq }
     seq += 1
     return line
   }
