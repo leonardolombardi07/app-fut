@@ -280,6 +280,20 @@ export function caixaSeen(
   }
 }
 
+/**
+ * Who reads a review's row (architecture.md section 26): its author, and in
+ * its group whoever may see who reviewed whom (`reviews.view`). Everyone else
+ * in the group reads only the projections (`reviewSummary`, `reviewTrend`),
+ * by named query. The list and the subjects ask this (C27.6).
+ */
+export function readsReview(
+  role: MemberRole | undefined,
+  selves: ReadonlySet<string>,
+  review: { reviewerId: string },
+): boolean {
+  return (role !== undefined && can(role, 'reviews.view')) || selves.has(review.reviewerId)
+}
+
 /** Rule 2, and rule 1 for who manages the caixa. */
 function seesClaim(reader: Reader, claim: { playerId: string; groupId: string }): boolean {
   return reader.selves.has(claim.playerId) || reader.caixa.has(claim.groupId)
@@ -435,7 +449,12 @@ const access: Record<ResourceName, Decide> = {
   polls: dayData,
   competitionPolls: groupData,
   vouches: groupData,
-  reviews: groupData,
+  /* Rule 1 for the reviews' readers, rule 2 for their author (C27.6). */
+  reviews: (reader, row, facts) =>
+    groupData(reader, row, facts) &&
+    readsReview(reader.roles.get(groupOf(facts.scope) ?? ''), reader.selves, {
+      reviewerId: fieldOf(row, 'reviewerId') ?? '',
+    }),
   /* Who was let past the entry policy is the organizers' to know, as the subjects cut it (C26.2). */
   overrides: groupDataWith((reader) => reader.policy),
 }

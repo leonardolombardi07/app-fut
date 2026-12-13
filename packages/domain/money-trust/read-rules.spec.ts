@@ -97,8 +97,20 @@ describe('rule 1: a group data is read only by its members', () => {
   it('lets the members of Quinta read its days, and nobody else', () => {
     expect(readers('sessions', { id: 's' }, quintaRow)).toEqual(['ana', 'bruno'])
     const seenByAll = { caixa: () => ({ entries: new Set(['l']), receipts: new Set<string>() }) }
-    expect(readers('ledger', { id: 'l' }, facts(`g:${quinta}`, seenByAll))).toEqual(['ana', 'bruno'])
-    expect(readers('reviews', { id: 'r' }, quintaRow)).toEqual(['ana', 'bruno'])
+    expect(readers('ledger', { id: 'l' }, facts(`g:${quinta}`, seenByAll))).toEqual([
+      'ana',
+      'bruno',
+    ])
+  })
+
+  it("sends a review's row to its author and who may see who reviewed whom, never to the rest (C27.6)", () => {
+    /* Bruno reviewed Duda: his row is his, and Ana's to answer for. */
+    expect(readers('reviews', { id: 'r', reviewerId: 'bruno' }, quintaRow)).toEqual([
+      'ana',
+      'bruno',
+    ])
+    /* Ana reviewed Bruno: Bruno reads only the summary, never that it was Ana. */
+    expect(readers('reviews', { id: 'r', reviewerId: 'ana' }, quintaRow)).toEqual(['ana'])
   })
 
   it('opens ties to who may see them (ties.view) and drafts to who may make them', () => {

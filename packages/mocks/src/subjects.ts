@@ -10,6 +10,7 @@ import {
   isHistoryResource,
   ledgerAccess,
   ledgerRowsSeen,
+  readsReview,
   receiptsNamedBy,
   receiptsSeen,
   groupAsRead,
@@ -273,9 +274,7 @@ function cut(
       : (rows as Row<'paymentClaims'>[]).filter((row) => own(reader, row.playerId))
   }
   if (resource === 'reviews') {
-    return allowed('reviews.view')
-      ? [...rows]
-      : (rows as Row<'reviews'>[]).filter((row) => own(reader, row.reviewerId))
+    return (rows as Row<'reviews'>[]).filter((row) => readsReview(role, reader.selves, row))
   }
   if (resource === 'ledger') return ledgerSeen(reader, context, role, rows as Row<'ledger'>[])
   /*
