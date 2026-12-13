@@ -61,7 +61,7 @@ So **the worker's code and the release it serves are two things.**
 
 - The worker script updates freely (it activates at once): it is a small loader with no screen code.
 - Each release is a set of caches with its own list. The worker records which release is **in use** and which is **set aside**. A new release is downloaded whole into its own caches at install (the shell; and the day's code if the release in use holds a day) and set aside.
-- **It takes over only at a navigation into `/app`** (an open, a reload) and only when all of these hold:
+- **It takes over only at an open**: a navigation into `/app` with no page of the app alive. A reload or a link inside the one open tab is not an open (the page being left is still there, and the worker cannot tell it from a second tab), unless the app itself asked for it and said it was leaving (back in front after thirty minutes, or `stale-build.ts`). And only when all of these hold:
   1. no other tab of the app is open (one release at a time on a device);
   2. nothing waits in the outbox, and no held day is live, as the page last told the worker;
   3. the server answers a small probe within 1.5 s (so a changed `keptFormat` can read its subjects again).
@@ -115,12 +115,18 @@ Proven on this machine on 2026-12-12, on a production build (`VITE_PROTOTYPE=0`,
 - opening a day marks it held for the account and keeps the day's code (710 entries, the worker's status says `dayKept`);
 - with both servers stopped, a reload on the day's address, on another screen of the day and on a screen outside it is answered from the cache: the page, 243 scripts, the stylesheet and the fonts, and the app runs to its own "could not load" screen, because the lists it still reads are not on the device (see "Depends on piece 9").
 
+- a second release (the next commit's build) on the same address: fetched whole into its own cache and set aside at the first open, the release in use still answering through two more navigations inside the tab; taken at the next fresh open, the day's code already kept in it, the old cache removed;
+- the retiring worker served on the same address: one navigation later the page comes from the server, the registration and every cache are gone;
+- a prototype build writes the retiring worker as `/sw.js`;
+- the Vercel preset's output holds `app-shell.html` and `sw.js` as static files, routed by the filesystem before any function, and passes both scripts.
+
 Built and not yet proven here:
 
 - faces (the sample data has no photos);
-- a new release set aside, and taken at an open only under the three conditions (it needs a second build);
-- the retiring worker, and `pnpm dev` on a port a real build used;
-- the Vercel preset's output (`.vercel/output`): that the page is served as a static file there;
+- that a release is refused while actions wait or a live day is held (the one try was inside a tab, where nothing takes over anyway);
+- the app reloading itself into a release after thirty minutes away, and the `stale-build.ts` path;
+- `pnpm dev` itself on a port a real build used (the middleware serves the same retiring script);
+- a deployed Vercel build: the headers its static files get, and the page really served at `/app-shell.html`;
 - the pill and its sheet with actions waiting (no screen sends through the outbox until piece 9's switch).
 
 The Claude desktop app's browser pane cannot register a service worker ("An unknown error occurred when fetching the script", for any script): a proof needs a real Chrome.
@@ -153,3 +159,19 @@ Build of 2026-12-12 (`scripts/offline-worker-check.mjs` prints them for any buil
 | Day | 570 | 3893 KB | 1371 KB | the first time a day is opened; again only for the files a new release changed |
 
 Of the shell, SQLite's WebAssembly is 1130 KB. Of the day's files, 259 are the flags of the phone field's countries (175 KB in all). A file whose name did not change between two releases is copied from the cache of the one before, not fetched again.
+
+## 11. The proof on two phones
+
+Needs this branch on staging (a preview is a real build on HTTPS, which a service worker requires), an iPhone and an Android phone, each signed in as an organizer of the same group, and a day of that group that is not finished. Steps 5 to 8 need piece 9's switch of the day's screens; until then they end at the app's "could not load" screen, which is itself the proof that the app, not the browser, answered.
+
+1. **Install.** On each phone open the staging address, sign in, and add the app to the home screen (Safari: Share, "Add to Home Screen"; Chrome: the menu, "Install app"). Open it from the icon and wait half a minute on the group's home.
+2. **Hold the day.** On each phone open the day and its board. Open the pill's sheet if the pill shows, or wait a minute: the day's code is fetched in the background.
+3. **The app with no network.** Airplane mode on both phones (Wi-Fi off too). Close the app from the app switcher and open it from the icon. Expected: the app opens on its own screens, not the browser's "no connection" page. Note what each phone shows.
+4. **A restart.** Still in airplane mode, turn each phone off and on, open the app from the icon. Expected: as step 3.
+5. **Record offline.** On the iPhone record two goals on the board; on the Android phone one goal for the other side and a substitution. Expected: each appears at once on its own phone, and the pill says how many actions wait.
+6. **Close with actions waiting.** Close the app on both phones, restart the Android phone, open both again, still offline. Expected: the goals are still on each board and the pill still counts them.
+7. **Back online, one at a time.** Turn airplane mode off on the iPhone only. Expected within a few seconds: its pill goes, nothing is refused. Then the Android phone. Expected: its pill goes, nothing is refused, and each phone shows the other's goals, in the order they were made.
+8. **A release in the middle.** With a goal waiting offline on one phone, merge any change to staging and wait for its preview. Bring that phone online and keep using the board. Expected: the board does not reload or change under the finger; the new release is there the next time the app is opened from the icon after the pill is gone.
+9. **A week away (iPhone, not installed).** In Safari itself, not the installed app, hold a day, then do not open the site for eight days. Expected: the day is no longer kept (Safari clears it); the installed app on the same phone still has it. This is the first of the owner's choices in section 9.
+
+What to send back for each step: the phone, what showed, and a screenshot where it differed from "expected".
