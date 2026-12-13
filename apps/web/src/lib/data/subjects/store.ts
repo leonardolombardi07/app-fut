@@ -415,6 +415,8 @@ type Told =
   | { kind: 'open'; keys: SubjectKey[] }
   | { kind: 'holds'; tab: string; holds: [SubjectKey, number][] }
   | { kind: 'askAgain'; key: SubjectKey; whole: boolean }
+  /** A follower's write landed: the leader asks what it holds again. */
+  | { kind: 'askHeld' }
   | { kind: 'bye'; tab: string }
   /** The account signs out: close the file and remove it. */
   | { kind: 'forget' }
@@ -457,6 +459,7 @@ function heard(told: Told): void {
     for (const key of before?.keys() ?? []) if (holdsOf(key) === 0) releaseLater(key)
     tellStatesSoon()
   } else if (told.kind === 'askAgain') askAgain(told.key, told.whole)
+  else if (told.kind === 'askHeld') askHeldAgain()
   else if (told.kind === 'bye') dropTab(told.tab)
 }
 
@@ -1101,6 +1104,11 @@ export function applyWrote(wrote: readonly Wrote[]): void {
  * refused: what it changed is not known here, so every held subject asks "since".
  */
 export function askHeldAgain(): void {
+  /* Only the leader asks the server: a write made in a follower tells it. */
+  if (mode === 'follower') {
+    tell({ kind: 'askHeld' })
+    return
+  }
   for (const key of index.subjects()) wanted.add(key)
   void pump()
 }
