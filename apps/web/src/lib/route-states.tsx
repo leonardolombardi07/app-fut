@@ -2,16 +2,20 @@ import { Link, useCanGoBack, useRouter, type ErrorComponentProps } from '@tansta
 import { useEffect, type MouseEvent } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
+import { isCodeLoadFailure } from '@/lib/code-load-failure'
 import { isLoadFailure } from '@/lib/load-failure'
 import { reportCaught } from '@/lib/telemetry'
 
 export function RouteError({ error }: ErrorComponentProps) {
   const router = useRouter()
+  /* With no connection, code that did not arrive is nobody's bug; with one it is (a file a deploy lost). */
+  const codeOffline =
+    isCodeLoadFailure(error) && typeof navigator !== 'undefined' && !navigator.onLine
   useEffect(() => {
-    reportCaught(error)
-  }, [error])
-  /* A screen's data that could not be loaded is not a crash: say so. */
-  const unloaded = isLoadFailure(error)
+    if (!codeOffline) reportCaught(error)
+  }, [error, codeOffline])
+  /* A screen's data or code that could not be loaded is not a crash: say so. */
+  const unloaded = isLoadFailure(error) || isCodeLoadFailure(error)
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-3 px-6">
       <h1 className="font-display text-4xl leading-none uppercase">
