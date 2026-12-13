@@ -1018,10 +1018,23 @@ export const queries = {
         })
         .optional(),
       myBalance: z.number().int(),
-      /** The group's cash: what was paid in, what it spent, what it should hold. */
+      /**
+       * The group's cash: what it began with here (`opening`, absent when none
+       * stands; row shape 13), what was paid in, what it spent, what it should hold.
+       */
       pot: z
-        .object({ cash: z.number().int(), received: z.number().int(), spent: z.number().int() })
+        .object({
+          cash: z.number().int(),
+          received: z.number().int(),
+          spent: z.number().int(),
+          opening: z.number().int().optional(),
+        })
         .optional(),
+      /**
+       * Names expenses were paid to outside the group, most used first, of the
+       * expenses the asker sees (`payeesOf`): only to who may record an expense.
+       */
+      payees: z.array(z.string()).optional(),
       /** Everything players still owe, and how many owe. Only to who sees everyone's balances. */
       outstanding: z.number().int().optional(),
       debtors: z.number().int().optional(),
@@ -1734,6 +1747,14 @@ export const queries = {
       peladas: z.array(careerPelada),
       championships: z.array(careerChampionship),
     }),
+  }),
+
+  seriesCompetitions: query({
+    forPages: true,
+    description:
+      "The championships of one league, every season and division: what a league's page opens one by one. A league of a group only to the group's members (refused as not found otherwise); a league of no group to anyone signed in, as its championships are.",
+    input: z.object({ seriesId: SeriesId }),
+    output: z.object({ competitions: z.array(Competition) }),
   }),
 
   seriesTable: query({

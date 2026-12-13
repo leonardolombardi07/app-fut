@@ -1,4 +1,5 @@
 import {
+  caixaSeen,
   groupAsRead,
   personAsRead,
   playerAsRead,
@@ -11,6 +12,7 @@ import {
   type Reader,
   type ResourceName,
   type Row,
+  type CaixaSeen,
   type RowFacts,
 } from '@repo/domain'
 import { listedRows, readerOf, visibleRows, type Db } from '@repo/mocks'
@@ -90,6 +92,17 @@ function shownPhotoOfIn(db: Db, playerId: string, at: Instant): string | undefin
  */
 function factsFor(reader: Reader, db: Db, at: Instant) {
   let named: Set<string> | undefined
+  let caixa: CaixaSeen | undefined
+  /* Asked by a ledger row, a receipt or its file: the reader's groups' entries and claims, read once. */
+  function caixaOf(): CaixaSeen {
+    caixa ??= caixaSeen(
+      reader,
+      (groupId) => db.get('groups', groupId)?.ledger,
+      visibleRows(db, 'ledger'),
+      visibleRows(db, 'paymentClaims'),
+    )
+    return caixa
+  }
   function namedIds(): Set<string> {
     if (named !== undefined) return named
     const ids = new Set<string>([...reader.selves, ...reader.groups])
@@ -114,6 +127,7 @@ function factsFor(reader: Reader, db: Db, at: Instant) {
       named: namedIds,
       shownPhotoOf: (playerId) => shownPhotoOfIn(db, playerId, at),
       avatarOf: (groupId) => db.get('groups', groupId)?.avatar,
+      caixa: caixaOf,
     }
   }
   return factsOf

@@ -65,6 +65,12 @@ export const group = {
     'Uma cobrança por mensalista. Ninguém é cobrado duas vezes pelo mesmo mês.',
   'ledger.cash': 'Em caixa',
   'ledger.cash.hint': 'O que entrou menos o que o caixa pagou.',
+  'ledger.cash.hintOpening':
+    'O saldo inicial de {amount} mais o que entrou, menos o que o caixa pagou.',
+  'ledger.opening.title': 'Saldo inicial',
+  'ledger.opening.row': 'O caixa já tinha esse dinheiro',
+  'ledger.opening.about':
+    'O dinheiro que o caixa já tinha antes de ser controlado aqui. Entra no que está em caixa e não é dívida de ninguém.',
   'ledger.outstanding': 'A receber',
   'ledger.spentIn': 'Gastos em {month}',
   'ledger.received': 'Recebido',
@@ -227,6 +233,7 @@ export const group = {
   'ledger.row.paid': '{name} pagou {amount}',
   'ledger.row.potPaid': 'Pago pelo caixa',
   'ledger.row.absorbed': 'O caixa bancou',
+  'ledger.row.payee': 'para {name}',
   'ledger.planned.court': 'Campo',
   'ledger.planned.notYet': 'Ainda não lançado',
   'ledger.planned.share':
@@ -251,6 +258,7 @@ export const group = {
   'ledger.entry.amount': 'Valor',
   'ledger.entry.date': 'Data',
   'ledger.entry.paidBy': 'Quem pagou',
+  'ledger.entry.payee': 'Para quem',
   'ledger.entry.session': 'Pelada',
   'ledger.entry.shares': 'Divisão',
   'ledger.entry.method': 'Forma',

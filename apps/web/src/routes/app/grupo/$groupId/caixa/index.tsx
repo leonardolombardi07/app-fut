@@ -28,8 +28,8 @@ import { useSplitView } from '@/components/ui/side-panel'
 import {
   chargeMonthly,
   useAttendancesOfSessions,
-  useCompetitions,
   useGroup,
+  useGroupCompetitions,
   useGroupMoney,
   useMemberships,
   useNow,
@@ -207,7 +207,7 @@ function LedgerBody({
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   const sessions = useSessions(groupId)
-  const allCompetitions = useCompetitions()
+  const allCompetitions = useGroupCompetitions(groupId)
   const { standing } = useStanding(groupId, viewer)
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const nameOf = usePartyNames(players, viewer)
@@ -516,7 +516,10 @@ function LedgerBody({
     if (scope.kind === 'session' || scope.kind === 'competition' || scope.kind === 'pool') {
       return undefined
     }
-    if (item.kind === 'payment' || item.kind === 'payments') return undefined
+    /* The opening is the whole caixa's: it names no pelada or championship. */
+    if (item.kind === 'payment' || item.kind === 'payments' || item.kind === 'opening') {
+      return undefined
+    }
     const entry = item.kind === 'expense' ? item.entry : item.entries[0]
     if (entry?.competitionId !== undefined) return competitionName(entry.competitionId)
     if (item.kind === 'expense' && item.entry.poolId !== undefined) {
@@ -815,6 +818,7 @@ function LedgerBody({
         </>
       }
       cash={whole.cash}
+      opening={whole.opening}
       outstanding={whole.outstanding}
       spentThisMonth={spentThisMonth}
       monthName={monthName(thisMonth)}

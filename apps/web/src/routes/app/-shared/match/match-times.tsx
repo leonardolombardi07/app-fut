@@ -1,4 +1,4 @@
-import { timedMinutes, type Instant, type Match } from '@repo/domain'
+import { datedAtStart, timedMinutes, type Instant, type Match } from '@repo/domain'
 import { CalendarClock } from 'lucide-react'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -20,7 +20,10 @@ function at(format: Format, instant: Instant, day: string, timeZone: string): st
     : `${format.date(instant)} ${format.time(instant)}`
 }
 
-/** Only what is known. The start of a match already heads the screen. */
+/**
+ * Only what is known. The start of a match already heads the screen. A date
+ * taken from the start (`datedAtStart`) is not a plan: only the played times show.
+ */
 function useTimesLine(match: Match, day: Instant | undefined): string | undefined {
   const intl = useIntl()
   const format = useFormat()
@@ -28,7 +31,7 @@ function useTimesLine(match: Match, day: Instant | undefined): string | undefine
   const reference = match.scheduledAt ?? match.startedAt ?? day
   const base = reference === undefined ? '' : wallClockIn(reference, timeZone).day
   const parts: string[] = []
-  if (match.scheduledAt !== undefined) {
+  if (match.scheduledAt !== undefined && !datedAtStart(match)) {
     parts.push(
       match.scheduledEndAt === undefined
         ? intl.formatMessage(

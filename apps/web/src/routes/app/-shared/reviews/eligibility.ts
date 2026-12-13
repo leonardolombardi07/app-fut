@@ -22,12 +22,15 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  cupSubject,
+  daySubject,
   groupEventsByMatch,
+  useAttendancesOfSessions,
   useGroupBonds,
   useGroupCompetitions,
-  useMatchEvents,
-  useAttendancesOfSessions,
+  useHeldMatch,
   useMatches,
+  useMatchEvents,
   useMemberships,
   usePlayers,
   useSessions,
@@ -123,19 +126,27 @@ const noSessionIds: SessionId[] = []
 export function useAboutRows(groupId: GroupId, about: ReviewAbout | undefined): AboutHistory {
   const sessions = useSessions(groupId)
   const competitions = useGroupCompetitions(groupId)
-  const allMatches = useMatches()
+  /* A sheet about one game opens over that game's page, which holds its subject. */
+  const linked = useHeldMatch(about?.kind === 'match' ? about.matchId : undefined)
   const anchor = useMemo(() => {
     if (about === undefined) return undefined
     if (about.kind === 'session') return { kind: 'session' as const, id: about.sessionId }
     if (about.kind === 'match') {
-      const match = allMatches.find((row) => row.id === about.matchId)
-      if (match === undefined) return undefined
-      return match.context.kind === 'session'
-        ? { kind: 'session' as const, id: match.context.sessionId }
-        : { kind: 'competition' as const, id: match.context.competitionId }
+      if (linked === undefined) return undefined
+      return linked.context.kind === 'session'
+        ? { kind: 'session' as const, id: linked.context.sessionId }
+        : { kind: 'competition' as const, id: linked.context.competitionId }
     }
     return { kind: 'competition' as const, id: about.competitionId }
-  }, [about, allMatches])
+  }, [about, linked])
+  const held = useMemo(
+    () =>
+      anchor === undefined
+        ? []
+        : [anchor.kind === 'session' ? daySubject(anchor.id) : cupSubject(anchor.id)],
+    [anchor],
+  )
+  const allMatches = useMatches(held)
   const session =
     anchor?.kind === 'session' ? sessions.find((row) => row.id === anchor.id) : undefined
   const competition =
@@ -154,7 +165,7 @@ export function useAboutRows(groupId: GroupId, about: ReviewAbout | undefined): 
     [allMatches, competition, session],
   )
   const matchIds = useMemo(() => matches.map((match) => match.id), [matches])
-  const events = useMatchEvents(matchIds)
+  const events = useMatchEvents(held, matchIds)
   const sessionIds = useMemo(() => (session === undefined ? noSessionIds : [session.id]), [session])
   const attendances = useAttendancesOfSessions(sessionIds)
   return useMemo(() => {

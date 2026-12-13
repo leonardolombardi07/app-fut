@@ -1,7 +1,6 @@
-import { zonesOf, type Competition, type StageId } from '@repo/domain'
+import { zonesOf, type Competition, type Series, type StageId } from '@repo/domain'
 import { useCallback } from 'react'
 import { useIntl } from 'react-intl'
-import { useCompetitions, useSeriesList } from '@/lib/data'
 import { type Zone } from './standings-table'
 
 type SeriesPlace = Competition['series']
@@ -14,11 +13,19 @@ function sameSeason(a: SeriesPlace, b: SeriesPlace): boolean {
   return a?.seriesId === b?.seriesId && a?.season === b?.season
 }
 
-/** Read from the domain's `zonesOf`; only the words are added here. */
-export function useZonesFor(competition: Competition): (stageId: StageId) => Zone[] {
+/**
+ * Read from the domain's `zonesOf`; only the words are added here.
+ * `season`: the league's championships the caller has (`useSeriesCompetitions`,
+ * or a public page's answer), so the divisions of this one's season are
+ * counted; `seriesList`, the leagues it has, for the league's movement.
+ */
+export function useZonesFor(
+  competition: Competition,
+  season: readonly Competition[],
+  seriesList: readonly Series[],
+): (stageId: StageId) => Zone[] {
   const intl = useIntl()
-  const seriesList = useSeriesList()
-  const competitions = useCompetitions()
+  const competitions = season
   return useCallback(
     (stageId: StageId) => {
       const place = competition.series

@@ -16,7 +16,7 @@ import {
   type TeamId,
 } from '@repo/domain'
 import { useMemo } from 'react'
-import { groupEventsByMatch, useMatchEvents, useMatches, useRulings } from '@/lib/data'
+import { cupSubject, groupEventsByMatch, useMatchEvents, useMatches, useRulings } from '@/lib/data'
 
 export type Championship = {
   competition: Competition
@@ -55,7 +55,32 @@ function byPlan(competition: Competition) {
 
 /** Computed once per screen and passed down, like the group's insights. */
 export function useChampionship(competition: Competition): Championship {
-  const all = useMatches()
+  const cup = useMemo(() => [cupSubject(competition.id)], [competition.id])
+  const all = useMatches(cup)
+  const ofCup = useMemo(
+    () =>
+      all.filter(
+        (match) =>
+          match.context.kind === 'competition' && match.context.competitionId === competition.id,
+      ),
+    [all, competition.id],
+  )
+  const ids = useMemo(() => ofCup.map((match) => match.id), [ofCup])
+  const log = useMatchEvents(cup, ids)
+  const rulings = useRulings(competition.id)
+  return useChampionshipOf(competition, all, log, rulings)
+}
+
+/**
+ * The same, from rows already in hand: a public page has them from its
+ * answer (`championshipPage`), as a visitor reads them.
+ */
+export function useChampionshipOf(
+  competition: Competition,
+  all: Match[],
+  log: MatchEvent[],
+  rulings: Ruling[],
+): Championship {
   const matches = useMemo(
     () =>
       all
@@ -66,9 +91,6 @@ export function useChampionship(competition: Competition): Championship {
         .sort(byPlan(competition)),
     [all, competition],
   )
-  const ids = useMemo(() => matches.map((match) => match.id), [matches])
-  const log = useMatchEvents(ids)
-  const rulings = useRulings(competition.id)
   return useMemo(() => {
     const events = groupEventsByMatch(log)
     /* Goals of a W.O., an award or a game to be replayed are no one's. */

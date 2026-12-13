@@ -11,12 +11,13 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  daySubject,
   groupEventsByMatch,
   now,
   useAttendancesOfSessions,
   useGroupFactsKept,
-  useMatchEvents,
   useMatches,
+  useMatchEvents,
   useRecentSource,
   useTallies,
   useVenues,
@@ -233,7 +234,8 @@ export function useFacts(
       ),
     [items, served],
   )
-  const allMatches = useMatches()
+  const days = useMemo(() => here.map(daySubject), [here])
+  const allMatches = useMatches(days)
   const shownMatches = useMemo(() => {
     const sessions = new Set<string>(here)
     return allMatches.filter(
@@ -243,7 +245,7 @@ export function useFacts(
   const matchIds = useMemo(() => shownMatches.map((match) => match.id), [shownMatches])
   const answers = useAttendancesOfSessions(here)
   const tallies = useTallies(here)
-  const events = useMatchEvents(matchIds)
+  const events = useMatchEvents(days, matchIds)
   return useMemo(() => {
     const eventsByMatch = groupEventsByMatch(events)
     const current = currentTallies(tallies)

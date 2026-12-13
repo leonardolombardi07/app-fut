@@ -12,6 +12,7 @@ export {
   type UploadProblem,
 } from './attachments'
 export { photoSrcSet, photoUrl } from './photos'
+export { useMayFoundGroup } from './founding'
 export * from './media'
 export {
   cancelUpload,
@@ -50,6 +51,8 @@ export * from './player-links'
 export * from './persona'
 export { useViewer } from './viewer'
 export * from './queries'
+export * from './day-rows'
+export { cupSubject, daySubject, subjectOfMatch } from './subjects/rows'
 export { useMatchTeams, useSideTeams, isLoan, type SideTeam } from './side-teams'
 export * from './venue-commands'
 export * from './place-commands'
@@ -61,7 +64,6 @@ export { useHistoryPages, useVenueDirectoryPages } from './named-queries'
 export { resetMockData } from './backend'
 export { newId, now, useNow, useToday } from './clock'
 export { prototypeEnabled } from './prototype'
-export { useVisitorRowsLeaveWithPage } from './public-page'
 export {
   abandonGame,
   addGame,
@@ -90,7 +92,15 @@ export { useAskGroupStats, useGroupStats, type ServedStats } from './group-stats
 export { useSeriesTable, type SeriesTable } from './series-table'
 export { useComingGames, type ComingGame } from './coming-games'
 export { useAskGroupFormAndBonds, useGroupBonds } from './group-bonds'
-export { useGroupMoney, useGroupMoneyUnwaited, useNamedQueryKept, type Kept } from './named-queries'
+export {
+  useAddressFree,
+  useChampionshipPage,
+  useGroupMoney,
+  useGroupMoneyUnwaited,
+  useNamedQueryKept,
+  useSessionLanding,
+  type Kept,
+} from './named-queries'
 export { usePlayerReviewRows, usePlayerReviewsView, useReviewOptions } from './reviews'
 export { useTrustProfile } from './trust'
 export {

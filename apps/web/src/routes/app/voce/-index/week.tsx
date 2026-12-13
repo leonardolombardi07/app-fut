@@ -21,14 +21,14 @@ import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/sheet'
 import {
   now,
-  useOpenSessions,
   useAttendancesOfSessions,
   useCallSessions,
   useComingGames,
-  useCompetitions,
+  useCompetitionsOfGroups,
   useGroups,
   useMembershipsOf,
   useMyCalls,
+  useOpenSessions,
   useRoster,
   useVenues,
   useViewer,
@@ -88,9 +88,10 @@ export function Week({
   const groups = useGroups()
   const memberships = useMembershipsOf(viewerId)
   const sessions = useOpenSessions()
-  const competitions = useCompetitions()
   /* Served: the games of their teams alone, never every game on the device. */
   const games = useComingGames()
+  const gameGroups = useMemo(() => [...new Set((games ?? []).map((game) => game.groupId))], [games])
+  const competitions = useCompetitionsOfGroups(gameGroups)
   /* A pelada of a group they are hired into: its group is not on the device, its call says its clock. */
   const { calls } = useMyCalls()
   const called = useCallSessions(calls)

@@ -103,7 +103,13 @@ function TimesForm({
   const baseDay = day === undefined ? '' : wallClockIn(day, timeZone).day
   const planDay = draft.scheduledAt.day === '' ? baseDay : draft.scheduledAt.day
   const playDay = draft.startedAt.day === '' ? planDay : draft.startedAt.day
-  const scheduledAt = read(draft.scheduledAt, baseDay, timeZone)
+  /*
+   * Not edited here, the plan goes back as stored: read from the minute fields, a date
+   * taken from the start (`datedAtStart`, to the millisecond) would come back changed.
+   */
+  const scheduledAt = planStartEditable
+    ? read(draft.scheduledAt, baseDay, timeZone)
+    : stored.scheduledAt
   const scheduledEndAt = read(draft.scheduledEndAt, planDay, timeZone)
   const startedAt = read(draft.startedAt, planDay, timeZone)
   const endedAt = read(draft.endedAt, playDay, timeZone)

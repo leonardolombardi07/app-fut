@@ -81,6 +81,8 @@ import { copyPhoto, uploadPhoto } from './photos'
 import { currentPlayerId, currentPlayerIdIn } from './persona'
 import { sameValue } from './same-value'
 import { reportStale, send, sendOptimistic } from './send'
+import { puts, sendWaiting } from './send-waiting'
+import { rowNow, rowsNow } from './subjects/rows'
 
 /*
  * Write side. Every mutation in the app is one of these named commands (the
@@ -592,10 +594,17 @@ export function answerSession(
 export function markPresence(input: { attendanceId: string; present: boolean }): void {
   const attendanceId = AttendanceId.parse(input.attendanceId)
   const { present } = input
-  void sendOptimistic('markPresence', { attendanceId, present }, () => {
-    const row = collections().attendances.get(attendanceId)
-    return row && collections().attendances.utils.writeUpsert({ ...row, present })
-  })
+  const row = rowNow('attendances', attendanceId)
+  /* Not in a held day: nothing on screen to mark, so nothing is sent. */
+  if (row === undefined) {
+    reportStale()
+    return
+  }
+  void sendWaiting(
+    'markPresence',
+    { attendanceId, present },
+    puts('attendances', { ...row, present }),
+  )
 }
 
 export function startSession(input: { sessionId: string }): Promise<boolean> {
@@ -690,7 +699,7 @@ export function discardMatch(input: { matchId: string }): Promise<boolean> {
  */
 export function setMatchTimes(input: { matchId: string; times: MatchTimes }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   if (!match) return Promise.resolve(reportStale())
   return send('setMatchTimes', { matchId, before: matchTimesOf(match), after: input.times })
 }
@@ -701,7 +710,7 @@ export function setMatchTimes(input: { matchId: string; times: MatchTimes }): Pr
  */
 export function swapMatchSides(input: { matchId: string }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   if (!match) return Promise.resolve(false)
   return send('swapMatchSides', { matchId, homeTeamId: match.homeTeamId })
 }
@@ -715,7 +724,7 @@ export function setMatchGoalLimit(input: {
   goalLimit: number | null
 }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   if (match?.context.kind !== 'session') return Promise.resolve(false)
   return send('setMatchGoalLimit', {
     matchId,
@@ -1390,7 +1399,7 @@ export async function saveDecider(input: { matchId: string } & DeciderInput): Pr
     seq += 1
     return line
   }
-  const log = collections().matchEvents.toArray.filter((event) => event.matchId === matchId)
+  const log = rowsNow('matchEvents').filter((event) => event.matchId === matchId)
   if (input.period !== undefined && extraTimeOf(log) === undefined) {
     if (!(await send('recordPeriod', { ...next(), ...input.period }))) return false
   }

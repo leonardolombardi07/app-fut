@@ -67,6 +67,36 @@ jobs:
         env:
           SHAPE_BASE: origin/${{ github.base_ref }}
 
+  release-build:
+    # The web built as the release builds it (NITRO_PRESET=vercel, VITE_PROTOTYPE=0) and the
+    # release's output scan run on it: a served source map or a prototype leftover fails the
+    # pull request, not the release. The check job's build is the prototype on the default
+    # preset and scans nothing, which is how a packaged worker's map comment reached the
+    # release (docs/operations.md, "Source maps"). Its own job, beside `check`: same wall
+    # time, about three more runner minutes a run. No secret: the web project's variables are
+    # not needed to build, and none is read here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the web app as the release does
+        env:
+          NITRO_PRESET: vercel
+          VITE_PROTOTYPE: '0'
+        run: pnpm --filter @repo/web build
+      - name: The web build holds nothing of the prototype and serves no source map
+        run: node scripts/prototype-left-out.mjs apps/web/.vercel/output
+      - name: The maps that would go to Sentry carry nothing of the prototype
+        run: node scripts/prototype-left-out.mjs --maps apps/web/.source-maps
+
   migrations:
     # Only for a pull request that adds migration files. The pull request's own
     # code runs here, so this job holds no secret.

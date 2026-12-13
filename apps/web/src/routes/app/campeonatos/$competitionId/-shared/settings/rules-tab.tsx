@@ -25,7 +25,7 @@ import {
   createSeries,
   issueRuling,
   newId,
-  useCompetitions,
+  useGroupCompetitions,
   useMemberships,
   useNow,
   usePlayers,
@@ -569,7 +569,7 @@ function CreateSeries({
   const formId = useId()
   const navigate = useNavigate()
   const { competition } = championship
-  const competitions = useCompetitions()
+  const competitions = useGroupCompetitions(competition.groupId)
   const others = competitions.filter(
     (row) =>
       row.id !== competition.id && row.groupId === competition.groupId && row.series === undefined,

@@ -8,6 +8,7 @@ import {
   type LedgerAccess,
   type LedgerEntry,
   type MoneyEntry,
+  type OpeningEntry,
   type Party,
   type PaymentEntry,
   type PlayerId,
@@ -25,6 +26,7 @@ import {
   Ticket,
   UtensilsCrossed,
   ArrowRightLeft,
+  PiggyBank,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -54,6 +56,9 @@ export const chargeIcon: Record<ChargeReason, LucideIcon> = {
 
 export const paymentIcon = ArrowRightLeft
 
+/** What the pot held before the caixa began here. */
+export const openingIcon = PiggyBank
+
 /** Fees charged together: a month's, or a session's drop-ins. */
 export type ChargeBatch = {
   kind: 'charges'
@@ -79,6 +84,7 @@ export type PaymentBatch = {
 export type FeedItem =
   | { kind: 'expense'; key: string; entry: ExpenseEntry; day: string }
   | { kind: 'payment'; key: string; entry: PaymentEntry; day: string }
+  | { kind: 'opening'; key: string; entry: OpeningEntry; day: string }
   | ChargeBatch
   | PaymentBatch
 
@@ -125,6 +131,9 @@ export function feedOf(
     switch (entry.kind) {
       case 'expense':
         items.push({ kind: 'expense', key: entry.id, entry, day: entry.date })
+        break
+      case 'opening':
+        items.push({ kind: 'opening', key: entry.id, entry, day: entry.date })
         break
       case 'payment': {
         const day = dayOf(entry.at)
@@ -196,6 +205,9 @@ export function itemEffect(item: FeedItem, party: Party): number {
       return paymentEffect(item.entry, party)
     case 'payments':
       return item.entries.reduce((sum, entry) => sum + paymentEffect(entry, party), 0)
+    /* The pot's own cash: nobody's part. */
+    case 'opening':
+      return 0
     case 'expense': {
       const { entry } = item
       const share = entry.shares.reduce(

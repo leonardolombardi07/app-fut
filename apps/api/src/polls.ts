@@ -1,7 +1,8 @@
 import { Instant, SessionMinutes, pollOverdue } from '@repo/domain'
 import { describeError, writeLine } from './context'
 import { database, textOrNull, type Row } from './sql'
-import { operate, read } from './store'
+import { type Loaded } from './scoped-load'
+import { operate, read, tellCommitted, type Written } from './store'
 
 /*
  * A day's polls close by themselves 48 hours after the day ends (C25.15,
@@ -49,10 +50,7 @@ export async function closeDuePollsSoon(actor: string | null): Promise<void> {
   const at = Instant.parse(new Date(now).toISOString())
   try {
     if (!(await anyDue(actor, at))) return
-    const { closeDuePolls, readerOf } = await import('@repo/mocks')
-    await operate((db) =>
-      closeDuePolls(db, at, { groups: readerOf(db, actor).groups }) > 0 ? ['polls'] : [],
-    )
+    await closeDue(actor, at)
   } catch (error) {
     /* A store that cannot be written now (read-only, importing, behind): the next minute tries again, and the request goes on. */
     writeLine({
@@ -103,4 +101,109 @@ async function anyDue(actor: string, at: Instant): Promise<boolean> {
     const closesAt = Instant.safeParse(row.closes_at)
     return pollOverdue(closesAt.success ? { closesAt: closesAt.data } : undefined, day, at)
   })
+}
+
+/**
+ * How the closes are written: as an operator write over the whole store,
+ * under the global write lock ('operate'), or as a scoped write ('scoped',
+ * step 9c of w25-handlers-move.md): the open polls of the reader's groups
+ * and their days read in SQL under those groups' locks, closed by the same
+ * code, stored as any scoped write is. The rows engine always operates.
+ */
+export type CloseWay = 'operate' | 'scoped'
+
+/** Close the polls due in the reader's groups; how many were closed. */
+export async function closeDue(actor: string, at: Instant, way: CloseWay = 'operate'): Promise<number> {
+  if (way === 'scoped') {
+    const { NotTyped } = await import('./subjects')
+    try {
+      return await closeScoped(actor, at)
+    } catch (error) {
+      if (!(error instanceof NotTyped)) throw error
+    }
+  }
+  const { closeDuePolls, readerOf } = await import('@repo/mocks')
+  let closed = 0
+  await operate((db) => {
+    closed = closeDuePolls(db, at, { groups: readerOf(db, actor).groups })
+    return closed > 0 ? ['polls'] : []
+  })
+  return closed
+}
+
+/*
+ * What a scoped close reads (`closeReads` in @repo/mocks says the same over a
+ * whole store): the open polls of the groups' days, and those days. Every
+ * row `closeDuePolls` reads for the groups, removed ones kept for their
+ * versions.
+ */
+const openPolls = `(body #>> '{status}') = 'open'
+  AND session_id IN (SELECT key FROM sessions WHERE group_id = ANY($1::text[]))`
+const theirDays = `group_id = ANY($1::text[])
+  AND key IN (SELECT session_id FROM polls WHERE NOT gone AND (body #>> '{status}') = 'open')`
+
+async function closeScoped(actor: string, at: Instant): Promise<number> {
+  const { closeDuePolls } = await import('@repo/mocks')
+  const { listenerIn } = await import('./subjects')
+  const { load } = await import('./scoped-load')
+  const { checkMeta } = await import('./scoped-runner')
+  const typed = await import('./typed-store')
+  for (let attempt = 1; ; attempt += 1) {
+    const written: Omit<Written, 'response'> = {
+      seq: 0,
+      rows: 0,
+      skipped: false,
+      made: 0,
+      repeated: false,
+      effect: undefined,
+      head: 0,
+      wrote: [],
+      signals: [],
+    }
+    try {
+      const closed = await database().transaction(async (tx) => {
+        /* The head as the scoped runner checks it: the typed engine, caught up, a shape this build reads, no import. */
+        const [meta] = await tx.query(
+          'SELECT seq, epoch, shape, importing, engine, typed_seq FROM store_meta WHERE id = 1',
+        )
+        if (!meta) throw new Error('The store was not set up')
+        checkMeta(meta)
+        /* Read again under the locks: whose groups, and their open polls. */
+        const groups = [...(await listenerIn(tx, actor)).groups].sort()
+        if (groups.length === 0) return 0
+        const held = groups.map((group) => `g:${group}`)
+        await typed.takeLocks(tx, false, held)
+        const loaded: Loaded = new Map()
+        await load(
+          tx,
+          loaded,
+          (resource) => (resource === 'polls' ? openPolls : resource === 'sessions' ? theirDays : null),
+          [typed.pgArray(groups)],
+        )
+        const overlay = new typed.Overlay({
+          entry: (resource, key) => loaded.get(resource)?.get(key),
+          entries: (resource) => loaded.get(resource) ?? [],
+          processed: () => false,
+        })
+        const count = closeDuePolls(overlay.db(), at, { groups: new Set(groups) })
+        if (count === 0) return 0
+        const plan = typed.changesOf(overlay)
+        const outside = plan.scopes.filter((scope) => !held.includes(scope))
+        if (outside.length > 0) throw new typed.Again('scope', outside)
+        await typed.storePlan(
+          tx,
+          null,
+          {},
+          { plan, changed: new Set(['polls']), minted: [], at: new Date(at) },
+          written,
+          () => undefined,
+        )
+        return count
+      })
+      if (written.signals.length > 0) await tellCommitted(written.signals, null)
+      return closed
+    } catch (error) {
+      if (attempt >= typed.maxAttempts || !(error instanceof typed.Again)) throw error
+    }
+  }
 }

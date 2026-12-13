@@ -30,7 +30,7 @@ import { currentRequest, note } from './context'
 import { newEntityId } from './entity-id'
 import { recordEvent } from './events'
 import { limitedAnswer, overLimit } from './limit'
-import { signUpWay } from './invite'
+import { mayFoundGroup, signUpWay } from './invite'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
 import { consentRefusalOf } from './oauth-http'
@@ -740,6 +740,12 @@ async function answer(request: Request): Promise<Response> {
               name: signedIn.name.slice(0, 80),
               /* Which account this browser is in, so a planted sign-in is seen and left. */
               email: signedIn.email,
+              /*
+               * Whether it may make a group here (`mayFoundGroup`): a group, or a
+               * championship of no group (C27.2). The pages offer neither to
+               * someone who would be refused; the commands still decide.
+               */
+              mayFoundGroup: signedIn.actor !== null && mayFoundGroup(signedIn.actor),
             },
     })
   }

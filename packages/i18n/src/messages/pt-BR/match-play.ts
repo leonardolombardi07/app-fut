@@ -87,7 +87,7 @@ export const matchPlay = {
     'Com o jogo começado, o relógio corre e cada gol é um toque: depois dele, quem marcou e a assistência, com o minuto do relógio. Cartões, substituições e qualquer outro lance também. "Só o placar" lança o resultado sem nada disso; dá para completar depois.',
   'game.page.start.undated.title': 'Começar sem data marcada?',
   'game.page.start.undated.description':
-    'Este jogo não tem data marcada. Começando agora, ele conta pelo dia e pela hora em que começar e segue sem data marcada.',
+    'Este jogo não tem data marcada. Começando agora, ele fica marcado no dia e na hora em que começar.',
   'game.page.start.undated.confirm': 'Começar agora',
   'game.page.scoreOnly': 'Só o placar',
   'game.page.scoreOnly.save': 'Salvar placar',

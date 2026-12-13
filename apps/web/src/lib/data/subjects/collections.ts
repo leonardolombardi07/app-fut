@@ -62,9 +62,16 @@ export type Feed = {
   remove: (key: string) => void
   /** Set or clear a subject's marker, in this commit. */
   mark: (subject: string, marker: Marker | undefined) => void
-  commit: () => void
+  /** `true` when the rows written are visible, else a promise that resolves when they are; never rejects. */
+  commit: () => true | Promise<void>
   /** What the device kept here (nothing in memory). */
   kept: () => Kept
+  /**
+   * The subject's marker as this tab's copy of the collection has it: a
+   * follower tab receives it in the same commit as the rows it marks, so it
+   * says those rows are here. `undefined` in memory, or when there is none.
+   */
+  marker: (subject: string) => Marker | undefined
 }
 
 /**
@@ -182,7 +189,11 @@ function createSubjectCollection<Name extends ResourceName>(
     commit() {
       parsed.clear()
       /* Applied in order whatever the receipt says; with no abort signal it never rejects. */
-      void live().commit()
+      return live().commit()
+    },
+    marker(subject) {
+      const parsed = Marker.safeParse(controls?.metadata?.collection.get(`v:${subject}`))
+      return parsed.success ? parsed.data : undefined
     },
     kept() {
       const metadata = live().metadata

@@ -130,7 +130,10 @@ export const Match = z.object({
   awayTeamId: TeamId,
   /** `discarded` was recorded by mistake: kept, and counted nowhere. */
   status: z.enum(['scheduled', 'live', 'finished', 'discarded']),
-  /** When it is meant to start. A championship game's is its plan's (`planMatches`). */
+  /**
+   * When it is meant to start. A championship game's is its plan's (`planMatches`);
+   * one started with none takes its start (`startMatch`).
+   */
   scheduledAt: Instant.optional(),
   /** When it is meant to end. Absent: not said, the usual for a pelada match. */
   scheduledEndAt: Instant.optional(),
@@ -182,6 +185,18 @@ export function matchTimesProblem(times: {
     if (length > maxMatchHours * 3_600_000) return 'tooLong'
   }
   return undefined
+}
+
+/**
+ * Whether a championship game's date is its start: it was started with none, or
+ * postponed (`startMatch`). Its plan then says nothing the start does not.
+ */
+export function datedAtStart(match: Pick<Match, 'context' | 'scheduledAt' | 'startedAt'>): boolean {
+  return (
+    match.context.kind === 'competition' &&
+    match.scheduledAt !== undefined &&
+    match.scheduledAt === match.startedAt
+  )
 }
 
 /** A match's times as the value `setMatchTimes` compares and sets. */

@@ -396,7 +396,7 @@ function hydrate(): void {
     index.forgetSubject(key)
     writes.mark(key, undefined)
   }
-  writes.flush()
+  void writes.flush()
   for (const key of restored) if (holdsOf(key) === 0) releaseLater(key)
 }
 
@@ -415,6 +415,10 @@ type Told =
   | { kind: 'open'; keys: SubjectKey[] }
   | { kind: 'holds'; tab: string; holds: [SubjectKey, number][] }
   | { kind: 'askAgain'; key: SubjectKey; whole: boolean }
+  /** A follower's write landed: the leader asks what it holds again. */
+  | { kind: 'askHeld' }
+  /** A follower's write landed with what it wrote: the leader applies it as its own. */
+  | { kind: 'wrote'; wrote: Wrote[] }
   | { kind: 'bye'; tab: string }
   /** The account signs out: close the file and remove it. */
   | { kind: 'forget' }
@@ -457,6 +461,8 @@ function heard(told: Told): void {
     for (const key of before?.keys() ?? []) if (holdsOf(key) === 0) releaseLater(key)
     tellStatesSoon()
   } else if (told.kind === 'askAgain') askAgain(told.key, told.whole)
+  else if (told.kind === 'askHeld') askHeldAgain()
+  else if (told.kind === 'wrote') applyWrote(told.wrote)
   else if (told.kind === 'bye') dropTab(told.tab)
 }
 
@@ -661,7 +667,7 @@ export function release(key: SubjectKey): void {
   writes.letGoAll(key)
   index.forgetSubject(key)
   writes.mark(key, undefined)
-  writes.flush()
+  void writes.flush()
   states.delete(key)
   wanted.delete(key)
   unconfirmed.delete(key)
@@ -866,7 +872,9 @@ class Writes {
     this.#marks.set(subject, marker)
   }
 
-  flush(): void {
+  /** Writes everything; resolves once it is visible, or `undefined` when it already is. */
+  flush(): Promise<void> | undefined {
+    const pending: Promise<void>[] = []
     const marksIn = new Map<ResourceName, [SubjectKey, Marker | undefined][]>()
     for (const [subject, marker] of this.#marks) {
       const kind = subjectOf(subject)?.kind
@@ -892,11 +900,13 @@ class Writes {
         else if (!held && present) feed.remove(key)
       }
       for (const [subject, marker] of marksIn.get(resource) ?? []) feed.mark(subject, marker)
-      feed.commit()
+      const visible = feed.commit()
+      if (visible !== true) pending.push(visible)
     }
     if (this.dropped > 0) {
       reportCaught(new Error(`${String(this.dropped)} subject rows did not match the contract`))
     }
+    return pending.length === 0 ? undefined : Promise.all(pending).then(() => undefined)
   }
 }
 
@@ -919,6 +929,8 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
 
   /* What each subject's rows in this answer name, to tell who holds a named row. */
   const namers = new Map<SubjectKey, Set<string>>()
+  /* Subjects this answer makes ready, set once their rows are visible. */
+  const readied: [SubjectKey, SubjectState & { kind: 'ready' }][] = []
   const sinceSubjects: SubjectKey[] = []
 
   for (const subject of answer.subjects) {
@@ -991,7 +1003,7 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
       access: subject.access,
       epoch: answer.epoch,
     })
-    states.set(subject.key, { kind: 'ready', version: subject.version, access: subject.access })
+    readied.push([subject.key, { kind: 'ready', version: subject.version, access: subject.access }])
   }
 
   /* The rows the answer names, taken first: who holds them is settled below. */
@@ -1043,7 +1055,27 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
     }
   }
 
-  writes.flush()
+  const visible = writes.flush()
+  /*
+   * A subject read for the first time turns ready only once its rows are
+   * visible: the device's file commits after a turn, and a screen that waits
+   * for the subject would otherwise find nothing (a deep link's "not found").
+   * One already shown keeps showing what it has meanwhile.
+   */
+  if (visible === undefined) for (const [key, state] of readied) states.set(key, state)
+  else {
+    for (const [key, state] of readied)
+      if (states.get(key)?.kind === 'ready') states.set(key, state)
+    void visible.then(() => {
+      let any = false
+      for (const [key, state] of readied) {
+        if (index.subject(key)?.version !== state.version) continue
+        states.set(key, state)
+        any = true
+      }
+      if (any) changed()
+    })
+  }
 
   /* A move heard while this answer was on its way: ask again for it. */
   for (const key of answered) {
@@ -1063,6 +1095,11 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
  */
 export function applyWrote(wrote: readonly Wrote[]): void {
   if (forgotten) return
+  /* Only the leader holds the index and asks the server: a follower hands it over. */
+  if (mode === 'follower') {
+    tell({ kind: 'wrote', wrote: [...wrote] })
+    return
+  }
   /* Local runs only: what the API published for this write, carried by the fake vendor (`fake-vendor.ts`). */
   const origin = currentClientId()
   fakePublish(wrote.map((entry) => ({ subject: entry.subject, version: entry.version, origin })))
@@ -1101,8 +1138,61 @@ export function applyWrote(wrote: readonly Wrote[]): void {
  * refused: what it changed is not known here, so every held subject asks "since".
  */
 export function askHeldAgain(): void {
+  /* Only the leader asks the server: a write made in a follower tells it. */
+  if (mode === 'follower') {
+    tell({ kind: 'askHeld' })
+    return
+  }
   for (const key of index.subjects()) wanted.add(key)
   void pump()
+}
+
+/** How often a tab looks whether what a command wrote has reached it, and for how long at most. */
+const wroteLookMs = 25
+const wroteWaitAtMostMs = 10_000
+
+/**
+ * Whether this tab holds a written subject at the version written, or no
+ * longer needs to: it does not hold it, or it is missing or failed. The
+ * marker of every collection that holds the subject's rows says so: each is
+ * written in the commit of its rows, here and in a follower alike. In
+ * memory (no markers) the leader's own index says.
+ */
+function wroteHere(entry: Wrote): boolean {
+  const key = SubjectKey.safeParse(entry.subject)
+  if (!key.success) return true
+  if (!holds.has(key.data) && index.subject(key.data) === undefined) return true
+  const state = stateOf(key.data)
+  if (state.kind === 'missing' || state.kind === 'failed') return true
+  const kind = subjectOf(key.data)?.kind
+  if (kind === undefined) return true
+  let marked = false
+  for (const home of markerHomes(kind)) {
+    const marker = feedOf(home)?.marker(key.data)
+    if (marker === undefined) continue
+    marked = true
+    if (marker.version < entry.version) return false
+  }
+  if (marked) return true
+  const held = index.subject(key.data)
+  return mode !== 'leader' || held === undefined || held.version >= entry.version
+}
+
+/**
+ * Resolves once this tab holds what a command wrote (`wrote`), so a layer
+ * laid over it can go without the screen showing the rows before it for a
+ * moment: in a follower tab the rows come from the leader after its
+ * outcome. Never later than `wroteWaitAtMostMs`, and never rejects.
+ */
+export function whenWroteHere(wrote: readonly Wrote[]): Promise<void> {
+  const began = Date.now()
+  return new Promise((resolve) => {
+    function look(): void {
+      if (wrote.every(wroteHere) || Date.now() - began >= wroteWaitAtMostMs) resolve()
+      else setTimeout(look, wroteLookMs)
+    }
+    look()
+  })
 }
 
 /** Whether subjects are being read whole after another epoch: the outbox holds meanwhile. */

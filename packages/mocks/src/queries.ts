@@ -100,6 +100,8 @@ import {
   sideStart,
   slotsOf,
   squadOf,
+  standingOpening,
+  payeesOf,
   summarize,
   teamRoster,
   timelineOf,
@@ -1378,8 +1380,16 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           }),
       myBalance: owed.get(me) ?? 0,
       ...(everything || access.sees === 'spending'
-        ? { pot: { cash: summary.cash, received: summary.received, spent: summary.spent } }
+        ? {
+            pot: {
+              cash: summary.cash,
+              received: summary.received,
+              spent: summary.spent,
+              ...(standingOpening(entries) === undefined ? {} : { opening: summary.opening }),
+            },
+          }
         : {}),
+      ...(access.manage || access.recordOwn ? { payees: payeesOf(entries.filter(seen)) } : {}),
       ...(everything
         ? {
             outstanding: summary.outstanding,
@@ -2735,6 +2745,19 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ...(row === undefined ? {} : { numbers: numbersOf(row) }),
       peladas,
       championships,
+    }
+  },
+
+  seriesCompetitions(ctx, input) {
+    signedIn(ctx)
+    const series = ctx.rows('series').find((row) => row.id === input.seriesId)
+    if (series === undefined) return refuse('notFound', 'No such league')
+    /* A group's league is its members' alone, as its core is. */
+    if (series.groupId !== undefined) groupFor(ctx, series.groupId)
+    return {
+      competitions: ctx
+        .rows('competitions')
+        .filter((row) => row.series?.seriesId === series.id && row.groupId === series.groupId),
     }
   },
 
