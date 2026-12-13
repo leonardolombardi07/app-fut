@@ -195,6 +195,8 @@ Not proven: a lost subject dropping its answers (no membership was removed; its 
 - **a screen whose code is not on the device says it could not load**, not that something broke, and files no report while there is no connection (`code-load-failure.ts`): a screen that is neither the shell's nor the held day's, never opened on this release, has no code here;
 - **the day holder never takes a day down**: it sits in its own error boundary, holds the day from the day's own row, and reads the group's faces apart, keeping the faces already held until they are read again.
 
+**Under which format**: the answers on the device are kept under the build's kept format (`keptFormat`, which also names the device store's file); under another none is put back, as no row is.
+
 **Whose kept answers they are, and for how long (found and settled by the same run; last seen on the final build of `97fab954`, piece 9 at `6e456cc8`, `claude/w26-candidate-next` at `c59e4818`):**
 
 - **Kept answers belong to the account signed in, not to the viewer their key names.** Inside a group an answer's key carries the person's Player there. The keeper kept only keys naming the account's own id, so for anyone whose Player in a group is not that id (a second group, a player hired from outside) nothing asked on that group's screens was kept, and they could not open with no connection. Seen as Renan, hired for Thursday's game: his day said "Não deu para carregar" with both servers stopped. Now, after one open of his day with a connection, the overview, Partidas, Times, Jogadores, Resenha and the scoreboard reopen with both servers stopped (Goleiro, never opened, has nothing kept, and says it could not load). The store's part was piece 9's: the device remembers that the group's core is not his, so the screens do not wait for it.
@@ -254,13 +256,15 @@ Not provable without phones, and written as steps for the owner:
 
 **Depends on piece 9.** Until the day's screens read the subject store and write through the outbox (piece 9, step 3), "with the network off, a reload on the board opens the board" cannot be true in the real app: the shell and the code arrive, and the old lists then fail to load. This stage does not cache lists to pretend otherwise.
 
-## 9. For the owner
+## 9. What the app says of it (decided by the owner 2026-12-13, C27.12)
 
-Decided here under the standing delegation, open to a veto: everything above. Three choices are his:
+The three choices this stage left to the owner, as he took them.
 
-1. **Installing the app.** iOS clears a site's storage after seven days without a visit unless the app is on the home screen. Journey: Bruno opens the app in Safari once a month; his held day and its faces may be gone the next time, and if he was offline with actions waiting more than a week, so are they. Options: (a) say nothing; (b) recommended: the first time a day is held on an iPhone that is not installed, the sheet behind the pill carries one line with how to add the app to the home screen, and the account screen says what is kept; (c) a prompt on opening a day.
-2. **Mobile data.** Opening a day downloads that day's code and faces once per release (the sizes are in section 10). Journey: Ana opens Thursday's day on the bus on a prepaid plan. Options: (a) recommended: always, since a day that is not kept is the failure this stage exists to prevent; (b) only on Wi-Fi where the browser says so (`navigator.connection`, which Safari does not have).
-3. **Saying a day is kept.** Journey: before leaving home Ana wants to know the court's bad signal will not matter. Options: (a) recommended: the sheet behind the pill and the day's "..." menu say "Guardado neste aparelho" once the code, faces and rows are all there; (b) nothing is said.
+1. **Installing the app on an iPhone.** iOS clears a site's storage after seven days without a visit unless the app is on the home screen. Bruno opens the app in Safari once a month: his held day may be gone the next time, and so may actions that waited more than a week. So on an iPhone or iPad outside the home screen (`lib/offline/install.ts`), once a day is kept, the "Neste aparelho" block of the sheet says how to add the app to the home screen and why. One line, where what is kept is read; never a prompt on opening a day.
+2. **Mobile data.** A day is downloaded on any connection: a day that is not kept is the failure this stage exists to prevent, and Safari cannot say what the connection is. Nothing asks and nothing waits for Wi-Fi (the sizes are in section 10).
+3. **Saying a day is kept.** Before leaving home Ana wants to know the court's bad signal will not matter. The day's header carries a phone mark named "Pelada guardada neste aparelho" once the screens' code, the faces and the rows are all on the device, and "Guardando a pelada neste aparelho" until then (`-shared/queue/kept-day.tsx`). Where the header has no room it is a line of the "..." menu; someone from outside, who has no "...", keeps the mark in sight. It opens the sheet of what the device keeps, which "Você" also opens ("Neste aparelho") whatever screen the day was kept from. Nothing is said where nothing is kept: a day that is over, a browser or a build with no worker. The board has no such header and carries no mark.
+
+Seen on the real build in Chrome (2026-12-13): the mark at 768, 1280 and 1920, the "..." line at 360, the sheet as a bottom sheet at 360 and a side sheet from 768, the "Você" button at the four widths, and the install line with an iPhone's user agent (not on an iPhone).
 
 ## 10. Measurements
 

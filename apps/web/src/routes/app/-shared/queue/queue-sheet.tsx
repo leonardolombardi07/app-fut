@@ -1,3 +1,4 @@
+import { SessionId } from '@repo/domain'
 import { useEffect, useId, useState, useSyncExternalStore } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
@@ -8,7 +9,9 @@ import {
   waitingShown,
 } from '@/lib/data/subjects/outbox'
 import { type Waiting } from '@/lib/data/subjects/outbox-storage'
-import { useViewer } from '@/lib/data'
+import { daySubject, useViewer } from '@/lib/data'
+import { onStore, stateOf } from '@/lib/data/subjects/store'
+import { needsInstall } from '@/lib/offline/install'
 import { heldDays, onHeldDays } from '@/lib/offline/held-days'
 import { askStatus, onStatus } from '@/lib/offline/link'
 import { type Status } from '@/lib/offline/messages'
@@ -114,10 +117,25 @@ export function QueueSheet({
   )
 }
 
-/** What this device keeps for the account: its held days, and whether their code is here yet. */
+/** Whether every held day's rows are on the device as this reader's to open. */
+function rowsKept(account: string): boolean {
+  return heldDays(account).every((day) => {
+    const id = SessionId.safeParse(day.sessionId)
+    return id.success && stateOf(daySubject(id.data)).kind === 'ready'
+  })
+}
+
+/** What this device keeps for the account: its held days, and whether all of them is here yet. */
 function Kept() {
   const account = useViewer().accountId
   const [days, setDays] = useState(() => heldDays(account).length)
+  const rows = useSyncExternalStore(
+    onStore,
+    () => rowsKept(account),
+    () => true,
+  )
+  /* Read once the sheet is open: an iPhone outside the home screen loses what it keeps in a week. */
+  const [install] = useState(needsInstall)
   const [status, setStatus] = useState<Status | undefined>(undefined)
   /* False once the browser said it may clear this site's storage under pressure. */
   const [safe, setSafe] = useState(true)
@@ -146,7 +164,7 @@ function Kept() {
   const saving =
     days > 0 &&
     status !== undefined &&
-    (!status.dayKept || status.facesKept < status.facesWanted)
+    (!rows || !status.dayKept || status.facesKept < status.facesWanted)
   return (
     <section className="flex flex-col gap-2" aria-labelledby={titleId} data-testid="queue-kept">
       <h3 id={titleId} className="text-base font-semibold">
@@ -160,7 +178,15 @@ function Kept() {
         ) : (
           <FormattedMessage id="queue.kept.days" values={{ days }} />
         )}
-        {days > 0 && !safe ? (
+        {days > 0 && install ? (
+          <>
+            {space}
+            <span data-testid="queue-install">
+              <FormattedMessage id="queue.kept.install" />
+            </span>
+          </>
+        ) : null}
+        {days > 0 && !safe && !install ? (
           <>
             {space}
             <FormattedMessage id="queue.kept.mayBeCleared" />
