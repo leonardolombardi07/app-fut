@@ -60,28 +60,36 @@ export function moveInRanking(
 }
 
 /** One player's place in a ranking. */
-export type BestStanding = {
-  playerId: PlayerId
+export const BestStanding = z.object({
+  playerId: PlayerId,
   /** 1 is the best. Players level on score and first places share a place. */
-  place: number
+  place: z.number().int().positive(),
   /** 0 to 100: share of the most points possible, so 100 is everyone's first. */
-  score: number
+  score: z.number().nonnegative(),
   /** Weighted share of ballots that put them first, 0 to 1. Breaks level scores. */
-  firsts: number
-}
+  firsts: z.number().nonnegative(),
+})
+export type BestStanding = z.infer<typeof BestStanding>
 
-export type BestPart = {
-  voice: BallotVoice
-  ballots: number
+export const BestPart = z.object({
+  voice: BallotVoice,
+  ballots: z.number().int().nonnegative(),
   /** Share of the combined score, 0 to 1. The parts add up to 1 when anyone voted. */
-  weight: number
-  standings: BestStanding[]
-}
+  weight: z.number().nonnegative(),
+  standings: z.array(BestStanding),
+})
+export type BestPart = z.infer<typeof BestPart>
 
-export type BestOf = {
-  standings: BestStanding[]
-  parts: { organizer: BestPart; player: BestPart }
-}
+/**
+ * The combined ranking and each voice's own. Computed by the server from
+ * every ballot and sent beside the reader's own ballot (`pollAsRead`): never
+ * who ranked whom, and never stored.
+ */
+export const BestOf = z.object({
+  standings: z.array(BestStanding),
+  parts: z.object({ organizer: BestPart, player: BestPart }),
+})
+export type BestOf = z.infer<typeof BestOf>
 
 /** The players' share never goes past this: the organizers keep a voice. */
 const maxPlayersWeight = 0.8
@@ -185,6 +193,24 @@ export function bestOf(ballots: readonly RankedBallot[]): BestOf {
       },
     },
   }
+}
+
+/**
+ * A ranked vote's result as the reader has it: the server's projection when
+ * the row carries one (the ballots then hold only the reader's own), else
+ * computed from the ballots, which are then all of them (the server's own
+ * rows, an older API's).
+ */
+export function bestOfServed(poll: {
+  ballots: readonly RankedBallot[]
+  result?: { best: BestOf } | undefined
+}): BestOf {
+  return poll.result?.best ?? bestOf(poll.ballots)
+}
+
+/** How many ballots a ranked vote holds, all voices together. */
+export function ballotCount(best: BestOf): number {
+  return best.parts.organizer.ballots + best.parts.player.ballots
 }
 
 /** Who the ranking crowns: the one first place, never a shared one. */

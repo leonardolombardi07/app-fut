@@ -10,7 +10,7 @@ import {
   SessionId,
   TeamId,
 } from './ids'
-import { bestOf, bestOfWinner, RankedBallot } from './best-of'
+import { BestOf, bestOfServed, bestOfWinner, RankedBallot } from './best-of'
 import { Centavos } from './money'
 import { EntryRule } from './trust'
 
@@ -31,23 +31,39 @@ const pollBase = {
 export const PollVote = z.object({ voterId: PlayerId, choiceId: PlayerId })
 export type PollVote = z.infer<typeof PollVote>
 
+/** How many votes one choice got. */
+export const PollTally = z.object({ choiceId: PlayerId, votes: z.number().int().positive() })
+export type PollTally = z.infer<typeof PollTally>
+
 /**
  * In-app polls after a session. `bestPlayer` is "melhores da pelada", a ranked
  * vote combined by `bestOf`; `bestGoal` is one choice per voter.
  */
 export const Poll = z.discriminatedUnion('kind', [
-  z.object({ ...pollBase, kind: z.literal('bestPlayer'), ballots: z.array(RankedBallot) }),
-  z.object({ ...pollBase, kind: z.literal('bestGoal'), votes: z.array(PollVote) }),
+  z.object({
+    ...pollBase,
+    kind: z.literal('bestPlayer'),
+    /** Every ballot where it is stored; to a reader only their own (`pollAsRead`). */
+    ballots: z.array(RankedBallot),
+    /** What every ballot adds up to, computed by the server for the reader; never stored. */
+    result: z.object({ best: BestOf }).optional(),
+  }),
+  z.object({
+    ...pollBase,
+    kind: z.literal('bestGoal'),
+    /** Every vote where it is stored; to a reader only their own (`pollAsRead`). */
+    votes: z.array(PollVote),
+    /** What every vote adds up to, computed by the server for the reader; never stored. */
+    result: z.object({ tally: z.array(PollTally) }).optional(),
+  }),
 ])
 export type Poll = z.infer<typeof Poll>
 export type BestPlayerPoll = Extract<Poll, { kind: 'bestPlayer' }>
 
-export type PollTally = { choiceId: PlayerId; votes: number }
-
 /** Votes per choice, most voted first. One vote per voter: the last one counts. */
-export function tallyPoll(poll: { votes: readonly PollVote[] }): PollTally[] {
+export function tallyVotes(votes: readonly PollVote[]): PollTally[] {
   const latest = new Map<PlayerId, PlayerId>()
-  for (const vote of poll.votes) latest.set(vote.voterId, vote.choiceId)
+  for (const vote of votes) latest.set(vote.voterId, vote.choiceId)
   const counts = new Map<PlayerId, number>()
   for (const choiceId of latest.values()) counts.set(choiceId, (counts.get(choiceId) ?? 0) + 1)
   return [...counts]
@@ -56,12 +72,24 @@ export function tallyPoll(poll: { votes: readonly PollVote[] }): PollTally[] {
 }
 
 /**
+ * A best-goal poll's votes per choice as the reader has it: the server's
+ * projection when the row carries one (its votes then hold only the reader's
+ * own), else counted from the votes, which are then all of them.
+ */
+export function tallyPoll(poll: {
+  votes: readonly PollVote[]
+  result?: { tally: readonly PollTally[] } | undefined
+}): PollTally[] {
+  return poll.result === undefined ? tallyVotes(poll.votes) : [...poll.result.tally]
+}
+
+/**
  * Who a closed poll crowned. A tie at the top or no votes crowns nobody: a
  * winner is never picked by an arbitrary order.
  */
 export function pollWinner(poll: Poll): PlayerId | null {
   if (poll.status !== 'closed') return null
-  if (poll.kind === 'bestPlayer') return bestOfWinner(bestOf(poll.ballots).standings)
+  if (poll.kind === 'bestPlayer') return bestOfWinner(bestOfServed(poll).standings)
   const [first, second] = tallyPoll(poll)
   if (first === undefined) return null
   return second?.votes === first.votes ? null : first.choiceId

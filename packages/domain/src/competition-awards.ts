@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { RankedBallot } from './best-of'
+import { BestOf, RankedBallot } from './best-of'
 import { teamRoster, type Competition } from './competition'
 import { CompetitionId, Instant, PollId, type MatchId, type PlayerId, type TeamId } from './ids'
 import { participantsOf, type Match, type MatchEvent } from './match'
@@ -27,7 +27,10 @@ export const CompetitionPoll = z.object({
   id: PollId,
   competitionId: CompetitionId,
   award: CompetitionAward,
+  /** Every ballot where it is stored; to a reader only their own (`competitionPollAsRead`). */
   ballots: z.array(RankedBallot),
+  /** What every ballot adds up to, computed by the server for the reader; never stored. */
+  result: z.object({ best: BestOf }).optional(),
 })
 export type CompetitionPoll = z.infer<typeof CompetitionPoll>
 

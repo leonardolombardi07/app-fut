@@ -1,8 +1,10 @@
 import {
   caixaSeen,
+  competitionPollAsRead,
   groupAsRead,
   personAsRead,
   playerAsRead,
+  pollAsRead,
   readsCardPhoto,
   resourceNames,
   seesRow,
@@ -148,7 +150,8 @@ export function visibleTo<Name extends ResourceName>(
 /**
  * A list as the reader gets it (`GET /api/v1/{resource}`): the rows they may
  * see, and of those each person and group cut to what they may read of it
- * (`playerAsRead`, `personAsRead`, `groupAsRead`, `sessionAsRead`).
+ * (`playerAsRead`, `personAsRead`, `groupAsRead`, `sessionAsRead`), and each poll to
+ * the reader's own vote and the count (`pollAsRead`).
  */
 export function listAsRead(reader: Reader, db: Db, resource: ResourceName, at: Instant): unknown[] {
   if (resource === 'players') {
@@ -169,6 +172,16 @@ export function listAsRead(reader: Reader, db: Db, resource: ResourceName, at: I
   if (resource === 'sessions') {
     return visibleTo(reader, db, 'sessions', listedRows(db, 'sessions'), at).map((row) =>
       sessionAsRead(reader, row),
+    )
+  }
+  if (resource === 'polls') {
+    return visibleTo(reader, db, 'polls', listedRows(db, 'polls'), at).map((row) =>
+      pollAsRead(reader.selves, row),
+    )
+  }
+  if (resource === 'competitionPolls') {
+    return visibleTo(reader, db, 'competitionPolls', listedRows(db, 'competitionPolls'), at).map(
+      (row) => competitionPollAsRead(reader.selves, row),
     )
   }
   return visibleTo(reader, db, resource, listedRows(db, resource), at)
