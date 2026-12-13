@@ -563,10 +563,21 @@ export function collections(): Collections {
  */
 export async function refresh(names: readonly ResourceName[], bySubject = false): Promise<void> {
   const all = collections()
+  const read = withReceipts(names)
   /* The derived memberships follow the Players by themselves (`collections`). */
-  await Promise.all(names.map((name) => all[name].utils.refetch()))
+  await Promise.all(read.map((name) => all[name].utils.refetch()))
   /* What a named query answered from these lists is asked again too. */
-  askAgain(names, bySubject)
+  askAgain(read, bySubject)
+}
+
+/**
+ * A receipt is read where an entry or claim that names it is (C27.5): it was
+ * written before them, and nobody but its uploader read it then. A new entry
+ * or claim brings the receipts it names, so the receipts are read again too.
+ */
+function withReceipts(names: readonly ResourceName[]): readonly ResourceName[] {
+  const named = names.includes('ledger') || names.includes('paymentClaims')
+  return named && !names.includes('attachments') ? [...names, 'attachments'] : names
 }
 
 export async function preloadAll(): Promise<void> {

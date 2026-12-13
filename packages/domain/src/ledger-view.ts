@@ -126,3 +126,48 @@ export function ledgerSeenBy(
     return access.sees === 'spending' && entry.kind === 'expense' && involves(entry, 'pot')
   }
 }
+
+/**
+ * The caixa's rows a person is sent, on every path (C27.4): what any Player
+ * they stand behind sees (`ledgerSeenBy`), and a reversal with what it
+ * reverses, since alone it involves nobody. `rows` holds what the reversals
+ * among them reverse; a reversal whose entry is not there is not sent.
+ */
+export function ledgerRowsSeen<Entry extends LedgerEntry>(
+  selves: Iterable<string>,
+  access: LedgerAccess,
+  rows: readonly Entry[],
+): Entry[] {
+  if (access.manage || access.sees === 'everything') return [...rows]
+  if (access.sees === 'none') return []
+  const rules = [...selves].map((self) => ledgerSeenBy(PlayerId.parse(self), access))
+  const seen = new Set<string>()
+  for (const entry of rows) {
+    if (entry.kind === 'reversal') continue
+    if (rules.some((rule) => rule(entry))) seen.add(entry.id)
+  }
+  return rows.filter((entry) =>
+    entry.kind === 'reversal' ? seen.has(entry.reversesId) : seen.has(entry.id),
+  )
+}
+
+/** The receipts these entries and payment claims name. */
+export function receiptsNamedBy(namers: Iterable<{ attachments: readonly string[] }>): Set<string> {
+  const named = new Set<string>()
+  for (const namer of namers) for (const id of namer.attachments) named.add(id)
+  return named
+}
+
+/**
+ * The receipts a person is sent (C27.5): those they uploaded, and those an
+ * entry or a payment claim they are sent names. A receipt shows what was paid
+ * and by whom, so it goes no further than what it is attached to; a reversed
+ * entry keeps its receipt, as it keeps its place in the history.
+ */
+export function receiptsSeen<File extends { id: string; uploadedBy: string }>(
+  selves: ReadonlySet<string>,
+  named: ReadonlySet<string>,
+  files: readonly File[],
+): File[] {
+  return files.filter((file) => selves.has(file.uploadedBy) || named.has(file.id))
+}
