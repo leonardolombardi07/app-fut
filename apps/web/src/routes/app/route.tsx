@@ -37,6 +37,9 @@ import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/d
  * scoreboard, a caixa), told from the address: nothing of the screen itself.
  * In the browser each screen's own head then names it in the tab.
  */
+/** The longest the layout waits for the device's kept answers. */
+const keptAnswersWaitMs = 300
+
 export const Route = createFileRoute('/app')({
   head: ({ matches }) =>
     pageHead({ hidden: true, card: appCard(matches.at(-1)?.pathname ?? '/app') }),
@@ -57,10 +60,22 @@ export const Route = createFileRoute('/app')({
    * Not awaited, and imported on demand: the data starts loading beside the
    * screen's code, and the data layer stays out of the first script.
    */
-  loader: () => {
+  loader: async () => {
     void import('@/lib/data/warm').then((module) => {
       module.warm()
     })
+    /*
+     * The one thing waited for: the answers this device kept are put back
+     * before a screen asks, or with no connection the screen would fail
+     * first. A read of the device, bounded so a slow one never holds the app.
+     */
+    if (prototypeEnabled || typeof document === 'undefined') return
+    await Promise.race([
+      import('@/lib/offline/kept-answers').then((module) =>
+        module.startKeptAnswers(currentPlayerId()),
+      ),
+      new Promise((resolve) => setTimeout(resolve, keptAnswersWaitMs)),
+    ])
   },
   component: AppLayout,
   /*

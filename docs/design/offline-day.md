@@ -132,9 +132,17 @@ Proven on 2026-12-13, after piece 9's block A (the day's live rows read from sub
 - the browser killed and started again, still with no server: the three actions are in the outbox in the order they were made (`recordGoal`, `amendEvent`, `recordGoal`). The board itself does not open, see below;
 - the servers back and the app opened: the outbox is empty, the pill is gone, the board shows both goals and the server holds them in that order.
 
+The last answers of named queries, kept on the device (`apps/web/src/lib/offline/kept-answers.ts`, on piece 9's seam: `onNamedAnswer`, `seedNamedAnswer`, `seedHistoryPage`, `onSubjectLost`). The last answer of each named query and the first page of each history list go into an IndexedDB database of their own (`kept-answers`), under the account that asked; the `/app` layout's loader puts them back before a screen asks, waiting 300 ms at most, and a copy put back is stale, so it is asked again at once. At most 200 answers per account, none older than thirty days, none larger than 400 KB. Another account's go at start, all go on the way to `/sair`, and an answer read from a subject the reader lost goes with it. Proven on 2026-12-13 on the build of the merge with the seam:
+
+- opening the board keeps nine answers (`myGroups`, `groupForm`, `groupBonds`, `groupStats`, `groupMoney` and more), each with its tag where the server gave one;
+- on a reload the first asks come back `304` (`groupForm`, `groupBonds`): the copy was put back with its tag before the screen asked;
+- the sign-out link empties the database.
+
+Not proven: a lost subject dropping its answers (no membership was removed), the limits, a second account on the same device, and a kept answer on a screen with no connection (no screen opens offline yet).
+
 Built and not yet proven here:
 
-- **the day's screens opening with no connection**: they still read the group, its players, memberships, venues and more through the old lists, and ask named queries. Piece 9's block B moves the first; the last answers of named queries kept on the device (data-loading.md, section 8) are this stage's, built on a seam piece 9 adds (`seedNamedAnswer`, `onNamedAnswer`, the same for a history key's first page, `onSubjectLost`), in an IndexedDB database of their own per account;
+- **the day's screens opening with no connection**: they still read the group, its players, memberships, venues and more through the old lists, which piece 9's block B moves to subjects. With servers stopped the board and the group home still say "Não deu para carregar", kept answers or not;
 - a second device seeing the goals arrive (one browser here);
 
 - faces (the sample data has no photos);
