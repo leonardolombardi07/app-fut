@@ -77,7 +77,7 @@ Each is stated in full in `docs/architecture.md`, at the section named.
 - **Management edits are live** (section 19): no Save buttons, drafts or leave-blockers, except the three that section names. Every write goes through `send` or `sendOptimistic`. A session's teams change only through `editTeams`, a championship's through `editCompetitionTeams`.
 - **No undo history** (section 19). The way back is the opposite action in sight; what cannot be redone by hand asks first. Only a one-tap removal that loses real work shows the "Desfazer" toast, by passing a `removed` label.
 - **Toasts report failures and those removals, nothing else**, through `ToastAnchor`; a new full-screen surface renders its own.
-- **Reads wait for their data**: every read hook in `@/lib/data` calls `useReady(...)` first, unconditionally, with every resource it reads (section 10). A screen with its own layout wraps its body in `Suspense` with a skeleton shaped like it.
+- **Reads wait for their data**: every read hook in `@/lib/data` calls `useReady(...)` first, unconditionally, with every subject it reads (a group's core, a day, a championship, the person's own), or waits for its named answer or history page (section 10). A read that must not suspend (a rail card, a link's extra) holds its subject without waiting and treats "not there yet" as unknown, never as "does not exist". Nothing reads a whole list. A screen with its own layout wraps its body in `Suspense` with a skeleton shaped like it.
 - Commands never throw into event handlers: they resolve to `undefined` or `false` after reporting. Call them with `void` or act on the result.
 - Match events, tallies, ledger entries and attribute edits are append-only. Scores, standings and balances are projections in `@repo/domain`, never stored.
 - Money is integer centavos (`Centavos`).
@@ -85,7 +85,6 @@ Each is stated in full in `docs/architecture.md`, at the section named.
 - A match's `minute` is optional and never derived. An unknown score is `null`, shown as a dash.
 - Every level of logging stays valid: a day may have only a tally, a match may have no lineups.
 - Ties between players are for organizers only: gate on `ties.view`.
-- A screen computes `useGroupInsights` once and passes the result down.
 - Code, schemas and API fields are in English, with the glossary of section 13.
 - User-facing text lives in `@repo/i18n` as ICU messages; lint refuses literal text in JSX and text props (`routes/catalog` and `routes/dev` are exempt). Punctuation between translated pieces comes from `@/lib/punctuation`. The product name appears only as `app.name`.
 - Semantic design tokens only; lint refuses raw colours, palette classes, arbitrary values and inline `style`. Tokens are edited in `packages/design-tokens/tokens/tokens.json`; `tokens.css` is generated and committed; every theme keeps AA contrast (AAA on court themes).
