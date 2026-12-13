@@ -27,7 +27,7 @@ async function askFounding(): Promise<boolean> {
   if (!response.ok) throw new Error(`account state: ${String(response.status)}`)
   const state = State.safeParse(await response.json())
   /* Signed out, or an answer this build cannot read: nothing is offered. */
-  return state.success && state.data.account !== null && state.data.account.mayFoundGroup
+  return state.success && state.data.account?.mayFoundGroup === true
 }
 
 /** `undefined` until known: offer nothing meanwhile, rather than an action that may vanish. */
