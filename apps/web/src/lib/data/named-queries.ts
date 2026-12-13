@@ -8,6 +8,8 @@ import {
   type QueryResult,
   type ResourceName,
   type Row,
+  type Venue,
+  type VenueId,
 } from '@repo/domain'
 import {
   QueryClient,
@@ -25,6 +27,7 @@ import {
 } from '@tanstack/react-query'
 import { use, useEffect, useMemo } from 'react'
 import { onHeard, type Heard } from './live'
+import { currentPlayerId } from './persona'
 import { useViewer } from './viewer'
 import { prototypeEnabled } from './prototype'
 import { startRealtime } from './signals'
@@ -122,6 +125,8 @@ const answeredFrom = {
   contacts: ['players', 'people', 'attendances', 'sessions', 'openCalls', 'availabilities'],
   /* A venue renamed, moved or added shows at the next ask. */
   venueDirectory: ['venues'],
+  /* A venue's own page: its edits, club, photos and bookings, asked again after each of these. */
+  venuePage: ['venues', 'venueChanges', 'clubs', 'venueMedia', 'bookings'],
   venueAgenda: [
     'sessions',
     'competitions',
@@ -248,18 +253,23 @@ function tagsOf(data: unknown): Tag[] {
  * socket open, its own signals are not heard back, and a tagged answer
  * still current costs only a `304`.
  */
-export function askAgain(changed: readonly ResourceName[], bySubject = false): void {
+export function askAgain(changed: readonly ResourceName[], bySubject = false): Promise<void> {
+  const asked: Promise<void>[] = []
   for (const [name, from] of Object.entries(answeredFrom)) {
     if (from.some((resource) => changed.includes(resource))) {
-      void namedQueryClient.invalidateQueries({
-        queryKey: ['named', name],
-        predicate: (query) => !bySubject || tagsOf(query.state.data).length === 0,
-      })
+      asked.push(
+        namedQueryClient.invalidateQueries({
+          queryKey: ['named', name],
+          predicate: (query) => !bySubject || tagsOf(query.state.data).length === 0,
+        }),
+      )
     }
   }
   for (const resource of changed) {
-    void namedQueryClient.invalidateQueries({ queryKey: ['history', resource] })
+    asked.push(namedQueryClient.invalidateQueries({ queryKey: ['history', resource] }))
   }
+  /* Resolves once the lists on screen have their new answer: a failed one is reported where it is read. */
+  return Promise.allSettled(asked).then(() => undefined)
 }
 
 /** Answers are kept per person: in the prototype the persona changes without a reload. */
@@ -330,10 +340,16 @@ import.meta.hot?.dispose(() => {
 /** What a named answer or a history page was read from, and its `ETag`. */
 export type AnswerTag = Tag
 
-/** An answer as it landed: a named query's (`['named', name, viewer, input]`) or a history list's first page (`['history', ...]`). */
+/**
+ * An answer as it landed: a named query's (`['named', name, viewer, input]`),
+ * a history list's first page (`['history', ...]`), or a narrowed history read
+ * whole (`useHistorySlice`, `['history', ..., { whole }]`: its rows, from
+ * several pages, so with no one tag).
+ */
 export type Answered =
   | { kind: 'named'; queryKey: readonly unknown[]; data: unknown; tag: AnswerTag | undefined }
   | { kind: 'history'; queryKey: readonly unknown[]; page: unknown; tag: AnswerTag | undefined }
+  | { kind: 'slice'; queryKey: readonly unknown[]; rows: readonly unknown[] }
 
 /** Told each time an answer lands from the server; never for one put back by `seedNamedAnswer`. */
 export function onNamedAnswer(listener: (answered: Answered) => void): () => void {
@@ -350,7 +366,13 @@ export function onNamedAnswer(listener: (answered: Answered) => void): () => voi
       listener({ kind: 'named', queryKey, data, tag: tags.get(data) })
       return
     }
-    if (queryKey[0] !== 'history' || !('pages' in data) || !Array.isArray(data.pages)) return
+    if (queryKey[0] !== 'history') return
+    if (Array.isArray(data)) {
+      const rows: unknown[] = data
+      listener({ kind: 'slice', queryKey, rows })
+      return
+    }
+    if (!('pages' in data) || !Array.isArray(data.pages)) return
     const pages: unknown[] = data.pages
     const [page] = pages
     if (typeof page !== 'object' || page === null) return
@@ -383,6 +405,12 @@ export function seedHistoryPage(
   if (tag !== undefined) tags.set(page, tag)
   const data: InfiniteData<unknown, string | null> = { pages: [page], pageParams: [firstPage] }
   namedQueryClient.setQueryData(queryKey, data, { updatedAt: 0 })
+}
+
+/** The same for a narrowed history read whole: its rows, never over ones already here. */
+export function seedHistorySlice(queryKey: readonly unknown[], rows: readonly unknown[]): void {
+  if (queryKey[0] !== 'history' || namedQueryClient.getQueryData(queryKey) !== undefined) return
+  namedQueryClient.setQueryData(queryKey, [...rows], { updatedAt: 0 })
 }
 
 /** Where an answer is kept: a query's one answer, or one page of a paged query, by its cursor. */
@@ -516,19 +544,68 @@ export function useNamedQueryUnwaited<Name extends ScreenQuery>(
 export function useNamedQueries<Name extends ScreenQuery>(
   name: Name,
   inputs: readonly QueryInput<Name>[],
+  /** An answer the device can already give, so the read waits for nothing; asked again once stale. */
+  known?: (input: QueryInput<Name>) => QueryResult<Name> | undefined,
 ): QueryResult<Name>[] {
   const viewer = useViewer().playerId
   return useSuspenseQueries(
     {
       queries: inputs.map((input) => {
         const queryKey = keyOf(name, viewer, input)
-        return { queryKey, queryFn: () => ask(name, input, { queryKey }) }
+        return {
+          queryKey,
+          queryFn: () => ask(name, input, { queryKey }),
+          ...(known === undefined
+            ? {}
+            : { initialData: () => known(input), initialDataUpdatedAt: 0 }),
+        }
       }),
       /* Kept the same while the answers are: what is built from them is not built again. */
       combine: (results) => results.map((result) => result.data),
     },
     namedQueryClient,
   )
+}
+
+type DirectoryAnswer = QueryResult<'venueDirectory'>
+
+/**
+ * Every venue the answers this device keeps have brought (the directory's
+ * pages, venues' own pages): a venue just seen in a list is known at once
+ * wherever it is looked up by id. Whoever asked: the directory is everyone's.
+ */
+export function seenVenues(): Map<string, Venue> {
+  const seen = new Map<string, Venue>()
+  for (const [, data] of namedQueryClient.getQueriesData<
+    DirectoryAnswer | InfiniteData<DirectoryAnswer, string | null>
+  >({ queryKey: ['named', 'venueDirectory'] })) {
+    const pages = data === undefined ? [] : 'pages' in data ? data.pages : [data]
+    for (const page of pages) for (const venue of page.venues) seen.set(venue.id, venue)
+  }
+  for (const [, data] of namedQueryClient.getQueriesData<QueryResult<'venuePage'>>({
+    queryKey: ['named', 'venuePage'],
+  })) {
+    if (data?.venue) seen.set(data.venue.id, data.venue)
+  }
+  return seen
+}
+
+/**
+ * Asks the directory for these venues and keeps the answer (`seenVenues`): a
+ * venue just put in is then known wherever it is looked up by id, with no
+ * wait. Never throws: on a failure the read that needs it asks again.
+ */
+export async function learnVenues(venueIds: readonly VenueId[]): Promise<void> {
+  const input = { ids: [...venueIds], limit: venueIds.length }
+  const queryKey = keyOf('venueDirectory', currentPlayerId(), input)
+  try {
+    await namedQueryClient.query({
+      queryKey,
+      queryFn: () => ask('venueDirectory', input, { queryKey }),
+    })
+  } catch {
+    /* The read that looks it up asks again and reports. */
+  }
 }
 
 /** The first answer of each key, settled either way: what a read that must not throw waits for. */
@@ -829,8 +906,10 @@ export function useGroupFactsPages(groupId: GroupId) {
   }, [stale, queryKey])
   const { pages } = query.data
   const days = useMemo(() => pages.flatMap((page) => page.days), [pages])
+  const venues = useMemo(() => venuesOfPages(pages), [pages])
   return {
     days,
+    venues,
     championships: pages[0]?.championships ?? [],
     hasMore: query.hasNextPage,
     loading: query.isFetchingNextPage,
@@ -843,6 +922,13 @@ export function useGroupFactsPages(groupId: GroupId) {
 
 export type GroupFactsPages = ReturnType<typeof useGroupFactsPages>
 
+/** Each venue the pages name, once. */
+function venuesOfPages(pages: readonly QueryResult<'groupFacts'>[]): Venue[] {
+  const byId = new Map<Venue['id'], Venue>()
+  for (const page of pages) for (const venue of page.venues) byId.set(venue.id, venue)
+  return [...byId.values()]
+}
+
 /** The pages read so far, for a read that must not take its page down. */
 export type GroupFactsKept =
   | { status: 'waiting' }
@@ -851,6 +937,7 @@ export type GroupFactsKept =
   | {
       status: 'ready'
       days: GroupFactsPages['days']
+      venues: GroupFactsPages['venues']
       championships: GroupFactsPages['championships']
       hasMore: boolean
     }
@@ -872,10 +959,12 @@ export function useGroupFactsKept(groupId: GroupId): GroupFactsKept {
   )
   const pages = query.data?.pages
   const days = useMemo(() => pages?.flatMap((page) => page.days) ?? [], [pages])
+  const venues = useMemo(() => venuesOfPages(pages ?? []), [pages])
   if (pages === undefined) return query.isError ? { status: 'failed' } : { status: 'waiting' }
   return {
     status: 'ready',
     days,
+    venues,
     championships: pages[0]?.championships ?? [],
     hasMore: query.hasNextPage,
   }

@@ -20,7 +20,7 @@ import {
   useMatchEvents,
   useRecentSource,
   useTallies,
-  useVenues,
+  useGroupVenues,
 } from '@/lib/data'
 
 type Served = QueryResult<'groupFacts'>
@@ -221,10 +221,11 @@ export function keyOf(item: RecentItem): string {
  * since it was asked) are counted here, narrowly. Never one query per row.
  */
 export function useFacts(
+  groupId: GroupId,
   items: readonly RecentItem[],
   served: ServedFacts | undefined,
 ): ReadonlyMap<string, Facts> {
-  const venues = useVenues()
+  const venues = useGroupVenues(groupId)
   const here = useMemo(
     () =>
       items.flatMap((item) =>

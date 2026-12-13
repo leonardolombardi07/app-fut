@@ -27,7 +27,7 @@ import { FieldHelp, TextField } from '@/components/ui/field'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
-import { createSession, useGroupDays, useNow, useVenues } from '@/lib/data'
+import { createSession, useGroupDays, useNow, useGroupVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { fromWallClock, wallClockIn } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
@@ -262,7 +262,7 @@ function ScheduleDrawer({
   const navigate = useNavigate()
   const at = useNow()
   const formId = useId()
-  const venues = useVenues()
+  const venues = useGroupVenues(group.id)
   const timeZone = groupTimeZone(group)
   const sources = useMemo((): Source[] => {
     const taken = takenStarts(sessions, timeZone)

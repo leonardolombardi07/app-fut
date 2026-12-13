@@ -13,7 +13,6 @@ import {
   type QueryResult,
   type SessionId,
   type TeamId,
-  type VenueId,
 } from '@repo/domain'
 import { eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
@@ -91,15 +90,6 @@ export function useGroupsIn(groupIds: readonly GroupId[]) {
   const ids = useMemo(() => [...groupIds], [groupIds])
   return useLiveQuery((q) =>
     q.from({ row: collections().groups }).where(({ row }) => inArray(row.id, ids)),
-  ).data
-}
-
-/** These venues: those a subject on screen names, never the country's directory. */
-export function useVenuesIn(venueIds: readonly VenueId[]) {
-  useReady('venues')
-  const ids = useMemo(() => [...venueIds], [venueIds])
-  return useLiveQuery((q) =>
-    q.from({ row: collections().venues }).where(({ row }) => inArray(row.id, ids)),
   ).data
 }
 

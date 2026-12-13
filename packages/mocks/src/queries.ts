@@ -79,8 +79,10 @@ import {
   networkCardOf,
   ledgerAccess,
   managesVenue,
+  mayEditVenue,
   paidCharges,
   placeList,
+  sessionPlaces,
   placeOf,
   playerHistory,
   playsAt,
@@ -157,6 +159,7 @@ import {
   departuresOf,
   isActor,
   namedOutside,
+  membershipsOf,
   playerIn,
   playersOf,
   readerOf,
@@ -455,6 +458,17 @@ function myGroupIds(ctx: Context): Set<GroupId> {
 
 function venueName(ctx: Context, venueId: string): string {
   return ctx.rows('venues').find((venue) => venue.id === venueId)?.name ?? 'Unknown venue'
+}
+
+/** A venue as a card names it, for a reader who holds no subject naming it. */
+function venueBrief(
+  ctx: Context,
+  venueId: string,
+): { venue?: { venueId: VenueId; name: string; neighborhood: string } } {
+  const venue = ctx.rows('venues').find((row) => row.id === venueId)
+  return venue === undefined
+    ? {}
+    : { venue: { venueId: venue.id, name: venue.name, neighborhood: venue.neighborhood } }
 }
 
 function briefOf(ctx: Context, session: Session): SessionBrief {
@@ -1194,8 +1208,21 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       },
     )
     const last = facts.days.at(-1)
+    /* Where they were played; a later page holds no championships, so names only its days' venues. */
+    const named = new Set<string>()
+    for (const { session } of facts.days) {
+      for (const use of placeList(sessionPlaces(session))) named.add(use.venueId)
+    }
+    for (const championship of facts.championships) {
+      const competition = ctx
+        .rows('competitions')
+        .find((row) => row.id === championship.competitionId)
+      if (competition === undefined) continue
+      for (const use of placeList(competitionPlaces(competition))) named.add(use.venueId)
+    }
     return {
       groupId: group.id,
+      venues: ctx.rows('venues').filter((venue) => named.has(venue.id)),
       next:
         facts.more && last !== undefined
           ? JSON.stringify({ at: last.session.startsAt, key: last.session.id })
@@ -1830,6 +1857,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           startsAt: session.startsAt,
           status: session.status,
           venueId: session.venueId,
+          ...venueBrief(ctx, session.venueId),
           ...(session.courtId === undefined ? {} : { courtId: session.courtId }),
           playersPerTeam: session.playersPerTeam,
           matchMinutes: session.matchMinutes,
@@ -1851,6 +1879,47 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       refuse('invalid', 'cursor: not one this query gave')
     /* The directory is everyone's (read rule `directory`): deleted venues are left out with the rest. */
     return venueDirectoryPage(ctx.rows('venues'), asked, after)
+  },
+
+  venuePage(ctx, input) {
+    const actor = signedIn(ctx)
+    const venue = ctx.rows('venues').find((row) => row.id === input.venueId)
+    if (!venue) {
+      return {
+        venue: null,
+        club: null,
+        manages: false,
+        editable: false,
+        changes: [],
+        media: [],
+        bookings: [],
+      }
+    }
+    const person = namedOutside(actor)
+    const { claim } = venue
+    const club =
+      claim.kind === 'claimed'
+        ? (ctx.rows('clubs').find((row) => row.id === claim.clubId) ?? null)
+        : null
+    /* The reach `editVenue` checks: the groups the reader runs, the clubs they manage. */
+    const mine = playersOf(ctx.db, actor)
+    const adminOf = membershipsOf(ctx.db)
+      .filter((membership) => mine.has(membership.playerId) && membership.role === 'admin')
+      .flatMap((membership) => ctx.db.get('groups', membership.groupId) ?? [])
+    const managerOf = ctx.rows('clubs').filter((row) => row.managers.includes(person))
+    /* Every row here is the directory's (read rule `directory`): nothing is cut by who asks. */
+    return {
+      venue,
+      club,
+      manages: managesVenue(venue, managerOf),
+      editable: mayEditVenue(venue, PlayerId.parse(actor), adminOf, managerOf),
+      changes: ctx
+        .rows('venueChanges')
+        .filter((row) => row.venueId === venue.id)
+        .sort((a, b) => b.at.localeCompare(a.at)),
+      media: ctx.rows('venueMedia').filter((row) => row.venueId === venue.id),
+      bookings: ctx.rows('bookings').filter((row) => row.venueId === venue.id),
+    }
   },
 
   venueAgenda(ctx, input) {
@@ -2446,6 +2515,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           ? {}
           : { durationMinutes: session.durationMinutes }),
         venueId: session.venueId,
+        ...venueBrief(ctx, session.venueId),
         ...(session.capacity === undefined ? {} : { capacity: session.capacity }),
         confirmed: roster.confirmed.length,
         waitlisted: roster.waitlist.length,

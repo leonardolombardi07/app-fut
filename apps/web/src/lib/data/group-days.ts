@@ -1,9 +1,7 @@
 import { type GroupId, type Session } from '@repo/domain'
-import { and, eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
-import { collections } from './collections'
 import { useGroupFactsKept } from './named-queries'
-import { useReady } from './ready'
+import { useGroupOpenSessions } from './queries'
 
 /**
  * A group's latest days, newest first: `waiting` until the served ones have
@@ -11,8 +9,6 @@ import { useReady } from './ready'
  * still opens with what is known.
  */
 export type GroupDays = { status: 'waiting' } | { status: 'ready'; sessions: Session[] }
-
-const open: Session['status'][] = ['scheduled', 'live']
 
 /**
  * For the forms that start from a group's latest days (the place picker,
@@ -22,12 +18,7 @@ const open: Session['status'][] = ['scheduled', 'live']
  * few, not the whole history.
  */
 export function useGroupDays(groupId: GroupId): GroupDays {
-  useReady('sessions')
-  const { data: openDays } = useLiveQuery((q) =>
-    q
-      .from({ row: collections().sessions })
-      .where(({ row }) => and(eq(row.groupId, groupId), inArray(row.status, open))),
-  )
+  const openDays = useGroupOpenSessions(groupId)
   const facts = useGroupFactsKept(groupId)
   const finished = facts.status === 'ready' ? facts.days : undefined
   const waiting = facts.status === 'waiting'

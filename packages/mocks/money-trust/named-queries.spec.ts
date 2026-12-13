@@ -148,10 +148,18 @@ describe('an open call asked for by id', () => {
         'startsAt',
         'status',
         'timeZone',
+        'venue',
         'venueId',
       ].filter((key) => key !== 'capacity' || limited),
     )
     const totals = typeof row === 'object' && row !== null ? row : {}
+    /* Where it is played, as the directory tells anyone signed in (piece 9): its name and neighbourhood alone. */
+    const venue: unknown = Reflect.get(totals, 'venue')
+    expect(Object.keys(typeof venue === 'object' && venue !== null ? venue : {}).sort()).toEqual([
+      'name',
+      'neighborhood',
+      'venueId',
+    ])
     expect(typeof Reflect.get(totals, 'groupDays')).toBe('number')
     expect(typeof Reflect.get(totals, 'groupHired')).toBe('number')
     /* The group's clock, so a page across groups shows the day as the group does (C25.16): no secret. */
@@ -237,6 +245,67 @@ describe("a venue's agenda", () => {
     /* Its peladas there still name the group, which stays, with no usual days. */
     expect(JSON.stringify(outside)).not.toContain(`slot-${group}`)
     expect(JSON.stringify(outside)).not.toContain(`slot-${ids.otherGroup}`)
+  })
+})
+
+describe("a venue's own page", () => {
+  /** What `venuePage` tells the asker, as plain values. */
+  function page(world: Harness, as: Person, venueId: string = ids.venue): Record<string, unknown> {
+    const response = world.query('venuePage', { venueId }, as)
+    if (!('body' in response) || !('result' in response.body)) return {}
+    const result: unknown = response.body.result
+    return typeof result === 'object' && result !== null ? { ...result } : {}
+  }
+
+  it('says who may edit the venue exactly as the command decides', () => {
+    const world = harness()
+    /* An unclaimed venue: the admins of the groups that play there, both groups here. */
+    for (const as of ['admin', 'otherAdmin'] as const) {
+      expect(page(world, as), as).toMatchObject({ editable: true, manages: false, club: null })
+    }
+    for (const as of ['member', 'guest', 'outsider'] as const) {
+      expect(page(world, as), as).toMatchObject({ editable: false, manages: false })
+    }
+    const edit = { venueId: ids.venue, name: 'Arena Nova', changeId: 'change-page-1' }
+    world.refused('editVenue', { ...edit, changeId: 'change-page-0' }, 'member', 'forbidden')
+    world.ok('editVenue', edit, 'admin')
+    /* The edit and who made it, told to anyone signed in: the directory is everyone's. */
+    const told = page(world, 'outsider')
+    expect(Reflect.get(told.venue ?? {}, 'name')).toBe('Arena Nova')
+    expect(JSON.stringify(told.changes)).toContain('change-page-1')
+  })
+
+  it('answers an unknown venue as no venue, and nobody signed out', () => {
+    const world = harness()
+    expect(page(world, 'admin', 'venue-none')).toMatchObject({
+      venue: null,
+      editable: false,
+      changes: [],
+      bookings: [],
+    })
+    expect(world.query('venuePage', { venueId: ids.venue }, null)).toMatchObject({ status: 401 })
+  })
+})
+
+describe('the directory by id', () => {
+  it('answers only the venues asked for, to anyone signed in', () => {
+    const world = harness()
+    world.ok(
+      'createVenue',
+      {
+        venueId: 'venue-2',
+        changeId: 'change-dir-1',
+        name: 'Outra',
+        neighborhood: 'Centro',
+        city: 'Rio de Janeiro',
+        courts: [{ id: 'court-2', name: 'Quadra', format: 'society' }],
+      },
+      'outsider',
+    )
+    const response = world.query('venueDirectory', { ids: ['venue-2'], limit: 1 }, 'member')
+    expect(response).toMatchObject({ status: 200 })
+    expect(JSON.stringify(response)).toContain('venue-2')
+    expect(JSON.stringify(response)).not.toContain(ids.venue)
   })
 })
 

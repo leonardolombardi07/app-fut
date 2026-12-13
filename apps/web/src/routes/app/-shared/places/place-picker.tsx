@@ -8,7 +8,7 @@ import {
   venueMatches,
 } from '@repo/domain'
 import { MapPin, Plus, Search, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Suspense, useDeferredValue, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { control } from '@/components/ui/field'
@@ -16,7 +16,13 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
-import { useGroup, useGroupDays, useVenues } from '@/lib/data'
+import {
+  useGroup,
+  useGroupDays,
+  useGroupVenues,
+  useVenueDirectoryPages,
+  useVenuesById,
+} from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { CourtsSelect } from './court-select'
 import { NewVenueSheet } from './new-venue-sheet'
@@ -29,9 +35,10 @@ import { FormatIcon } from './format-icon'
  * peladas were or will be, then its usual days' places. Its latest days
  * only: a venue last used long ago is found by searching.
  */
-function useGroupVenues(groupId: GroupId): VenueId[] {
+function useKnownVenues(groupId: GroupId): Venue[] {
   const group = useGroup(groupId)
   const days = useGroupDays(groupId)
+  const rows = useGroupVenues(groupId)
   return useMemo(() => {
     const order: VenueId[] = []
     function add(id: VenueId): void {
@@ -43,30 +50,38 @@ function useGroupVenues(groupId: GroupId): VenueId[] {
       for (const use of session.places ?? []) add(use.venueId)
     }
     for (const slot of group?.slots ?? []) add(slot.venueId)
-    return order
-  }, [group?.slots, days])
+    return order.flatMap((id) => rows.find((venue) => venue.id === id) ?? [])
+  }, [group?.slots, days, rows])
 }
 
 function whereOf(venue: Venue): string {
   return [venue.neighborhood, venue.city].filter(Boolean).join(dot)
 }
 
-/** Drawn only while open or closing: closed, it costs the form nothing. */
+const noVenues: Venue[] = []
+
+/**
+ * Drawn only while open or closing: closed, it costs the form nothing. It
+ * slides in once the directory's first page is here, as a sheet whose code
+ * loads on demand does.
+ */
 export function PlacePickerSheet(props: PlacePickerSheetProps) {
   const { groupId } = props
   return (
     <WhileOpen open={props.open}>
-      {groupId === undefined ? (
-        <PickerSheet {...props} known={[]} />
-      ) : (
-        <GroupPickerSheet {...props} groupId={groupId} />
-      )}
+      <Suspense fallback={null}>
+        {groupId === undefined ? (
+          <PickerSheet {...props} known={noVenues} />
+        ) : (
+          <GroupPickerSheet {...props} groupId={groupId} />
+        )}
+      </Suspense>
     </WhileOpen>
   )
 }
 
 function GroupPickerSheet(props: PlacePickerSheetProps & { groupId: GroupId }) {
-  const known = useGroupVenues(props.groupId)
+  const known = useKnownVenues(props.groupId)
   return <PickerSheet {...props} known={known} />
 }
 
@@ -78,13 +93,17 @@ type PlacePickerSheetProps = {
   title?: string
   exclude?: readonly VenueId[]
   value: VenueUse | undefined
-  /** A venue and the courts used there, none listed meaning all of them. */
-  onPick: (use: VenueUse) => void
+  /** A venue and the courts used there, none listed meaning all of them; the venue when a list shows it. */
+  onPick: (use: VenueUse, venue: Venue | undefined) => void
 }
 
 type View = 'list' | 'map'
 
-/** For a form with its own way to open it. */
+/**
+ * For a form with its own way to open it. The group's own venues are held;
+ * every other one is the directory's, asked a page at a time for the words
+ * typed (`venueDirectory`), so the app never holds every venue there is.
+ */
 function PickerSheet({
   open,
   onOpenChange,
@@ -93,10 +112,16 @@ function PickerSheet({
   known,
   value,
   onPick,
-}: PlacePickerSheetProps & { known: readonly VenueId[] }) {
+}: PlacePickerSheetProps & { known: readonly Venue[] }) {
   const intl = useIntl()
-  const venues = useVenues()
   const [query, setQuery] = useState('')
+  /* While the next words' page comes, the last one stays on screen. */
+  const settled = useDeferredValue(query)
+  const typed = settled.trim()
+  const directory = useVenueDirectoryPages({
+    ...(typed === '' ? {} : { text: typed }),
+    limit: 20,
+  })
   const [view, setView] = useState<View>('list')
   /* The map's code and tiles load only once it is to be seen. */
   const [wide] = useState(() => window.matchMedia('(min-width: 48rem)').matches)
@@ -108,21 +133,22 @@ function PickerSheet({
   }
 
   function use(): void {
-    if (picked !== undefined) onPick(picked)
+    if (picked !== undefined) onPick(picked, chosen)
   }
 
-  const needles = needlesOf(query)
-  const offered = venues.filter((venue) => !(exclude ?? []).includes(venue.id))
-  const found = offered.filter((venue) => venueMatches(venue, needles))
-  const ours = known.flatMap((venueId) => found.find((venue) => venue.id === venueId) ?? [])
-  const others = found
-    .filter((venue) => !known.includes(venue.id))
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const skip = new Set<string>(exclude ?? [])
+  const needles = needlesOf(settled)
+  const ours = known.filter((venue) => !skip.has(venue.id) && venueMatches(venue, needles))
+  const ourIds = new Set<string>(known.map((venue) => venue.id))
+  const others = directory.pages
+    .flatMap((page) => page.venues)
+    .filter((venue) => !skip.has(venue.id) && !ourIds.has(venue.id))
+  const found = [...ours, ...others]
   const pins = found.flatMap((venue): VenuePin[] =>
     venue.location === undefined ? [] : [{ id: venue.id, name: venue.name, point: venue.location }],
   )
   const unmapped = found.length - pins.length
-  const chosen = picked === undefined ? undefined : venues.find((row) => row.id === picked.venueId)
+  const chosen = picked === undefined ? undefined : found.find((row) => row.id === picked.venueId)
 
   function pick(venue: Venue): void {
     if (picked?.venueId === venue.id) return
@@ -131,7 +157,7 @@ function PickerSheet({
   }
 
   function pickId(venueId: VenueId): void {
-    const venue = venues.find((row) => row.id === venueId)
+    const venue = found.find((row) => row.id === venueId)
     if (venue) pick(venue)
   }
 
@@ -153,6 +179,19 @@ function PickerSheet({
 
   const list = (
     <div className="flex flex-col gap-4" data-testid="place-picker-list">
+      {/* What was picked and no list shows: the form's place, or one just put in. */}
+      {picked === undefined || chosen !== undefined ? null : (
+        <Suspense fallback={null}>
+          <ul className="flex flex-col gap-2">
+            <PickedRow
+              picked={picked}
+              onCourts={(courtIds) => {
+                pickCourts(picked.venueId, courtIds)
+              }}
+            />
+          </ul>
+        </Suspense>
+      )}
       {ours.length === 0 ? null : (
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-text-muted">
@@ -175,6 +214,17 @@ function PickerSheet({
         <p className="text-sm text-text-muted">
           <FormattedMessage id="places.picker.none" />
         </p>
+      ) : null}
+      {directory.hasMore ? (
+        <Button
+          variant="ghost"
+          className="self-start"
+          disabled={directory.loading}
+          data-testid="place-picker-more"
+          onClick={directory.more}
+        >
+          <FormattedMessage id="places.picker.more" />
+        </Button>
       ) : null}
     </div>
   )
@@ -302,7 +352,7 @@ function PickerSheet({
       <NewVenueSheet
         open={adding}
         onOpenChange={setAdding}
-        near={picked?.venueId ?? known[0]}
+        near={picked?.venueId ?? known[0]?.id}
         onCreated={(venueId) => {
           setAdding(false)
           setQuery('')
@@ -312,6 +362,19 @@ function PickerSheet({
       />
     </>
   )
+}
+
+/** A picked venue no list shows, looked up by id in the directory. */
+function PickedRow({
+  picked,
+  onCourts,
+}: {
+  picked: VenueUse
+  onCourts: (courtIds: CourtId[]) => void
+}) {
+  const [venue] = useVenuesById([picked.venueId])
+  if (venue === undefined) return null
+  return <VenueRow venue={venue} picked={picked} onPick={() => undefined} onCourts={onCourts} />
 }
 
 function VenueRow({

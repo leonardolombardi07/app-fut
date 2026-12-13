@@ -10,7 +10,13 @@ import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
-import { coreSubject, useGroupFactsPages, useGroupSeries, usePlayers, useVenues } from '@/lib/data'
+import {
+  coreSubject,
+  useGroupFactsPages,
+  useGroupSeries,
+  usePlayers,
+  useGroupVenues,
+} from '@/lib/data'
 import { AboutIcon } from '../../../-shared/destination-icons'
 import { Section } from '../../../-shared/screen'
 import { shownScore } from '../../../-shared/skill/score-chip'
@@ -53,7 +59,7 @@ export function Sessions({
 }) {
   const intl = useIntl()
   const players = usePlayers([coreSubject(groupId)])
-  const venues = useVenues()
+  const venues = useGroupVenues(groupId)
   const factsPages = useGroupFactsPages(groupId)
   const facts = useSessionFacts(sessions, factsPages, ratings)
   const venueNames = useMemo(() => new Map(venues.map((venue) => [venue.id, venue.name])), [venues])
@@ -151,7 +157,7 @@ export function Competitions({
   canCreate: boolean
 }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useGroupVenues(groupId)
   const seriesList = useGroupSeries(groupId)
   const factsPages = useGroupFactsPages(groupId)
   const facts = useCompetitionFacts(competitions, factsPages)

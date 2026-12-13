@@ -8,7 +8,7 @@ import {
   useOwnSubjects,
   useMembershipsOf,
   useNow,
-  useLoadedPlayers,
+  useKnownPlayers,
   useVenueChanges,
   useViewer,
 } from '@/lib/data'
@@ -176,7 +176,7 @@ export function Changes({ venue }: { venue: Venue }) {
   const intl = useIntl()
   const format = useFormat()
   const changes = useVenueChanges(venue.id).slice(0, 8)
-  const players = useLoadedPlayers()
+  const players = useKnownPlayers()
   if (changes.length === 0) return null
 
   return (

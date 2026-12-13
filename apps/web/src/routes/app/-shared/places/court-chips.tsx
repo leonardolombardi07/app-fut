@@ -1,16 +1,9 @@
-import { Court, mayEditVenue, type CourtId, type Venue } from '@repo/domain'
-import { useId, useMemo, useState, type ComponentProps } from 'react'
+import { Court, type CourtId, type Venue } from '@repo/domain'
+import { useId, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
-import {
-  useOwnSubjects,
-  setCourt,
-  useClubs,
-  useGroups,
-  useMembershipsOf,
-  useViewer,
-} from '@/lib/data'
+import { setCourt, useVenuePage } from '@/lib/data'
 import { CourtFields, nextCourt } from './courts-editor'
 
 /*
@@ -19,25 +12,9 @@ import { CourtFields, nextCourt } from './courts-editor'
  * court in right there.
  */
 
-/** The domain's rule, which the API checks too. */
-export function useMayEditVenue(venue: Pick<Venue, 'id' | 'claim' | 'addedBy'>): boolean {
-  const viewer = useViewer()
-  const memberships = useMembershipsOf(viewer.playerId, useOwnSubjects())
-  const groups = useGroups()
-  const clubs = useClubs()
-  return useMemo(() => {
-    const runs = new Set(
-      memberships.flatMap((membership) =>
-        membership.role === 'admin' ? [membership.groupId] : [],
-      ),
-    )
-    return mayEditVenue(
-      venue,
-      viewer.playerId,
-      groups.filter((group) => runs.has(group.id)),
-      clubs.filter((club) => club.managers.includes(viewer.playerId)),
-    )
-  }, [venue, memberships, groups, clubs, viewer.playerId])
+/** The domain's rule, answered by the API that checks it (`venuePage`). */
+export function useMayEditVenue(venue: Pick<Venue, 'id'>): boolean {
+  return useVenuePage(venue.id).editable
 }
 
 /** Drawn only while open or closing: closed, it costs the form nothing. */

@@ -23,6 +23,7 @@ import {
   type VenueStaff,
 } from '@repo/domain'
 import { newId } from './clock'
+import { learnVenues } from './named-queries'
 import { send } from './send'
 
 /*
@@ -74,7 +75,10 @@ export async function createVenue(input: {
     venueId,
     changeId: changeId(),
   })
-  return applied ? { venueId, courtId: input.courts[0].id } : undefined
+  if (!applied) return undefined
+  /* The form that asked goes on with the venue: it is read before the answer comes back. */
+  await learnVenues([venueId])
+  return { venueId, courtId: input.courts[0].id }
 }
 
 type VenueEdit = {

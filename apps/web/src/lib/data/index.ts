@@ -42,6 +42,7 @@ export * from './errors'
 export * from './insights'
 export * from './network'
 export * from './venue-agenda'
+export * from './venue-page'
 export * from './invite-view'
 export * from './keeper-job'
 export * from './career'
@@ -65,6 +66,7 @@ export { useHistoryPages, useVenueDirectoryPages } from './named-queries'
 export {
   onNamedAnswer,
   seedHistoryPage,
+  seedHistorySlice,
   seedNamedAnswer,
   type Answered,
   type AnswerTag,

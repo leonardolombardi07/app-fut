@@ -2,6 +2,7 @@ import { Link, useCanGoBack, useRouter, type ErrorComponentProps } from '@tansta
 import { useEffect, type MouseEvent } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
+import { isLoadFailure } from '@/lib/load-failure'
 import { reportCaught } from '@/lib/telemetry'
 
 export function RouteError({ error }: ErrorComponentProps) {
@@ -9,11 +10,8 @@ export function RouteError({ error }: ErrorComponentProps) {
   useEffect(() => {
     reportCaught(error)
   }, [error])
-  /*
-   * A screen's data that could not be loaded is not a crash: say so. Told by
-   * name, so this file, on every page, does not import the data layer.
-   */
-  const unloaded = error instanceof Error && error.name === 'DataLoadFailed'
+  /* A screen's data that could not be loaded is not a crash: say so. */
+  const unloaded = isLoadFailure(error)
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-3 px-6">
       <h1 className="font-display text-4xl leading-none uppercase">

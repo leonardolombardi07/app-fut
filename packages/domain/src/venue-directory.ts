@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { needlesOf, normalize } from './text-search'
+import { VenueId } from './ids'
 import { GeoPoint, Venue } from './venue'
 
 /*
@@ -38,6 +39,11 @@ export const VenueDirectoryInput = z.object({
   limit: z.number().int().min(1).max(venueDirectoryMax).default(20),
   /** A page's `nextCursor`: where the following page starts. */
   cursor: z.string().max(400).optional(),
+  /**
+   * Only these venues: a form's places, picked from the directory and held by
+   * no subject yet, looked up by id. The words and the order still apply.
+   */
+  ids: z.array(VenueId).max(venueDirectoryMax).optional(),
 })
 export type VenueDirectoryInput = z.infer<typeof VenueDirectoryInput>
 
@@ -93,7 +99,9 @@ export function venueDirectoryPage(
   after: VenueKey | undefined,
 ): VenueDirectoryAnswer {
   const needles = needlesOf(input.text ?? '')
+  const only = input.ids === undefined ? undefined : new Set<string>(input.ids)
   const ordered = rows
+    .filter((venue) => only === undefined || only.has(venue.id))
     .filter((venue) => venueMatches(venue, needles))
     .map((venue) => ({ venue, key: keyOf(venue, input.near) }))
     .sort((a, b) => compare(a.key, b.key))

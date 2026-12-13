@@ -23,7 +23,7 @@ import {
   usePlayers,
   useSessions,
   useStanding,
-  useVenues,
+  useGroupVenues,
   useViewer,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -92,7 +92,7 @@ function Sessions({ groupId }: { groupId: GroupId }) {
   const factsPages = useGroupFactsPages(groupId)
   const facts = useSessionFacts(sessions, factsPages, ratings)
   const players = usePlayers([coreSubject(groupId)])
-  const venues = useVenues()
+  const venues = useGroupVenues(groupId)
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const filters = filtersOf(search)

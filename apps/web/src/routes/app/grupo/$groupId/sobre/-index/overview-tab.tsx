@@ -18,7 +18,7 @@ import {
   useMemberships,
   useNow,
   usePlayers,
-  useVenues,
+  useGroupVenues,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
@@ -114,7 +114,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 function Days({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useGroupVenues(group.id)
   const byId = new Map(venues.map((venue) => [venue.id, venue]))
   /* A face has none: the usual days are the group's (the owner, 2026-12-11). */
   const slots = group.slots ?? []

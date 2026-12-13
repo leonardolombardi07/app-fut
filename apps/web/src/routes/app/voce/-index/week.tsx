@@ -31,7 +31,9 @@ import {
   useMyCalls,
   useOpenSessions,
   useRoster,
-  useVenues,
+  useNamedVenues,
+  coreSubject,
+  daySubject,
   useViewer,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -348,7 +350,8 @@ function AnswerSheet({
   onClose: () => void
 }) {
   const roster = useRoster(session.id, session.capacity)
-  const venues = useVenues()
+  /* Only a pelada of one of their own groups opens here: its day and its group's core name its court. */
+  const venues = useNamedVenues([daySubject(session.id), coreSubject(session.groupId)])
   const intl = useIntl()
   return (
     <Sheet

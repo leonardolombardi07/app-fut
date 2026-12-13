@@ -16,7 +16,7 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
-import { recordMatch, useVenues } from '@/lib/data'
+import { recordMatch, coreSubject, daySubject, useNamedVenues } from '@/lib/data'
 import { MatchUpPicker } from '../match-up/match-up-picker'
 import { useMatchUp } from '../match-up/use-match-up'
 import { type SessionDay } from '../use-session-day'
@@ -102,7 +102,7 @@ export function RecordMatchSheet({
  */
 function usePlace(day: SessionDay) {
   const { session } = day
-  const venues = useVenues()
+  const venues = useNamedVenues([daySubject(session.id), coreSubject(session.groupId)])
   const [chosen, setChosen] = useState<MatchPlace>()
   const places = sessionPlaces(session)
   const place = chosen !== undefined && inUse(venues, places, chosen) ? chosen : undefined
