@@ -19,8 +19,15 @@ export type ReleaseList = {
 export type ToWorker =
   /** Answered with a `Status`, on the port sent along. */
   | { kind: 'status' }
-  /** Waiting commands or a live held day: no release takes over meanwhile. */
-  | { kind: 'busy'; busy: boolean }
+  /**
+   * Waiting commands or a live held day: no release takes over meanwhile.
+   * `owed` is whether the outbox holds anything at all, said once the device's
+   * outbox was read: a worker whose server stopped serving it stays until
+   * nothing is owed.
+   */
+  | { kind: 'busy'; busy: boolean; owed?: boolean }
+  /** Ask the server now whether it still serves a worker: a page left open never navigates. */
+  | { kind: 'look' }
   /**
    * What this device holds for the account: whether any day is held (its code
    * is then kept) and exactly the faces to keep; every other face goes.

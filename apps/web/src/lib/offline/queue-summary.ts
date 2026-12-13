@@ -18,16 +18,25 @@ export type QueueSummary = {
 
 const nothing: QueueSummary = { waiting: 0, notSent: 0 }
 let current = nothing
+let counted = false
 const listeners = new Set<() => void>()
 
 function publish(next: QueueSummary): void {
-  if (next.waiting === current.waiting && next.notSent === current.notSent) return
+  /* The first count is news even when it finds nothing: until it, nobody knew. */
+  const first = !counted
+  counted = true
+  if (!first && next.waiting === current.waiting && next.notSent === current.notSent) return
   current = next
   for (const listener of listeners) listener()
 }
 
 export function queueSummary(): QueueSummary {
   return current
+}
+
+/** Whether the device's outbox was read yet: before that the summary says nothing of it. */
+export function queueCounted(): boolean {
+  return counted
 }
 
 export function onQueueSummary(listener: () => void): () => void {
@@ -54,6 +63,7 @@ export function startQueueSummary(account: string): void {
     return
   }
   counting = account
+  counted = false
   void Promise.all([
     import('@/lib/data/subjects/outbox-storage'),
     import('@/lib/data/subjects/outbox'),

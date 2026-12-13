@@ -22,6 +22,10 @@ import {
  *
  * Never kept here: anything under `/api/` but a photo by id (immutable). Rows
  * and answers belong to the device store, which reads them under `access`.
+ *
+ * The way back needs no help from the server's build: a server that answers
+ * "not found" for this script was rolled back to a build without a worker,
+ * and the worker then steps aside by itself (`stepAside`).
  */
 
 /** Put in front of this file by the build. */
@@ -45,6 +49,21 @@ const probeMs = 1500
 /** How long a page's word that it is loading again stands. */
 const leavingMs = 10_000
 const atOnce = 6
+/**
+ * How long a device stays on a release its server no longer serves because
+ * the outbox still holds something: time for the kept page to send it. After
+ * it the worker steps aside anyway; the outbox is never this script's to touch.
+ */
+const holdMs = 60 * 60_000
+/*
+ * What the app keeps beside these caches and only this release's pages can
+ * govern: the keeper's answers (`src/lib/offline/kept-answers.ts`) and the
+ * device store's files (`src/lib/data/subjects/device.ts`). Named again here
+ * because this script imports nothing.
+ */
+const keptAnswersDatabase = 'kept-answers'
+const storeFilePrefixes = ['subjects-', '.ahp-']
+const forgetMs = 10_000
 
 type State = {
   inUse: string | null
@@ -55,6 +74,10 @@ type State = {
   day: boolean
   /** The faces to keep, as paths. */
   faces: string[]
+  /** Whether the outbox holds anything, as a page last counted it. */
+  owed: boolean
+  /** When the server was first seen to serve no worker any more; null while it serves one. */
+  gone: number | null
 }
 
 const empty: State = {
@@ -64,6 +87,8 @@ const empty: State = {
   account: null,
   day: false,
   faces: [],
+  owed: false,
+  gone: null,
 }
 
 function cacheOf(release: string): string {
@@ -335,7 +360,14 @@ function keepHeldSoon(): Promise<void> {
 /** The page that said it is loading again, and when. */
 let leaving: { id: string; at: number } | undefined
 
-async function reachable(): Promise<boolean> {
+/**
+ * What the server says of this script. Only a plain "not found" means it
+ * serves no worker any more: no answer, a slow one, a server error or a
+ * redirect say nothing, and a device at the court must not lose its app to one.
+ */
+type Server = 'served' | 'gone' | 'unreachable'
+
+async function probe(): Promise<Server> {
   const stop = new AbortController()
   const timer = setTimeout(() => {
     stop.abort()
@@ -346,12 +378,117 @@ async function reachable(): Promise<boolean> {
       cache: 'no-store',
       signal: stop.signal,
     })
-    return response.ok
+    if (response.redirected) return 'unreachable'
+    if (response.ok) return 'served'
+    return response.status === 404 || response.status === 410 ? 'gone' : 'unreachable'
   } catch {
-    return false
+    return 'unreachable'
   } finally {
     clearTimeout(timer)
   }
+}
+
+/* One question at a time: an open and a page's word may ask together. */
+let asking: Promise<Server> | undefined
+
+function askServer(): Promise<Server> {
+  asking ??= probe().finally(() => {
+    asking = undefined
+  })
+  return asking
+}
+
+/** Write down what the server said, when it changes what was known. */
+async function note(server: Server): Promise<State> {
+  const state = await readState()
+  if (server === 'unreachable' || (server === 'served') === (state.gone === null)) return state
+  return change((next) => {
+    if (server === 'served') next.gone = null
+    else next.gone ??= Date.now()
+  })
+}
+
+/** Nothing is owed, or the time to send it has passed. */
+function mayLeave(state: State): boolean {
+  return state.gone !== null && (!state.owed || Date.now() - state.gone >= holdMs)
+}
+
+function forgetAnswers(): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, forgetMs)
+    function done(): void {
+      clearTimeout(timer)
+      resolve()
+    }
+    /* While a page still has it open the request waits: the pages were sent away first. */
+    const request = indexedDB.deleteDatabase(keptAnswersDatabase)
+    request.onsuccess = done
+    request.onerror = done
+  })
+}
+
+async function forgetStore(): Promise<void> {
+  try {
+    const root = await worker.navigator.storage.getDirectory()
+    for await (const name of root.keys()) {
+      if (!storeFilePrefixes.some((start) => name.startsWith(start))) continue
+      await root.removeEntry(name, { recursive: true }).catch(() => undefined)
+    }
+  } catch {
+    /* No such storage in this browser: nothing was kept there. */
+  }
+}
+
+/**
+ * The server serves a build without a worker: this one ends. The pages it
+ * answered load again, from the server now that this script answers nothing;
+ * then everything kept for this release's pages goes (the app, the faces, the
+ * kept answers, the device store), since the build now served can neither
+ * show it nor remove it at a sign-out. The registration goes last: the
+ * browser ends a worker with no registration and no page, and what was kept
+ * would stay. The outbox stays: what a person did is theirs, and is sent when
+ * a build that knows it serves again.
+ */
+async function leave(arriving: string | undefined): Promise<void> {
+  for (const client of await worker.clients.matchAll({ type: 'window' })) {
+    if (client.id !== arriving) await client.navigate(client.url).catch(() => undefined)
+  }
+  for (const name of await caches.keys()) {
+    if (name.startsWith(prefix)) await caches.delete(name)
+  }
+  await forgetAnswers()
+  await forgetStore()
+  await worker.registration.unregister()
+}
+
+/* Once: from then on this script answers nothing and writes nothing. */
+let stepping: Promise<void> | undefined
+
+function stepAside(arriving?: string): Promise<void> {
+  stepping ??= leave(arriving)
+  return stepping
+}
+
+/** Ask the server and act on its answer: a page's word that it may be time. */
+async function look(): Promise<void> {
+  if (mayLeave(await note(await askServer()))) await stepAside()
+}
+
+/**
+ * An open on a device that already saw the server serve no worker: the
+ * server's own page, when it still says so and nothing holds the device here.
+ */
+async function serverPage(event: FetchEvent): Promise<Response | undefined> {
+  const server = await askServer()
+  if (server !== 'gone' || !mayLeave(await note(server))) return undefined
+  let response: Response
+  try {
+    response = await fetch(event.request)
+  } catch {
+    return undefined
+  }
+  event.waitUntil(stepAside(event.resultingClientId))
+  return response
 }
 
 /** Whether the release set aside may answer this open (the three conditions). */
@@ -366,12 +503,24 @@ async function mayTakeOver(state: State, opening: string): Promise<boolean> {
       client.id !== opening && client.id !== loadingAgain && underApp(new URL(client.url).pathname),
   )
   if (others.length > 0) return false
-  return reachable()
+  return (await askServer()) === 'served'
 }
 
 /** The app's one page: the release's in use, or the one set aside when it may take over. */
 async function page(event: FetchEvent): Promise<Response> {
   let state = await readState()
+  if (state.gone === null) {
+    /*
+     * Asked beside the answer, never before it: an open does not wait on the
+     * network. What is learnt is acted on by a page's first word or the next
+     * open, when the page that is opening now can be told to load again.
+     */
+    event.waitUntil(askServer().then(note))
+  } else {
+    const theirs = await serverPage(event)
+    if (theirs !== undefined) return theirs
+    state = await readState()
+  }
   if (await mayTakeOver(state, event.resultingClientId)) {
     state = await change((next) => {
       if (next.aside === null) return
@@ -438,7 +587,7 @@ worker.addEventListener('activate', (event) => {
 
 worker.addEventListener('fetch', (event) => {
   const { request } = event
-  if (request.method !== 'GET') return
+  if (request.method !== 'GET' || stepping !== undefined) return
   const url = new URL(request.url)
   if (url.origin !== worker.location.origin) return
   if (request.mode === 'navigate') {
@@ -469,9 +618,16 @@ async function hear(event: ExtendableMessageEvent): Promise<void> {
       return
     }
     case 'busy': {
-      await change((state) => {
-        state.busy = said.busy
+      const state = await change((next) => {
+        next.busy = said.busy
+        if (said.owed !== undefined) next.owed = said.owed
       })
+      /* The last action was sent: nothing holds the device on a release its server left. */
+      if (state.gone !== null) await look()
+      return
+    }
+    case 'look': {
+      await look()
       return
     }
     case 'held': {
@@ -506,5 +662,5 @@ async function hear(event: ExtendableMessageEvent): Promise<void> {
 }
 
 worker.addEventListener('message', (event) => {
-  event.waitUntil(hear(event))
+  if (stepping === undefined) event.waitUntil(hear(event))
 })

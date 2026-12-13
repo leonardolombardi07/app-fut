@@ -104,8 +104,29 @@ The worker must know the exact hashed names of this build's files, and which of 
 ## 7. Development and the prototype
 
 - **The worker is registered only by a real production build** (`import.meta.env.PROD` and `VITE_PROTOTYPE === '0'`, as a literal). The prototype's mock server is itself a service worker at scope `/` (`mockServiceWorker.js`); a worker of ours on `/app` would take the app's requests away from it.
-- **`pnpm dev` and prototype builds serve a `/sw.js` that retires**: it removes every cache of ours, unregisters itself and reloads the pages it controlled. A browser that met a real build on the same address (a production build run on `localhost:3000` for a proof, then `pnpm dev` on the same port) checks `/sw.js` on its next navigation, gets the retiring one, and is clean one reload later. The same file is the way back in production: shipping it removes the worker from every device.
+- **`pnpm dev` and prototype builds serve a `/sw.js` that retires**: it removes every cache of ours, unregisters itself and reloads the pages it controlled. A browser that met a real build on the same address (a production build run on `localhost:3000` for a proof, then `pnpm dev` on the same port) checks `/sw.js` on its next navigation, gets the retiring one, and is clean one reload later. Shipping the same file in production removes the worker from every device, but the way back does not depend on it (next section).
 - Proofs on this machine run the production build on a port of their own, with the real API (`pnpm local`'s setup), never the mock.
+
+## 7b. When the server goes back
+
+A web rollback puts a build on the address that may know nothing of workers (the build in production before this stage answers 404 at `/sw.js`). A browser keeps a registered worker whose script starts answering 404: the update check fails and nothing else happens (the Service Workers spec's Update removes a registration on a failed fetch only when it never had a worker; seen in Chrome: `update()` rejects with "A bad HTTP response code (404)", and after navigations, 90 seconds and a browser restart the tab still got the kept release's page). So the worker itself asks, and steps aside by itself.
+
+**Journeys.**
+
+- *Ana, the app closed, nothing waiting.* The release is rolled back at 19:00. At 20:00 she opens the app: the kept page answers at once and, beside it, the worker asks the server for its own script. "Not found": the page's first word to the worker makes it leave, and the tab loads again from the server. One extra load, once.
+- *Ana at the court with no signal, three goals waiting.* Nothing is learnt without a connection; she goes on with the kept release. At home the app opens on the kept page, the worker learns the server left, and the kept page sends the three goals; the moment the outbox is empty the worker leaves and the tab loads the server's page.
+- *Bruno, the scoreboard open all evening.* His tab never navigates. It asks the worker to look when the connection returns, when the tab comes back in front and every 5 minutes in front; the tab loads again by itself within that time.
+- *The server cannot take her goals* (the API is down, or refuses). The device stays on the kept release, where they can still be seen and sent, for one hour from the first "not found". Then it leaves anyway: the goals stay in the outbox on the device, unseen by the older build, and are sent when a build that knows the outbox serves again.
+- *A server in trouble is not a server that left.* No answer, a slow one, a 5xx or a redirect change nothing: only 404 or 410 for the script counts. Over HTTPS only the origin can say it.
+
+**Rules.**
+
+- **The signal** is the server's answer for the worker's own script, asked past the HTTP cache (`probe` in `worker/sw.ts`). Nothing is asked of the build rolled back to, and no header or file must be kept.
+- **When it is asked**: beside every open under `/app` (never before the answer: an open does not wait on the network), and when a page says so (`look`: connection back, tab back in front, every 5 minutes in front; `register.ts`, outside the registration's own chain).
+- **What holds the device**: only the outbox (waiting or "not sent"), as a page last counted it, and for at most an hour. A live held day does not: the older build shows it from the server.
+- **Leaving** (`leave`): the pages load again from the server, then everything kept for this release's pages goes: the app's files, the faces, the kept answers and the device store, since the build now served can neither review them nor remove them at a sign-out. The registration goes last (a worker with no registration and no page is ended by the browser before it finishes). **The outbox is never touched.** What stays besides it is the list of held days and the stored standing (`localStorage`, which a worker cannot reach): ids and roles, no answers.
+- **A server that serves a worker again** before the device left clears the mark; after it left, the next page registers afresh.
+- By the spec this is the same in Safari and Firefox (the registration survives a 404, the worker and its `fetch` of its own script behave alike); only Chrome was run.
 
 ## 8. What can and cannot be proven here
 
@@ -193,6 +214,16 @@ Seen on the real API, by what the device holds (the kept rows, the held list, th
 - Renan after every screen of his day was opened once: all seven reopen with both servers stopped, and so does the group's face.
 
 Known and left: an answer's key names the viewer, who is the person's Player in the group picked, so a person's own answers (their week, their calls, their career) are asked again under another key after they pick another group. "Você" then needs one open with a connection under that group before it opens without one; seen once as Renan after his visit to the group that hired him (the cause read from the two keys kept for the same answer, not isolated).
+
+**The way back** (2026-12-13, Chrome, the real API on PGlite, production's real build `73e808bf` and this stage's on one address, a device holding a live day):
+
+- No server, and a server answering 503 to everything: nothing changes, the day opens from the device.
+- Rolled back with two goals waiting and the API out of reach: two opens stay on the kept release with the goals in the outbox. With the first sighting made 61 minutes old (the stored time edited, not waited for), the next open is production's page: no registration, no cache, no kept answers, no store file; both goals still in the outbox.
+- Rolled forward: the worker registers afresh, the two goals are sent (the server holds them).
+- Rolled back with one goal waiting and the API in reach: 3 seconds after the open the goal is sent, at 6 seconds the tab is on production's page with nothing kept, the outbox empty and the goal on the server.
+- A tab left open with nothing waiting, the server rolled back under it: on the page's word (the connection's return; the same word the 5 minute timer gives) it is on production's page within 12 seconds.
+- Production's page was judged by its script's name: against this stage's API it cannot load its lists, as the release rehearsal found.
+- Not run: Safari, Firefox, a real phone, a deployed Vercel build (production's answer at `/sw.js` was read: 404 for GET and HEAD), the hour itself, two tabs.
 
 A proof's trap worth knowing: a browser killed within seconds of signing in loses the session cookie, and the app, signed out at the next open, rightly lets go of the held days.
 

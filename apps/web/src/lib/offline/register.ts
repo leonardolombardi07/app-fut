@@ -2,7 +2,7 @@ import { currentPlayerId } from '@/lib/data/persona'
 import { reportCaught } from '@/lib/telemetry'
 import { forgetHeld, liveDayHeld, onHeldDays, tellHeld } from './held-days'
 import { askStatus, tell } from './link'
-import { onQueueSummary, queueSummary, startQueueSummary } from './queue-summary'
+import { onQueueSummary, queueCounted, queueSummary, startQueueSummary } from './queue-summary'
 
 /*
  * Registers the offline worker and keeps it told (docs/design/offline-day.md).
@@ -19,6 +19,8 @@ const scope = '/app'
 const awayMs = 30 * 60_000
 /** The browser checks for a new worker at each navigation; a page left open asks this often. */
 const checkEveryMs = 60 * 60_000
+/** A page left open asks this often whether the server still serves a worker. */
+const lookEveryMs = 5 * 60_000
 
 const signOutPath = '/sair'
 
@@ -30,7 +32,28 @@ function busy(): boolean {
 }
 
 function tellBusy(): void {
-  tell({ kind: 'busy', busy: busy() })
+  const { waiting, notSent } = queueSummary()
+  /* What is owed is said only once the outbox was read: a guess of "nothing" could cost an action. */
+  tell({
+    kind: 'busy',
+    busy: busy(),
+    ...(queueCounted() ? { owed: waiting + notSent > 0 } : {}),
+  })
+}
+
+/**
+ * The way back (docs/design/offline-day.md, "When the server goes back"): a
+ * server rolled back to a build without a worker cannot tell the device, so
+ * the worker asks. It does at every navigation; a page that stays open asks
+ * for it here, and none of this waits on the registration.
+ */
+function watchServer(): void {
+  function look(): void {
+    if (navigator.onLine && !document.hidden) tell({ kind: 'look' })
+  }
+  window.addEventListener('online', look)
+  document.addEventListener('visibilitychange', look)
+  window.setInterval(look, lookEveryMs)
 }
 
 /** Load the page again so the release set aside answers, if there is one and nothing is under way. */
@@ -83,6 +106,7 @@ function watch(registration: ServiceWorkerRegistration): void {
 export function startOffline(): void {
   if (started || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
   started = true
+  watchServer()
   navigator.serviceWorker
     .register(workerUrl, { scope, updateViaCache: 'none' })
     .then((registration) => {
