@@ -25,6 +25,7 @@ import {
   openedDevice,
   subjectResources,
   type Marker,
+  type MissingMark,
 } from './collections'
 import { countPrefetch, countReread, countWrote, signedOutWhy, startCounting } from './counters'
 import { forgetFiles, openDevice, type Device } from './device'
@@ -388,6 +389,7 @@ export async function forgetDevice(): Promise<void> {
  */
 function hydrate(): void {
   const found = new Map<SubjectKey, Map<string, Marker>>()
+  const foundMissing = new Map<SubjectKey, Map<string, MissingMark>>()
   for (const resource of subjectResources) {
     const kept = feedOf(resource)?.kept()
     if (kept === undefined) continue
@@ -407,12 +409,25 @@ function hydrate(): void {
       }
       byHome.set(resource, marker)
     }
+    for (const { subject, mark } of kept.missing) {
+      const key = SubjectKey.safeParse(subject)
+      if (!key.success) continue
+      let byHome = foundMissing.get(key.data)
+      if (byHome === undefined) {
+        byHome = new Map()
+        foundMissing.set(key.data, byHome)
+      }
+      byHome.set(resource, mark)
+    }
   }
   /* The timeline most markers belong to; a subject read on another is read again. */
   const epochs = new Map<string, number>()
   for (const byHome of found.values()) {
     for (const marker of byHome.values())
       epochs.set(marker.epoch, (epochs.get(marker.epoch) ?? 0) + 1)
+  }
+  for (const byHome of foundMissing.values()) {
+    for (const mark of byHome.values()) epochs.set(mark.epoch, (epochs.get(mark.epoch) ?? 0) + 1)
   }
   const epoch = [...epochs].sort((a, b) => b[1] - a[1])[0]?.[0]
   if (epoch !== undefined) index.epoch = epoch
@@ -433,15 +448,30 @@ function hydrate(): void {
     unconfirmed.add(key)
     restored.add(key)
   }
+  /*
+   * Answered missing on this timeline, in every collection it may be in: it
+   * settles as missing, as it did online, and is asked again when opened.
+   */
+  const restoredMissing = new Set<SubjectKey>()
+  for (const [key, byHome] of foundMissing) {
+    if (restored.has(key)) continue
+    const kind = subjectOf(key)?.kind
+    if (kind === undefined) continue
+    const agree = markerHomes(kind).every((home) => byHome.get(home)?.epoch === epoch)
+    if (!agree) continue
+    states.set(key, { kind: 'missing' })
+    unconfirmed.add(key)
+    restoredMissing.add(key)
+  }
   const writes = new Writes()
-  for (const key of new Set([...index.holders(), ...found.keys()])) {
+  for (const key of new Set([...index.holders(), ...found.keys(), ...foundMissing.keys()])) {
     if (restored.has(key)) continue
     writes.letGoAll(key)
     index.forgetSubject(key)
-    writes.mark(key, undefined)
+    if (!restoredMissing.has(key)) writes.mark(key, undefined)
   }
   void writes.flush()
-  for (const key of restored) if (holdsOf(key) === 0) releaseLater(key)
+  for (const key of [...restored, ...restoredMissing]) if (holdsOf(key) === 0) releaseLater(key)
 }
 
 /* ----------------------------- Between tabs ------------------------------- */
@@ -824,8 +854,12 @@ async function ask(keys: SubjectKey[]): Promise<void> {
     })
   } catch (error) {
     for (const key of keys) {
-      /* A subject already shown stays as it was; the next signal asks again. */
-      if (states.get(key)?.kind !== 'ready') states.set(key, { kind: 'failed', error })
+      /*
+       * A subject already settled stays as it was, shown or known missing (with
+       * no connection, a mark the device kept); the next signal asks again.
+       */
+      const kind = states.get(key)?.kind
+      if (kind !== 'ready' && kind !== 'missing') states.set(key, { kind: 'failed', error })
     }
     /* The session is over: nothing it read stays on the device. */
     if (error instanceof ApiRequestError && error.code === 'unauthenticated') void forgetDevice()
@@ -861,7 +895,7 @@ function resourceNamed(name: string): ResourceName | undefined {
  */
 class Writes {
   /* Subjects whose marker changes: the new one, or `undefined` to clear it. */
-  readonly #marks = new Map<SubjectKey, Marker | undefined>()
+  readonly #marks = new Map<SubjectKey, Marker | MissingMark | undefined>()
   /* Whether the collection had the key before this answer. */
   readonly #had = new Map<ResourceName, Map<string, boolean>>()
   /* Keys with a new row from this answer. */
@@ -915,14 +949,14 @@ class Writes {
     }
   }
 
-  mark(subject: SubjectKey, marker: Marker | undefined): void {
+  mark(subject: SubjectKey, marker: Marker | MissingMark | undefined): void {
     this.#marks.set(subject, marker)
   }
 
   /** Writes everything; resolves once it is visible, or `undefined` when it already is. */
   flush(): Promise<void> | undefined {
     const pending: Promise<void>[] = []
-    const marksIn = new Map<ResourceName, [SubjectKey, Marker | undefined][]>()
+    const marksIn = new Map<ResourceName, [SubjectKey, Marker | MissingMark | undefined][]>()
     for (const [subject, marker] of this.#marks) {
       const kind = subjectOf(subject)?.kind
       if (kind === undefined) continue
@@ -984,11 +1018,18 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
     unconfirmed.delete(subject.key)
     if (subject.kind === 'missing') {
       /* Not there or not this reader's any more (a lost membership): its rows leave the device. */
+      const already = states.get(subject.key)?.kind === 'missing'
       writes.letGoAll(subject.key)
       index.forgetSubject(subject.key)
-      writes.mark(subject.key, undefined)
+      writes.mark(subject.key, { missing: true, epoch: answer.epoch })
       states.set(subject.key, { kind: 'missing' })
-      lost(subject.key, 'missing')
+      /*
+       * Told once, when it becomes missing: asked again and still missing, the
+       * answers read from it were dropped then. A subject let go and then
+       * lost (its state forgotten) is told again, so nothing read under a
+       * membership outlives it.
+       */
+      if (!already) lost(subject.key, 'missing')
       continue
     }
     const held = index.subject(subject.key)
