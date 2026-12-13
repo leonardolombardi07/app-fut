@@ -752,10 +752,11 @@ function pathMatches(row: unknown, at: FilterPath, wanted: string): boolean {
   return Array.isArray(list) && list.some((item: unknown) => fieldAt(item, [at.field]) === wanted)
 }
 
-/** The day a ledger entry counts on: an expense's own date, else the day it was recorded. */
+/** The day a ledger entry counts on: an expense's or the opening's own date, else the day it was recorded. */
 export function ledgerDayOf(row: unknown, zone: string): string {
   const date = fieldAt(row, ['date'])
-  if (fieldAt(row, ['kind']) === 'expense' && typeof date === 'string') return date
+  const kind = fieldAt(row, ['kind'])
+  if ((kind === 'expense' || kind === 'opening') && typeof date === 'string') return date
   const at = fieldAt(row, ['at'])
   return typeof at === 'string' ? calendarDay(Date.parse(at), zone) : ''
 }

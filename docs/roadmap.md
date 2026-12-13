@@ -94,6 +94,8 @@ Tracked as C21.23. The whole way from production to `staging` and the held branc
 
 While Vercel's free plan holds (about 100 deployments a day for the account): pull requests open as drafts and push once per batch; a contract or migration pull request releases alone; one writer at a time on the contract (queue: C20.7, then C20.10, which may carry the first migration).
 
+- [ ] **The caixa's opening balance and payees outside the group** (C27.3, not merged: the learn half on `claude/c27-3-caixa-opening`, the write half on `claude/c27-3-caixa-opening-write`, cut from it): what the pot held before the caixa began here is an entry of its own kind (`opening`), the pot's cash and nobody's debt, one standing at a time, set and corrected by organizers only; an expense may name who outside the group was paid (`payee`, a name, never a party), suggested from earlier expenses. Two halves, two releases (row shape 13, no migration): the learn half reads both (readers, screens, `reads` 13); the write half writes them (`recordOpening`, `recordExpense`'s `payee`, `writes` 13) and ships in a later release than the learn half. Open: the choices sent as journeys on 2026-12-12 (positive amounts only, earlier debts as ordinary charges, free-text payees with no kept list) wait for the owner.
+
 ### Decided by the owner on 2026-12-10
 
 Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
@@ -160,7 +162,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 - Person and Player (C24.14 to C24.16): designed in [design/person-player.md](design/person-player.md); it replaces merging two profiles and the per-group display name.
 - Two matches at once in one session; reordering matches entered afterwards.
 - Moments feed no statistic (saves per keeper, chances missed).
-- Caixa: an opening balance; a payee outside the group named on an expense; recurring expenses on a schedule; comments on an entry; refunds (wait on the provider); monthly charges and reminders are buttons, not schedules.
+- Caixa: recurring expenses on a schedule; comments on an entry; refunds (wait on the provider); monthly charges and reminders are buttons, not schedules.
 - Championships: groups drawn from pots on screen; a referee's own view; money per referee; suspensions carried across seasons; a TV scoreboard, the night theme and a result share image for a game; a vote about one game; the "Agregado" line in the quick result.
 - Venues: the flow by which a club claims a venue; moving a booking; paying for a booking; a booking's price as the pelada's court cost; picking a venue from Google Maps; search by distance; times in the venue's time zone.
 - Media: links to footage elsewhere, trimming, media on a player's profile, comments and reactions.

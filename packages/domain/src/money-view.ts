@@ -38,6 +38,7 @@ function placesOf(
   entry: MoneyEntry,
   charges: ReadonlyMap<string, ChargeEntry>,
 ): { kind: MoneyPlaceKind; id: string }[] {
+  if (entry.kind === 'opening') return []
   const fee =
     entry.kind === 'payment' && entry.settles !== undefined ? charges.get(entry.settles) : undefined
   const own = fee ?? entry

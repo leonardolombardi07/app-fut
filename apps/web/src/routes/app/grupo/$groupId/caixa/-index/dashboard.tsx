@@ -23,6 +23,7 @@ export const recentShown = 6
 export function Dashboard({
   mine,
   cash,
+  opening,
   outstanding,
   spentThisMonth,
   monthName,
@@ -35,6 +36,8 @@ export function Dashboard({
   mine: ReactNode
   /** The pot's cash: absent to who does not see the group's spending. */
   cash: Centavos | undefined
+  /** What the pot began with, part of the cash. */
+  opening: Centavos | undefined
   /** What players still owe: absent to who does not see everyone's money. */
   outstanding: Centavos | undefined
   spentThisMonth: number
@@ -57,6 +60,7 @@ export function Dashboard({
       {cash === undefined ? null : (
         <SummaryTiles
           cash={cash}
+          opening={opening}
           outstanding={outstanding}
           spentThisMonth={spentThisMonth}
           monthName={monthName}

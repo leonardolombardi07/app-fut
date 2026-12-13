@@ -41,6 +41,10 @@ export type ServedMoney = {
   myBalance: Centavos
   /** The pot's cash: to who sees the group's spending. */
   cash: Centavos | undefined
+  /** What the pot began with here, part of `cash`: absent when none stands or the reader sees no cash. */
+  opening: Centavos | undefined
+  /** Names expenses were paid to outside the group, to suggest: to who may record one. */
+  payees: readonly string[]
   /** What players still owe: to who sees everyone's money. */
   outstanding: Centavos | undefined
   spentThisMonth: number
@@ -102,6 +106,8 @@ export function servedMoney(groupId: GroupId, answer: Answer): ServedMoney {
   return {
     myBalance: Centavos.parse(answer.myBalance),
     cash: answer.pot === undefined ? undefined : Centavos.parse(answer.pot.cash),
+    opening: answer.pot?.opening === undefined ? undefined : Centavos.parse(answer.pot.opening),
+    payees: answer.payees ?? [],
     outstanding: answer.outstanding === undefined ? undefined : Centavos.parse(answer.outstanding),
     spentThisMonth: answer.monthSpent?.total ?? 0,
     byCategory: answer.monthSpent?.byCategory ?? [],
