@@ -5,7 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { useContacts, usePlayers } from '@/lib/data'
+import { coreSubject, daySubject, useContacts, usePlayers } from '@/lib/data'
 import { Section } from '../../../../-shared/screen'
 import { ContactLinks } from '../../../../-shared/hiring/contact-links'
 import {
@@ -36,7 +36,7 @@ export function KeeperView({
       viewerId={viewerId}
       playersPerTeam={session.playersPerTeam}
       record={record}
-      booked={<Booked calls={calls} />}
+      booked={<Booked session={session} calls={calls} />}
     />
   )
 }
@@ -95,9 +95,9 @@ export function KeeperJob({
 }
 
 /** Who the group booked, with how each lets this person reach them. */
-function Booked({ calls }: { calls: readonly KeeperCall[] }) {
+function Booked({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([daySubject(session.id), coreSubject(session.groupId)])
   const booked = calls.flatMap((call) =>
     call.applications.filter((row) => row.status === 'accepted').map((row) => row.playerId),
   )

@@ -23,7 +23,7 @@ import { FieldHelp } from '@/components/ui/field'
 import { Menu, MenuRadioGroup, MenuRadioItem } from '@/components/ui/menu'
 import { Segmented } from '@/components/ui/segmented'
 import { cn } from '@/lib/cn'
-import { useAttributeChanges, useMemberships, useNow, usePlayers } from '@/lib/data'
+import { coreSubject, useAttributeChanges, useMemberships, useNow, usePlayers } from '@/lib/data'
 import { calendarDateIn, useClockZone } from '@/lib/local-time'
 import { useFormat } from '@/lib/format'
 import { needlesOf, normalize } from '@/lib/search'
@@ -132,7 +132,7 @@ export function Moves({
 }) {
   const intl = useIntl()
   const at = useNow()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const changes = useAttributeChanges(groupId)
   const [query, setQuery] = useState('')

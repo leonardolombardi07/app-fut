@@ -10,7 +10,7 @@ import {
   removeClubManager,
   useMembershipsIn,
   useMembershipsOf,
-  usePlayers,
+  useLoadedPlayers,
   useViewer,
 } from '@/lib/data'
 import { space } from '@/lib/punctuation'
@@ -30,7 +30,7 @@ export function Managers({
 }) {
   const intl = useIntl()
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = useLoadedPlayers()
   const [sending, setSending] = useState(false)
   /*
    * Only people from the viewer's own groups are offered: the lists may hold

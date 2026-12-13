@@ -18,7 +18,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Popover } from '@/components/ui/popover'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
-import { newId, useMemberships, usePlayers } from '@/lib/data'
+import { coreSubject, newId, useMemberships, usePlayers } from '@/lib/data'
 import { TeamColoursField } from '../../-shared/colours-editor'
 import { AddToGroupSheet } from '../../-shared/participants/add-to-group'
 import { ListToggle } from '../../-shared/participants/list-toggle'
@@ -226,7 +226,7 @@ export function PlayersField({
 }) {
   const intl = useIntl()
   const labelId = useId()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const [searching, setSearching] = useState(false)
   const [filter, setFilter] = useState('')

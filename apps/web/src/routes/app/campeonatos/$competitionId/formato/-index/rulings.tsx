@@ -20,7 +20,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { TextArea } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { issueRuling, usePlayers } from '@/lib/data'
+import { coreSubject, cupSubject, issueRuling, usePlayers } from '@/lib/data'
 import { useDescribeRuling } from '@/lib/competition/describe-ruling'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
@@ -36,7 +36,12 @@ type Drafting = 'withdrawal' | 'points' | undefined
  */
 export function Rulings({ championship }: { championship: Championship }) {
   const format = useFormat()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(championship.competition.id),
+    ...(championship.competition.groupId === undefined
+      ? []
+      : [coreSubject(championship.competition.groupId)]),
+  ])
   const [drafting, setDrafting] = useState<Drafting>()
   const [voiding, setVoiding] = useState<Ruling>()
   const standing = standingRulings(championship.rulings)

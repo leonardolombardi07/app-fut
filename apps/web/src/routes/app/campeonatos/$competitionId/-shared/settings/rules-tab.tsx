@@ -22,7 +22,9 @@ import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import {
   changeSettings,
+  coreSubject,
   createSeries,
+  cupSubject,
   issueRuling,
   newId,
   useGroupCompetitions,
@@ -298,7 +300,12 @@ function LateEntryForm({
   const teamName = useTeamName()
   const intl = useIntl()
   const formId = useId()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(championship.competition.id),
+    ...(championship.competition.groupId === undefined
+      ? []
+      : [coreSubject(championship.competition.groupId)]),
+  ])
   const { competition } = championship
   const members = useMemberships(competition.groupId ?? GroupId.parse('none'))
   const rostered = new Set(competition.teams.flatMap(teamRoster))

@@ -9,6 +9,8 @@ import {
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import {
+  coreSubject,
+  daySubject,
   useAttendancesOfSessions,
   useGroup,
   useMemberships,
@@ -31,7 +33,7 @@ export function QuickExpense({ session, onClose }: { session: Session; onClose: 
   const { groupId } = session
   const viewer = useViewer().playerId
   const group = useGroup(groupId)
-  const players = usePlayers()
+  const players = usePlayers([daySubject(session.id), coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const { standing } = useStanding(groupId, viewer)
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)

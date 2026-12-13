@@ -22,6 +22,7 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  coreSubject,
   cupSubject,
   daySubject,
   groupEventsByMatch,
@@ -40,6 +41,21 @@ import {
 
 /** `null` when the viewer may review them. */
 export type ReviewRefusalOf = (playerId: PlayerId, about?: ReviewAbout) => ReviewRefusal | null
+
+/** The group's players, and the pelada's or championship's when a review is about one. */
+export function reviewSubjects(groupId: GroupId, about: ReviewAbout | undefined) {
+  const group = coreSubject(groupId)
+  switch (about?.kind) {
+    case 'session':
+      return [group, daySubject(about.sessionId)]
+    case 'competition':
+    case 'day':
+      return [group, cupSubject(about.competitionId)]
+    case 'match':
+    case undefined:
+      return [group]
+  }
+}
 
 const noPresence: AboutHistory['present'] = new Map<SessionId, ReadonlySet<PlayerId>>()
 
@@ -86,7 +102,7 @@ export function championshipAbout(championship: {
  */
 export function useRefusalWith(groupId: GroupId, known: AboutHistory): ReviewRefusalOf {
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const today = useToday()
   return useMemo(() => {
@@ -216,7 +232,7 @@ export function useOverallReview(groupId: GroupId): {
   mayReview: (playerId: PlayerId) => boolean
 } {
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const today = useToday()
   /* Days together only: ties are not part of the rule. */

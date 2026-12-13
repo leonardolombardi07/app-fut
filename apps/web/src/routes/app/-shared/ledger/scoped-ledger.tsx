@@ -23,6 +23,9 @@ import { ComboboxMenu } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
 import {
+  coreSubject,
+  cupSubject,
+  daySubject,
   useAttendancesOfSessions,
   useDayLedger,
   useGroup,
@@ -68,6 +71,18 @@ export type LedgerSubject =
   | { kind: 'competition'; competition: Competition }
   | { kind: 'player'; playerId: PlayerId }
 
+/** The group's players, and a pelada's guests or a championship's entrants when the ledger is about one. */
+function ledgerSubjects(groupId: GroupId, subject: LedgerSubject) {
+  switch (subject.kind) {
+    case 'session':
+      return [coreSubject(groupId), daySubject(subject.session.id)]
+    case 'competition':
+      return [coreSubject(groupId), cupSubject(subject.competition.id)]
+    case 'player':
+      return [coreSubject(groupId)]
+  }
+}
+
 type Shortcut =
   'courtDay' | 'court' | 'goalkeeper' | 'referee' | 'food' | 'equipment' | 'prize' | 'other'
 
@@ -96,7 +111,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
   const group = useGroup(groupId)
   const { standing } = useStanding(groupId, viewer)
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
-  const players = usePlayers()
+  const players = usePlayers(ledgerSubjects(groupId, subject))
   const nameOf = usePartyNames(players, viewer)
   const personId = subject.kind === 'player' ? subject.playerId : undefined
   const seesBalances = access.sees === 'everything'
@@ -269,7 +284,7 @@ function ScopedBody({
   const at = useNow()
   const format = useFormat()
   const viewer = useViewer().playerId
-  const players = usePlayers()
+  const players = usePlayers(ledgerSubjects(groupId, subject))
   const memberships = useMemberships(groupId)
   const sessions = useSessions(groupId)
   const competitions = useGroupCompetitions(groupId)
@@ -814,7 +829,15 @@ function ScopedBody({
     <div className="@container flex flex-col gap-6" data-testid="scoped-ledger">
       {intro}
       {actions}
-      <ClaimsBlock claims={claims} viewer={viewer} access={access} nameOf={nameOf} now={at} quiet />
+      <ClaimsBlock
+        claims={claims}
+        viewer={viewer}
+        access={access}
+        nameOf={nameOf}
+        now={at}
+        players={players}
+        quiet
+      />
       {tiles}
       {/* Side by side where the caixa itself is wide (a panel beside it narrows it). */}
       {side === null ? (

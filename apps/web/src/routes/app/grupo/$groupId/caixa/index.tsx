@@ -27,6 +27,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { useSplitView } from '@/components/ui/side-panel'
 import {
   chargeMonthly,
+  coreSubject,
   useAttendancesOfSessions,
   useGroup,
   useGroupCompetitions,
@@ -204,7 +205,7 @@ function LedgerBody({
   const { scope } = filters
   const viewer = useViewer().playerId
   const group = useGroup(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const sessions = useSessions(groupId)
   const allCompetitions = useGroupCompetitions(groupId)
@@ -596,7 +597,14 @@ function LedgerBody({
 
   /* Every view of the caixa shows it: what was said and waits is about the whole caixa. */
   const claimsBlock = (
-    <ClaimsBlock claims={claims} viewer={viewer} access={access} nameOf={nameOf} now={now} />
+    <ClaimsBlock
+      claims={claims}
+      viewer={viewer}
+      access={access}
+      nameOf={nameOf}
+      now={now}
+      players={players}
+    />
   )
 
   /* One row at every width: the shortcuts shrink to their icon so nothing is left alone on a line. */
@@ -839,6 +847,7 @@ function LedgerBody({
         today={today}
         people={filterPeople}
         nameOf={nameOf}
+        groupId={groupId}
       />
       {access.manage || seesBalances ? null : (
         <p className="text-sm text-text-muted">

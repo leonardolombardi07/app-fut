@@ -73,6 +73,7 @@ import {
   type Score,
   type ShootoutStyle,
   type Slug,
+  membershipOfPlayer,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
@@ -202,7 +203,8 @@ export function updateMember(input: {
  * membership being a view of one.
  */
 function memberPlayer(membershipId: string): PlayerId | undefined {
-  return collections().memberships.get(MembershipId.parse(membershipId))?.playerId
+  const id = MembershipId.parse(membershipId)
+  return rowsNow('players').find((player) => membershipOfPlayer(player)?.id === id)?.id
 }
 
 /** A member who is no longer there by the time the write is sent: said once, like a refusal. */
@@ -419,11 +421,10 @@ export async function createInvite(input: {
    * ours is the one now in this group, the newest if an older one of the
    * group's had the same code.
    */
-  const invites = collections().invites
-  await invites.preload()
+  /* A confirmed write returns once its rows are in the group's core (`send`). */
   let made: Invite | undefined
   for (const code of [inviteId, ...spares]) {
-    const row = invites.get(code)
+    const row = rowNow('invites', code)
     if (row?.groupId !== groupId) continue
     if (made === undefined || row.expiresAt > made.expiresAt) made = row
   }

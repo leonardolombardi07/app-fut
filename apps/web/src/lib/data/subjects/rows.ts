@@ -2,6 +2,7 @@ import {
   subjectKey,
   type CompetitionId,
   type GroupId,
+  type PersonId,
   type ResourceName,
   type Row,
   type SessionId,
@@ -30,6 +31,11 @@ export function cupSubject(competitionId: CompetitionId | string): SubjectKey {
 
 export function coreSubject(groupId: GroupId | string): SubjectKey {
   return subjectKey('core', groupId)
+}
+
+/** A person's own subject: their Players, invitations to groups and links. */
+export function meSubject(personId: PersonId | string): SubjectKey {
+  return subjectKey('me', personId)
 }
 
 /** The subject that holds a match's rows: its day's, or its championship's. */

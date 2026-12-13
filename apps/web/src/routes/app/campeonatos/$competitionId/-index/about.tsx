@@ -12,7 +12,14 @@ import { Link } from '@tanstack/react-router'
 import { CalendarDays, MapPin, ScrollText, Users, Workflow } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { setCompetitionDescription, useMemberships, usePlayers, useVenues } from '@/lib/data'
+import {
+  coreSubject,
+  cupSubject,
+  setCompetitionDescription,
+  useMemberships,
+  usePlayers,
+  useVenues,
+} from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { AboutCard } from '../../../-shared/about/about-card'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
@@ -30,7 +37,10 @@ export function AboutBlock({
 }) {
   const intl = useIntl()
   const venues = useVenues()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(competition.id),
+    ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
+  ])
   /* A championship of no group has no organizers here: nobody matches. */
   const memberships = useMemberships(competition.groupId ?? GroupId.parse('none'))
   const organizers =

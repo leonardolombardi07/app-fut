@@ -11,7 +11,7 @@ import { ComboboxMenu } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Switch } from '@/components/ui/switch'
-import { prototypeEnabled, usePlayers, useViewer } from '@/lib/data'
+import { meSubject, prototypeEnabled, usePlayers, useViewer } from '@/lib/data'
 import { identityShown } from '@/lib/unfinished'
 import { aboutTabById } from '../../../-shared/about-tabs'
 import { PlayerRow } from '../../../-shared/player-row'
@@ -246,7 +246,7 @@ export function RotationStep({ draft, onChange, disabled }: StepProps) {
 export function OrganizersStep({ draft, onChange, disabled }: StepProps) {
   const intl = useIntl()
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = usePlayers([meSubject(viewer.accountId)])
   const me = players.get(viewer.playerId)
 
   return (

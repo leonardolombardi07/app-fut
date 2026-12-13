@@ -26,13 +26,15 @@ import { FieldHelp } from '@/components/ui/field'
 import {
   castVote,
   closePoll,
+  coreSubject,
+  daySubject,
   submitBallot,
+  useAttendances,
   useGroup,
+  useNow,
   usePlayers,
   usePolls,
-  useAttendances,
   useSession,
-  useNow,
   useStanding,
   useViewer,
 } from '@/lib/data'
@@ -129,7 +131,7 @@ function PollCard({
   candidates: readonly PlayerId[]
   viewerId: PlayerId
 }) {
-  const players = usePlayers()
+  const players = usePlayers([daySubject(poll.sessionId)])
   const tally = useMemo(
     () => new Map(tallyPoll(poll).map((row) => [row.choiceId, row.votes])),
     [poll],
@@ -215,7 +217,7 @@ function Recap({ session }: { session: Session }) {
   const viewer = useViewer()
   const group = useGroup(groupId)
   const side = useResenhaSide(session)
-  const players = usePlayers()
+  const players = usePlayers([daySubject(sessionId), coreSubject(groupId)])
   const polls = usePolls(sessionId)
   const { can, standing } = useStanding(groupId, viewer.playerId)
   const now = useNow()

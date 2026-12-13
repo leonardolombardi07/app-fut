@@ -14,6 +14,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
+  coreSubject,
   useGroup,
   useGroupCompetitions,
   useGroupFactsPages,
@@ -78,7 +79,7 @@ function Competitions({ groupId }: { groupId: GroupId }) {
   const seriesList = useGroupSeries(groupId)
   const factsPages = useGroupFactsPages(groupId)
   const facts = useCompetitionFacts(competitions, factsPages)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const venues = useVenues()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()

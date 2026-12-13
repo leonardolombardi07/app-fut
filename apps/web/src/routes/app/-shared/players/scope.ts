@@ -6,6 +6,7 @@ import {
   type PlayerId,
   type ReviewAbout,
   type Standing,
+  type SubjectKey,
 } from '@repo/domain'
 import { type ReactNode } from 'react'
 import { type GroupInsights } from '@/lib/data'
@@ -43,6 +44,8 @@ export type PeopleSection = { key: string; title: string; people: readonly Playe
 
 export type PlayersPlace = {
   scope: PlayersScope
+  /** The subjects whose players the place shows: its group's core, the day or the championship. */
+  subjects: readonly SubjectKey[]
   /** None for an open championship. */
   group: GroupLook | undefined
   /** Who shared cards say they are from: the group, else the championship. */

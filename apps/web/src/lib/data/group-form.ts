@@ -18,7 +18,7 @@ import { useNamedQueries } from './named-queries'
 import { useMemberships, usePlayers, useSessions } from './queries'
 import { useTallies } from './day-rows'
 import { useReady } from './ready'
-import { daySubject } from './subjects/rows'
+import { coreSubject, daySubject } from './subjects/rows'
 
 /**
  * How each player of a group stands: the served form of its finished days
@@ -44,7 +44,7 @@ export function useGroupForm(groupId: GroupId): GroupForm {
   const [served] = useNamedQueries('groupForm', [{ groupId }])
   const sessions = useSessions(groupId)
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
 
   const servedRecords = useMemo(() => {
     const records = new Map<PlayerId, PlayerRecord>()

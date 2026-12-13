@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { useMembershipsOf, useNow, usePlayers, useVenueChanges, useViewer } from '@/lib/data'
+import { useMembershipsOf, useNow, useLoadedPlayers, useVenueChanges, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
@@ -169,7 +169,7 @@ export function Changes({ venue }: { venue: Venue }) {
   const intl = useIntl()
   const format = useFormat()
   const changes = useVenueChanges(venue.id).slice(0, 8)
-  const players = usePlayers()
+  const players = useLoadedPlayers()
   if (changes.length === 0) return null
 
   return (

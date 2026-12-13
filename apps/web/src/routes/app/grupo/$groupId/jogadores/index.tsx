@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { type TabItem } from '@/components/ui/tabs'
 import {
+  coreSubject,
   now,
   useAskGroupFormAndBonds,
   useGroup,
@@ -139,7 +140,7 @@ function GroupPlayersOf({
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
   const group = useGroup(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const people = useMemo(
     () =>
@@ -151,6 +152,7 @@ function GroupPlayersOf({
   )
   const place: PlayersPlace = {
     scope: 'group',
+    subjects: [coreSubject(groupId)],
     group,
     ownerName: group?.name ?? '',
     path: `/app/grupo/${groupId}/jogadores`,

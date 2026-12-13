@@ -4,7 +4,7 @@ import { Hand } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { usePlayers } from '@/lib/data'
+import { coreSubject, daySubject, usePlayers } from '@/lib/data'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { useKeeperCalls } from './use-keeper-calls'
 
@@ -23,7 +23,7 @@ export function KeeperCard({
 }) {
   const intl = useIntl()
   const calls = useKeeperCalls(session.id)
-  const players = usePlayers()
+  const players = usePlayers([daySubject(session.id), coreSubject(session.groupId)])
   const live = calls.filter((call) => call.status !== 'closed')
   const booked = calls.flatMap((call) =>
     call.applications.filter((row) => row.status === 'accepted').map((row) => row.playerId),
