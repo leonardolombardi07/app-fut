@@ -155,8 +155,10 @@ jobs:
           NITRO_PRESET: vercel
           VITE_PROTOTYPE: '0'
         run: |
-          if [ ! -d "$RUNNER_TEMP/via" ]; then echo "One hop: nothing to build."; exit 0; fi
-          via=$(git -C "$RUNNER_TEMP/via" rev-parse HEAD)
+          # As "Build via" reads it: the hops are .github/copy-env.json's.
+          via=$(node -e 'try{const s=JSON.parse(require("node:fs").readFileSync(".github/copy-env.json","utf8"));console.log(typeof s.via==="string"&&/^[0-9a-f]{40}$/.test(s.via)?s.via:"")}catch{console.log("")}')
+          if [ -z "$via" ]; then echo "One hop: nothing to build."; exit 0; fi
+          if [ ! -d "$RUNNER_TEMP/via" ]; then echo "::error::via $via is not checked out at \$RUNNER_TEMP/via."; exit 1; fi
           mkdir -p "$RUNNER_TEMP/via/.vercel"
           cp .vercel/project.json "$RUNNER_TEMP/via/.vercel/"
           cp .vercel/.env.*.local "$RUNNER_TEMP/via/.vercel/"
@@ -494,8 +496,10 @@ jobs:
           VITE_PROTOTYPE: '0'
           API_URL: ${{ steps.api.outputs.url }}
         run: |
-          if [ ! -d "$RUNNER_TEMP/via" ]; then echo "One hop: nothing to build."; exit 0; fi
-          via=$(git -C "$RUNNER_TEMP/via" rev-parse HEAD)
+          # As "Build via" reads it: the hops are .github/copy-env.json's.
+          via=$(node -e 'try{const s=JSON.parse(require("node:fs").readFileSync(".github/copy-env.json","utf8"));console.log(typeof s.via==="string"&&/^[0-9a-f]{40}$/.test(s.via)?s.via:"")}catch{console.log("")}')
+          if [ -z "$via" ]; then echo "One hop: nothing to build."; exit 0; fi
+          if [ ! -d "$RUNNER_TEMP/via" ]; then echo "::error::via $via is not checked out at \$RUNNER_TEMP/via."; exit 1; fi
           mkdir -p "$RUNNER_TEMP/via/.vercel"
           cp .vercel/project.json "$RUNNER_TEMP/via/.vercel/"
           cp .vercel/.env.*.local "$RUNNER_TEMP/via/.vercel/"
