@@ -40,8 +40,9 @@ function Nothing() {
 }
 
 /** A read the device could not make is no fault to report; anything else is. */
-function tell(error: Error): void {
-  if (error.name === 'SubjectLoadFailed' || isLoadFailure(error)) return
+function tell(error: unknown): void {
+  if (isLoadFailure(error)) return
+  if (error instanceof Error && error.name === 'SubjectLoadFailed') return
   reportCaught(error)
 }
 
