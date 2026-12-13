@@ -4025,11 +4025,14 @@ describe('polls by subject (C27.9)', () => {
       const sent = Poll.parse(row)
       const stored = world.db.get('polls', sent.id)
       if (stored === undefined) throw new Error(`no poll ${sent.id}`)
+      const selves = new Set<string>(
+        as === 'outsider' ? [people.outsider, visitorOf] : [people[as]],
+      )
       expect(
-        votersOf(sent).every((voter) => voter === people[as]),
+        votersOf(sent).every((voter) => selves.has(voter)),
         `${sent.id} to ${as}`,
       ).toBe(true)
-      expect(sent, `${sent.id} to ${as}`).toEqual(pollAsRead(new Set([people[as]]), stored))
+      expect(sent, `${sent.id} to ${as}`).toEqual(pollAsRead(selves, stored))
       if (stored.kind === 'bestGoal' && sent.kind === 'bestGoal') {
         expect(sent.result?.tally, sent.id).toEqual(tallyVotes(stored.votes))
       }
@@ -4041,25 +4044,34 @@ describe('polls by subject (C27.9)', () => {
   }
 
   const readers = ['admin', 'member', 'monthly', 'guest', 'outsider'] as const
+  /** The hired player's Player in the group, which his votes name. */
+  const visitorOf = 'p-outsider-visit'
 
   it("sends every reader their own vote and the server's count, never who voted for whom, on every path", async () => {
     const world = harness({ subjects: true, shared: true })
     playing(world, { role: 'outfield' })
     /* Three votes on the open best goal: a member's (the fixture's), an organizer's, the hired player's. */
     world.ok('castVote', { pollId: 'poll-live', choiceId: people.member }, 'admin')
-    /* The hired player's vote is planted: his own castVote is refused today (no Player of his in the group). */
-    const open = world.db.get('polls', 'poll-live')
-    if (open?.kind !== 'bestGoal') throw new Error('no best goal')
-    world.db.put('polls', {
-      ...open,
-      votes: [
-        ...open.votes,
-        { voterId: PlayerId.parse(people.outsider), choiceId: PlayerId.parse(people.admin) },
-      ],
-    })
+    /* As a hire writes it (`admitPlayer`): his visitor Player in the group, linked to his Person, votes. */
+    world.db.put(
+      'players',
+      Player.parse({
+        id: 'p-outsider-visit',
+        firstName: 'Hugo',
+        ageBand: 'adult',
+        groupId: ids.group,
+        personId: people.outsider,
+        linkedAt: '2026-12-09T12:30:00.000Z',
+        standing: { kind: 'visitor' },
+      }),
+    )
+    world.ok('castVote', { pollId: 'poll-live', choiceId: people.admin }, 'outsider')
     const stored = world.db.get('polls', 'poll-live')
     expect(stored?.kind === 'bestGoal' ? stored.votes.length : 0).toBe(3)
 
+    /* The hired player is sent his own vote back: his visitor Player is one of his selves. */
+    const his = (await whole(world, 'outsider', day)).rows.polls ?? []
+    expect(votersOf(his[0])).toEqual([visitorOf])
     /* Whole, while open: everyone who may read the day, the hired player too. */
     const before = new Map<Person, Awaited<ReturnType<typeof whole>>>()
     for (const as of readers) {
