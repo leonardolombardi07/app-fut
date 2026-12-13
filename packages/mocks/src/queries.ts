@@ -1910,8 +1910,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   },
   receipts(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
-    const ofGroup = <Row extends { groupId: string }>(rows: readonly Row[]) =>
-      rows.filter((row) => row.groupId === group.id)
+    function ofGroup<Row extends { groupId: string }>(rows: readonly Row[]): Row[] {
+      return rows.filter((row) => row.groupId === group.id)
+    }
     /* The caixa's own rule (C27.5): what the entries and claims this reader may see name, and their own uploads. */
     const seen = caixaSeen(
       ctx.reader(),
