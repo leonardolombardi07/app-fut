@@ -1886,6 +1886,14 @@ describe("a group's championships, counted by its cups head", () => {
   const cups = cupsHead(ids.group)
 
   function created(world: Harness, competitionId: string, groupId?: string): void {
+    /* Of no group the creator had: a group is made for it (decision 5). */
+    const where =
+      groupId === undefined
+        ? {
+            newGroup: { groupId: `${competitionId}-group`, membershipId: `${competitionId}-m` },
+            address: competitionId,
+          }
+        : { groupId }
     const fit = presetFor('knockout', 4, stageNames)
     if (!fit.fits) throw new Error('A knockout of four does not fit')
     world.ok(
@@ -1894,7 +1902,7 @@ describe("a group's championships, counted by its cups head", () => {
         competitionId,
         name: 'Copa',
         format: 'society',
-        ...(groupId === undefined ? {} : { groupId }),
+        ...where,
         startsAt: '2026-06-01T09:00',
         endsAt: '2026-06-30T18:00',
         stages: fit.stages,
@@ -1909,7 +1917,7 @@ describe("a group's championships, counted by its cups head", () => {
     )
   }
 
-  it("moves with the group's championships, never with one no group hosts", () => {
+  it("moves with the group's championships, never with another group's", () => {
     const world = harness({ subjects: true })
     const log = world.subjectLog
     if (log === undefined) throw new Error('This world keeps no subjects')
@@ -1919,6 +1927,7 @@ describe("a group's championships, counted by its cups head", () => {
     expect(moved).toBeGreaterThan(0)
     created(world, 'cup-alone')
     expect(log.head(cups)).toBe(moved)
+    expect(log.head(cupsHead('cup-alone-group'))).toBeGreaterThan(0)
   })
 
   it("places a game's goal in the cup and moves the hosting group's head, two steps away", () => {
