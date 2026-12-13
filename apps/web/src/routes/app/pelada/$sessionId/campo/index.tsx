@@ -17,6 +17,7 @@ import {
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { NotFound } from '../../../-shared/not-found'
+import { QueueIndicatorHome } from '../../../-shared/queue/indicator-home'
 import { useSessionDay } from '../-shared/use-session-day'
 import { PlayStep } from './-index/play-step'
 import { PresenceStep } from './-index/presence-step'
@@ -109,6 +110,7 @@ function Board({ session }: { session: Session }) {
             <FormattedMessage id="board.title" />
           </h1>
         </div>
+        <QueueIndicatorHome />
         <Tooltip label={intl.formatMessage({ id: 'scoreboard.open' })}>
           <Link
             to="/app/pelada/$sessionId/placar"

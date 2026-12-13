@@ -1,7 +1,8 @@
 import { CloudOff, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { lazySheet } from '@/components/ui/sheet'
+import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useViewer } from '@/lib/data'
 import { startQueueSummary, useQueueSummary } from '@/lib/offline/queue-summary'
@@ -19,7 +20,9 @@ const Queue = lazySheet(() =>
   import('../-shared/queue/queue-sheet').then((module) => module.QueueSheet),
 )
 
-export function QueueIndicator() {
+/** `compact`: in a header, the icon and the count alone; the words are in its name and tooltip. */
+export function QueueIndicator({ compact = false }: { compact?: boolean }) {
+  const intl = useIntl()
   const account = useViewer().accountId
   const summary = useQueueSummary()
   const [open, setOpen] = useState(false)
@@ -30,6 +33,46 @@ export function QueueIndicator() {
     return <Queue.Sheet open={open} onOpenChange={setOpen} />
   }
   const stopped = summary.waiting === 0
+  const icon = stopped ? (
+    <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+  ) : (
+    <CloudOff aria-hidden="true" className="size-4 shrink-0" />
+  )
+  if (compact) {
+    const label = intl.formatMessage(
+      { id: 'queueBar.label' },
+      { waiting: summary.waiting, notSent: summary.notSent },
+    )
+    return (
+      <>
+        <Tooltip label={label}>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true)
+            }}
+            {...Queue.intent}
+            className={cn(
+              'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border bg-surface px-3 text-sm font-semibold',
+              stopped ? 'border-danger text-danger' : 'border-border text-text',
+            )}
+            data-testid="queue-indicator"
+          >
+            {icon}
+            <span aria-hidden="true" className="tabular-nums">
+              {stopped ? summary.notSent : summary.waiting}
+            </span>
+            <span className="sr-only">
+              {label}
+              {space}
+              <FormattedMessage id="queueBar.open" />
+            </span>
+          </button>
+        </Tooltip>
+        <Queue.Sheet open={open} onOpenChange={setOpen} />
+      </>
+    )
+  }
   return (
     <>
       <button
@@ -44,11 +87,7 @@ export function QueueIndicator() {
         )}
         data-testid="queue-indicator"
       >
-        {stopped ? (
-          <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
-        ) : (
-          <CloudOff aria-hidden="true" className="size-4 shrink-0" />
-        )}
+        {icon}
         <span className="tabular-nums">
           <FormattedMessage
             id="queueBar.label"

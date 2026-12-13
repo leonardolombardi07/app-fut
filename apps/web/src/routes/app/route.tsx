@@ -1,6 +1,7 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Outlet, createFileRoute, redirect, useLocation, useParams } from '@tanstack/react-router'
 import { Suspense, useEffect, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ToastAnchor } from '@/lib/toast-region'
 import {
@@ -24,6 +25,7 @@ import { QueueIndicator } from './-route/queue-indicator'
 import { UploadsIndicator } from './-route/uploads-indicator'
 import { AppSkeleton, RailSkeleton, skeletonDrawnFor } from './-route/shell-skeleton'
 import { useHistoryTrail } from './-shared/history-trail'
+import { IndicatorHomeProvider } from './-shared/queue/indicator-home'
 import { pageHead } from '@/lib/head'
 import { appCard } from '@/lib/link-preview/cards'
 import { currentPlayerId } from '@/lib/data/persona'
@@ -208,6 +210,8 @@ function Shell() {
   /* A pelada that is not there, or not the viewer's to see, says so inside the shell, with its way home. */
   const immersive = isImmersive(pathname) && behind !== undefined
   const [dock, setDock] = useState<HTMLElement | null>(null)
+  /* A screen's header may offer the queue indicator a place (the board: its lower edge is the goal buttons). */
+  const [indicatorHome, setIndicatorHome] = useState<HTMLElement | null>(null)
 
   return (
     <>
@@ -222,37 +226,40 @@ function Shell() {
             <BottomNav viewerId={viewer.playerId} groupId={groupId} />
           </Suspense>
         )}
-        <SideDock value={dock}>
-          {/* Who the viewer is, on a pelada or championship and in its side panel, follows its group. */}
-          <PageGroup value={pageGroup}>
-            {/* So do the clock its times are shown on and the days they fall on. */}
-            <PageClock groupId={params.groupId ?? behind} competitionId={params.competitionId}>
-              <PeekHost groupId={groupId} full={immersive}>
-                {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
-                <div
-                  className="scroll-page min-w-0 flex-1"
-                  data-shell-scroller=""
-                  data-scroll-restoration-id="shell"
-                >
-                  {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
-                  <ToastAnchor at="sticky" />
-                  <Suspense fallback={<SkeletonFor pathname={pathname} />}>
-                    <Outlet />
-                  </Suspense>
-                </div>
-                {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
-                <div ref={setDock} className="contents" />
-              </PeekHost>
-            </PageClock>
-          </PageGroup>
-        </SideDock>
+        {indicatorHome === null ? null : createPortal(<QueueIndicator compact />, indicatorHome)}
+        <IndicatorHomeProvider value={setIndicatorHome}>
+          <SideDock value={dock}>
+            {/* Who the viewer is, on a pelada or championship and in its side panel, follows its group. */}
+            <PageGroup value={pageGroup}>
+              {/* So do the clock its times are shown on and the days they fall on. */}
+              <PageClock groupId={params.groupId ?? behind} competitionId={params.competitionId}>
+                <PeekHost groupId={groupId} full={immersive}>
+                  {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
+                  <div
+                    className="scroll-page min-w-0 flex-1"
+                    data-shell-scroller=""
+                    data-scroll-restoration-id="shell"
+                  >
+                    {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
+                    <ToastAnchor at="sticky" />
+                    <Suspense fallback={<SkeletonFor pathname={pathname} />}>
+                      <Outlet />
+                    </Suspense>
+                  </div>
+                  {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
+                  <div ref={setDock} className="contents" />
+                </PeekHost>
+              </PageClock>
+            </PageGroup>
+          </SideDock>
+        </IndicatorHomeProvider>
         {/*
          * What is still on its way, on whichever screen the person went to
          * meanwhile: files, and actions made with no connection. One stack, so
          * the two never sit on each other; only the pills take a press.
          */}
         <div className="bottom-over-actions pointer-events-none fixed left-4 z-30 flex flex-col items-start gap-2 md:right-4 md:left-auto md:items-end">
-          <QueueIndicator />
+          {indicatorHome === null ? <QueueIndicator /> : null}
           <UploadsIndicator />
         </div>
       </div>
