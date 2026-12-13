@@ -71,7 +71,11 @@ function GroupScreen() {
         </TabPanel>
         <TabPanel value="organizadores">
           <div className="max-w-2xl">
-            <Organizers group={group} editable={can('roster.edit')} />
+            <Organizers
+              group={group}
+              editable={can('roster.edit')}
+              outside={standing === 'outsider'}
+            />
           </div>
         </TabPanel>
         <TabPanel value="valores">

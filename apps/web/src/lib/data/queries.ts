@@ -580,7 +580,15 @@ export function useGroupOpenCalls(groupId: GroupId): OpenCall[] {
  */
 export function useGroupVenues(groupId: GroupId): Venue[] {
   const named = useNamedVenues([coreSubject(groupId)])
-  const facts = useGroupFactsKept(groupId)
+  /*
+   * The served days are its members' (read rule 1): someone outside, on the
+   * group's page from a day they were hired for, is not asked them, as the
+   * API would refuse (C27.10). The core is already waited for above.
+   */
+  const viewer = useViewer()
+  const self = viewer.playerInGroup(groupId)
+  const inGroup = useMemberships(groupId).some((row) => row.playerId === self)
+  const facts = useGroupFactsKept(groupId, inGroup)
   const served = facts.status === 'ready' ? facts.venues : noVenues
   return useMemo(() => {
     if (served.length === 0) return named

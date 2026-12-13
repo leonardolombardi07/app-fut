@@ -1028,11 +1028,13 @@ export type GroupFactsKept =
  * (`waiting`) for the first page, keeps what it read, and after a failure
  * asks again now and then.
  */
-export function useGroupFactsKept(groupId: GroupId): GroupFactsKept {
+export function useGroupFactsKept(groupId: GroupId, asked = true): GroupFactsKept {
   const viewer = useViewer().playerId
   const query = useInfiniteQuery(
     {
       ...factsPages(viewer, groupId),
+      /* Not asked: it stays `waiting`, and the caller draws what it holds. */
+      enabled: asked,
       refetchInterval: (state) => (state.state.data === undefined ? 30_000 : false),
     },
     namedQueryClient,
