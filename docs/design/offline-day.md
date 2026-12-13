@@ -125,10 +125,19 @@ Proven on this machine on 2026-12-12, on a production build (`VITE_PROTOTYPE=0`,
 - the pill and its sheet at 360, 768, 1280 and 1920, with two actions put in the outbox by hand and commands kept from reaching the server: "2 ações a enviar", bottom left over the actions on a phone and bottom right from 768 up; the sheet lists them in order with their times and says the day is kept and that this browser may clear it. Let through, the outbox sent both at once and the pill went.
 - the kept page against the server's answer for a day's address: they differ only in the link preview's title and picture and in the shape of the waiting skeleton.
 
+Proven on 2026-12-13, after piece 9's block A (the day's live rows read from subjects, its optimistic commands through the outbox), on the build of the merge:
+
+- a game started on the board marks the held day live and the page busy;
+- with both servers stopped, a goal, naming its scorer and a goal for the other side each show at once (1-1, the two lines in the match's list), and the pill counts them: "3 ações a enviar";
+- the browser killed and started again, still with no server: the three actions are in the outbox in the order they were made (`recordGoal`, `amendEvent`, `recordGoal`). The board itself does not open, see below;
+- the servers back and the app opened: the outbox is empty, the pill is gone, the board shows both goals and the server holds them in that order.
+
 Built and not yet proven here:
 
+- **the day's screens opening with no connection**: they still read the group, its players, memberships, venues and more through the old lists, and ask named queries. Piece 9's block B moves the first; the last answers of named queries kept on the device (data-loading.md, section 8) are this stage's, built on a seam piece 9 adds (`seedNamedAnswer`, `onNamedAnswer`, the same for a history key's first page, `onSubjectLost`), in an IndexedDB database of their own per account;
+- a second device seeing the goals arrive (one browser here);
+
 - faces (the sample data has no photos);
-- that waiting actions and a live held day make the page report itself busy (the worker's side of it is proven above; no screen sends through the outbox until piece 9's switch, and no day was started);
 - the app reloading itself into a release after thirty minutes away, and the `stale-build.ts` path, in their own code (the worker's answer to them is the announced reload above);
 - `pnpm dev` itself on a port a real build used (the middleware serves the same retiring script);
 - a deployed Vercel build: the headers its static files get, and the page really served at `/app-shell.html`.
