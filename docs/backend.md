@@ -649,6 +649,16 @@ nothing and its pages keep polling.
   `/api/signals` (public keys only, cached five minutes); the issuer is `AUTH_URL` +
   `/api/signals`. No vendor key ever signs a token, so the vendor can be swapped. A key is
   rotated by setting the old public JWK as `SIGNALS_KEY_PREVIOUS` for a day.
+- **A known limit, accepted by the owner (2026-12-13): a token outlives a removal by up to 15
+  minutes.** The vendor checks a token when a subscription opens and never closes one that is
+  open, so someone removed from a group keeps hearing that group's channel until the token they
+  held expires. What they hear is only which of the group's subjects moved, at what version and
+  from which page: never a row (rows come only through the API, which reads the reader's
+  standing on every request). The app's own client asks for a new token as soon as its own
+  subject moves (a removal moves it), so it stops at once; only a client changed on purpose
+  keeps listening. The poll works the reader's channels out on every request and stops at once.
+  Closing it would take shorter tokens (more renewals, more of the vendor's connections) or a
+  revocation the vendor does not offer; neither is worth it for what the channel carries.
 - **The poll tells the same** (C22.6): `GET /api/v1/changes?since=` answers, beside the
   resource names, `moved`: each subject and head whose version moved after `since` up to the
   `seq` it answers, at its version now, cut by the reader's channels (`readerChannels`,

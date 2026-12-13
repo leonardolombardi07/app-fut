@@ -54,7 +54,14 @@ export function ToastCard({ toast }: { toast: Shown }) {
           onDismiss={dismissToast}
           testId="not-saved-notice"
         >
-          {intl.formatMessage({ id: 'failure.notSaved' }, { count: toast.count })}
+          {toast.count > toast.listed
+            ? intl.formatMessage({ id: 'failure.notSaved' }, { count: toast.count - toast.listed })
+            : null}
+          {toast.listed === 0 ? null : (
+            <span className="block">
+              {intl.formatMessage({ id: 'failure.notSavedListed' }, { count: toast.listed })}
+            </span>
+          )}
         </Toast>
       ) : (
         <Toast

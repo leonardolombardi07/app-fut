@@ -27,6 +27,8 @@ export type Toast =
       /** Waiting commands the API refused on replay, each undone (data-loading.md section 6). */
       kind: 'notSaved'
       count: number
+      /** Of them, those kept on the device to be read: a game started offline that was refused, and what hung on it. */
+      listed: number
       sequence: number
     }
   | {
@@ -51,9 +53,9 @@ export function showFailure(code: (Toast & { kind: 'failure' })['code'], referen
   emit()
 }
 
-export function showNotSaved(count: number): void {
+export function showNotSaved(count: number, listed = 0): void {
   sequence += 1
-  current = { kind: 'notSaved', count, sequence }
+  current = { kind: 'notSaved', count, listed, sequence }
   emit()
 }
 

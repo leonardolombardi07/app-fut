@@ -6,7 +6,7 @@
 export const queueBar = {
   /** On every screen while something waits; it opens the list. */
   'queueBar.label':
-    '{waiting, plural, =0 {{notSent, plural, one {# ação não enviada} other {# ações não enviadas}}} one {# ação a enviar} other {# ações a enviar}}',
+    '{waiting, plural, =0 {{notSent, plural, one {# ação não salva} other {# ações não salvas}}} one {# ação a enviar} other {# ações a enviar}}',
   'queueBar.open': 'Ver o que falta enviar',
   /** A day's header and its "..." menu: where the day is kept. It opens what the device keeps. */
   'queueBar.day':

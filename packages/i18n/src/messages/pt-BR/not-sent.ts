@@ -37,4 +37,15 @@ export const notSent = {
   'notSent.command.restoreTeamDraft': 'Volta de um rascunho de times',
   'notSent.command.setAttributes': 'Atributos de um jogador',
   'notSent.command.setPlaystyles': 'Estilos de jogo de um jogador',
+  'notSent.command.startSessionMatch': 'Começo de um jogo',
+  'notSent.command.finishMatch': 'Fim de um jogo',
+  /*
+   * Actions made with no connection that the server refused when it came
+   * back (a game that could not start, what was logged in it, its end):
+   * kept to be read, never sent again.
+   */
+  'notSent.refused.title': 'Ações não aceitas',
+  /** Read before acting: discarding forgets them on this device. */
+  'notSent.refused.about':
+    '{count, plural, one {Esta ação foi feita} other {Estas ações foram feitas}} sem conexão e o servidor não {count, plural, one {a aceitou} other {as aceitou}} quando a conexão voltou: o jogo já não podia começar ou terminar (outro estava em jogo, ou a pelada foi encerrada). Confira o que ficou de fora e registre de novo, se for o caso.',
 }

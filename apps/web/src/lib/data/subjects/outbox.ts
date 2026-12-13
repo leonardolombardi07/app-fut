@@ -23,6 +23,7 @@ import {
   isNotSent,
   keep,
   markNotSent,
+  markRefused,
   replaceNotSent,
   waitingFor,
   waitingOne,
@@ -86,6 +87,9 @@ export const optimisticCommands = [
   'restoreTeamDraft',
   'setAttributes',
   'setPlaystyles',
+  /* A pelada's game only: a championship's start (`startMatch`) and end stay confirmed. */
+  'startSessionMatch',
+  'finishMatch',
 ] as const satisfies readonly CommandName[]
 export type OptimisticCommand = (typeof optimisticCommands)[number]
 
@@ -101,6 +105,8 @@ export { type Mutation } from './outbox-storage'
 type Settled =
   | { kind: 'applied'; wrote: Wrote[] }
   | { kind: 'refused'; code: string; message: string; status: number }
+  /* Refused and kept to be read, listed with those not sent ("Kept refusals" below). */
+  | { kind: 'kept'; code: string; message: string; status: number }
   /* The account changed: kept for when it signs in again, gone from this screen. */
   | { kind: 'setAside' }
   /* Too old to send: kept and listed as not sent, gone from the screen's rows. */
@@ -249,28 +255,34 @@ function settle(commandId: string, settled: Settled): void {
         askedAfter.set(commandId, asked)
       }
     }
-  } else if (settled.kind === 'refused') {
+  } else if (settled.kind === 'refused' || settled.kind === 'kept') {
     askHeldAgain()
     /* Said where it was tapped (section 6): the person is looking at this tab. */
-    if (shown.get(commandId)?.waiting.tab === tabId) notSavedHere(1)
+    if (shown.get(commandId)?.waiting.tab === tabId) notSavedHere(1, settled.kind === 'kept')
   }
   if (settled.kind === 'notSent') listNotSent(commandId)
-  else if (notSent.delete(commandId)) changed()
+  else if (settled.kind === 'kept') {
+    listNotSent(commandId, { code: settled.code, message: settled.message })
+  } else if (notSent.delete(commandId)) changed()
   shown.get(commandId)?.settle(settled)
 }
 
-/* Refusals told in one turn are said in one toast. */
+/* Refusals told in one turn are said in one toast; `listed` of them are kept to be read. */
 let notSavedCount = 0
+let listedCount = 0
 
-function notSavedHere(count: number): void {
+function notSavedHere(count: number, listed: boolean): void {
   if (count === 0) return
   const first = notSavedCount === 0
   notSavedCount += count
+  if (listed) listedCount += count
   if (!first) return
   queueMicrotask(() => {
     const said = notSavedCount
+    const kept = listedCount
     notSavedCount = 0
-    showNotSaved(said)
+    listedCount = 0
+    showNotSaved(said, kept)
   })
 }
 
@@ -309,17 +321,17 @@ function isCommandName(name: string): name is CommandName {
   return Object.hasOwn(commands, name)
 }
 
-/** List a command as not sent: from what this tab shows, else from storage. */
-function listNotSent(commandId: string): void {
+/** List a command as not sent, or as refused and kept: from what this tab shows, else from storage. */
+function listNotSent(commandId: string, refused?: Waiting['refused']): void {
   const waiting = shown.get(commandId)?.waiting
   if (waiting !== undefined) {
-    notSent.set(commandId, waiting)
+    notSent.set(commandId, refused === undefined ? waiting : { ...waiting, refused })
     changed()
     return
   }
   void waitingOne(commandId).then((kept) => {
     if (kept === undefined || kept.account !== shownAccount) return
-    notSent.set(commandId, kept)
+    notSent.set(commandId, refused === undefined ? kept : { ...kept, refused })
     changed()
   }, reportCaught)
 }
@@ -710,26 +722,38 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
     return false
   }
   failures = 0
-  await forget(outcomes.map((outcome) => outcome.commandId)).catch(reportCaught)
+  const kept = outcomes.some((outcome) => outcome.outcome === 'refused')
+    ? keptRefusals(batch, outcomes, await refusedStartsOf(account))
+    : new Set<string>()
+  const answered = outcomes.filter((outcome) => !kept.has(outcome.commandId))
+  await forget(answered.map((outcome) => outcome.commandId)).catch(reportCaught)
+  await markRefused(
+    outcomes.flatMap((outcome) =>
+      outcome.outcome === 'refused' && kept.has(outcome.commandId)
+        ? [{ commandId: outcome.commandId, ...outcome.error }]
+        : [],
+    ),
+    Date.now(),
+  ).catch(reportCaught)
   let refused = 0
   /* Refused taps whose tab is gone (closed, reloaded, or an older record): the leader says them. */
-  const orphans: string[] = []
+  const orphans: { tab: string; listed: boolean }[] = []
   const reasons = new Set<string>()
   for (const outcome of outcomes) {
     const settled: Settled =
       outcome.outcome === 'applied'
         ? { kind: 'applied', wrote: outcome.wrote }
         : {
-            kind: 'refused',
+            kind: kept.has(outcome.commandId) ? 'kept' : 'refused',
             code: outcome.error.code,
             message: outcome.error.message,
             status: outcome.status,
           }
-    if (settled.kind === 'refused') {
+    if (settled.kind === 'refused' || settled.kind === 'kept') {
       countRefused(settled.code)
       refused += 1
       const tab = batch.find((waiting) => waiting.commandId === outcome.commandId)?.tab
-      if (tab !== tabId) orphans.push(tab ?? '')
+      if (tab !== tabId) orphans.push({ tab: tab ?? '', listed: settled.kind === 'kept' })
       reasons.add(`${settled.code}: ${settled.message}`)
     }
     tell({ kind: 'settled', account, commandId: outcome.commandId, settled })
@@ -737,7 +761,9 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
   }
   if (orphans.length > 0) {
     const open = await openTabs()
-    notSavedHere(orphans.filter((tab) => open?.has(tab) !== true).length)
+    const gone = orphans.filter((orphan) => open?.has(orphan.tab) !== true)
+    notSavedHere(gone.filter((orphan) => !orphan.listed).length, false)
+    notSavedHere(gone.filter((orphan) => orphan.listed).length, true)
   }
   logSend({
     at: Date.now(),
@@ -749,6 +775,69 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
   })
   /* An answer that left some out (a store failure mid-batch): those go again. */
   return outcomes.length === batch.length
+}
+
+/* ----------------------------- Kept refusals ------------------------------ */
+
+/*
+ * A game started with no connection (`startSessionMatch`) may be refused
+ * when the connection returns: someone else's game was on, or the day was
+ * closed. Then everything logged in it is refused too (its game does not
+ * exist), and its end. None of it vanishes in silence: the start, what
+ * depended on it, and a refused end of a game are kept on the device, off
+ * the screen (which shows the truth read again) and never sent again, and
+ * listed beside the actions not sent for the person to read and let go
+ * (`not-sent-actions.tsx`). Any other refusal is undone and said, as before.
+ */
+
+/**
+ * The games whose start was refused, kept on the device (`markRefused`): what
+ * was logged in them is known as theirs in a later batch, by another leader
+ * or after the browser was closed between the two.
+ */
+async function refusedStartsOf(account: string): Promise<Set<string>> {
+  const starts = new Set<string>()
+  try {
+    for (const waiting of await waitingFor(account)) {
+      const matchId = matchIdOf(waiting.input)
+      if (waiting.name === 'startSessionMatch' && waiting.refused !== undefined && matchId) {
+        starts.add(matchId)
+      }
+    }
+  } catch (error) {
+    reportCaught(error)
+  }
+  return starts
+}
+
+function matchIdOf(input: unknown): string | undefined {
+  if (typeof input !== 'object' || input === null || !('matchId' in input)) return undefined
+  return typeof input.matchId === 'string' ? input.matchId : undefined
+}
+
+/** The refusals of a batch that are kept, by command id, in the order the commands were made. */
+function keptRefusals(
+  batch: readonly Waiting[],
+  outcomes: readonly BatchOutcome[],
+  refusedStarts: Set<string>,
+): Set<string> {
+  const kept = new Set<string>()
+  for (const outcome of outcomes) {
+    if (outcome.outcome !== 'refused') continue
+    const waiting = batch.find((one) => one.commandId === outcome.commandId)
+    if (waiting === undefined) continue
+    const matchId = matchIdOf(waiting.input)
+    if (waiting.name === 'startSessionMatch') {
+      if (matchId !== undefined) refusedStarts.add(matchId)
+      kept.add(waiting.commandId)
+    } else if (
+      waiting.name === 'finishMatch' ||
+      (matchId !== undefined && refusedStarts.has(matchId))
+    ) {
+      kept.add(waiting.commandId)
+    }
+  }
+  return kept
 }
 
 /* ---------------------------- Confirmed first ----------------------------- */

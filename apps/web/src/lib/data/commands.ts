@@ -75,6 +75,10 @@ import {
   type Slug,
   membershipOfPlayer,
   type Player,
+  commands,
+  nextGoalTarget,
+  sessionMatchStarted,
+  type DayToStart,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { stamp } from './match-log'
@@ -82,7 +86,7 @@ import { copyPhoto, uploadPhoto } from './photos'
 import { currentPlayerId, currentPlayerIdIn } from './persona'
 import { sameValue } from './same-value'
 import { reportStale, send } from './send'
-import { puts, sendWaiting } from './send-waiting'
+import { puts, removes, sendWaiting } from './send-waiting'
 import { rowNow, rowsNow } from './subjects/rows'
 
 /*
@@ -639,16 +643,50 @@ type MatchUp = {
   place?: MatchPlace
 }
 
-/** A match that starts now. The API also clears the plan for the next match, which this one was. */
+/**
+ * A match that starts now, optimistic (architecture.md 9): it is on the board
+ * at the tap and waits on the device without a connection, ahead of whatever
+ * is logged in it. The rows laid over are those the API writes
+ * (`sessionMatchStarted`), and the number it is played to is sent as shown,
+ * so the stored game is the one played. The API also clears the plan for the
+ * next match, which this one was. Resolves once it shows; `undefined` when
+ * the day is not on this device.
+ */
 export async function startSessionMatch(
   input: MatchUp & {
     /** The number of goals this match is played to (`null`: none). Absent: the day's rules. */
     goalLimit?: number | null
   },
 ): Promise<MatchId | undefined> {
+  const session = rowNow('sessions', input.sessionId)
+  if (session === undefined) {
+    reportStale()
+    return undefined
+  }
+  const day: DayToStart = {
+    session,
+    group: rowNow('groups', session.groupId),
+    teams: rowsNow('teams').filter((team) => team.sessionId === session.id),
+    matches: rowsNow('matches').filter(
+      (match) => match.context.kind === 'session' && match.context.sessionId === session.id,
+    ),
+  }
   const matchId = MatchId.parse(newId())
-  const started = await send('startSessionMatch', { ...input, matchId, at: now() })
-  return started ? matchId : undefined
+  const command = commands.startSessionMatch.input.parse({
+    ...input,
+    matchId,
+    at: now(),
+    goalLimit: input.goalLimit === undefined ? (nextGoalTarget(day) ?? null) : input.goalLimit,
+  })
+  const written = sessionMatchStarted(command, day)
+  const rows = [
+    ...puts('matches', written.match),
+    ...(written.session === undefined ? [] : puts('sessions', written.session)),
+    ...puts('teams', ...written.teams),
+    ...(rowNow('nextMatches', session.id) === undefined ? [] : removes('nextMatches', session.id)),
+  ]
+  await sendWaiting('startSessionMatch', command, rows).shown
+  return matchId
 }
 
 /**
@@ -753,10 +791,25 @@ export function startMatch(input: { matchId: string }): Promise<boolean> {
 
 /**
  * Ends a match. No toast says so: the screen shows the result. A pelada's
- * match ended by a slip is put back in play with `reopenMatch`.
+ * match ended by a slip is put back in play with `reopenMatch`. A pelada's
+ * is optimistic (architecture.md 9): it waits on the device without a
+ * connection, after what was logged in the game, and resolves once it
+ * shows. A championship's stays confirmed: its end writes the championship's
+ * history and may draw the next round.
  */
 export function finishMatch(input: { matchId: string }): Promise<boolean> {
-  return send('finishMatch', { matchId: input.matchId, at: now() })
+  const match = rowNow('matches', input.matchId)
+  if (match?.context.kind !== 'session') {
+    return send('finishMatch', { matchId: input.matchId, at: now() })
+  }
+  if (match.status === 'finished') return Promise.resolve(true)
+  const at = now()
+  const ended = sendWaiting(
+    'finishMatch',
+    { matchId: match.id, at },
+    puts('matches', { ...match, status: 'finished', endedAt: at }),
+  )
+  return ended.shown.then(() => true)
 }
 
 /**

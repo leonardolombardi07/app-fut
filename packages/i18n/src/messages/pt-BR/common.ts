@@ -24,6 +24,9 @@ export const common = {
   'failure.reference': 'Código {code}',
   'failure.notSaved':
     '{count, plural, one {Uma ação não pôde ser salva e foi desfeita.} other {# ações não puderam ser salvas e foram desfeitas.}}',
+  /** A game started with no connection that the server refused, with what was logged in it: kept to be read. */
+  'failure.notSavedListed':
+    '{count, plural, one {Uma ação feita sem conexão não foi aceita: o jogo mudou antes. Ela está na fila, para você ver.} other {# ações feitas sem conexão não foram aceitas: o jogo mudou antes. Elas estão na fila, para você ver.}}',
   'toast.undo': 'Desfazer',
   'route.error.title': 'Algo quebrou aqui',
   'route.error.description': 'Não foi você. Tente de novo; se continuar, volte para o início.',

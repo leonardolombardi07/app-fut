@@ -31,6 +31,12 @@ export type Waiting = {
    * stays: a clock moved back never sends it after it was shown as not sent.
    */
   notSentAt?: number
+  /**
+   * The API refused it on replay and it is kept for the person to read: a
+   * game started with no connection that could not start, what was logged
+   * in it, or its end (`outbox.ts`, "Kept refusals"). Never sent again.
+   */
+  refused?: { code: string; message: string }
 }
 
 const databaseName = 'outbox'
@@ -146,6 +152,27 @@ export async function markNotSent(commandIds: readonly string[], at: number): Pr
       const row: unknown = cursor?.value
       if (cursor === null || !isWaiting(row) || row.notSentAt !== undefined) return
       cursor.update({ ...row, notSentAt: at })
+    }
+  }
+  await done(transaction)
+}
+
+/** Keep refused commands to be read, no longer sent: marked as not sent, with why. */
+export async function markRefused(
+  refusals: readonly { commandId: string; code: string; message: string }[],
+  at: number,
+): Promise<void> {
+  if (refusals.length === 0) return
+  const db = await database()
+  const transaction = db.transaction(storeName, 'readwrite')
+  const index = transaction.objectStore(storeName).index('commandId')
+  for (const { commandId, code, message } of refusals) {
+    const request = index.openCursor(commandId)
+    request.onsuccess = () => {
+      const cursor = request.result
+      const row: unknown = cursor?.value
+      if (cursor === null || !isWaiting(row)) return
+      cursor.update({ ...row, notSentAt: row.notSentAt ?? at, refused: { code, message } })
     }
   }
   await done(transaction)

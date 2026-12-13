@@ -1179,6 +1179,10 @@ already polls fast.
   limits on) on the API project and redeploy.
 - A request that never reached the server (offline) has a code in the notice and nothing on the
   server: `find` says so.
+- Someone removed from a group can keep hearing that group's signals for up to 15 minutes, by a
+  client changed on purpose (the app's own reconnects at once): which subjects moved, never a
+  row. Accepted by the owner on 2026-12-13 (`docs/backend.md`, "Signals"): a token cannot be
+  revoked at the vendor, and shorter tokens cost more than this exposes.
 - Vercel's Hobby plan takes 5,000 uploaded files a day, and a release that meets the limit
   stops at its deploy, after its migrations. The four deploys upload one archive
   (`--archive=tgz`), which counts as one file.
