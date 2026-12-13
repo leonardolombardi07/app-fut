@@ -142,12 +142,19 @@ The last answers of named queries, kept on the device (`apps/web/src/lib/offline
 
 Not proven: a lost subject dropping its answers (no membership was removed; its key is the same text as a tag's reads, `core:<group>`), the limits, a second account on the same device, the copy offered again after the client dropped it, the wait on a real phone, first paint before and after the wait, and a kept answer on a screen with no connection at all (no screen opens offline yet).
 
+**The day with no connection, proven on 2026-12-13** on the build of `e2b6d4e5` (piece 9's block B and its two fixes after it: the board's "Jogo" step off the old lists, the seam handing over a narrowed history read whole, which the keeper keeps as its third kind). Each screen opened once with a connection, then both servers stopped:
+
+- a reload opens every screen of the day: the overview, Partidas, Times, Jogadores, Resenha, Caixa, Mídia, the scoreboard, and the board through "Quem veio", "Times" and "Jogo";
+- on a game started before the connection went, after a reload with none: a goal, its scorer and a goal for the other side show at once (1-1) and the pill counts "3 ações a enviar";
+- the browser killed and opened again, still with no server: the board opens live at 1-1 with both lines and the three actions waiting, in order;
+- the servers back, the page left open and not reloaded: within 45 seconds the outbox is empty, the pill is gone and the server holds 1-1 (the outbox tries again at most every 30 seconds; a look at 25 seconds was too early).
+
+**What a day cannot do with no connection, by the rule of what is optimistic (architecture.md, section 9), not by a fault:** starting a game ("Começar jogo") and every other confirmed write answer "Sem conexão. Nada foi salvo; tente de novo." and keep nothing. Ana, with no signal at the court, keeps recording the game that is on, but cannot start the next one until the signal returns. Whether starting and ending a game join the optimistic list is the owner's choice; it is a change to that list and to piece 9's outbox, not to this stage.
+
 Built and not yet proven here:
 
-- **the rest of the day with no connection** (2026-12-13, after piece 9's block B, build of `2eb901a1`, both servers stopped). What opens: a reload on the board (`/campo`: "Quem veio" and "Times") and on the scoreboard (`/placar`). What does not, and why, both in piece 9's files and asked of it:
-  - the board's step "Jogo" before a game starts says "Não deu para carregar": it still reads the old lists `venues` and `sessions`;
-  - every day tab under the app's shell (overview, Partidas, Times, Jogadores, Resenha, Caixa, Mídia) ends in "Algo quebrou aqui", opened online before or not. Failing one kind of request at a time with the rest of the API up shows the one read that breaks them: the day's slice of the ledger (`useHistorySlice`), a third shape of answer the seam does not hand over yet, so no copy of it is kept;
-  - so a game started and a goal recorded after a reload with no connection is not proven (it was proven without the reload, above);
+- a screen of the day never opened with a connection on this device: its code is kept, its named answers are not, so it says "Não deu para carregar" (seen for the day's tabs before their first visit);
+
 - a second device seeing the goals arrive (one browser here);
 
 - faces (the sample data has no photos);
