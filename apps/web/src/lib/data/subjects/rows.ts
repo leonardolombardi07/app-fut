@@ -16,7 +16,7 @@ import { onStore } from './store'
 /*
  * What a read hook of the subject layer starts from (docs/design/data-loading.md
  * section 4): the subjects it names, and the collection of one resource across
- * every held subject. A hook waits for its subjects first (`useSubjectsReady`),
+ * every held subject. A hook waits for its subjects first (`useReady`),
  * then keeps only the rows of what it was asked: rows of other held subjects
  * share the collection.
  */
@@ -65,7 +65,7 @@ function nothing(): undefined {
 
 /**
  * One resource's subject collection, once the store has opened it. Always
- * there after `useSubjectsReady` named a subject; `undefined` only while
+ * there after `useReady` named a subject; `undefined` only while
  * nothing was named (no subject to wait for).
  */
 export function useSubjectRows<Name extends ResourceName>(

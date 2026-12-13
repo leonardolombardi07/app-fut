@@ -47,7 +47,7 @@ import {
 } from './named-queries'
 import { useVenuePage } from './venue-page'
 import { useOwnSubjects, useViewer } from './viewer'
-import { useHolding, useSubject, useSubjectsReady } from './subjects/ready'
+import { useHolding, useSubject, useReady } from './subjects/ready'
 import { coreSubject, daySubject, distinctKeys, meSubject, useSubjectRows } from './subjects/rows'
 
 /*
@@ -84,7 +84,7 @@ export function useKnownPlayers(): Map<PlayerId, Player> {
  * up: a group's members are `useMemberships`.
  */
 export function usePlayers(keys: readonly SubjectKey[]): Map<PlayerId, Player> {
-  useSubjectsReady(...distinctKeys(keys))
+  useReady(...distinctKeys(keys))
   const rows = useSubjectRows('players')
   const data = useLiveQuery((q) =>
     rows === undefined || keys.length === 0 ? undefined : q.from({ row: rows }),
@@ -98,7 +98,7 @@ export function usePlayers(keys: readonly SubjectKey[]): Map<PlayerId, Player> {
  * as their profile.
  */
 export function usePlayer(playerId: PlayerId, keys: readonly SubjectKey[]): Player | undefined {
-  useSubjectsReady(...distinctKeys(keys))
+  useReady(...distinctKeys(keys))
   const players = useSubjectRows('players')
   const people = useSubjectRows('people')
   const personId = PersonId.parse(playerId)
@@ -131,7 +131,7 @@ export function usePlayer(playerId: PlayerId, keys: readonly SubjectKey[]): Play
  * Player's `account`, which nothing reads.
  */
 export function useAccountFacts(playerId: PlayerId, keys: readonly SubjectKey[]): AccountFacts {
-  useSubjectsReady(...distinctKeys(keys))
+  useReady(...distinctKeys(keys))
   const players = useSubjectRows('players')
   const people = useSubjectRows('people')
   const player = useLiveQuery((q) =>
@@ -186,7 +186,7 @@ export function useVenueMedia(venueId: VenueId): VenueMedia[] {
  */
 export function useGroups(): Group[] {
   const own = useOwnSubjects()
-  useSubjectsReady(...own)
+  useReady(...own)
   const { playerId } = useViewer()
   const memberships = useMembershipsOf(playerId, own)
   useHolding(distinctKeys(memberships.map((membership) => coreSubject(membership.groupId))))
@@ -199,7 +199,7 @@ export function useGroups(): Group[] {
 const noGroups: Group[] = []
 
 export function useGroup(groupId: GroupId): Group | undefined {
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('groups')
   return useLiveQuery((q) =>
     rows === undefined
@@ -217,7 +217,7 @@ export function useGroup(groupId: GroupId): Group | undefined {
  * player hired for one day reads that day only).
  */
 export function useMemberships(groupId: GroupId): Membership[] {
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('players')
   const members = useLiveQuery((q) =>
     rows === undefined
@@ -267,7 +267,7 @@ function useSamePerson(playerId: PlayerId): PlayerId[] {
  * under their own id where one exists, which nothing promises.
  */
 export function usePersonPlayers(personId: PersonId): Player[] {
-  useSubjectsReady(meSubject(personId))
+  useReady(meSubject(personId))
   const players = useSubjectRows('players')
   const ownId = PlayerId.parse(personId)
   return (
@@ -283,7 +283,7 @@ export function usePersonPlayers(personId: PersonId): Player[] {
 
 /** Every membership of one person, across groups: through each of their Players. */
 export function useMembershipsOf(playerId: PlayerId, keys: readonly SubjectKey[]): Membership[] {
-  useSubjectsReady(...distinctKeys(keys))
+  useReady(...distinctKeys(keys))
   const ids = useSamePerson(playerId)
   const players = useSubjectRows('players')
   const theirs = useLiveQuery((q) =>
@@ -298,7 +298,7 @@ export function useMembershipsOf(playerId: PlayerId, keys: readonly SubjectKey[]
 }
 
 export function useInvites(groupId: GroupId): Invite[] {
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('invites')
   return (
     useLiveQuery((q) =>
@@ -315,7 +315,7 @@ export function useInvites(groupId: GroupId): Invite[] {
  * yet is among these.
  */
 export function useGroupOpenSessions(groupId: GroupId): Session[] {
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('sessions')
   return (
     useLiveQuery((q) =>
@@ -407,7 +407,7 @@ export function useDayLabelsSoon(
 
 /** A group's own court bookings, from its core: a booking for the venue itself is in no group's. */
 export function useGroupBookings(groupId: GroupId): Booking[] {
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('bookings')
   return (
     useLiveQuery((q) =>
@@ -427,7 +427,7 @@ export function useOpenSessionsOf(
   groupIds: readonly GroupId[],
   dayIds: readonly SessionId[],
 ): Session[] {
-  useSubjectsReady(...distinctKeys([...groupIds.map(coreSubject), ...dayIds.map(daySubject)]))
+  useReady(...distinctKeys([...groupIds.map(coreSubject), ...dayIds.map(daySubject)]))
   const rows = useSubjectRows('sessions')
   return (
     useLiveQuery((q) =>
@@ -505,7 +505,7 @@ function useHeldVenues(): Venue[] {
 
 /** Who to keep together or apart. For organizers: gate the caller on `ties.view`. */
 export function useTies(groupId: GroupId): Tie[] {
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('ties')
   return (
     useLiveQuery((q) =>
@@ -518,7 +518,7 @@ export function useTies(groupId: GroupId): Tie[] {
 
 /** The group's rateios: people who share expenses apart from the pot. */
 export function usePools(groupId: GroupId): Pool[] {
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('pools')
   return (
     useLiveQuery((q) =>
@@ -548,7 +548,7 @@ export function useSeries(seriesId: SeriesId | undefined): Series | undefined {
 
 /** The seasons-and-divisions leagues one group runs. */
 export function useGroupSeries(groupId: GroupId): Series[] {
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('series')
   return (
     useLiveQuery((q) =>
@@ -561,7 +561,7 @@ export function useGroupSeries(groupId: GroupId): Series[] {
 
 /** A group's calls for players, open and closed, from its core. */
 export function useGroupOpenCalls(groupId: GroupId): OpenCall[] {
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('openCalls')
   return (
     useLiveQuery((q) =>
@@ -597,7 +597,7 @@ export function useGroupVenues(groupId: GroupId): Venue[] {
  * directory's (`useVenueDirectoryPages`).
  */
 export function useNamedVenues(keys: readonly SubjectKey[]): Venue[] {
-  useSubjectsReady(...distinctKeys(keys))
+  useReady(...distinctKeys(keys))
   return useHeldVenues()
 }
 

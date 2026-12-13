@@ -10,7 +10,7 @@ import {
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useNow } from './clock'
 import { useNamedQueryUnwaited, useNamedQueryWhileTyping } from './named-queries'
-import { useSubjectsReady } from './subjects/ready'
+import { useReady } from './subjects/ready'
 import { coreSubject, useSubjectRows } from './subjects/rows'
 import { useOwnSubjects } from './viewer'
 
@@ -24,7 +24,7 @@ import { useOwnSubjects } from './viewer'
 /** The lines about one Player of a group, the one it absorbed in a join included, newest first. */
 export function usePlayerLinkLog(groupId: GroupId, playerId: PlayerId): PlayerLink[] {
   /* The group's core: every line to its organizers, a member's own to them (the read rules). */
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('playerLinks')
   const lines = useLiveQuery((q) =>
     rows === undefined
@@ -46,7 +46,7 @@ export function usePlayerLinkLog(groupId: GroupId, playerId: PlayerId): PlayerLi
  */
 export function useUnlinkNotices(personId: PersonId): Extract<PlayerLink, { kind: 'unlinked' }>[] {
   /* The person's own subject carries every line that names them, from any group. */
-  useSubjectsReady(...useOwnSubjects())
+  useReady(...useOwnSubjects())
   const at = useNow()
   const rows = useSubjectRows('playerLinks')
   const lines = useLiveQuery((q) =>

@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { now } from './clock'
 import { useNamedQueryWhileTyping } from './named-queries'
 import { useGroups } from './queries'
-import { useSubjectsReady } from './subjects/ready'
+import { useReady } from './subjects/ready'
 import { coreSubject, useSubjectRows } from './subjects/rows'
 import { useOwnSubjects } from './viewer'
 
@@ -22,7 +22,7 @@ const noInvitations: GroupInvitation[] = []
 
 /** A group's invitations, as its core gives them to whoever manages its roster. */
 function useInvitationsOf(groupId: GroupId, pending: boolean): GroupInvitation[] {
-  useSubjectsReady(coreSubject(groupId))
+  useReady(coreSubject(groupId))
   const rows = useSubjectRows('groupInvitations')
   return (
     useLiveQuery((q) =>
@@ -101,7 +101,7 @@ export function useGroupInvitations(groupId: GroupId): GroupInvitation[] {
 
 /** The invitations one person has not answered yet, newest first. */
 export function useMyInvitations(playerId: PlayerId): GroupInvitation[] {
-  useSubjectsReady(...useOwnSubjects())
+  useReady(...useOwnSubjects())
   const rows = useSubjectRows('groupInvitations')
   return (
     useLiveQuery((q) =>

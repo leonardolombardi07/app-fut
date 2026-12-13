@@ -10,13 +10,13 @@ import { eq, useLiveQuery } from '@tanstack/react-db'
 import { newId } from './clock'
 import { send } from './send'
 import { subjectCollections } from './subjects/collections'
-import { useSubjectsReady } from './subjects/ready'
+import { useReady } from './subjects/ready'
 import { cupSubject, useSubjectRows } from './subjects/rows'
 
 /** None for an award until its first ballot. */
 export function useCompetitionPolls(competitionId: CompetitionId): CompetitionPoll[] {
   /* The championship's own subject: its polls travel there. */
-  useSubjectsReady(cupSubject(competitionId))
+  useReady(cupSubject(competitionId))
   const rows = useSubjectRows('competitionPolls')
   return (
     useLiveQuery((q) =>

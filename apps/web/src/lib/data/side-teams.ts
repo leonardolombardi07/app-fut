@@ -7,7 +7,7 @@ import {
   type TeamId,
 } from '@repo/domain'
 import { eq, useLiveQuery } from '@tanstack/react-db'
-import { useSubjectsReady } from './subjects/ready'
+import { useReady } from './subjects/ready'
 import { rowNow, rowsNow, subjectOfMatch, useSubjectRows } from './subjects/rows'
 
 /*
@@ -55,7 +55,7 @@ export function sideTeamNow(match: Match, teamId: TeamId): SideTeam {
 
 /** The teams of a match's day or championship, from the subject that holds the match. */
 export function useMatchTeams(match: Match): readonly BoardTeam[] {
-  useSubjectsReady(subjectOfMatch(match))
+  useReady(subjectOfMatch(match))
   const { context } = match
   const sessionId = context.kind === 'session' ? context.sessionId : undefined
   const competitionId = context.kind === 'competition' ? context.competitionId : undefined

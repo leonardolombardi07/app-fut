@@ -34,7 +34,7 @@ import {
   subjectOfContext,
   useSubjectRows,
 } from './subjects/rows'
-import { useSubjectsReady } from './subjects/ready'
+import { useReady } from './subjects/ready'
 
 /*
  * The day's and the championship's rows, read from their subjects (piece 9,
@@ -57,7 +57,7 @@ const noNotes: MediaNote[] = []
 
 /** A pelada itself, from its day: what every screen of the day starts from. */
 export function useSession(sessionId: SessionId): Session | undefined {
-  useSubjectsReady(daySubject(sessionId))
+  useReady(daySubject(sessionId))
   const rows = useSubjectRows('sessions')
   return useLiveQuery((q) =>
     rows === undefined
@@ -87,7 +87,7 @@ export function useHeldSession(sessionId: SessionId | undefined): Session | unde
 
 /** The tallies of the peladas named, each from its own day. */
 export function useTallies(sessionIds: SessionId[]): Row<'tallies'>[] {
-  useSubjectsReady(...distinctKeys(sessionIds.map(daySubject)))
+  useReady(...distinctKeys(sessionIds.map(daySubject)))
   const rows = useSubjectRows('tallies')
   return (
     useLiveQuery((q) =>
@@ -104,7 +104,7 @@ export function usePolls(sessionId: SessionId): Poll[] {
 
 /** The polls of many peladas at once, e.g. a list of days with their winners. */
 export function usePollsOfSessions(sessionIds: SessionId[]): Poll[] {
-  useSubjectsReady(...distinctKeys(sessionIds.map(daySubject)))
+  useReady(...distinctKeys(sessionIds.map(daySubject)))
   const rows = useSubjectRows('polls')
   return (
     useLiveQuery((q) =>
@@ -124,7 +124,7 @@ function subjectOfMedia(context: MediaContext): SubjectKey {
 
 /** One item's notes, removed ones included: callers use `shownNotes`. */
 export function useMediaNotes(context: MediaContext, mediaId: MediaId): MediaNote[] {
-  useSubjectsReady(subjectOfMedia(context))
+  useReady(subjectOfMedia(context))
   const rows = useSubjectRows('mediaNotes')
   return (
     useLiveQuery((q) =>
@@ -137,7 +137,7 @@ export function useMediaNotes(context: MediaContext, mediaId: MediaId): MediaNot
 
 /** How many notes each item of a pelada's or a championship's media has, removed ones left out. */
 export function useNoteCounts(context: MediaContext): Map<MediaId, number> {
-  useSubjectsReady(subjectOfMedia(context))
+  useReady(subjectOfMedia(context))
   const rows = useSubjectRows('mediaNotes')
   const data = useLiveQuery((q) => (rows === undefined ? undefined : q.from({ row: rows }))).data
   return useMemo(() => {
@@ -156,7 +156,7 @@ export function useNoteCounts(context: MediaContext): Map<MediaId, number> {
  * held subjects share the collection.
  */
 export function useMatches(keys: readonly SubjectKey[]): Match[] {
-  useSubjectsReady(...distinctKeys(keys))
+  useReady(...distinctKeys(keys))
   const rows = useSubjectRows('matches')
   return (
     useLiveQuery((q) =>
@@ -167,7 +167,7 @@ export function useMatches(keys: readonly SubjectKey[]): Match[] {
 
 /** The events of the games named, read from the subjects that hold those games. */
 export function useMatchEvents(keys: readonly SubjectKey[], matchIds: MatchId[]): MatchEvent[] {
-  useSubjectsReady(...distinctKeys(keys))
+  useReady(...distinctKeys(keys))
   const rows = useSubjectRows('matchEvents')
   return (
     useLiveQuery((q) =>
@@ -196,7 +196,7 @@ export function useHeldMatch(matchId: MatchId | undefined): Match | undefined {
 }
 
 export function useAttendances(sessionId: SessionId): Attendance[] {
-  useSubjectsReady(daySubject(sessionId))
+  useReady(daySubject(sessionId))
   const rows = useSubjectRows('attendances')
   return (
     useLiveQuery((q) =>
@@ -209,7 +209,7 @@ export function useAttendances(sessionId: SessionId): Attendance[] {
 
 /** The lists of several peladas, each from its own day's subject. */
 export function useAttendancesOfSessions(sessionIds: SessionId[]): Attendance[] {
-  useSubjectsReady(...distinctKeys(sessionIds.map(daySubject)))
+  useReady(...distinctKeys(sessionIds.map(daySubject)))
   const rows = useSubjectRows('attendances')
   return (
     useLiveQuery((q) =>
@@ -221,7 +221,7 @@ export function useAttendancesOfSessions(sessionIds: SessionId[]): Attendance[] 
 }
 
 export function useSessionTeams(sessionId: SessionId): SessionTeam[] {
-  useSubjectsReady(daySubject(sessionId))
+  useReady(daySubject(sessionId))
   const rows = useSubjectRows('teams')
   return (
     useLiveQuery((q) =>
@@ -237,7 +237,7 @@ export function useSessionTeams(sessionId: SessionId): SessionTeam[] {
  * day. `undefined`: nothing was said, so the next match is the proposal.
  */
 export function useNextMatch(sessionId: SessionId): NextMatchPlan | undefined {
-  useSubjectsReady(daySubject(sessionId))
+  useReady(daySubject(sessionId))
   const rows = useSubjectRows('nextMatches')
   return useLiveQuery((q) =>
     rows === undefined
@@ -253,7 +253,7 @@ export function useNextMatch(sessionId: SessionId): NextMatchPlan | undefined {
  * the caller keeps `context` stable (the compiler memoizes its literal).
  */
 export function useTeamDrafts(context: TeamDraftContext): TeamDraft[] {
-  useSubjectsReady(subjectOfContext(context))
+  useReady(subjectOfContext(context))
   const rows = useSubjectRows('teamDrafts')
   const all = useLiveQuery((q) => (rows === undefined ? undefined : q.from({ row: rows }))).data
   return useMemo(
@@ -269,7 +269,7 @@ export function useTeamDrafts(context: TeamDraftContext): TeamDraft[] {
 
 /** The championships one group runs; none while no group is named (a booking for the venue itself). */
 export function useGroupCompetitions(groupId: GroupId | undefined): Competition[] {
-  useSubjectsReady(...(groupId === undefined ? [] : [coreSubject(groupId)]))
+  useReady(...(groupId === undefined ? [] : [coreSubject(groupId)]))
   const rows = useSubjectRows('competitions')
   return (
     useLiveQuery((q) =>
@@ -285,7 +285,7 @@ export function useGroupCompetitions(groupId: GroupId | undefined): Competition[
  * of someone's week names (the championship, its teams), without its games.
  */
 export function useCompetitionsOfGroups(groupIds: readonly GroupId[]): Competition[] {
-  useSubjectsReady(...distinctKeys(groupIds.map(coreSubject)))
+  useReady(...distinctKeys(groupIds.map(coreSubject)))
   const rows = useSubjectRows('competitions')
   return (
     useLiveQuery((q) =>
@@ -317,7 +317,7 @@ export function useSeriesCompetitions(
 }
 
 export function useCompetition(competitionId: CompetitionId): Competition | undefined {
-  useSubjectsReady(cupSubject(competitionId))
+  useReady(cupSubject(competitionId))
   const rows = useSubjectRows('competitions')
   return useLiveQuery((q) =>
     rows === undefined
@@ -331,7 +331,7 @@ export function useCompetition(competitionId: CompetitionId): Competition | unde
 
 /** A championship's history, oldest first. */
 export function useCompetitionLog(competitionId: CompetitionId) {
-  useSubjectsReady(cupSubject(competitionId))
+  useReady(cupSubject(competitionId))
   const rows = useSubjectRows('competitionLog')
   const log = useLiveQuery((q) =>
     rows === undefined
@@ -346,7 +346,7 @@ export function useCompetitionLog(competitionId: CompetitionId) {
 
 /** When the viewer last read a championship's notices. */
 export function useNoticesSeen(competitionId: CompetitionId, playerId: PlayerId) {
-  useSubjectsReady(cupSubject(competitionId))
+  useReady(cupSubject(competitionId))
   const rows = useSubjectRows('noticesSeen')
   return useLiveQuery((q) =>
     rows === undefined
@@ -368,7 +368,7 @@ export function useGroupIdBehind(
   sessionId: SessionId | undefined,
   competitionId: CompetitionId | undefined,
 ): GroupId | undefined {
-  useSubjectsReady(
+  useReady(
     ...(sessionId === undefined ? [] : [daySubject(sessionId)]),
     ...(competitionId === undefined ? [] : [cupSubject(competitionId)]),
   )
@@ -400,7 +400,7 @@ export function useRulings(competitionId: CompetitionId): Ruling[] {
 
 /** The rulings of several championships, e.g. the divisions of a season. */
 export function useRulingsIn(competitionIds: readonly CompetitionId[]): Ruling[] {
-  useSubjectsReady(...distinctKeys(competitionIds.map(cupSubject)))
+  useReady(...distinctKeys(competitionIds.map(cupSubject)))
   const rows = useSubjectRows('rulings')
   return (
     useLiveQuery((q) =>

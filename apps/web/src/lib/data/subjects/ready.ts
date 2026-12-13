@@ -74,7 +74,7 @@ export function useHolding(keys: readonly SubjectKey[]): void {
  * Suspend until every subject named has arrived, and hold them while
  * mounted. A missing subject counts as arrived: read `useSubject` to tell.
  */
-export function useSubjectsReady(...keys: readonly SubjectKey[]): void {
+export function useReady(...keys: readonly SubjectKey[]): void {
   useHolding(keys)
   for (const key of keys) use(arrival(key))
 }

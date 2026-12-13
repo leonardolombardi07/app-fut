@@ -24,7 +24,7 @@ import { useFreePlayerPages, useNamedQueries, useNamedQueryPages } from './named
 import { useGroups } from './queries'
 import { useOwnSubjects, useViewer } from './viewer'
 import { coreSubject, distinctKeys, useSubjectRows } from './subjects/rows'
-import { useSubjectsReady } from './subjects/ready'
+import { useReady } from './subjects/ready'
 
 /*
  * What the network sees of people: their cards come from a named query, as
@@ -33,7 +33,7 @@ import { useSubjectsReady } from './subjects/ready'
 
 /** Everyone's role in a few groups, from their cores: how each group's policy sees the people asking. */
 export function useMembershipsIn(groupIds: readonly GroupId[]): Membership[] {
-  useSubjectsReady(...distinctKeys(groupIds.map(coreSubject)))
+  useReady(...distinctKeys(groupIds.map(coreSubject)))
   const rows = useSubjectRows('players')
   const ids = useMemo(() => [...groupIds], [groupIds])
   const members = useLiveQuery((q) =>
@@ -49,7 +49,7 @@ export function useMembershipsIn(groupIds: readonly GroupId[]): Membership[] {
 
 /** The viewer's own posts that they are free (their `me`): what Descobrir offers to edit. */
 export function useOwnAvailabilities(playerId: PlayerId): Row<'availabilities'>[] {
-  useSubjectsReady(...useOwnSubjects())
+  useReady(...useOwnSubjects())
   const rows = useSubjectRows('availabilities')
   return (
     useLiveQuery((q) =>
@@ -94,7 +94,7 @@ export function useFreePlayersById(playerIds: readonly PlayerId[]): FreePlayer[]
 
 /** The open calls of these groups: those the viewer answers for, in their groups' core. */
 export function useOpenCallsIn(groupIds: readonly GroupId[]): OpenCall[] {
-  useSubjectsReady(...distinctKeys(groupIds.map(coreSubject)))
+  useReady(...distinctKeys(groupIds.map(coreSubject)))
   const rows = useSubjectRows('openCalls')
   const ids = useMemo(() => [...groupIds], [groupIds])
   return (

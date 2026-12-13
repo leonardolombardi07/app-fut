@@ -553,7 +553,7 @@ export function useNamedQueryUnwaited<Name extends ScreenQuery>(
 
 /**
  * The same query asked once per input, all at once, waiting for every answer
- * as a subject read waits for its rows (`useSubjectsReady`): for an input that has to be
+ * as a subject read waits for its rows (`useReady`): for an input that has to be
  * split to fit a query's limits. No inputs, no question.
  */
 export function useNamedQueries<Name extends ScreenQuery>(
