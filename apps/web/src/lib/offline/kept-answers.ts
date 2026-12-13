@@ -292,13 +292,33 @@ function reviewed(account: string, standing: OwnStanding): void {
   }
 }
 
+/** Another account's standing goes when its answers do: at the start of this one. */
+function forgetOthersStanding(account: string): void {
+  try {
+    const others = Object.keys(window.localStorage).filter(
+      (key) => key.startsWith(standingPrefix) && key !== standingPrefix + account,
+    )
+    for (const key of others) window.localStorage.removeItem(key)
+  } catch {
+    /* Nothing was kept. */
+  }
+}
+
 /** Read from a subject just lost: asked whatever the standing says. */
 const doubted = new Set<string>()
 /** Asked and answered since this page loaded, under the standing below. */
 const confirmed = new Set<string>()
 let confirmedUnder: number | undefined
-/** The version of the account's own subject the last whole review ran under. */
-let settledAt: number | undefined
+/**
+ * The version of the account's own subject the last review was tried under:
+ * the store's changes start another only when it moved. One the server could
+ * not be reached for is tried again when the layout next loads or the
+ * connection returns, and not before a pause, so a server that is down is not
+ * asked on every change.
+ */
+let triedAt: number | undefined
+let waitUntil = 0
+const pauseAfterUnreachableMs = 30_000
 let reviewing = false
 let reviewAgain = false
 const askedAtOnce = 4
@@ -313,6 +333,8 @@ function review(): void {
   if (currentPlayerId() !== account) return
   const standing = ownStanding(currentPlayerId())
   if (standing === undefined) return
+  if (Date.now() < waitUntil && doubted.size === 0) return
+  triedAt = standing.version
   if (confirmedUnder !== standing.version) {
     /* The account's own subject moved: a hire may have ended with it, so those are asked again. */
     confirmed.clear()
@@ -331,16 +353,15 @@ function review(): void {
   })
   if (due.length === 0) {
     if (before?.version !== standing.version) reviewed(account, standing)
-    settledAt = standing.version
     return
   }
   reviewing = true
   void ask(account, due)
     .then((all) => {
       /* Only a review that reached the server for every answer settles this standing. */
-      if (!all || started !== account) return
-      reviewed(account, standing)
-      settledAt = standing.version
+      if (started !== account) return
+      if (all) reviewed(account, standing)
+      else waitUntil = Date.now() + pauseAfterUnreachableMs
     })
     .catch(reportCaught)
     .finally(() => {
@@ -400,9 +421,12 @@ function listen(): void {
   })
   /* The store tells of every change (each goal of a live game): only the account's own subject moving matters. */
   onOwnStanding(() => {
-    if (started !== undefined && ownVersion(currentPlayerId()) !== settledAt) review()
+    if (started !== undefined && ownVersion(currentPlayerId()) !== triedAt) review()
   })
-  window.addEventListener('online', review)
+  window.addEventListener('online', () => {
+    waitUntil = 0
+    review()
+  })
   /* On the way to signing out: the store's own listener holds the page until its part is gone. */
   document.addEventListener(
     'click',
@@ -438,7 +462,9 @@ export async function startKeptAnswers(account: string): Promise<void> {
     mine.clear()
     doubted.clear()
     confirmed.clear()
-    settledAt = undefined
+    triedAt = undefined
+    waitUntil = 0
+    forgetOthersStanding(account)
     listen()
     try {
       for (const row of await read(account)) if (started === account) mine.set(row.key, row)
