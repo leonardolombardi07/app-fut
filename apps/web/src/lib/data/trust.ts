@@ -9,9 +9,8 @@ import {
 import { useMemo } from 'react'
 import { useMatchEvents, useMatches } from './day-rows'
 import { useNamedQueryKept } from './named-queries'
-import { useSessions } from './queries'
+import { useGroupOpenSessions } from './queries'
 import { useTallies } from './day-rows'
-import { useReady } from './ready'
 import { daySubject } from './subjects/rows'
 
 const noIds: SessionId[] = []
@@ -25,9 +24,8 @@ const noIds: SessionId[] = []
  * entry itself either way.
  */
 export function useTrustProfile(groupId: GroupId, playerId: PlayerId): TrustProfile | undefined {
-  useReady('sessions', 'tallies')
   const answer = useNamedQueryKept('trustProfile', { groupId, playerIds: [playerId] })
-  const sessions = useSessions(groupId)
+  const sessions = useGroupOpenSessions(groupId)
   /* The days the answer did not count, by its own list: a day finished since counts here until it does. */
   /* None before the first answer: every day would be open, and each is a subject to hold. */
   const open = useMemo(() => {

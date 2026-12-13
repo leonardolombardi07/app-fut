@@ -1,4 +1,10 @@
-import { displayName, type AttributeRef, type PlayerId, type SessionId } from '@repo/domain'
+import {
+  displayName,
+  type AttributeRef,
+  type PlayerId,
+  type SessionId,
+  type SubjectKey,
+} from '@repo/domain'
 import { Suspense, type ComponentProps } from 'react'
 import { useIntl } from 'react-intl'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
@@ -41,6 +47,8 @@ const Panel = panel.Component
 /** Fetches the panel's code ahead of a press. Safe to call often. */
 export const preloadPlayerPanel = panel.preload
 
+const noKeys: readonly SubjectKey[] = []
+
 type PlayerPanelProps = ComponentProps<typeof Panel>
 
 export function PlayerPanel(props: PlayerPanelProps) {
@@ -59,7 +67,8 @@ export function PlayerPanel(props: PlayerPanelProps) {
 function Placeholder({ playerId, onClose, forceFull = false }: PlayerPanelProps) {
   const intl = useIntl()
   const split = useSplitView()
-  const player = usePlayer(playerId)
+  /* A fallback never waits: it shows the player only if their rows are already here. */
+  const player = usePlayer(playerId, noKeys)
   if (!split || forceFull || !player) return null
   return (
     <SidePanel

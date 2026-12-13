@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card'
 import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
 import {
+  useOwnSubjects,
   addClubManager,
   removeClubManager,
   useMembershipsIn,
@@ -37,7 +38,7 @@ export function Managers({
    * others for a moment (a public championship's players, in their visitor
    * version), and who runs a place is not picked from strangers.
    */
-  const mine = useMembershipsOf(viewer.playerId)
+  const mine = useMembershipsOf(viewer.playerId, useOwnSubjects())
   const myGroups = useMemo(() => mine.map((row) => row.groupId), [mine])
   const together = useMembershipsIn(myGroups)
   const known = useMemo(() => new Set<PlayerId>(together.map((row) => row.playerId)), [together])

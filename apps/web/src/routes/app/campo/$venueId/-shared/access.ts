@@ -1,6 +1,6 @@
 import { managesVenue, mayEditVenue, type GroupId, type Venue } from '@repo/domain'
 import { useMemo } from 'react'
-import { useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
+import { useOwnSubjects, useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
 
 /** Computed once per screen and passed down. */
 export type VenueAccess = {
@@ -15,7 +15,7 @@ export type VenueAccess = {
 /** By the domain's rules, which the API checks too. */
 export function useVenueAccess(venue: Pick<Venue, 'id' | 'claim' | 'addedBy'>): VenueAccess {
   const viewer = useViewer()
-  const memberships = useMembershipsOf(viewer.playerId)
+  const memberships = useMembershipsOf(viewer.playerId, useOwnSubjects())
   const groups = useGroups()
   const clubs = useClubs()
   return useMemo(() => {

@@ -4,7 +4,14 @@ import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { useMembershipsOf, useNow, useLoadedPlayers, useVenueChanges, useViewer } from '@/lib/data'
+import {
+  useOwnSubjects,
+  useMembershipsOf,
+  useNow,
+  useLoadedPlayers,
+  useVenueChanges,
+  useViewer,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
@@ -64,7 +71,7 @@ export function ComingUp({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
   const intl = useIntl()
   const format = useFormat()
   const viewer = useViewer()
-  const memberships = useMembershipsOf(viewer.playerId)
+  const memberships = useMembershipsOf(viewer.playerId, useOwnSubjects())
   const mine = new Set(memberships.map((membership) => membership.groupId))
   const from = useNow()
 

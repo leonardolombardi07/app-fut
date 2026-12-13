@@ -23,6 +23,15 @@ function meOf(accountId: PlayerId): readonly SubjectKey[] {
   return prototypeEnabled || signedIn() ? [subjectKey('me', accountId)] : none
 }
 
+/**
+ * The subjects the viewer's own rows travel in, for reads of their own Players
+ * and memberships: their `me`, or none where it is never waited for (`meOf`).
+ */
+export function useOwnSubjects(): readonly SubjectKey[] {
+  const { accountId } = useAccount()
+  return useMemo(() => meOf(accountId), [accountId])
+}
+
 function noCollection(): undefined {
   return undefined
 }

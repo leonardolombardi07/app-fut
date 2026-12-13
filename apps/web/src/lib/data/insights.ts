@@ -22,6 +22,7 @@ import { useMemo } from 'react'
 import { usePickedGroupId } from './current-group'
 import { useAttendances } from './day-rows'
 import { useMemberships, useMembershipsOf } from './queries'
+import { useOwnSubjects } from './viewer'
 
 /** Group events by match once, so projections do not rescan the whole log. */
 export function groupEventsByMatch(events: readonly MatchEvent[]): Map<MatchId, MatchEvent[]> {
@@ -63,7 +64,7 @@ export type GroupHistory = {
  * still in it; otherwise where they are admin, else their oldest group.
  */
 export function useHomeGroupId(playerId: PlayerId): GroupId | undefined {
-  const memberships = useMembershipsOf(playerId)
+  const memberships = useMembershipsOf(playerId, useOwnSubjects())
   const picked = usePickedGroupId()
   return useMemo(() => {
     const chosen = memberships.find((membership) => membership.groupId === picked)

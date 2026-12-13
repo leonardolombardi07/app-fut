@@ -8,6 +8,8 @@ import {
   type Series,
   type Tie,
   type Venue,
+  type OpenCall,
+  type Review,
   type SubjectKey,
   accountFactsOf,
   type AccountFacts,
@@ -28,9 +30,10 @@ import {
 import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
+import { useWholeHistory } from './named-queries'
 import { useReady } from './ready'
 import { useSubject, useSubjectsReady } from './subjects/ready'
-import { coreSubject, distinctKeys, useSubjectRows } from './subjects/rows'
+import { coreSubject, distinctKeys, meSubject, useSubjectRows } from './subjects/rows'
 
 /*
  * Read side. Each hook is one narrow live query: it re-renders its caller only
@@ -69,20 +72,26 @@ export function usePlayers(keys: readonly SubjectKey[]): Map<PlayerId, Player> {
  * who signed up after Person and Player, in no group yet), their Person, read
  * as their profile.
  */
-export function usePlayer(playerId: PlayerId): Player | undefined {
-  useReady('players', 'people')
+export function usePlayer(playerId: PlayerId, keys: readonly SubjectKey[]): Player | undefined {
+  useSubjectsReady(...distinctKeys(keys))
+  const players = useSubjectRows('players')
+  const people = useSubjectRows('people')
   const personId = PersonId.parse(playerId)
   const player = useLiveQuery((q) =>
-    q
-      .from({ row: collections().players })
-      .where(({ row }) => eq(row.id, playerId))
-      .findOne(),
+    players === undefined
+      ? undefined
+      : q
+          .from({ row: players })
+          .where(({ row }) => eq(row.id, playerId))
+          .findOne(),
   ).data
   const person = useLiveQuery((q) =>
-    q
-      .from({ row: collections().people })
-      .where(({ row }) => eq(row.id, personId))
-      .findOne(),
+    people === undefined
+      ? undefined
+      : q
+          .from({ row: people })
+          .where(({ row }) => eq(row.id, personId))
+          .findOne(),
   ).data
   return useMemo(() => {
     if (player !== undefined || person === undefined) return player
@@ -96,20 +105,26 @@ export function usePlayer(playerId: PlayerId): Player | undefined {
  * Person's (P3c), the one behind a Player or the account's own. Never a
  * Player's `account`, which nothing reads.
  */
-export function useAccountFacts(playerId: PlayerId): AccountFacts {
-  useReady('players', 'people')
+export function useAccountFacts(playerId: PlayerId, keys: readonly SubjectKey[]): AccountFacts {
+  useSubjectsReady(...distinctKeys(keys))
+  const players = useSubjectRows('players')
+  const people = useSubjectRows('people')
   const player = useLiveQuery((q) =>
-    q
-      .from({ row: collections().players })
-      .where(({ row }) => eq(row.id, playerId))
-      .findOne(),
+    players === undefined
+      ? undefined
+      : q
+          .from({ row: players })
+          .where(({ row }) => eq(row.id, playerId))
+          .findOne(),
   ).data
   const personId = player === undefined ? PersonId.parse(playerId) : player.personId
   const person = useLiveQuery((q) =>
-    q
-      .from({ row: collections().people })
-      .where(({ row }) => eq(row.id, personId ?? ''))
-      .findOne(),
+    people === undefined
+      ? undefined
+      : q
+          .from({ row: people })
+          .where(({ row }) => eq(row.id, personId ?? ''))
+          .findOne(),
   ).data
   return useMemo(
     () => accountFactsOf(personId === undefined ? undefined : person),
@@ -206,20 +221,28 @@ export function useMemberships(groupId: GroupId): Membership[] {
  * Person's, and each Player linked to that Person (one per group, P2).
  */
 function useSamePerson(playerId: PlayerId): PlayerId[] {
-  useReady('players')
+  const players = useSubjectRows('players')
   const self = useLiveQuery((q) =>
-    q
-      .from({ row: collections().players })
-      .where(({ row }) => eq(row.id, playerId))
-      .findOne(),
+    players === undefined
+      ? undefined
+      : q
+          .from({ row: players })
+          .where(({ row }) => eq(row.id, playerId))
+          .findOne(),
   ).data
   const personId = self?.personId ?? playerId
-  const { data: linked } = useLiveQuery((q) =>
-    q.from({ row: collections().players }).where(({ row }) => eq(row.personId, personId)),
-  )
+  const linked = useLiveQuery((q) =>
+    players === undefined
+      ? undefined
+      : q.from({ row: players }).where(({ row }) => eq(row.personId, personId)),
+  ).data
   return useMemo(
     () => [
-      ...new Set<PlayerId>([playerId, PlayerId.parse(personId), ...linked.map((row) => row.id)]),
+      ...new Set<PlayerId>([
+        playerId,
+        PlayerId.parse(personId),
+        ...(linked ?? noPlayers).map((row) => row.id),
+      ]),
     ],
     [playerId, personId, linked],
   )
@@ -229,23 +252,35 @@ function useSamePerson(playerId: PlayerId): PlayerId[] {
  * Every Player a person is: one per group they are in (P2), and the Player
  * under their own id where one exists, which nothing promises.
  */
-export function usePersonPlayers(personId: PersonId) {
-  useReady('players')
+export function usePersonPlayers(personId: PersonId): Player[] {
+  useSubjectsReady(meSubject(personId))
+  const players = useSubjectRows('players')
   const ownId = PlayerId.parse(personId)
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().players })
-      .where(({ row }) => or(eq(row.personId, personId), eq(row.id, ownId))),
-  ).data
+  return (
+    useLiveQuery((q) =>
+      players === undefined
+        ? undefined
+        : q
+            .from({ row: players })
+            .where(({ row }) => or(eq(row.personId, personId), eq(row.id, ownId))),
+    ).data ?? noPlayers
+  )
 }
 
 /** Every membership of one person, across groups: through each of their Players. */
-export function useMembershipsOf(playerId: PlayerId) {
-  useReady('memberships')
+export function useMembershipsOf(playerId: PlayerId, keys: readonly SubjectKey[]): Membership[] {
+  useSubjectsReady(...distinctKeys(keys))
   const ids = useSamePerson(playerId)
-  return useLiveQuery((q) =>
-    q.from({ row: collections().memberships }).where(({ row }) => inArray(row.playerId, ids)),
+  const players = useSubjectRows('players')
+  const theirs = useLiveQuery((q) =>
+    players === undefined
+      ? undefined
+      : q.from({ row: players }).where(({ row }) => inArray(row.id, ids)),
   ).data
+  return useMemo(
+    () => (theirs ?? noPlayers).flatMap((player) => membershipOfPlayer(player) ?? []),
+    [theirs],
+  )
 }
 
 export function useInvite(inviteId: InviteId) {
@@ -267,6 +302,25 @@ export function useInvites(groupId: GroupId): Invite[] {
         ? undefined
         : q.from({ row: rows }).where(({ row }) => eq(row.groupId, groupId)),
     ).data ?? noInvites
+  )
+}
+
+/**
+ * A group's days still to play or being played, from its core. A finished day
+ * leaves the core for the history, so what a served answer has not counted
+ * yet is among these.
+ */
+export function useGroupOpenSessions(groupId: GroupId): Session[] {
+  useSubjectsReady(coreSubject(groupId))
+  const rows = useSubjectRows('sessions')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined
+        ? undefined
+        : q
+            .from({ row: rows })
+            .where(({ row }) => and(eq(row.groupId, groupId), inArray(row.status, openStatuses))),
+    ).data ?? noSessions
   )
 }
 
@@ -415,6 +469,29 @@ export function useVouches() {
   return useLiveQuery((q) => q.from({ row: collections().vouches })).data
 }
 
+/** A group's calls for players, open and closed, from its core. */
+export function useGroupOpenCalls(groupId: GroupId): OpenCall[] {
+  useSubjectsReady(coreSubject(groupId))
+  const rows = useSubjectRows('openCalls')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined
+        ? undefined
+        : q.from({ row: rows }).where(({ row }) => eq(row.groupId, groupId)),
+    ).data ?? noCalls
+  )
+}
+
+/**
+ * The venues the subjects named carry as named rows (a day's court, a group's
+ * usual places), for looking a venue up by id. A list of every venue is the
+ * directory's (`useVenueDirectoryPages`).
+ */
+export function useNamedVenues(keys: readonly SubjectKey[]): Venue[] {
+  useSubjectsReady(...distinctKeys(keys))
+  return useHeldVenues()
+}
+
 export function useOpenCalls() {
   useReady('openCalls')
   return useLiveQuery((q) => q.from({ row: collections().openCalls })).data
@@ -435,13 +512,9 @@ export function usePlayerReviews(groupId: GroupId, playerId: PlayerId) {
 }
 
 /** The viewer's own reviews in a group, withdrawn ones included: who they reviewed and when. */
-export function useMyReviews(groupId: GroupId, reviewerId: PlayerId) {
-  useReady('reviews')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().reviews })
-      .where(({ row }) => and(eq(row.groupId, groupId), eq(row.reviewerId, reviewerId))),
-  ).data
+export function useMyReviews(groupId: GroupId, reviewerId: PlayerId): Review[] {
+  /* Every page: who was reviewed already decides what is offered next. */
+  return useWholeHistory('reviews', groupId, { reviewer: reviewerId }).rows
 }
 
 /** The log of a group's attribute edits: where the overall's rises and falls come from. */
@@ -480,6 +553,8 @@ export function useRecentSource(groupId: GroupId) {
 
 const noCompetitions: Competition[] = []
 const noPlayers: Player[] = []
+const noSessions: Session[] = []
+const noCalls: OpenCall[] = []
 const noInvites: Invite[] = []
 const noVenues: Venue[] = []
 const noTies: Tie[] = []

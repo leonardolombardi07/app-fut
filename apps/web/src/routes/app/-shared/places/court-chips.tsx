@@ -3,7 +3,14 @@ import { useId, useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
-import { setCourt, useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
+import {
+  useOwnSubjects,
+  setCourt,
+  useClubs,
+  useGroups,
+  useMembershipsOf,
+  useViewer,
+} from '@/lib/data'
 import { CourtFields, nextCourt } from './courts-editor'
 
 /*
@@ -15,7 +22,7 @@ import { CourtFields, nextCourt } from './courts-editor'
 /** The domain's rule, which the API checks too. */
 export function useMayEditVenue(venue: Pick<Venue, 'id' | 'claim' | 'addedBy'>): boolean {
   const viewer = useViewer()
-  const memberships = useMembershipsOf(viewer.playerId)
+  const memberships = useMembershipsOf(viewer.playerId, useOwnSubjects())
   const groups = useGroups()
   const clubs = useClubs()
   return useMemo(() => {

@@ -22,7 +22,7 @@ export function KeeperCard({
   viewerId: PlayerId
 }) {
   const intl = useIntl()
-  const calls = useKeeperCalls(session.id)
+  const calls = useKeeperCalls(session)
   const players = usePlayers([daySubject(session.id), coreSubject(session.groupId)])
   const live = calls.filter((call) => call.status !== 'closed')
   const booked = calls.flatMap((call) =>

@@ -13,6 +13,7 @@ import { Chip } from '@/components/ui/chip'
 import { FieldHelp } from '@/components/ui/field'
 import { useFormat } from '@/lib/format'
 import {
+  useOwnSubjects,
   meSubject,
   answerGroupInvitation,
   useGroups,
@@ -43,7 +44,7 @@ export function Invitations({
   const groups = useGroups()
   /* Who invited them is named by their own subject, in whatever group that is. */
   const players = usePlayers([meSubject(accountId)])
-  const own = usePlayer(accountId)
+  const own = usePlayer(accountId, useOwnSubjects())
   const [answering, setAnswering] = useState<Answering>()
   const rows = invitations.flatMap((invitation) => {
     const group = groups.find((each) => each.id === invitation.groupId)

@@ -20,6 +20,7 @@ import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/sheet'
 import {
+  useOwnSubjects,
   now,
   useAttendancesOfSessions,
   useCallSessions,
@@ -86,7 +87,7 @@ export function Week({
   /* A person is someone else in each group (P2): each pelada asks for their Player there. */
   const { playerInGroup } = useViewer()
   const groups = useGroups()
-  const memberships = useMembershipsOf(viewerId)
+  const memberships = useMembershipsOf(viewerId, useOwnSubjects())
   const sessions = useOpenSessions()
   /* Served: the games of their teams alone, never every game on the device. */
   const games = useComingGames()
