@@ -427,13 +427,17 @@ describe('who may record and correct', () => {
 describe('the opening balance and who outside the group was paid', () => {
   const kitty = deepFreeze([...month, opening('o-kitty', 8, 34000)])
 
-  it('adds the opening to the pot cash and moves nobody\'s position', () => {
+  it("adds the opening to the pot cash and moves nobody's position", () => {
     expect(postings(opening('o', 1, 34000))).toEqual([])
     expect(positions(kitty)).toEqual(positions(month))
     expect(balances(kitty)).toEqual(balances(month))
     expect(pairwiseDebts(kitty)).toEqual(pairwiseDebts(month))
     expect(potCash(kitty)).toBe(potCash(month) + 34000)
-    expect(summarize(kitty)).toEqual({ ...summarize(month), opening: 34000, cash: 3000 - 80000 + 34000 })
+    expect(summarize(kitty)).toEqual({
+      ...summarize(month),
+      opening: 34000,
+      cash: 3000 - 80000 + 34000,
+    })
   })
 
   it('lets one opening stand: a correction replaces it, a reversal takes it out', () => {
@@ -452,10 +456,14 @@ describe('the opening balance and who outside the group was paid', () => {
 
   it('keeps the opening to the whole caixa, on its own date', () => {
     const dayOf = (instant: string) => instant.slice(0, 10)
-    expect(ledgerEntriesIn(kitty, { scope: { kind: 'session', id: session } }, dayOf)).not.toContainEqual(
-      expect.objectContaining({ kind: 'opening' }),
-    )
-    expect(ledgerEntriesIn(kitty, { from: '2026-11-01', to: '2026-11-01' }, dayOf).map((entry) => entry.id)).toEqual(['o-kitty'])
+    expect(
+      ledgerEntriesIn(kitty, { scope: { kind: 'session', id: session } }, dayOf),
+    ).not.toContainEqual(expect.objectContaining({ kind: 'opening' }))
+    expect(
+      ledgerEntriesIn(kitty, { from: '2026-11-01', to: '2026-11-01' }, dayOf).map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(['o-kitty'])
     expect(ledgerEntriesIn(kitty, { person: leo }, dayOf)).not.toContainEqual(
       expect.objectContaining({ kind: 'opening' }),
     )
@@ -467,7 +475,9 @@ describe('the opening balance and who outside the group was paid', () => {
       const access = ledgerAccess('member', { recording: 'organizers', visibility })
       expect(ledgerSeenBy(leo, access)(entry)).toBe(true)
     }
-    expect(ledgerSeenBy(leo, ledgerAccess('member', { recording: 'members', visibility: 'own' }))(entry)).toBe(false)
+    expect(
+      ledgerSeenBy(leo, ledgerAccess('member', { recording: 'members', visibility: 'own' }))(entry),
+    ).toBe(false)
     expect(ledgerSeenBy(leo, ledgerAccess('guest', defaultLedgerSettings))(entry)).toBe(false)
   })
 
@@ -492,10 +502,10 @@ describe('the opening balance and who outside the group was paid', () => {
       { method: 'equal', among: ['pot'] },
       { category: 'court', payee: 'Seu Zé' },
     )
-    expect(postings(court)).toEqual(
-      postings({ ...court, payee: undefined }),
+    expect(postings(court)).toEqual(postings({ ...court, payee: undefined }))
+    expect(positions([...month, court])).toEqual(
+      positions([...month, { ...court, payee: undefined }]),
     )
-    expect(positions([...month, court])).toEqual(positions([...month, { ...court, payee: undefined }]))
   })
 
   it('suggests the payees most used first, as they were last typed', () => {

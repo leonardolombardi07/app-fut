@@ -825,22 +825,25 @@ The caixa is track-only, after Splitwise's model: what was spent, who paid it, w
 ### Parties and entries
 
 - Money moves between **parties**: players and the group's **pot**. Every entry is a set of postings that add up to zero (`postings`), so positions always balance.
-- Four entry kinds, append-only:
+- Five entry kinds, append-only:
 
 | Kind | Meaning |
 | --- | --- |
 | `charge` | A fee: a player owes the pot (monthly, drop-in, other) |
 | `expense` | One party paid an amount; `shares` say who carries it |
 | `payment` | Money handed from one party to another: settling up, or the pot paying someone back |
+| `opening` | What the pot held when the group began keeping its caixa here: its cash, nobody's debt |
 | `reversal` | Takes an entry out; the entry stays in the log |
 
 - An expense's split is sent as typed (`equal`, `amounts`, `units`) and **resolved by the server** with `resolveSplit` (the form previews with it). Shares are centavos and always add up; leftover centavos go to the parties listed first.
 - **Editing an expense or a payment** appends a new one with `replacesId`; the replaced one stops counting. Editing a version already replaced or reversed is refused. A payment that marks a fee paid (`settles`) is not edited: the fee is unmarked (its payment reversed).
+- **The opening balance** (`opening`, C27.3) moves no party's position: it adds to the pot's cash only, counts on its own date and belongs to the whole caixa, never to a pelada, championship or rateio. One stands at a time (`standingOpening`): a second is refused while one stands, a correction replaces it (`replacesId`) and a reversal takes it out. Only who manages the caixa sets it (`mayRecordOpening`); whoever sees the pot's cash (`spending`, `everything`) sees it. Debts from before the app are ordinary charges, not part of it.
+- **Who outside the group was paid** is a name on an expense (`payee`), never a party: it moves no balance, the money having left the group. Whoever may record the expense names it; the form suggests the names of earlier expenses the recorder sees (`payeesOf`), kept nowhere else.
 - An entry may carry a note and up to six attachments, and name its session or championship. A **rateio** (`Pool`) is a name and its members: its expenses and payments involve only them and the pot (checked by the server).
 - **Paid or not, no method assumed**: marking a fee paid is a payment from the player to the pot naming the charge; `paidCharges` projects which are paid. A player saying they paid it is a claim, not this payment, until an organizer confirms it (below).
 - Monthly fees are keyed by calendar month, so charging a month twice is harmless (`chargeMonthly`); drop-in fees and the court split charge those present (`presentAt`: confirmed within the capacity, not marked absent), never the waiting list.
 - **A pelada's court price** (`Session.courtCost`, `setSessionCourtCost`) is not money until the day: a planned line outside every total. `finishSession` records it as the court split unless one already stands, nobody was present, or the actor may not edit the caixa. Once it stands, a different amount is a reversal in the caixa.
-- Projections, nothing stored: `positions`, `balances`, `potCash`, `summarize`, `chargedPeriods`, `pairwiseDebts`, `settlePlan` (fewest payments).
+- Projections, nothing stored: `positions`, `balances`, `potCash` (the opening plus what came in, less what went out), `summarize`, `chargedPeriods`, `pairwiseDebts`, `settlePlan` (fewest payments).
 - Money is confirmed first, never optimistic.
 
 ### Paid, said and confirmed
