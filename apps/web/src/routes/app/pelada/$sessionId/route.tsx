@@ -9,5 +9,14 @@ export const Route = createFileRoute('/app/pelada/$sessionId')({
   params: { parse: (raw) => ({ sessionId: SessionId.parse(raw.sessionId) }) },
   /* A photo or video open over any of its areas. */
   validateSearch: MediaSearch,
+  /*
+   * Not awaited, and imported on demand, as the signed-in area's own loader:
+   * the day travels in the account's first request instead of after it.
+   */
+  loader: ({ params }) => {
+    void import('@/lib/data/warm').then((module) => {
+      module.warmDay(params.sessionId)
+    })
+  },
   component: Outlet,
 })
