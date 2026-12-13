@@ -18,13 +18,14 @@ import { useIdlePrefetch } from '@/lib/prefetch'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import {
+  coreSubject,
+  useAttendancesOfSessions,
   useGroup,
   useGroupForm,
   useGroupMoneyUnwaited,
   useMemberships,
   usePlayers,
   usePollsOfSessions,
-  useAttendancesOfSessions,
   useRoster,
   useStanding,
   useToday,
@@ -192,7 +193,7 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
 function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const intl = useIntl()
   const groupId = group.id
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const form = useGroupForm(groupId)
   /* The to-dos' money comes when it comes: the home never waits for it. */

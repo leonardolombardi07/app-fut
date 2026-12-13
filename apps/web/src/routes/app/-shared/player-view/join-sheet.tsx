@@ -6,7 +6,7 @@ import { Button, buttonClass } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
-import { mergePlayers, useJoinPreview, useMemberships, usePlayers } from '@/lib/data'
+import { coreSubject, mergePlayers, useJoinPreview, useMemberships, usePlayers } from '@/lib/data'
 import { useFormat, type Format } from '@/lib/format'
 import { PlayerAvatar } from '../player-avatar'
 
@@ -113,6 +113,7 @@ export function JoinSheet({
           <Pick groupId={groupId} player={player} onPick={setOther} />
         ) : (
           <Compare
+            groupId={groupId}
             player={player}
             otherId={other}
             keepThis={keepThis}
@@ -143,7 +144,7 @@ function Pick({
   const intl = useIntl()
   const [query, setQuery] = useState('')
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const typed = query.trim().toLocaleLowerCase('pt-BR')
   const candidates = memberships
     .flatMap((membership) => {
@@ -215,7 +216,9 @@ function Compare({
   keepThis,
   onKeepThisChange,
   preview,
+  groupId,
 }: {
+  groupId: GroupId
   player: Player
   otherId: PlayerId
   keepThis: boolean
@@ -224,7 +227,7 @@ function Compare({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const other = players.get(otherId)
   if (other === undefined) return null
   const sides = [player, other]

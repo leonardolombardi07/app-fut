@@ -47,7 +47,7 @@ import { PlayerAvatar } from '../player-avatar'
 import { ScoreChip } from '../skill/score-chip'
 import { useAboutLabel } from './about-label'
 import { Bar, Block } from '../screen-skeleton'
-import { useAboutRows, useOverallReview, useRefusalWith } from './eligibility'
+import { reviewSubjects, useAboutRows, useOverallReview, useRefusalWith } from './eligibility'
 
 export type ReviewSheetProps = {
   open: boolean
@@ -76,7 +76,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
     const opening = props.playerId ?? props.first
     return opening === undefined ? 'list' : { playerId: opening }
   })
-  const players = usePlayers()
+  const players = usePlayers(reviewSubjects(groupId, props.about))
   const player = view === 'list' ? undefined : players.get(view.playerId)
   const queueTitle =
     props.about?.kind === 'session' ? 'review.sheet.queueTitle' : 'review.sheet.listTitle'
@@ -160,7 +160,7 @@ function reviewedIn(mine: readonly Review[], about: ReviewAbout | undefined) {
 
 function Body({ groupId, playerId, playerIds, about, view, onView, onOpenChange }: BodyProps) {
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = usePlayers(reviewSubjects(groupId, about))
   const memberships = useMemberships(groupId)
   /* Who the list offers, as a send takes it: about the link from its own rows, overall from the served bonds. */
   const known = useAboutRows(groupId, about)

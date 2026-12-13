@@ -25,6 +25,7 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  useOwnSubjects,
   useCallCompetitions,
   useCallSessions,
   useGroupsIn,
@@ -269,7 +270,7 @@ export type Viewer = {
 }
 
 export function useViewerStanding(playerId: PlayerId) {
-  const memberships = useMembershipsOf(playerId)
+  const memberships = useMembershipsOf(playerId, useOwnSubjects())
   return useMemo(() => {
     const roles = new Map(memberships.map((row) => [row.groupId, row.role]))
     function standingIn(groupId: GroupId): Standing {

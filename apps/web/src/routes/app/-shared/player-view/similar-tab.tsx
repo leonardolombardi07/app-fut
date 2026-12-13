@@ -12,7 +12,7 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { useMemberships, usePlayers, type GroupForm } from '@/lib/data'
+import { coreSubject, useMemberships, usePlayers, type GroupForm } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { Section } from '../screen'
 import { PlayerLink } from '../player-peek'
@@ -64,7 +64,11 @@ function SimilarList({
                       <span className="truncate font-semibold">{displayName(player)}</span>
                       <span className="flex items-center gap-1.5">
                         <ScoreChip size="sm" value={shownScore(insights.ratings.get(player.id))} />
-                        <PositionAbbreviation position={player.position} size="sm" within="control" />
+                        <PositionAbbreviation
+                          position={player.position}
+                          size="sm"
+                          within="control"
+                        />
                       </span>
                     </span>
                     <span className="font-display text-2xl">
@@ -101,7 +105,7 @@ export function SimilarTab({
 }) {
   const intl = useIntl()
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const lists = useMemo(() => {
     if (!membership) return null
     const candidates = memberships.map((row) => ({

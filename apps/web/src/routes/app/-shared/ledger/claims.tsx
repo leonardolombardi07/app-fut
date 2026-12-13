@@ -8,6 +8,7 @@ import {
   type LedgerAccess,
   type PaymentClaim,
   type PaymentMethod,
+  type Player,
   type PlayerId,
   type PoolId,
   type SessionId,
@@ -22,7 +23,6 @@ import {
   claimPayment,
   confirmPaymentClaim,
   refusePaymentClaim,
-  usePlayers,
   withdrawPaymentClaim,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -77,6 +77,7 @@ export function ClaimsBlock({
   access,
   nameOf,
   now,
+  players,
   quiet = false,
 }: {
   claims: readonly PaymentClaim[]
@@ -84,11 +85,12 @@ export function ClaimsBlock({
   access: LedgerAccess
   nameOf: NameOf
   now: string
+  /** Read once by the screen, with the subjects its ledger covers. */
+  players: ReadonlyMap<PlayerId, Player>
   quiet?: boolean
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const players = usePlayers()
   const decides = mayDecideClaim(access)
   const [refusing, setRefusing] = useState<PaymentClaim>()
   const [busy, setBusy] = useState<string>()

@@ -11,7 +11,16 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { useIntl, type IntlShape } from 'react-intl'
-import { createInvite, useGroup, useInvites, usePlayers, useStanding, useViewer } from '@/lib/data'
+import {
+  coreSubject,
+  createInvite,
+  daySubject,
+  useGroup,
+  useInvites,
+  usePlayers,
+  useStanding,
+  useViewer,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { resultText } from '@/lib/match-result'
 import { absoluteUrl } from '@/lib/share'
@@ -305,7 +314,7 @@ export function SessionShareSheet({
   const viewer = useViewer()
   const { can } = useStanding(session.groupId, viewer.playerId)
   const invites = useInvites(session.groupId)
-  const players = usePlayers()
+  const players = usePlayers([daySubject(session.id), coreSubject(session.groupId)])
   const play = useSessionPlay(session.id)
   const parts = partsOf(play)
   const when = sessionWhen(intl, format, session)

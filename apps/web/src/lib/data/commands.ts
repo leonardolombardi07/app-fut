@@ -73,6 +73,7 @@ import {
   type Score,
   type ShootoutStyle,
   type Slug,
+  membershipOfPlayer,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
@@ -202,7 +203,8 @@ export function updateMember(input: {
  * membership being a view of one.
  */
 function memberPlayer(membershipId: string): PlayerId | undefined {
-  return collections().memberships.get(MembershipId.parse(membershipId))?.playerId
+  const id = MembershipId.parse(membershipId)
+  return rowsNow('players').find((player) => membershipOfPlayer(player)?.id === id)?.id
 }
 
 /** A member who is no longer there by the time the write is sent: said once, like a refusal. */
@@ -419,11 +421,10 @@ export async function createInvite(input: {
    * ours is the one now in this group, the newest if an older one of the
    * group's had the same code.
    */
-  const invites = collections().invites
-  await invites.preload()
+  /* A confirmed write returns once its rows are in the group's core (`send`). */
   let made: Invite | undefined
   for (const code of [inviteId, ...spares]) {
-    const row = invites.get(code)
+    const row = rowNow('invites', code)
     if (row?.groupId !== groupId) continue
     if (made === undefined || row.expiresAt > made.expiresAt) made = row
   }
@@ -530,7 +531,7 @@ export function setSessionTiming(input: {
   timing: SessionTiming
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
-  const session = collections().sessions.get(sessionId)
+  const session = rowNow('sessions', sessionId)
   if (!session) return Promise.resolve(reportStale())
   return send('setSessionTiming', {
     sessionId,
@@ -556,8 +557,10 @@ type TallyValue = { totalGoals: number; scorers: { playerId: string; goals: numb
 /** The day's goals without matches. Each save appends: the latest stands. */
 export function saveTally(input: { sessionId: string } & TallyValue): Promise<boolean> {
   const id = SessionId.parse(input.sessionId)
+  /* The next position counts the day's tallies: never guessed for a day this tab does not hold. */
+  if (rowNow('sessions', id) === undefined) return Promise.resolve(reportStale())
   function rows() {
-    return collections().tallies.toArray.filter((tally) => tally.sessionId === id)
+    return rowsNow('tallies').filter((tally) => tally.sessionId === id)
   }
   return send('saveTally', {
     totalGoals: input.totalGoals,
@@ -1074,7 +1077,9 @@ export function submitBallot(input: {
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
   /* The session's poll, or the id of the one the first ballot creates. */
-  const poll = [...collections().polls.values()].find(
+  /* A day this tab does not hold would start a second poll beside the one it has. */
+  if (rowNow('sessions', sessionId) === undefined) return Promise.resolve(reportStale())
+  const poll = rowsNow('polls').find(
     (row) => row.sessionId === sessionId && row.kind === 'bestPlayer',
   )
   return send('submitBallot', {

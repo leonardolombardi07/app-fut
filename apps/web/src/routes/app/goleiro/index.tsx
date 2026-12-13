@@ -13,6 +13,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
+  useOwnSubjects,
   useCallSessions,
   type CallGroup,
   type CallSession,
@@ -119,7 +120,7 @@ function Keeper({
   const { calls, groups } = useMyCalls()
   /* Calls come from every group: their peladas are read by query, not from the lists. */
   const byId = useCallSessions(calls)
-  const memberships = useMembershipsOf(playerId)
+  const memberships = useMembershipsOf(playerId, useOwnSubjects())
   const asked = useMemo(() => [playerId], [playerId])
   const card = useNetworkCards(asked).get(playerId)
   const reliability = card?.reliability ?? null

@@ -1,7 +1,7 @@
 import { displayName, type GroupId } from '@repo/domain'
 import { Suspense } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { useHistoryPages, usePlayers } from '@/lib/data'
+import { coreSubject, useHistoryPages, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { HistoryMore } from '../../../../-shared/history-more'
 import { Section } from '../../../../-shared/screen'
@@ -26,7 +26,7 @@ export function OverridesLog({ groupId }: { groupId: GroupId }) {
 function Overrides({ groupId }: { groupId: GroupId }) {
   const format = useFormat()
   const pages = useHistoryPages('overrides', groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
 
   if (pages.rows.length === 0) {
     return (

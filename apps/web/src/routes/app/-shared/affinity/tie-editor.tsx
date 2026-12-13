@@ -18,7 +18,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
-import { setTie, useMemberships, usePlayers } from '@/lib/data'
+import { coreSubject, setTie, useMemberships, usePlayers } from '@/lib/data'
 import { needlesOf, normalize } from '@/lib/search'
 import { SearchBox } from '../data-table/search-box'
 import { PlayerAvatar } from '../player-avatar'
@@ -236,7 +236,7 @@ export function TieEditor({
 }) {
   const intl = useIntl()
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const [query, setQuery] = useState('')
   /* Ordered once on open: a row must not jump away when it is changed. */
   const [order] = useState(() => {

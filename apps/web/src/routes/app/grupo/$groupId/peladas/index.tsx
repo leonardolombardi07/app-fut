@@ -15,6 +15,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
+  coreSubject,
   now,
   useGroup,
   useGroupFactsPages,
@@ -90,7 +91,7 @@ function Sessions({ groupId }: { groupId: GroupId }) {
   const { ratings } = useGroupForm(groupId)
   const factsPages = useGroupFactsPages(groupId)
   const facts = useSessionFacts(sessions, factsPages, ratings)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const venues = useVenues()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()

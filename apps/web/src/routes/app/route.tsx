@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ToastAnchor } from '@/lib/toast-region'
 import {
+  useOwnSubjects,
   DataBoundary,
   PageGroup,
   useLoadGrace,
@@ -172,7 +173,7 @@ function isImmersive(pathname: string): boolean {
  * any other screen it is the group they were last in.
  */
 function useShownGroupId(viewerId: PlayerId, onScreen: GroupId | undefined): GroupId | undefined {
-  const memberships = useMembershipsOf(viewerId)
+  const memberships = useMembershipsOf(viewerId, useOwnSubjects())
   const last = useHomeGroupId(viewerId)
   return memberships.some((membership) => membership.groupId === onScreen) ? onScreen : last
 }

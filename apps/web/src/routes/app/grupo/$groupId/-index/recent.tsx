@@ -10,12 +10,7 @@ import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
-import {
-  useGroupFactsPages,
-  useGroupSeries,
-  usePlayers,
-  useVenues,
-} from '@/lib/data'
+import { coreSubject, useGroupFactsPages, useGroupSeries, usePlayers, useVenues } from '@/lib/data'
 import { AboutIcon } from '../../../-shared/destination-icons'
 import { Section } from '../../../-shared/screen'
 import { shownScore } from '../../../-shared/skill/score-chip'
@@ -57,7 +52,7 @@ export function Sessions({
   children?: ReactNode
 }) {
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const venues = useVenues()
   const factsPages = useGroupFactsPages(groupId)
   const facts = useSessionFacts(sessions, factsPages, ratings)

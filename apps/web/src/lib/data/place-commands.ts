@@ -11,8 +11,7 @@ import {
   type VenueId,
   type VenueUse,
 } from '@repo/domain'
-import { collections } from './collections'
-import { rowNow } from './subjects/rows'
+import { rowNow, rowsNow } from './subjects/rows'
 import { reportStale, send } from './send'
 
 /*
@@ -85,7 +84,7 @@ export function setMatchPlace(input: { matchId: string; place: MatchPlace }): Pr
   const match = rowNow('matches', matchId)
   const session =
     match?.context.kind === 'session' ? rowNow('sessions', match.context.sessionId) : undefined
-  const before = match && session && placeOfMatch(match, session, collections().venues.toArray)
+  const before = match && session && placeOfMatch(match, session, rowsNow('venues'))
   if (before === undefined) return Promise.resolve(reportStale())
   return send('setMatchPlace', { matchId, before, after: input.place })
 }

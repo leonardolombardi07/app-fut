@@ -15,7 +15,7 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useGroupForm, usePlayer } from '@/lib/data'
+import { coreSubject, useGroupForm, usePlayer } from '@/lib/data'
 import { defaultFocus, focusParam, type CompareFocus } from '../compare/focus'
 import { ManoAMano } from '../compare/mano-a-mano'
 import { CompareIcon } from '../compare-icon'
@@ -135,7 +135,7 @@ export function Panel({
 }) {
   const intl = useIntl()
   const split = useSplitView()
-  const player = usePlayer(playerId)
+  const player = usePlayer(playerId, [coreSubject(groupId)])
   const [tab, setTab] = useState<ProfileTab>(initialTab)
   const [expanded, setExpanded] = useState(false)
   const full = expanded || forceFull || !split

@@ -17,7 +17,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Popover } from '@/components/ui/popover'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useMemberships, usePlayers } from '@/lib/data'
+import { coreSubject, useMemberships, usePlayers } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useOpenSide, useSideGroupId } from '../player-peek'
 import { PlayerRow } from '../player-row'
@@ -225,7 +225,7 @@ function Ranking({
 }) {
   const intl = useIntl()
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const places = useMemo(() => {
     const others = memberships.map((membership) => ({
       id: membership.playerId,

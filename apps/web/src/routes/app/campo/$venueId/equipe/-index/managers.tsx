@@ -6,11 +6,12 @@ import { Card } from '@/components/ui/card'
 import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
 import {
+  useOwnSubjects,
   addClubManager,
   removeClubManager,
   useMembershipsIn,
   useMembershipsOf,
-  usePlayers,
+  useLoadedPlayers,
   useViewer,
 } from '@/lib/data'
 import { space } from '@/lib/punctuation'
@@ -30,14 +31,14 @@ export function Managers({
 }) {
   const intl = useIntl()
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = useLoadedPlayers()
   const [sending, setSending] = useState(false)
   /*
    * Only people from the viewer's own groups are offered: the lists may hold
    * others for a moment (a public championship's players, in their visitor
    * version), and who runs a place is not picked from strangers.
    */
-  const mine = useMembershipsOf(viewer.playerId)
+  const mine = useMembershipsOf(viewer.playerId, useOwnSubjects())
   const myGroups = useMemo(() => mine.map((row) => row.groupId), [mine])
   const together = useMembershipsIn(myGroups)
   const known = useMemo(() => new Set<PlayerId>(together.map((row) => row.playerId)), [together])

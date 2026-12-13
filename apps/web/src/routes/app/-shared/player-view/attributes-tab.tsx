@@ -14,7 +14,7 @@ import { History } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { useMemberships, usePlayers } from '@/lib/data'
+import { coreSubject, useMemberships, usePlayers } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { Section } from '../screen'
@@ -106,7 +106,7 @@ function AttributeGrid({
  */
 function EditorWithGroup({ membership, player }: { membership: Membership; player: Player }) {
   const memberships = useMemberships(membership.groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(membership.groupId)])
   const peers = useMemo(() => {
     const found: RatedPeer[] = []
     for (const each of memberships) {

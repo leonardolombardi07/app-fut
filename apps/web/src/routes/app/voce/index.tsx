@@ -8,7 +8,7 @@ import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
-import { usePlayer, useViewer } from '@/lib/data'
+import { useOwnSubjects, usePlayer, useViewer } from '@/lib/data'
 import { BrandFooter } from '../-shared/brand'
 import { GroupList } from '../-shared/group-switcher'
 import { KeeperCard } from '../-shared/keeper-card'
@@ -37,7 +37,7 @@ const numbersSkeleton = <Block className="h-44" />
 function YouScreen() {
   const intl = useIntl()
   const viewer = useViewer()
-  const player = usePlayer(viewer.playerId)
+  const player = usePlayer(viewer.playerId, useOwnSubjects())
   const mine = useMyGroups()
   const keeper = player !== undefined && lineOf(player.position) === 'goalkeeper'
   const [firstGroup, ...otherGroups] = mine.map((entry) => entry.group.id)

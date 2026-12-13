@@ -18,7 +18,6 @@ import {
   type MediaFileOwner,
   type MediaFileType,
   type MediaMatch,
-  type MediaNote,
   type MediaSource,
   type MatchId,
   type PlayerId,
@@ -27,13 +26,10 @@ import {
   type CourtId,
   type VenueId,
 } from '@repo/domain'
-import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { api } from './backend'
 import { newId } from './clock'
-import { collections } from './collections'
 import { useHistoryPages, useWholeHistory } from './named-queries'
-import { useReady } from './ready'
 import { reportFailure } from './errors'
 import { send, sendUnreported } from './send'
 import { showRemoved } from './toast-store'
@@ -72,28 +68,6 @@ export function useNewestMediaOf(groupId: GroupId, context: MediaContext): Media
 export function useMediaOfMatch(groupId: GroupId, matchId: MatchId): Media[] {
   const { rows } = useWholeHistory('media', groupId, { match: matchId })
   return useMemo(() => shownMedia(rows), [rows])
-}
-
-/** Removed notes included: callers use `shownNotes`. */
-export function useMediaNotes(mediaId: MediaId | undefined): MediaNote[] {
-  useReady('mediaNotes')
-  const { data } = useLiveQuery((q) =>
-    q.from({ row: collections().mediaNotes }).where(({ row }) => eq(row.mediaId, mediaId ?? '')),
-  )
-  return useMemo(() => (mediaId === undefined ? [] : data), [data, mediaId])
-}
-
-export function useNoteCounts(): Map<MediaId, number> {
-  useReady('mediaNotes')
-  const { data } = useLiveQuery((q) => q.from({ row: collections().mediaNotes }))
-  return useMemo(() => {
-    const counts = new Map<MediaId, number>()
-    for (const note of data) {
-      if (note.removedAt !== undefined) continue
-      counts.set(note.mediaId, (counts.get(note.mediaId) ?? 0) + 1)
-    }
-    return counts
-  }, [data])
 }
 
 /** Immutable: a new picture is a new id. */

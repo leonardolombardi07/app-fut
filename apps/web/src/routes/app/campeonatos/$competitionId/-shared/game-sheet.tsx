@@ -24,7 +24,7 @@ import { tieSettledBy } from '@/lib/competition/tie-of'
 import { gameRoundText } from '@/lib/competition/round-name'
 import { gameResultOf, ResultNote } from '@/lib/match-result'
 import { type Championship } from '@/lib/competition/use-championship'
-import { usePlayers } from '@/lib/data'
+import { coreSubject, cupSubject, usePlayers } from '@/lib/data'
 import { AbandonPanel } from './abandon-panel'
 import { Decider } from './decider'
 import { TeamMark } from './team-mark'
@@ -90,7 +90,10 @@ function GameBody({ championship, match }: { championship: Championship; match: 
   const stoppedAt = log
     .flatMap((event) => (event.type === 'abandoned' && event.minute ? [event.minute] : []))
     .at(-1)
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(competition.id),
+    ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
+  ])
   const suspended =
     match.status === 'scheduled'
       ? suspendedIn(championship.suspensions, championship.matches, events, match).map(

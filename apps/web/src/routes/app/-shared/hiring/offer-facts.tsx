@@ -9,7 +9,14 @@ import {
 } from '@repo/domain'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { useCallSessions, useContacts, useKeeperJob, useMemberships, usePlayers } from '@/lib/data'
+import {
+  coreSubject,
+  useCallSessions,
+  useContacts,
+  useKeeperJob,
+  useMemberships,
+  usePlayers,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { ContactLinks } from './contact-links'
 
@@ -115,7 +122,7 @@ export function OrganizerContact({ callId }: { callId: OpenCallId }) {
 /** A championship team's organizers, from the lists: what a member of its group reads. */
 export function TeamOrganizerContact({ groupId }: { groupId: GroupId }) {
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const admins = useMemo(
     () => memberships.filter((row) => row.role === 'admin').map((row) => row.playerId),
     [memberships],

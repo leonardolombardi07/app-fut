@@ -26,7 +26,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FieldHelp } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
-import { useAttributeChanges, useMemberships, useNow, usePlayers } from '@/lib/data'
+import { coreSubject, useAttributeChanges, useMemberships, useNow, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot, space } from '@/lib/punctuation'
 import { ChipDivider, SmallChip } from '../../data-table/chips'
@@ -237,7 +237,7 @@ export function AttributeHistoryView({
   const format = useFormat()
   const day = useDay()
   const end = useNow()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const changes = useAttributeChanges(groupId)
   const [key, setKey] = useState<AttributeKey>('overall')

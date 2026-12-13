@@ -147,7 +147,7 @@ function Viewer({
 }) {
   const intl = useIntl()
   const titleOf = useMediaTitle(scope)
-  const allNotes = useMediaNotes(media.id)
+  const allNotes = useMediaNotes(media.context, media.id)
   const notes = useMemo(() => shownNotes(allNotes), [allNotes])
   const numbers = useMemo(
     () => new Map(notes.map((note, index) => [note.id, index + 1] as const)),

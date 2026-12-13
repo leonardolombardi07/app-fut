@@ -9,8 +9,7 @@ import {
 import { useMemo } from 'react'
 import { useAttendancesOfSessions, useMatchEvents, useMatches } from './day-rows'
 import { useAskAhead, useNamedQueries } from './named-queries'
-import { useSessions, useTies } from './queries'
-import { useReady } from './ready'
+import { useGroupOpenSessions, useTies } from './queries'
 import { daySubject } from './subjects/rows'
 
 const noIds: SessionId[] = []
@@ -33,9 +32,8 @@ export function useAskGroupFormAndBonds(groupId: GroupId): void {
  * for anyone else, an organizer on a screen that never shows ties included.
  */
 export function useGroupBonds(groupId: GroupId, seesTies: boolean): Bonds {
-  useReady('sessions', 'ties')
   const [served] = useNamedQueries('groupBonds', [{ groupId }])
-  const sessions = useSessions(groupId)
+  const sessions = useGroupOpenSessions(groupId)
   const ties = useTies(groupId)
 
   /* Which days the answer counted is read from the answer, never from a day's status. */

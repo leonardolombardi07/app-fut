@@ -12,6 +12,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import { FieldHelp } from '@/components/ui/field'
 import {
+  coreSubject,
   setGroupTimeZone,
   useInvites,
   useMemberships,
@@ -203,7 +204,7 @@ function Rotation({ group }: { group: Group }) {
 function Organizers({ group }: { group: Group }) {
   const intl = useIntl()
   const memberships = useMemberships(group.id)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(group.id)])
   const admins = memberships.filter((membership) => membership.role === 'admin')
   const members = memberships.filter((membership) => membership.role !== 'guest').length
   const names = admins.flatMap((membership) => {

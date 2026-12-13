@@ -40,7 +40,7 @@ function KeeperFor({ session }: { session: Session }) {
 function KeeperPage({ session }: { session: Session }) {
   const viewer = useViewer()
   const { can } = useStanding(session.groupId, viewer.playerId)
-  const calls = useKeeperCalls(session.id)
+  const calls = useKeeperCalls(session)
   const squad = useSessionSquad(session)
   const manages = can('call.manage') && session.status !== 'cancelled'
   return (

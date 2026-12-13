@@ -11,6 +11,8 @@ import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
+  coreSubject,
+  cupSubject,
   useAskGroupFormAndBonds,
   useGroupForm,
   useGroups,
@@ -139,7 +141,12 @@ function Scoped({
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
   const teamName = useTeamName()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(championship.competition.id),
+    ...(championship.competition.groupId === undefined
+      ? []
+      : [coreSubject(championship.competition.groupId)]),
+  ])
   const { competition } = championship
   const group = useGroups().find((row) => row.id === competition.groupId)
   const { stats, input } = useCompetitionStats(
@@ -159,6 +166,10 @@ function Scoped({
 
   const place: PlayersPlace = {
     scope: 'competition',
+    subjects: [
+      cupSubject(competition.id),
+      ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
+    ],
     group,
     ownerName: group?.name ?? competition.name,
     path: `/app/campeonatos/${competition.id}/jogadores`,

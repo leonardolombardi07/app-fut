@@ -16,6 +16,8 @@ import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
 import {
   answerSession,
+  coreSubject,
+  daySubject,
   useMemberships,
   usePlayers,
   useRoster,
@@ -79,7 +81,7 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
   const viewer = useViewer()
   const { can } = useStanding(session.groupId, viewer.playerId)
   const roster = useRoster(session.id, session.capacity)
-  const players = usePlayers()
+  const players = usePlayers([daySubject(session.id), coreSubject(session.groupId)])
   const memberships = useMemberships(session.groupId)
   /* Only an organizer answers for someone, also to put a live or finished day's list right. */
   const answers = can('session.manage') && session.status !== 'cancelled'

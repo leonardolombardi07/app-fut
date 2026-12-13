@@ -3,7 +3,14 @@ import { UserMinus } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
-import { addPlayer, updateMember, useMemberships, usePlayers, useViewer } from '@/lib/data'
+import {
+  addPlayer,
+  coreSubject,
+  updateMember,
+  useMemberships,
+  usePlayers,
+  useViewer,
+} from '@/lib/data'
 import { PlayerRow } from '../../../../-shared/player-row'
 import { Section } from '../../../../-shared/screen'
 import { AddOrganizer } from '../../../-shared/add-organizer'
@@ -17,7 +24,7 @@ export function Organizers({ group, editable }: { group: Group; editable: boolea
   const intl = useIntl()
   const viewer = useViewer()
   const memberships = useMemberships(group.id)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(group.id)])
   const rows = memberships.flatMap((membership) => {
     const player = players.get(membership.playerId)
     return player ? [{ membership, player, name: displayName(player) }] : []

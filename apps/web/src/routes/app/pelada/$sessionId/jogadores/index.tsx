@@ -4,6 +4,8 @@ import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
+  coreSubject,
+  daySubject,
   useAskGroupFormAndBonds,
   useAttendances,
   useGroup,
@@ -116,6 +118,7 @@ function SessionPlayers({
   const among = useMemo(() => new Set(squad.poolIds), [squad.poolIds])
   const place: PlayersPlace = {
     scope: 'session',
+    subjects: [daySubject(session.id), coreSubject(session.groupId)],
     group,
     ownerName: group?.name ?? '',
     path: `/app/pelada/${session.id}/jogadores`,

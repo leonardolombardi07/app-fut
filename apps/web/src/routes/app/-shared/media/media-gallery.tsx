@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
-import { useNoteCounts, usePlayers } from '@/lib/data'
+import { coreSubject, cupSubject, daySubject, useNoteCounts, usePlayers } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { PlayerAvatar } from '../player-avatar'
 import { GallerySearch } from './gallery-search'
@@ -32,11 +32,15 @@ function carriesFiles(event: DragEvent): boolean {
 export function MediaGallery({ scope, media }: { scope: MediaScope; media: readonly Media[] }) {
   const intl = useIntl()
   const viewer = useMediaViewer()
-  const notes = useNoteCounts()
+  const notes = useNoteCounts(scope.context)
   const textOf = useCardText(scope)
   const [kind, setKind] = useState<KindFilter>('all')
   const [match, setMatch] = useState<string>(allMatches)
-  const players = usePlayers()
+  const players = usePlayers(
+    scope.context.kind === 'session'
+      ? [daySubject(scope.context.sessionId), coreSubject(scope.groupId)]
+      : [cupSubject(scope.context.competitionId)],
+  )
   const navigate = useNavigate()
   const asked = useSearch({ strict: false, select: (search) => search.pessoa })
   const parsedPerson = GallerySearch.safeParse({ pessoa: asked })

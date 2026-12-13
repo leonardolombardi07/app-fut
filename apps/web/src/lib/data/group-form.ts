@@ -15,9 +15,9 @@ import {
 import { useMemo } from 'react'
 import { useMatchEvents, useMatches } from './day-rows'
 import { useNamedQueries } from './named-queries'
-import { useMemberships, usePlayers, useSessions, useTallies } from './queries'
-import { useReady } from './ready'
-import { daySubject } from './subjects/rows'
+import { useMemberships, usePlayers, useGroupOpenSessions } from './queries'
+import { useTallies } from './day-rows'
+import { coreSubject, daySubject } from './subjects/rows'
 
 /**
  * How each player of a group stands: the served form of its finished days
@@ -39,11 +39,10 @@ export type GroupForm = {
 const noIds: SessionId[] = []
 
 export function useGroupForm(groupId: GroupId): GroupForm {
-  useReady('sessions', 'tallies', 'players', 'memberships')
   const [served] = useNamedQueries('groupForm', [{ groupId }])
-  const sessions = useSessions(groupId)
+  const sessions = useGroupOpenSessions(groupId)
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
 
   const servedRecords = useMemo(() => {
     const records = new Map<PlayerId, PlayerRecord>()

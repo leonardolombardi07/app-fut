@@ -10,7 +10,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { z } from 'zod'
-import { useHomeGroupId, usePlayer, useStanding, useViewer } from '@/lib/data'
+import { coreSubject, useHomeGroupId, usePlayer, useStanding, useViewer } from '@/lib/data'
 import { CompareLink } from '../../-shared/compare-link'
 import { MemberMenu } from '../../-shared/player-view/member-menu'
 import { NotFound } from '../../-shared/not-found'
@@ -37,7 +37,7 @@ function ProfileScreen() {
   const { playerId } = Route.useParams()
   const viewer = useViewer()
   const groupId = useHomeGroupId(viewer.playerId)
-  const player = usePlayer(playerId)
+  const player = usePlayer(playerId, groupId === undefined ? [] : [coreSubject(groupId)])
   if (!player || groupId === undefined) return <NotFound />
   return <Profile player={player} groupId={groupId} />
 }
