@@ -127,6 +127,53 @@ export function onSubjectLost(listener: (key: SubjectKey, why: SubjectLoss) => v
   }
 }
 
+/** Whether a subject still opens for this reader, as `confirmSubjects` found it. */
+export type Confirmed = 'open' | 'missing' | 'unknown'
+
+/**
+ * Whether each subject still opens for this reader: for what keeps answers
+ * read from subjects (C22.7, offline) and must not trust them past a lost
+ * standing when nothing holds those subjects, so the store forgot them. A
+ * subject the store knows says at once; one it does not is asked (whole,
+ * then let go as anything opened and not held), and an answer of missing
+ * tells `onSubjectLost` as any loss does. `unknown` while it cannot be asked
+ * (offline, a failed read): ask again on the next chance, as nothing settled.
+ */
+export async function confirmSubjects(
+  keys: readonly SubjectKey[],
+): Promise<Map<SubjectKey, Confirmed>> {
+  const settled = await Promise.all(keys.map(confirmOne))
+  return new Map(keys.map((key, at) => [key, settled[at] ?? 'unknown']))
+}
+
+function confirmOne(key: SubjectKey): Promise<Confirmed> {
+  const known = confirmedOf(stateOf(key))
+  if (known !== undefined && known !== 'unknown') return Promise.resolve(known)
+  /* A read that failed is not asked again by opening it: the leader asks it anew, a follower says so. */
+  if (stateOf(key).kind === 'failed') {
+    if (!running()) return Promise.resolve('unknown')
+    states.delete(key)
+    changed()
+  }
+  open(key)
+  return new Promise((resolve) => {
+    const stop = onStore(() => {
+      const found = confirmedOf(stateOf(key))
+      if (found === undefined) return
+      stop()
+      resolve(found)
+    })
+  })
+}
+
+/** `undefined` while a subject is still on its way. */
+function confirmedOf(state: SubjectState): Confirmed | undefined {
+  if (state.kind === 'ready') return 'open'
+  if (state.kind === 'missing') return 'missing'
+  if (state.kind === 'failed') return 'unknown'
+  return undefined
+}
+
 function lost(key: SubjectKey, why: SubjectLoss): void {
   for (const listener of lossListeners) {
     /* One listener failing must not keep the others from hearing. */

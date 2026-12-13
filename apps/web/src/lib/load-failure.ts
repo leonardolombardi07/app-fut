@@ -11,7 +11,8 @@
  * failure (which the server reports itself). A refusal or an answer of the
  * wrong shape is a bug and stays one.
  */
-export function isLoadFailure(error: unknown): boolean {
+export function isLoadFailure(caught: unknown): boolean {
+  const error = askedFor(caught)
   if (!(error instanceof Error)) return false
   if (error.name !== 'ApiRequestError') return false
   const code: unknown = Reflect.get(error, 'code')
@@ -31,7 +32,18 @@ export function isLoadFailure(error: unknown): boolean {
  * never reached the API's code (the platform's 502 or 504, a function that
  * did not start): only the web can tell of it, so it is still reported.
  */
-export function toldElsewhere(error: unknown): boolean {
+export function toldElsewhere(caught: unknown): boolean {
+  const error = askedFor(caught)
   if (!isLoadFailure(error) || !(error instanceof Error)) return false
   return Reflect.get(error, 'code') !== 'contract'
+}
+
+/**
+ * A subject that could not be read (`SubjectLoadFailed`) is judged by what
+ * its ask failed with, so it falls under the same rule as a named query: a
+ * lost connection says "could not load" and files no report.
+ */
+function askedFor(error: unknown): unknown {
+  if (!(error instanceof Error) || error.name !== 'SubjectLoadFailed') return error
+  return error.cause
 }

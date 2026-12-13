@@ -10,8 +10,12 @@ import { hold, onStore, open, stateOf, type SubjectState } from './store'
 
 /** A subject could not be read: what an error boundary shows as a way to try again. */
 export class SubjectLoadFailed extends Error {
-  constructor(readonly subject: SubjectKey) {
-    super(`Could not load ${subject}`)
+  /** `cause` is what the ask failed with: `isLoadFailure` reads it to tell a lost connection from a bug. */
+  constructor(
+    readonly subject: SubjectKey,
+    cause: unknown,
+  ) {
+    super(`Could not load ${subject}`, { cause })
     this.name = 'SubjectLoadFailed'
   }
 }
@@ -47,7 +51,7 @@ function arrival(key: SubjectKey): Promise<void> | FulfilledReactPromise<void> {
         resolve()
       } else if (state.kind === 'failed') {
         stop()
-        reject(new SubjectLoadFailed(key))
+        reject(new SubjectLoadFailed(key, state.error))
       }
     })
   })

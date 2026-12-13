@@ -70,7 +70,12 @@ export {
   type Answered,
   type AnswerTag,
 } from './named-queries'
-export { onSubjectLost, type SubjectLoss } from './subjects/store'
+export {
+  confirmSubjects,
+  onSubjectLost,
+  type Confirmed,
+  type SubjectLoss,
+} from './subjects/store'
 export { intentProps, readAheadAround, type IntentProps } from './subjects/prefetch'
 export { resetMockData } from './backend'
 export { newId, now, useNow, useToday } from './clock'
