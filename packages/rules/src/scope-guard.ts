@@ -1,7 +1,6 @@
 import {
   historyDayContent,
   idsNamedBy,
-  namedResources,
   placementOf,
   rowKey,
   sessionIsOpen,
@@ -43,6 +42,13 @@ import {
  *   `cup:`, the declared parts of a group's history, a declared venue's rows,
  *   a declared person's own rows.
  */
+
+/*
+ * The rows a command may read by a key a row it read names: the scoped
+ * loader fetches these by key. Its own list, not `namedResources`: a subject
+ * also carries a group's face beside it, which no command reads that way.
+ */
+const fetchedByName = new Set<ResourceName>(['players', 'people', 'photos', 'venues'])
 
 /** The seam the guard wraps: the part of the handlers' store it watches. Every other member passes through. */
 export type GuardedStore = {
@@ -487,7 +493,7 @@ export function guardStore<Store extends GuardedStore>(
       looked.has(key) ||
       admitted.has(`${name}\u0000${key}`) ||
       reach.persons.has(key) ||
-      ((namedResources as readonly ResourceName[]).includes(name) && named.has(key))
+      (fetchedByName.has(name) && named.has(key))
     )
   }
 

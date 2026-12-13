@@ -165,11 +165,20 @@ export const apiOptions: ApiClientOptions = prototypeEnabled
 
 export const api = createApiClient(apiOptions)
 
-/** The next load reseeds. */
+/**
+ * The next load reseeds. What the subject layer keeps goes too (the files of
+ * rows in the origin's private file system and the outbox): kept from the old
+ * data, it would be read "since" against the new data and show less than
+ * there is.
+ */
 export function resetMockData(): void {
   for (const key of Object.keys(window.localStorage)) {
     if (key.startsWith('mock:')) window.localStorage.removeItem(key)
   }
   window.indexedDB.deleteDatabase(filesDatabase)
-  window.location.reload()
+  void import('./subjects/store')
+    .then(({ forgetEverything }) => forgetEverything())
+    .finally(() => {
+      window.location.reload()
+    })
 }

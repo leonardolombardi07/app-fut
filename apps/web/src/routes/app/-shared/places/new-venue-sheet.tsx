@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { FieldHelp, TextField } from '@/components/ui/field'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
-import { createVenue, useVenues } from '@/lib/data'
+import { createVenue, useVenuesById } from '@/lib/data'
 import { addressAt, searchAddress, type FoundAddress } from '@/lib/geocode'
 import { comma } from '@/lib/punctuation'
 import { CourtsEditor, nextCourt, type DraftCourts } from './courts-editor'
@@ -56,7 +56,7 @@ function NewVenueSheetContent({
   const intl = useIntl()
   const nameField = useRef<HTMLInputElement>(null)
   const formId = useId()
-  const nearby = useVenues().find((venue) => venue.id === near)
+  const [nearby] = useVenuesById(near === undefined ? [] : [near])
   const [name, setName] = useState('')
   const [neighborhood, setNeighborhood] = useState('')
   const [city, setCity] = useState<string>()

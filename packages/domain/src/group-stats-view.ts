@@ -39,7 +39,7 @@ export type StatsHistory = {
 /** What can be picked in the period, whatever is picked. */
 export type StatsOptions = {
   /** Newest first. */
-  sessions: readonly { sessionId: SessionId; startsAt: Instant }[]
+  sessions: readonly { sessionId: SessionId; startsAt: Instant; name?: string | undefined }[]
   /** With a counted game in the period, newest game first. */
   competitions: readonly { competitionId: CompetitionId; name: string }[]
   /** Sunday (0) first. */
@@ -188,7 +188,11 @@ export function groupStatsView(
     if (known === undefined || at > known) latest.set(match.context.competitionId, at)
   }
   const options: StatsOptions = {
-    sessions: inPeriod.map((session) => ({ sessionId: session.id, startsAt: session.startsAt })),
+    sessions: inPeriod.map((session) => ({
+      sessionId: session.id,
+      startsAt: session.startsAt,
+      ...(session.name === undefined ? {} : { name: session.name }),
+    })),
     competitions: competitions
       .filter((competition) => latest.has(competition.id))
       .sort(

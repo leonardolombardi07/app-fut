@@ -1,12 +1,12 @@
 import { normalSlug, slugProblem, Slug, type SlugProblem } from '@repo/domain'
 import { Check, Copy, Info } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { FieldHelp, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
-import { useSlugsInUse } from '@/lib/data'
+import { useAddressFree } from '@/lib/data'
 import { absoluteUrl } from '@/lib/share'
 
 /*
@@ -168,6 +168,24 @@ function CopyButton({ path }: { path: string }) {
   )
 }
 
+/** How long typing must pause before the server is asked about an address. */
+const settleMs = 300
+
+/** The value once it has stayed the same for a moment; `undefined` at once. */
+function useSettled(value: string | undefined): string | undefined {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    if (value === undefined) return
+    const timer = setTimeout(() => {
+      setSettled(value)
+    }, settleMs)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [value])
+  return value === undefined ? undefined : settled
+}
+
 function problemText(problem: SlugProblem): `address.problem.${SlugProblem}` {
   return `address.problem.${problem}`
 }
@@ -188,14 +206,24 @@ function AddressSheet({
   onSave: (slug: Slug | null) => Promise<boolean>
 }) {
   const intl = useIntl()
-  const inUse = useSlugsInUse(ownerId)
   const [draft, setDraft] = useState(slug ?? '')
   const [saving, setSaving] = useState<'save' | 'remove' | undefined>(undefined)
-  const problem = draft === '' ? undefined : slugProblem(draft, inUse)
+  /* Its shape is checked here; whether another championship or pelada has it, by the server. */
+  const shapeProblem = draft === '' ? undefined : slugProblem(draft)
+  const changed = draft !== (slug ?? '')
+  const asked = useSettled(changed && shapeProblem === undefined ? draft : undefined)
+  const free = useAddressFree(asked === undefined ? undefined : { address: asked, owner: ownerId })
+  const answered = free.current && asked === draft ? free.answer : undefined
+  const problem = shapeProblem ?? (answered?.free === false ? answered.problem : undefined)
   const parsed = Slug.safeParse(draft)
-  /* What saving would send: a valid address that is not the one it has. */
+  /*
+   * What saving would send: a valid address, not the one it has, that the
+   * server called free. When it could not be asked, saving asks: the save is
+   * refused if it is taken.
+   */
+  const checked = answered?.free === true || (free.failed && asked === draft)
   const ready =
-    draft !== (slug ?? '') && problem === undefined && parsed.success ? parsed.data : undefined
+    changed && shapeProblem === undefined && checked && parsed.success ? parsed.data : undefined
   const prefix = absoluteUrl(prefixOf(kind))
 
   function run(next: Slug | null, which: 'save' | 'remove'): void {

@@ -8,6 +8,7 @@ import {
   MatchEvent,
   OpenCall,
   PlayerCode,
+  Player,
   PlayerId,
   Poll,
   Ruling,
@@ -493,6 +494,116 @@ describe('what travels', () => {
       if (as === 'member') expect(since.gone, as).toEqual({})
       else expect(Object.keys(since.gone), as).toEqual(['ties'])
     }
+  })
+})
+
+describe('a league beside the championships that name it', () => {
+  it("carries a league beside its championship's subject, and with its championships to the group's members only", async () => {
+    const world = harness({ subjects: true, shared: true })
+    const fit = presetFor('knockout', 4, stageNames)
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId: 'cup-league',
+        name: 'Copa da Liga',
+        format: 'society',
+        groupId: ids.group,
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: ['a', 'b', 'c', 'd'].map((letter) => ({ teamId: `league-${letter}`, name: letter })),
+      },
+      'admin',
+    )
+    world.ok(
+      'createSeries',
+      { seriesId: 'liga-1', name: 'Liga da Quinta', movement: 1, divisions: ['cup-league'] },
+      'admin',
+    )
+    /* The championship's own subject names its league: the league comes beside it. */
+    const beside = (await read(world, 'member', [{ key: 'cup:cup-league' }])).named.series
+    expect(keysOf('series', beside)).toEqual(['liga-1'])
+    expect(beside?.[0]).toMatchObject({ name: 'Liga da Quinta', groupId: ids.group })
+    /* Asked with the core, which holds it, it travels once, there. */
+    const withCore = await read(world, 'member', [{ key: 'cup:cup-league' }, { key: core }])
+    expect(keysOf('series', withCore.named.series)).toEqual([])
+    /* The league's page: the league and its championships, to members of any role. */
+    for (const as of ['admin', 'member', 'guest'] as const) {
+      expect(world.query('seriesCompetitions', { seriesId: 'liga-1' }, as), as).toMatchObject({
+        status: 200,
+        body: {
+          result: {
+            series: { id: 'liga-1', name: 'Liga da Quinta' },
+            competitions: [{ id: 'cup-league' }],
+          },
+        },
+      })
+    }
+    /* Anyone else is told it is not there; signed out, to sign in. */
+    for (const as of ['outsider', 'otherAdmin'] as const) {
+      expect(world.query('seriesCompetitions', { seriesId: 'liga-1' }, as), as).toMatchObject({
+        status: 404,
+      })
+    }
+    expect(world.query('seriesCompetitions', { seriesId: 'liga-1' }, null)).toMatchObject({
+      status: 401,
+    })
+  })
+})
+
+describe('a group beside the subjects that name it', () => {
+  it("carries a person's own groups whole beside their own subject, and a group that invites them as its face", async () => {
+    const world = harness({ subjects: true, shared: true })
+    const stored = world.db.get('groups', ids.group)
+    if (stored === undefined) throw new Error('fixture: no group')
+    async function groupsBeside(as: Person) {
+      return (await read(world, as, [{ key: `me:${people[as]}` }])).named.groups ?? []
+    }
+    /* A member: their group as the core gives it to them, usual days and fees with it. */
+    expect(await groupsBeside('member')).toContainEqual(stored)
+    /* Someone in no group of ours: nothing of it. */
+    expect(keysOf('groups', await groupsBeside('outsider'))).not.toContain(ids.group)
+    world.ok('setPersonCode', { code: 'ABCD2345' }, 'outsider')
+    world.ok(
+      'inviteToGroup',
+      {
+        invitationId: 'inv-face',
+        groupId: ids.group,
+        playerId: people.outsider,
+        membershipId: 'm-inv-face',
+        code: 'ABCD2345',
+      },
+      'admin',
+    )
+    /* Invited, not in: the face and the clock to answer by, never its days, fees or ledger. */
+    const [face] = (await groupsBeside('outsider')).filter(
+      (row) => rowKey('groups', row as never) === ids.group,
+    )
+    expect(face).toMatchObject({ id: ids.group, name: stored.name, monthlyFee: 0, dropInFee: 0 })
+    expect(face).not.toHaveProperty('slots')
+    /* The other group's organizer, in no way named to it: nothing of it either. */
+    expect(keysOf('groups', await groupsBeside('otherAdmin'))).not.toContain(ids.group)
+  })
+
+  it("tells a group's edit in its core, which the device holds beside `me`, not in `me`", async () => {
+    const world = harness({ subjects: true, shared: true })
+    const mine = await whole(world, 'member', `me:${people.member}`)
+    const theirs = await whole(world, 'member', core)
+    world.ok('setGroupIdentity', { groupId: ids.group, name: 'Quinta Renomeada' }, 'admin')
+    const answer = await read(world, 'member', [
+      { key: `me:${people.member}`, since: mine.version, access: mine.access },
+      { key: core, since: theirs.version, access: theirs.access },
+    ])
+    const [me, group] = answer.subjects
+    expect(me?.kind).toBe('since')
+    expect(group?.kind).toBe('since')
+    const told = group?.kind === 'since' ? (group.changed.groups ?? []) : []
+    expect(told).toContainEqual(
+      expect.objectContaining({ id: ids.group, name: 'Quinta Renomeada' }),
+    )
+    /* `me` moves for none of it: a group's row is logged in its core alone (useGroups holds both). */
+    expect(me?.kind === 'since' ? me.version : undefined).toBe(mine.version)
   })
 })
 
@@ -1090,6 +1201,79 @@ describe('named queries by subject', () => {
     expect(readsOf(readsValue(many))).toBe('everything')
     expect(readsOf(readsValue([core, history]))).toEqual([core, history])
     expect(readsOf(null)).toBeUndefined()
+  })
+
+  it("names a group's days to its members, any role, and to nobody else", async () => {
+    const world = harness({ subjects: true, shared: true })
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-labels', courtEntryId: 'court-labels' },
+      'admin',
+    )
+    const input = {
+      groupId: ids.group,
+      sessionIds: [ids.live, ids.ahead, ids.otherLive, 'session-none'],
+      latest: 5,
+    }
+    for (const as of ['admin', 'member', 'guest', 'dropIn'] as const) {
+      const answer = await bySubject(world, as, 'dayLabels', null, input)
+      expect({ status: answer.status, body: answer.body }, as).toEqual(
+        world.query('dayLabels', input, as),
+      )
+      const result: unknown = answer.status === 200 ? Reflect.get(answer.body, 'result') : undefined
+      const days: unknown =
+        typeof result === 'object' && result !== null ? Reflect.get(result, 'days') : []
+      const listed = Array.isArray(days) ? days : []
+      /* Its own days alone, another group's and an unknown one left out; a label, never its money. */
+      expect(keysOf('sessions', listed).sort(), as).toEqual([ids.ahead, ids.live].sort())
+      for (const day of listed) {
+        expect(Object.keys(day as object).sort(), as).toEqual(
+          expect.arrayContaining(['id', 'startsAt', 'status', 'venueId']),
+        )
+        expect(day, as).not.toHaveProperty('courtCost')
+      }
+    }
+    /* The latest finished days, with nothing asked by id: the open one is the core's to show. */
+    const latest = world.query('dayLabels', { groupId: ids.group, latest: 5 }, 'member')
+    expect(JSON.stringify(latest)).toContain(ids.live)
+    expect(JSON.stringify(latest)).not.toContain(ids.ahead)
+    /* Someone in no group of ours, the other group's organizer, a visitor, someone who left: not found. */
+    world.db.put(
+      'players',
+      Player.parse({
+        id: 'p-visitor~group-1',
+        firstName: 'Renan',
+        ageBand: 'adult',
+        groupId: ids.group,
+        personId: people.outsider,
+        linkedAt: '2026-12-01T12:00:00.000Z',
+        standing: { kind: 'visitor' },
+      }),
+    )
+    world.ok('removeMember', { membershipId: `m-${people.dropIn}-${ids.group}` }, 'admin')
+    for (const as of ['outsider', 'otherAdmin', 'dropIn'] as const) {
+      expect((await bySubject(world, as, 'dayLabels', null, input)).status, as).toBe(404)
+      expect(world.query('dayLabels', input, as), as).toMatchObject({ status: 404 })
+    }
+    expect(world.query('dayLabels', input, null)).toMatchObject({ status: 401 })
+  })
+
+  it('tells a device that holds the days named so, until one of them finishes', async () => {
+    const world = harness({ subjects: true, shared: true })
+    const input = { groupId: ids.group, sessionIds: [ids.live], latest: 3 }
+    const first = tagOf(await bySubject(world, 'member', 'dayLabels', null, input))
+    expect(await bySubject(world, 'member', 'dayLabels', first, input)).toMatchObject({
+      status: 304,
+    })
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-tag', courtEntryId: 'court-tag' },
+      'admin',
+    )
+    const after = await bySubject(world, 'member', 'dayLabels', first, input)
+    expect(after.status).toBe(200)
+    expect(tagOf(after)).not.toBe(first)
+    expect(JSON.stringify(after.body)).toContain('"finished"')
   })
 })
 

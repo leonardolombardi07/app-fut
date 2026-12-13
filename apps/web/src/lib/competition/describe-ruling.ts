@@ -7,13 +7,16 @@ import {
 } from '@repo/domain'
 import { useCallback } from 'react'
 import { useIntl } from 'react-intl'
-import { usePlayers } from '@/lib/data'
+import { coreSubject, cupSubject, usePlayers } from '@/lib/data'
 import { competitionTeamNameById } from '@/lib/team-label'
 
 /** A ruling in words, the same in the rulings list and in the history. */
 export function useDescribeRuling(competition: Competition): (body: RulingBody) => string {
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(competition.id),
+    ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
+  ])
   return useCallback(
     (body: RulingBody) => {
       function team(id: TeamId): string {

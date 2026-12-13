@@ -42,7 +42,8 @@ import {
   type TaggedQueryResponse,
   type WroteUncut,
 } from '@repo/mocks'
-import { note } from './context'
+import { describeError, note, writeLine } from './context'
+import { keepWorking } from './report'
 import { StoreUnavailable } from './store'
 import { database, text, whole, type Param, type Queryable } from './sql'
 import { directorySubject } from './typed-store'
@@ -766,7 +767,7 @@ export async function readSubjects(
   request: SubjectsRequest,
   actor: string,
 ): Promise<{ answer: SubjectsAnswer; seq: number }> {
-  return await snapshot(async (tx, meta, hidden) => {
+  const read = await snapshot(async (tx, meta, hidden) => {
     const reader = await readerFrom(tx, actor, hidden, nowInstant())
     const answer = await answerSubjects(sqlSource(tx, meta, hidden), reader, request)
     note({
@@ -775,6 +776,33 @@ export async function readSubjects(
     })
     return { answer, seq: meta.seq }
   })
+  keepWorking(stampSubjectsRead())
+  return read
+}
+
+/** When this instance last stamped `subjects_read_at`, in milliseconds. */
+let stampedAt = 0
+const stampEvery = 10 * 60_000
+
+/*
+ * A page read by subject: `move --back` refuses within a day of the last one
+ * (`moveBack`), since such a page cannot read `store_rows`. At most once
+ * every ten minutes per instance, and not at all when another instance did,
+ * so the head row is barely touched; after the answer, never failing it.
+ */
+async function stampSubjectsRead(): Promise<void> {
+  const now = Date.now()
+  if (now - stampedAt < stampEvery) return
+  stampedAt = now
+  try {
+    await database().query(
+      `UPDATE store_meta SET subjects_read_at = now()
+       WHERE id = 1 AND (subjects_read_at IS NULL OR subjects_read_at < now() - interval '10 minutes')`,
+    )
+  } catch (error) {
+    stampedAt = 0
+    writeLine({ level: 'warn', event: 'subjects.stamp', error: describeError(error) })
+  }
 }
 
 /**
@@ -805,11 +833,11 @@ export async function readQuery(
   input: unknown,
   actor: string,
   ifNoneMatch: string | null,
-): Promise<TaggedQueryResponse> {
+): Promise<TaggedQueryResponse & { seq: number }> {
   return await snapshot(async (tx, meta, hidden) => {
     const at = nowInstant()
     const reader = await readerFrom(tx, actor, hidden, at)
-    return await answerQueryBySubject(
+    const answered = await answerQueryBySubject(
       sqlSource(tx, meta, hidden),
       reader,
       name,
@@ -817,6 +845,8 @@ export async function readQuery(
       ifNoneMatch,
       new Date(at),
     )
+    /* How far the store had got: the page's change cursor starts no later (`changeSeqHeader`). */
+    return { ...answered, seq: meta.seq }
   })
 }
 

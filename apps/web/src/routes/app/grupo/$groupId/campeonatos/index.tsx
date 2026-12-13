@@ -14,13 +14,14 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
+  coreSubject,
   useGroup,
   useGroupCompetitions,
   useGroupFactsPages,
   useGroupSeries,
   usePlayers,
   useStanding,
-  useVenues,
+  useGroupVenues,
   useViewer,
 } from '@/lib/data'
 import { normalize } from '@/lib/search'
@@ -78,8 +79,8 @@ function Competitions({ groupId }: { groupId: GroupId }) {
   const seriesList = useGroupSeries(groupId)
   const factsPages = useGroupFactsPages(groupId)
   const facts = useCompetitionFacts(competitions, factsPages)
-  const players = usePlayers()
-  const venues = useVenues()
+  const players = usePlayers([coreSubject(groupId)])
+  const venues = useGroupVenues(groupId)
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const filters = filtersOf(search)

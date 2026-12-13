@@ -13,13 +13,14 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  daySubject,
   groupEventsByMatch,
+  type GroupFactsPages,
   useAttendancesOfSessions,
-  useMatchEvents,
   useMatches,
+  useMatchEvents,
   usePollsOfSessions,
   useTallies,
-  type GroupFactsPages,
 } from '@/lib/data'
 import { shownScore } from '../../../-shared/skill/score-chip'
 
@@ -109,7 +110,8 @@ export function useSessionFacts(
   }, [sessions, here])
   const attendances = useAttendancesOfSessions(here)
   const tallies = useTallies(here)
-  const allMatches = useMatches()
+  const held = useMemo(() => here.map(daySubject), [here])
+  const allMatches = useMatches(held)
   const matches = useMemo(() => {
     const wanted = new Set(here)
     return allMatches.filter(
@@ -120,13 +122,11 @@ export function useSessionFacts(
     )
   }, [allMatches, here])
   const matchIds = useMemo(() => matches.map((match) => match.id), [matches])
-  const events = useMatchEvents(matchIds)
+  const events = useMatchEvents(held, matchIds)
   const polls = usePollsOfSessions(lateFinished)
 
   return useMemo(() => {
-    const served = new Map<SessionId, Served>(
-      days.map((day) => [day.session.id, day]),
-    )
+    const served = new Map<SessionId, Served>(days.map((day) => [day.session.id, day]))
     const eventsByMatch = groupEventsByMatch(events)
     const standing = currentTallies(tallies)
     const winners = new Map<SessionId, PlayerId>()

@@ -15,7 +15,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FieldHelp } from '@/components/ui/field'
-import { finishSession, useDayLedger, useNow, useOpenCalls, useViewer } from '@/lib/data'
+import { finishSession, useDayLedger, useNow, useGroupOpenCalls, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { bookingsShown } from '@/lib/unfinished'
@@ -64,7 +64,7 @@ export function QuickActions({
   const at = useNow()
   const [calling, setCalling] = useState<CallRole>()
   const [spending, setSpending] = useState(false)
-  const calls = useOpenCalls()
+  const calls = useGroupOpenCalls(session.groupId)
   const format = useFormat()
   const viewer = useViewer().playerId
   const ledger = useDayLedger(session.groupId, session.id, viewer)
@@ -76,7 +76,7 @@ export function QuickActions({
       (entry) =>
         entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
     )
-  const keeperCalls = useKeeperCalls(session.id)
+  const keeperCalls = useKeeperCalls(session)
   /* A keeper offer already out, or a keeper booked: the tile leads to who answered instead. */
   const keeperAsked = keeperCalls.some(
     (call) =>

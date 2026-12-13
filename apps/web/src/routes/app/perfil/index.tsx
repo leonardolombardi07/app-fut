@@ -9,6 +9,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import {
+  useOwnSubjects,
   claimProfile,
   prototypeEnabled,
   useAccountFacts,
@@ -36,11 +37,11 @@ export const Route = createFileRoute('/app/perfil/')({
 function MeScreen() {
   const intl = useIntl()
   const viewer = useViewer()
-  const player = usePlayer(viewer.playerId)
+  const player = usePlayer(viewer.playerId, useOwnSubjects())
   const groupId = useHomeGroupId(viewer.playerId)
   const theme = useAppTheme()
   const [verifying, setVerifying] = useState(false)
-  const account = useAccountFacts(viewer.playerId)
+  const account = useAccountFacts(viewer.playerId, useOwnSubjects())
 
   if (!player) return <NotFound />
   const claimed = account.claimed

@@ -9,7 +9,7 @@ import {
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { usePlayers } from '@/lib/data'
+import { coreSubject, cupSubject, usePlayers } from '@/lib/data'
 import { useDescribeRuling } from '@/lib/competition/describe-ruling'
 import { type Championship } from '@/lib/competition/use-championship'
 import { cn } from '@/lib/cn'
@@ -24,7 +24,12 @@ export function useDescribeEntry(championship: Championship) {
   const teamName = useTeamName()
   const intl = useIntl()
   const describeRuling = useDescribeRuling(championship.competition)
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(championship.competition.id),
+    ...(championship.competition.groupId === undefined
+      ? []
+      : [coreSubject(championship.competition.groupId)]),
+  ])
   const { matches, teams, competition } = championship
   function game(matchId: MatchId): string {
     const match = matches.find((row) => row.id === matchId)

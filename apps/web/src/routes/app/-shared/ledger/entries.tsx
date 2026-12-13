@@ -12,8 +12,11 @@ import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { useDayLabelsSoon } from '@/lib/data'
+import { useFormat } from '@/lib/format'
 import { reportCaught } from '@/lib/telemetry'
 import { HistoryMore } from '../history-more'
+import { useDescribe } from './describe'
 import { EntryMenu } from './entry-menu'
 import { EntrySheet } from './entry-sheet'
 import { Feed } from './feed'
@@ -21,6 +24,8 @@ import { type Filters } from './filters'
 import { feedOf, type DayOf, type EditableEntry, type Fee, type FeedItem } from './model'
 import { type NameOf } from './parties'
 import { useLedgerPages } from './ledger-pages'
+
+type SessionDay = (id: SessionId) => string | undefined
 
 type EntriesProps = {
   groupId: GroupId
@@ -30,9 +35,8 @@ type EntriesProps = {
   viewer: PlayerId
   access: LedgerAccess
   nameOf: NameOf
-  describe: (item: FeedItem) => string
-  contextOf: (item: FeedItem) => string | undefined
-  sessionDay: (id: SessionId) => string | undefined
+  /** Where an entry belongs, beside its title; `sessionDay` names a pelada by its day. */
+  contextOf: (item: FeedItem, sessionDay: SessionDay) => string | undefined
   /** The fees not marked paid, as the caixa's answer names them: what is not here is paid. */
   fees: readonly Fee[]
   onEdit: (entry: EditableEntry) => void
@@ -113,17 +117,37 @@ function EntriesList({
   viewer,
   access,
   nameOf,
-  describe,
   contextOf,
-  sessionDay,
   fees,
   onEdit,
   shown,
   empty,
 }: EntriesProps) {
   const intl = useIntl()
+  const format = useFormat()
   const pages = useLedgerPages(groupId, filters, zone, dayOf)
   const { entries } = pages
+  /* The days these entries name, however old: asked beside them, filled in when told. */
+  const named = useMemo(() => {
+    const ids = new Set<SessionId>()
+    for (const entry of entries) {
+      if ('sessionId' in entry && entry.sessionId !== undefined) ids.add(entry.sessionId)
+    }
+    for (const fee of fees) if (fee.sessionId !== undefined) ids.add(fee.sessionId)
+    return [...ids]
+  }, [entries, fees])
+  const labels = useDayLabelsSoon(groupId, named)
+  const sessionDay = useMemo(
+    () => (id: SessionId) => {
+      const day = labels.get(id)
+      return day === undefined ? undefined : format.shortDay(day.startsAt)
+    },
+    [labels, format],
+  )
+  const describe = useDescribe(nameOf, sessionDay)
+  function contextOfItem(item: FeedItem): string | undefined {
+    return contextOf(item, sessionDay)
+  }
   const feed = useMemo(
     () => feedOf(entries, viewer, access, dayOf),
     [entries, viewer, access, dayOf],
@@ -184,7 +208,7 @@ function EntriesList({
         viewer={viewer}
         nameOf={nameOf}
         describe={describe}
-        contextOf={contextOf}
+        contextOf={contextOfItem}
         paid={paidIds}
         onOpen={opened}
         grouped={false}
@@ -206,7 +230,7 @@ function EntriesList({
           viewer={viewer}
           nameOf={nameOf}
           describe={describe}
-          contextOf={contextOf}
+          contextOf={contextOfItem}
           paid={paidIds}
           onOpen={opened}
           menu={(item, title) => (

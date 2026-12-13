@@ -58,7 +58,9 @@
  *   node scripts/backend.mjs move                     serve from the typed tables (copy, verify, switch:
  *                                                     one transaction; a mismatch changes nothing)
  *   node scripts/backend.mjs move --back              serve from store_rows again (only while it is
- *                                                     kept current: this release)
+ *                                                     kept current: this release); refused within a
+ *                                                     day of a page reading by subject, unless
+ *                                                     --web-rolled-back says that web build is gone
  *   node scripts/backend.mjs files copy [--apply]     copy the files Postgres holds to the S3 file
  *                                                     store (FILES_S3_*), never over one there;
  *                                                     without --apply it only says what it would do
@@ -107,7 +109,7 @@ import { URL, URLSearchParams } from 'node:url'
 const args = process.argv.slice(2)
 const options = new Map()
 const positional = []
-const switches = new Set(['json', 'dry', 'abandon', 'rebind', 'back', 'apply'])
+const switches = new Set(['json', 'dry', 'abandon', 'rebind', 'back', 'apply', 'web-rolled-back'])
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index]
   if (arg.startsWith('--')) {
@@ -907,9 +909,15 @@ if (action === 'health') {
   if (!apply) console.log('Nothing was changed: run again with --apply to do it.')
 } else if (action === 'move') {
   if (options.get('back') === true) {
-    const answer = await call('POST', 'store/back')
+    const rolledBack = options.get('web-rolled-back') === true
+    const answer = await call('POST', `store/back${rolledBack ? '?webRolledBack=1' : ''}`)
     if (answer.moved) console.log('Served from store_rows again.')
     else if (answer.reason === 'already') console.log('Already served from store_rows.')
+    else if (answer.reason === 'webReading')
+      stop(
+        `A page read by subject at ${String(answer.lastRead)}: that web build cannot read store_rows. ` +
+          'Roll the web back to the build before it first, then run again with --web-rolled-back.',
+      )
     else stop('store_rows is no longer kept current: there is no going back in this release.')
   } else {
     const answer = await call('POST', 'store/move')

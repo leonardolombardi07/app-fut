@@ -50,6 +50,7 @@ import { ToastAnchor } from '@/lib/toast-region'
 import {
   addExistingPerson,
   addPlayer,
+  coreSubject,
   useMemberships,
   usePlayers,
   useStanding,
@@ -211,7 +212,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
   const { can } = useStanding(groupId, viewer.playerId)
   const rates = can('ratings.edit')
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   /* A name typed where it was opened is who they meant: the search is a tap back. */
   const form = useSteppedForm<PersonStepId>(
     initialName === undefined || initialName.trim() === '' ? 'existing' : 'basic',

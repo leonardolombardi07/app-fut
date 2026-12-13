@@ -5,7 +5,7 @@ import { Slider } from '@/components/ui/slider'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { TextField } from '@/components/ui/field'
-import { useVenues } from '@/lib/data'
+import { coreSubject, daySubject, useNamedVenues } from '@/lib/data'
 import { sizeApartWarning } from '../../../-shared/size-apart'
 
 const fallbackMinutes = 10
@@ -49,7 +49,7 @@ export function SessionRules({
   onChange: (next: RulesDraft) => void
 }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useNamedVenues([daySubject(session.id), coreSubject(session.groupId)])
   const sizeWarning = sizeApartWarning(intl, value.playersPerTeam, uses, venues)
   /* Turning the clock back on brings back the length it had. */
   const [lastTimed, setLastTimed] = useState(

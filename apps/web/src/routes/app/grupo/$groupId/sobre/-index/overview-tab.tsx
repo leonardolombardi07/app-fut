@@ -12,12 +12,13 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import { FieldHelp } from '@/components/ui/field'
 import {
+  coreSubject,
   setGroupTimeZone,
   useInvites,
   useMemberships,
   useNow,
   usePlayers,
-  useVenues,
+  useGroupVenues,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
@@ -113,7 +114,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 function Days({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useGroupVenues(group.id)
   const byId = new Map(venues.map((venue) => [venue.id, venue]))
   /* A face has none: the usual days are the group's (the owner, 2026-12-11). */
   const slots = group.slots ?? []
@@ -217,7 +218,7 @@ function Organizers({ group, outside }: { group: Group; outside: boolean }) {
 function OrganizersSummary({ group }: { group: Group }) {
   const intl = useIntl()
   const memberships = useMemberships(group.id)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(group.id)])
   const admins = memberships.filter((membership) => membership.role === 'admin')
   const members = memberships.filter((membership) => membership.role !== 'guest').length
   const names = admins.flatMap((membership) => {

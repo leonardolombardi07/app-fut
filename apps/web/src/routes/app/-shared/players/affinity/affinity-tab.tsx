@@ -10,7 +10,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { useSplitView } from '@/components/ui/side-panel'
 import { cn } from '@/lib/cn'
-import { useGroupBonds, useMemberships, usePlayers, useTies } from '@/lib/data'
+import { coreSubject, useGroupBonds, useMemberships, usePlayers, useTies } from '@/lib/data'
 import { TiesSheet } from '../../affinity/lazy-ties-sheet'
 import { SearchBox } from '../../data-table/search-box'
 import { type AffinityView, type Level } from '../search'
@@ -59,7 +59,7 @@ export function AffinityTab({
   const bonds = useGroupBonds(groupId, true)
   const ties = useTies(groupId)
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const split = useSplitView()
   const [query, setQuery] = useState('')
   /* Local like the search: a narrowing for this visit, not a place to link to. */

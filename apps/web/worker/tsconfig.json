@@ -1,0 +1,10 @@
+{
+  "extends": "@repo/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "WebWorker"],
+    "types": [],
+    "moduleDetection": "force",
+    "noEmit": true
+  },
+  "include": [".", "../src/lib/offline/messages.ts"]
+}

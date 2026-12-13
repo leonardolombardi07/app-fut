@@ -6,6 +6,7 @@ import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { nitro } from 'nitro/vite'
 import { defineConfig, loadEnv } from 'vite'
 import { messagesByArea } from './vite/messages-by-area.ts'
+import { offlineWorker, shellOutput } from './vite/offline-worker.ts'
 import { serverBytes } from './vite/server-bytes.ts'
 import { sourceMaps } from './vite/source-maps.ts'
 
@@ -77,7 +78,15 @@ export default defineConfig(({ mode }) => ({
   worker: { format: 'es' },
   plugins: [
     tailwindcss(),
-    tanstackStart(),
+    tanstackStart({
+      /*
+       * The one page the offline worker serves for every address under `/app`
+       * (docs/design/offline-day.md): only the root route is rendered into it,
+       * so the browser matches the address it is really at. No other page is
+       * prerendered, and nothing is served from it by the server.
+       */
+      spa: { enabled: true, maskPath: '/app', prerender: { outputPath: shellOutput } },
+    }),
     nitro({
       publicAssets: [publicFiles(mode)],
       vercel: {
@@ -90,5 +99,6 @@ export default defineConfig(({ mode }) => ({
     messagesByArea(),
     serverBytes(),
     sourceMaps(commit),
+    offlineWorker({ commit, real: loadEnv(mode, process.cwd(), 'VITE_').VITE_PROTOTYPE === '0' }),
   ],
 }))

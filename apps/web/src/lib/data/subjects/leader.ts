@@ -1,3 +1,5 @@
+import { keptFormat } from '@repo/domain'
+
 /*
  * Which of this browser's tabs leads (docs/design/data-loading.md section 16,
  * decision 12's condition, H2): the one holding a Web Lock, kept until the tab
@@ -15,8 +17,26 @@
  */
 export const tabProtocol = 1
 
-const lockName = `subjects-leader-v${String(tabProtocol)}`
-const tabPrefix = `subjects-tab-v${String(tabProtocol)}-`
+/*
+ * What tabs of one build share, in every name: the protocol and the kept
+ * format (`keptFormat`), which names the file the leader writes. A tab of a
+ * build that keeps another format must neither follow a leader writing a file
+ * it does not read nor be followed by one: each leads its own generation.
+ * The outbox is shared across builds instead (one database, one sender at a
+ * time: `outbox.ts`).
+ */
+export const tabGeneration = `v${String(tabProtocol)}-k${keptFormat}`
+
+/*
+ * One leader per account as well as per generation: the tabs of an account
+ * talk on a channel of their own (`store.ts`), so a tab that followed a leader
+ * signed in as someone else would wait for rows that never come. Two people
+ * on one browser each get a leader; a tab that changes account reloads.
+ */
+function lockNameOf(account: string): string {
+  return `subjects-leader-${tabGeneration}-${account}`
+}
+const tabPrefix = `subjects-tab-${tabGeneration}-`
 
 export type Role = 'unknown' | 'leader' | 'follower'
 
@@ -70,7 +90,8 @@ function lead(): Promise<never> {
   return holdForever()
 }
 
-export function startLeading(): void {
+/** Start taking part in the account's choice of leader; once per tab, for its account then. */
+export function startLeading(account: string): void {
   if (started) return
   started = true
   /* A browser without Web Locks has one tab as far as this app can tell. */
@@ -80,6 +101,7 @@ export function startLeading(): void {
   }
   void navigator.locks.request(`${tabPrefix}${tabId}`, holdForever)
   /* Taken at once when free; else this tab follows and waits its turn. */
+  const lockName = lockNameOf(account)
   void navigator.locks.request(lockName, { ifAvailable: true }, (lock) => {
     if (lock !== null) return lead()
     become('follower')
@@ -89,8 +111,8 @@ export function startLeading(): void {
 }
 
 /** Resolves once this tab knows whether it leads. */
-export function roleKnown(): Promise<Role> {
-  startLeading()
+export function roleKnown(account: string): Promise<Role> {
+  startLeading(account)
   if (role !== 'unknown') return Promise.resolve(role)
   return new Promise((resolve) => {
     const stop = onRole(() => {

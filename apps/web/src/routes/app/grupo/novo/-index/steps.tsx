@@ -1,4 +1,4 @@
-import { InviteRequirement, fullName, initials, type Venue, type VenueId } from '@repo/domain'
+import { InviteRequirement, fullName, initials, type Venue } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Flag, Plus, Trash2, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -7,11 +7,10 @@ import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
-import { ComboboxMenu } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Switch } from '@/components/ui/switch'
-import { prototypeEnabled, usePlayers, useViewer } from '@/lib/data'
+import { meSubject, prototypeEnabled, usePlayers, useViewer } from '@/lib/data'
 import { identityShown } from '@/lib/unfinished'
 import { aboutTabById } from '../../../-shared/about-tabs'
 import { PlayerRow } from '../../../-shared/player-row'
@@ -24,6 +23,7 @@ import { FeeField, fees } from '../../-shared/fee-field'
 import { GroupDefaultMark } from '../../-shared/group-default-mark'
 import { GroupColourPicker, IconPicker } from '../../-shared/look-pickers'
 import { ShortNameField } from '../../-shared/short-name-field'
+import { PlacePickerSheet } from '../../../-shared/places/place-picker'
 import { DayFields, DaysList, maxDays } from './days-field'
 import { dayAt, type DayDraft, type GroupDraft, type PartId } from './draft'
 import { PictureField } from './picture-field'
@@ -76,6 +76,7 @@ export function BasicsStep({
 }: StepProps & { named: string | undefined }) {
   const intl = useIntl()
   const [main, ...others] = draft.days
+  const [picking, setPicking] = useState(false)
 
   return (
     <div className="flex flex-col gap-6">
@@ -107,34 +108,36 @@ export function BasicsStep({
               <FormattedMessage id={showError ? 'newGroup.place.error' : 'newGroup.place.empty'} />
             </p>
             <div className="flex flex-wrap gap-2">
-              {venues.length === 0 ? null : (
-                <ComboboxMenu<VenueId>
-                  label={intl.formatMessage({ id: 'newGroup.place.pick' })}
-                  options={venues.map((venue) => ({
-                    value: venue.id,
-                    label: venue.name,
-                    detail: intl.formatMessage(
-                      { id: 'venue.where' },
-                      { neighborhood: venue.neighborhood, city: venue.city },
-                    ),
-                  }))}
-                  value={undefined}
-                  disabled={disabled}
-                  testId="group-place-add"
-                  onValueChange={(venueId) => {
-                    const venue = venues.find((row) => row.id === venueId)
-                    onChange({ ...draft, days: [dayAt(venueId, venue, undefined)] })
-                  }}
-                  trigger={
-                    <Button data-testid="group-place-add">
-                      <Plus aria-hidden="true" className="size-4" />
-                      <FormattedMessage id="newGroup.place.pick" />
-                    </Button>
-                  }
-                />
-              )}
               <Button
-                variant={venues.length === 0 ? 'primary' : 'ghost'}
+                disabled={disabled}
+                aria-haspopup="dialog"
+                data-testid="group-place-add"
+                onClick={() => {
+                  setPicking(true)
+                }}
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                <FormattedMessage id="newGroup.place.pick" />
+              </Button>
+              <PlacePickerSheet
+                open={picking}
+                onOpenChange={setPicking}
+                groupId={undefined}
+                title={intl.formatMessage({ id: 'newGroup.place.pick' })}
+                value={undefined}
+                onPick={(use, venue) => {
+                  setPicking(false)
+                  const [courtId, ...more] = use.courtIds
+                  const day = dayAt(use.venueId, venue, undefined)
+                  /* One court named in the picker is the day's court. */
+                  onChange({
+                    ...draft,
+                    days: [courtId !== undefined && more.length === 0 ? { ...day, courtId } : day],
+                  })
+                }}
+              />
+              <Button
+                variant="ghost"
                 disabled={disabled}
                 data-testid="group-place-new"
                 onClick={() => {
@@ -246,7 +249,7 @@ export function RotationStep({ draft, onChange, disabled }: StepProps) {
 export function OrganizersStep({ draft, onChange, disabled }: StepProps) {
   const intl = useIntl()
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = usePlayers([meSubject(viewer.accountId)])
   const me = players.get(viewer.playerId)
 
   return (

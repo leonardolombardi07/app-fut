@@ -73,14 +73,17 @@ import {
   type Score,
   type ShootoutStyle,
   type Slug,
+  membershipOfPlayer,
+  type Player,
 } from '@repo/domain'
 import { newId, now } from './clock'
-import { collections } from './collections'
 import { stamp } from './match-log'
 import { copyPhoto, uploadPhoto } from './photos'
 import { currentPlayerId, currentPlayerIdIn } from './persona'
 import { sameValue } from './same-value'
-import { reportStale, send, sendOptimistic } from './send'
+import { reportStale, send } from './send'
+import { puts, sendWaiting } from './send-waiting'
+import { rowNow, rowsNow } from './subjects/rows'
 
 /*
  * Write side. Every mutation in the app is one of these named commands (the
@@ -200,7 +203,13 @@ export function updateMember(input: {
  * membership being a view of one.
  */
 function memberPlayer(membershipId: string): PlayerId | undefined {
-  return collections().memberships.get(MembershipId.parse(membershipId))?.playerId
+  return memberRow(membershipId)?.id
+}
+
+/** The member Player a membership is read from, among the held rows (waiting writes laid over). */
+function memberRow(membershipId: string): Player | undefined {
+  const id = MembershipId.parse(membershipId)
+  return rowsNow('players').find((player) => membershipOfPlayer(player)?.id === id)
 }
 
 /** A member who is no longer there by the time the write is sent: said once, like a refusal. */
@@ -241,7 +250,7 @@ export function updatePlayerDetails(input: {
   const viewer = currentPlayerId()
   /* A Person's id is their first Player's (design section 2.5). */
   const own =
-    playerId === viewer || collections().players.get(playerId)?.personId === PersonId.parse(viewer)
+    playerId === viewer || rowNow('players', playerId)?.personId === PersonId.parse(viewer)
   /* Who someone is, edited by them, is their Person's; anyone else edits the group's Player. */
   if (own) return send('updatePerson', change)
   return send('updatePlayer', { playerId, ...change })
@@ -295,29 +304,25 @@ export function setAttributes(input: {
 }): Promise<boolean> {
   const membershipId = MembershipId.parse(input.membershipId)
   const { attributes } = input
-  const before = collections().memberships.get(membershipId)?.attributes
-  if (before === undefined || sameValue(before, attributes)) return Promise.resolve(true)
+  const player = memberRow(membershipId)
+  const member = player && membershipOfPlayer(player)
+  if (player === undefined || member === undefined) return Promise.resolve(reportStale())
+  if (sameValue(member.attributes, attributes)) return Promise.resolve(true)
   const changeId = AttributeChangeId.parse(newId())
-  return sendOptimistic('setAttributes', { membershipId, changeId, attributes }, () => {
-    const row = collections().memberships.get(membershipId)
-    if (!row) return undefined
-    const logged = collections().attributeChanges.utils.writeInsert({
+  return sendWaiting('setAttributes', { membershipId, changeId, attributes }, [
+    ...puts('attributeChanges', {
       id: changeId,
-      groupId: row.groupId,
+      groupId: member.groupId,
       membershipId,
-      playerId: row.playerId,
-      before: row.attributes,
+      playerId: player.id,
+      before: member.attributes,
       after: attributes,
-      by: currentPlayerIdIn(row.groupId),
+      by: currentPlayerIdIn(member.groupId),
       at: now(),
-    })
+    }),
     /* On the Player, where the group's view lives: the membership is read from it. */
-    const player = collections().players.get(row.playerId)
-    return Promise.all([
-      logged,
-      player && collections().players.utils.writeUpsert({ ...player, attributes }),
-    ])
-  }).saved
+    ...puts('players', { ...player, attributes }),
+  ]).saved
 }
 
 /**
@@ -350,13 +355,12 @@ export function setPlaystyles(input: {
 }): Promise<boolean> {
   const membershipId = MembershipId.parse(input.membershipId)
   const next = [...input.playstyles]
-  const row = collections().memberships.get(membershipId)
-  if (row === undefined || sameValue(row.playstyles ?? [], next)) return Promise.resolve(true)
-  return sendOptimistic('setPlaystyles', { membershipId, playstyles: next }, () => {
-    const current = collections().memberships.get(membershipId)
-    const player = current && collections().players.get(current.playerId)
-    return player && collections().players.utils.writeUpsert({ ...player, playstyles: next })
-  }).saved
+  const player = memberRow(membershipId)
+  if (player === undefined) return Promise.resolve(reportStale())
+  if (sameValue(player.playstyles ?? [], next)) return Promise.resolve(true)
+  return sendWaiting('setPlaystyles', { membershipId, playstyles: next }, [
+    ...puts('players', { ...player, playstyles: next }),
+  ]).saved
 }
 
 /** Say two people should play together or apart, or forget it. */
@@ -417,11 +421,10 @@ export async function createInvite(input: {
    * ours is the one now in this group, the newest if an older one of the
    * group's had the same code.
    */
-  const invites = collections().invites
-  await invites.preload()
+  /* A confirmed write returns once its rows are in the group's core (`send`). */
   let made: Invite | undefined
   for (const code of [inviteId, ...spares]) {
-    const row = invites.get(code)
+    const row = rowNow('invites', code)
     if (row?.groupId !== groupId) continue
     if (made === undefined || row.expiresAt > made.expiresAt) made = row
   }
@@ -528,7 +531,7 @@ export function setSessionTiming(input: {
   timing: SessionTiming
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
-  const session = collections().sessions.get(sessionId)
+  const session = rowNow('sessions', sessionId)
   if (!session) return Promise.resolve(reportStale())
   return send('setSessionTiming', {
     sessionId,
@@ -554,8 +557,10 @@ type TallyValue = { totalGoals: number; scorers: { playerId: string; goals: numb
 /** The day's goals without matches. Each save appends: the latest stands. */
 export function saveTally(input: { sessionId: string } & TallyValue): Promise<boolean> {
   const id = SessionId.parse(input.sessionId)
+  /* The next position counts the day's tallies: never guessed for a day this tab does not hold. */
+  if (rowNow('sessions', id) === undefined) return Promise.resolve(reportStale())
   function rows() {
-    return collections().tallies.toArray.filter((tally) => tally.sessionId === id)
+    return rowsNow('tallies').filter((tally) => tally.sessionId === id)
   }
   return send('saveTally', {
     totalGoals: input.totalGoals,
@@ -592,10 +597,17 @@ export function answerSession(
 export function markPresence(input: { attendanceId: string; present: boolean }): void {
   const attendanceId = AttendanceId.parse(input.attendanceId)
   const { present } = input
-  void sendOptimistic('markPresence', { attendanceId, present }, () => {
-    const row = collections().attendances.get(attendanceId)
-    return row && collections().attendances.utils.writeUpsert({ ...row, present })
-  })
+  const row = rowNow('attendances', attendanceId)
+  /* Not in a held day: nothing on screen to mark, so nothing is sent. */
+  if (row === undefined) {
+    reportStale()
+    return
+  }
+  void sendWaiting(
+    'markPresence',
+    { attendanceId, present },
+    puts('attendances', { ...row, present }),
+  )
 }
 
 export function startSession(input: { sessionId: string }): Promise<boolean> {
@@ -690,7 +702,7 @@ export function discardMatch(input: { matchId: string }): Promise<boolean> {
  */
 export function setMatchTimes(input: { matchId: string; times: MatchTimes }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   if (!match) return Promise.resolve(reportStale())
   return send('setMatchTimes', { matchId, before: matchTimesOf(match), after: input.times })
 }
@@ -701,7 +713,7 @@ export function setMatchTimes(input: { matchId: string; times: MatchTimes }): Pr
  */
 export function swapMatchSides(input: { matchId: string }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   if (!match) return Promise.resolve(false)
   return send('swapMatchSides', { matchId, homeTeamId: match.homeTeamId })
 }
@@ -715,7 +727,7 @@ export function setMatchGoalLimit(input: {
   goalLimit: number | null
 }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   if (match?.context.kind !== 'session') return Promise.resolve(false)
   return send('setMatchGoalLimit', {
     matchId,
@@ -767,6 +779,7 @@ export function recordDecider(input: {
   by?: DeciderBy
 }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return Promise.resolve(false)
   return send('recordDecider', {
     eventId: base.id,
     matchId: base.matchId,
@@ -780,6 +793,7 @@ export function recordDecider(input: {
 /** Say that a score-only goal was yours. It counts once a teammate or the organizer confirms. */
 export function claimGoal(input: { matchId: string; goalId: string }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return Promise.resolve(false)
   return send('claimGoal', {
     eventId: base.id,
     matchId: base.matchId,
@@ -799,6 +813,7 @@ export function settleClaim(input: {
   decision: 'confirm' | 'reject'
 }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
+  if (base === undefined) return Promise.resolve(false)
   return send(input.decision === 'confirm' ? 'confirmClaim' : 'rejectClaim', {
     eventId: base.id,
     matchId: base.matchId,
@@ -1062,7 +1077,9 @@ export function submitBallot(input: {
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
   /* The session's poll, or the id of the one the first ballot creates. */
-  const poll = [...collections().polls.values()].find(
+  /* A day this tab does not hold would start a second poll beside the one it has. */
+  if (rowNow('sessions', sessionId) === undefined) return Promise.resolve(reportStale())
+  const poll = rowsNow('polls').find(
     (row) => row.sessionId === sessionId && row.kind === 'bestPlayer',
   )
   return send('submitBallot', {
@@ -1383,14 +1400,16 @@ function shootoutCommand(shootout: NonNullable<DeciderInput['shootout']>) {
 export async function saveDecider(input: { matchId: string } & DeciderInput): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
   const base = stamp(matchId)
+  if (base === undefined) return false
+  const { at } = base
   /* One stamp for all: each line comes one `seq` after the last, read back yet or not. */
   let seq = base.seq
   function next() {
-    const line = { eventId: MatchEventId.parse(newId()), matchId, at: base.at, seq }
+    const line = { eventId: MatchEventId.parse(newId()), matchId, at, seq }
     seq += 1
     return line
   }
-  const log = collections().matchEvents.toArray.filter((event) => event.matchId === matchId)
+  const log = rowsNow('matchEvents').filter((event) => event.matchId === matchId)
   if (input.period !== undefined && extraTimeOf(log) === undefined) {
     if (!(await send('recordPeriod', { ...next(), ...input.period }))) return false
   }

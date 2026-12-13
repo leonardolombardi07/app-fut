@@ -10,8 +10,12 @@ import { hold, onStore, open, stateOf, type SubjectState } from './store'
 
 /** A subject could not be read: what an error boundary shows as a way to try again. */
 export class SubjectLoadFailed extends Error {
-  constructor(readonly subject: SubjectKey) {
-    super(`Could not load ${subject}`)
+  /** `cause` is what the ask failed with: `isLoadFailure` reads it to tell a lost connection from a bug. */
+  constructor(
+    readonly subject: SubjectKey,
+    cause: unknown,
+  ) {
+    super(`Could not load ${subject}`, { cause })
     this.name = 'SubjectLoadFailed'
   }
 }
@@ -47,7 +51,7 @@ function arrival(key: SubjectKey): Promise<void> | FulfilledReactPromise<void> {
         resolve()
       } else if (state.kind === 'failed') {
         stop()
-        reject(new SubjectLoadFailed(key))
+        reject(new SubjectLoadFailed(key, state.error))
       }
     })
   })
@@ -55,8 +59,12 @@ function arrival(key: SubjectKey): Promise<void> | FulfilledReactPromise<void> {
   return wait
 }
 
-/** Hold the subjects while mounted; one effect for all, keyed by the list. */
-function useHolding(keys: readonly SubjectKey[]): void {
+/**
+ * Hold the subjects while mounted, without waiting for them: they are asked,
+ * and kept up to date, while what is already held shows. One effect for all,
+ * keyed by the list.
+ */
+export function useHolding(keys: readonly SubjectKey[]): void {
   const joined = keys.join(' ')
   useEffect(() => {
     const stops = joined === '' ? [] : joined.split(' ').map((key) => hold(key))
@@ -70,7 +78,7 @@ function useHolding(keys: readonly SubjectKey[]): void {
  * Suspend until every subject named has arrived, and hold them while
  * mounted. A missing subject counts as arrived: read `useSubject` to tell.
  */
-export function useSubjectsReady(...keys: readonly SubjectKey[]): void {
+export function useReady(...keys: readonly SubjectKey[]): void {
   useHolding(keys)
   for (const key of keys) use(arrival(key))
 }

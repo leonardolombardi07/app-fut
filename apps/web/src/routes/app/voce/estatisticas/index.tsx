@@ -10,7 +10,7 @@ import { chipClass } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { cn } from '@/lib/cn'
-import { now, useMembershipsOf, useNow, usePlayer, useViewer } from '@/lib/data'
+import { useOwnSubjects, now, useMembershipsOf, useNow, usePlayer, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
 import { dot } from '@/lib/punctuation'
@@ -66,8 +66,8 @@ function CareerScreen() {
   const { aba, periodo, grupo } = Route.useSearch()
   const tab: Tab = aba ?? 'resumo'
   const viewer = useViewer()
-  const player = usePlayer(viewer.playerId)
-  const memberships = useMembershipsOf(viewer.playerId)
+  const player = usePlayer(viewer.playerId, useOwnSubjects())
+  const memberships = useMembershipsOf(viewer.playerId, useOwnSubjects())
   /* Stable while the address is, so the statistics are not recomputed on every render. */
   const period = useMemo(
     () => (periodo === undefined ? everything : periodOf(periodo, new Date(now()))),

@@ -2,14 +2,14 @@ import { usualVenueIds, type Group, type Venue } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, MapPin } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { useVenues } from '@/lib/data'
+import { useGroupVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { Section } from '../../../../-shared/screen'
 import { UsualDays } from './usual-days'
 
 export function PlacesTab({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useGroupVenues(group.id)
   const byId = new Map(venues.map((venue) => [venue.id, venue]))
   const usual = usualVenueIds(group).flatMap((id) => byId.get(id) ?? [])
 

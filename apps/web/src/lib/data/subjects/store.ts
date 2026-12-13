@@ -12,7 +12,7 @@ import {
 import { ApiRequestError } from '@repo/api-client'
 import { reportCaught } from '@/lib/telemetry'
 import { api, ensureBackend } from '../backend'
-import { onHeard } from '../live'
+import { onHeard, type Heard } from '../live'
 import { currentPlayerId } from '../persona'
 import { prototypeEnabled } from '../prototype'
 import { currentClientId, signedIn } from '../real-api'
@@ -25,11 +25,12 @@ import {
   openedDevice,
   subjectResources,
   type Marker,
+  type MissingMark,
 } from './collections'
 import { countPrefetch, countReread, countWrote, signedOutWhy, startCounting } from './counters'
 import { forgetFiles, openDevice, type Device } from './device'
 import { SubjectIndex } from './held'
-import { onLeading, openTabs, roleKnown, startLeading, tabId, tabProtocol } from './leader'
+import { onLeading, openTabs, roleKnown, startLeading, tabGeneration, tabId } from './leader'
 
 /*
  * The subject store (docs/design/data-loading.md sections 4 and 17, D2 piece
@@ -91,6 +92,8 @@ const unconfirmed = new Set<SubjectKey>()
 const releaseTimers = new Map<SubjectKey, ReturnType<typeof setTimeout>>()
 /** The highest version heard of each subject, to ask again for one heard while its answer was on the way. */
 const heardVersions = new Map<SubjectKey, number>()
+/** The heard version a subject was asked again for once already (`apply`). */
+const askedAgainFor = new Map<SubjectKey, number>()
 
 const wanted = new Set<SubjectKey>()
 /** In the request now in flight. */
@@ -106,6 +109,34 @@ let rereading = false
 /* ------------------------------ Who listens ------------------------------- */
 
 const listeners = new Set<() => void>()
+
+/** Why a subject's rows no longer stand for this reader: gone (a lost membership) or read under another access. */
+export type SubjectLoss = 'missing' | 'access'
+
+const lossListeners = new Set<(key: SubjectKey, why: SubjectLoss) => void>()
+
+/**
+ * Told when a subject is lost to this reader, never on a plain release: what
+ * keeps a copy of answers read from it (C22.7, offline) drops that copy. Told
+ * in the tab that leads, which is the one that reads the server.
+ */
+export function onSubjectLost(listener: (key: SubjectKey, why: SubjectLoss) => void): () => void {
+  lossListeners.add(listener)
+  return function stop() {
+    lossListeners.delete(listener)
+  }
+}
+
+function lost(key: SubjectKey, why: SubjectLoss): void {
+  for (const listener of lossListeners) {
+    /* One listener failing must not keep the others from hearing. */
+    try {
+      listener(key, why)
+    } catch (error) {
+      reportCaught(error)
+    }
+  }
+}
 
 export function onStore(listener: () => void): () => void {
   listeners.add(listener)
@@ -162,28 +193,42 @@ let opened: Promise<void> | undefined
 function start(): void {
   if (started) return
   started = true
-  startLeading()
+  startLeading(currentPlayerId())
   /* What tells `live.ts` that a subject moved: the poll, or another tab's mock. */
   startRealtime()
   opened = openStore()
   onHeard((heard) => {
-    if (!running()) return
-    if (heard.kind === 'everything') {
-      for (const key of index.subjects()) {
-        if (prototypeEnabled) askWhole.add(key)
-        wanted.add(key)
-      }
-    } else {
-      for (const moved of heard.moved) {
-        const key = SubjectKey.safeParse(moved.subject)
-        if (!key.success) continue
-        heardVersions.set(key.data, Math.max(heardVersions.get(key.data) ?? 0, moved.version))
-        const held = index.subject(key.data)
-        if (held !== undefined && moved.version > held.version) wanted.add(key.data)
-      }
+    /*
+     * Every tab polls while on screen, but only the leader asks the server:
+     * what a follower hears goes to the leader, which may be hidden and not
+     * polling (a message wakes a hidden tab at once, unlike its timers).
+     */
+    if (mode === 'follower') {
+      tell({ kind: 'heard', heard })
+      return
     }
-    void pump()
+    heardMoves(heard)
   })
+}
+
+/** The leader asks again for what moved past the version it holds. */
+function heardMoves(heard: Heard): void {
+  if (!running()) return
+  if (heard.kind === 'everything') {
+    for (const key of index.subjects()) {
+      if (prototypeEnabled) askWhole.add(key)
+      wanted.add(key)
+    }
+  } else {
+    for (const moved of heard.moved) {
+      const key = SubjectKey.safeParse(moved.subject)
+      if (!key.success) continue
+      heardVersions.set(key.data, Math.max(heardVersions.get(key.data) ?? 0, moved.version))
+      const held = index.subject(key.data)
+      if (held !== undefined && moved.version > held.version) wanted.add(key.data)
+    }
+  }
+  void pump()
 }
 
 /* ------------------------------ The device -------------------------------- */
@@ -235,12 +280,20 @@ async function openStore(): Promise<void> {
     () => mode,
   )
   if (device.kind === 'memory') mode = 'local'
-  else if ((await roleKnown()) === 'leader') becomeLeader()
+  else if ((await roleKnown(device.account)) === 'leader') becomeLeader()
   else becomeFollower()
   onLeading(() => {
     if (mode === 'follower') becomeLeader()
   })
   watchPage()
+  /*
+   * Every tab with the store runs the outbox, not only one that queued a
+   * command: the leader sends what any tab queued, so a leader on a page that
+   * never writes must still send. Dynamic: the outbox imports this module.
+   */
+  void import('./outbox').then(({ startOutbox }) => {
+    startOutbox()
+  }, reportCaught)
   /* Changed while the device was opening. */
   sameAccount()
   restoreMs = Math.round(performance.now() - began)
@@ -305,6 +358,18 @@ async function forgetSignedOut(): Promise<void> {
 }
 
 /**
+ * Everything the subject layer keeps on this device, for every account: the
+ * files of rows (every tab first closes its handle on them) and every waiting
+ * command. For the prototype's "Zerar dados", which starts the mock data over:
+ * kept subjects of the old data must not survive it.
+ */
+export async function forgetEverything(): Promise<void> {
+  tell({ kind: 'forget' })
+  const { forgetAllWaiting } = await import('./outbox-storage')
+  await Promise.all([forgetDevice(), forgetAllWaiting()]).catch(reportCaught)
+}
+
+/**
  * Remove what the device keeps for the signed-in account: the file of rows.
  * For sign-out and a session the server no longer knows; what stays in
  * memory goes with the page.
@@ -324,6 +389,7 @@ export async function forgetDevice(): Promise<void> {
  */
 function hydrate(): void {
   const found = new Map<SubjectKey, Map<string, Marker>>()
+  const foundMissing = new Map<SubjectKey, Map<string, MissingMark>>()
   for (const resource of subjectResources) {
     const kept = feedOf(resource)?.kept()
     if (kept === undefined) continue
@@ -343,12 +409,25 @@ function hydrate(): void {
       }
       byHome.set(resource, marker)
     }
+    for (const { subject, mark } of kept.missing) {
+      const key = SubjectKey.safeParse(subject)
+      if (!key.success) continue
+      let byHome = foundMissing.get(key.data)
+      if (byHome === undefined) {
+        byHome = new Map()
+        foundMissing.set(key.data, byHome)
+      }
+      byHome.set(resource, mark)
+    }
   }
   /* The timeline most markers belong to; a subject read on another is read again. */
   const epochs = new Map<string, number>()
   for (const byHome of found.values()) {
     for (const marker of byHome.values())
       epochs.set(marker.epoch, (epochs.get(marker.epoch) ?? 0) + 1)
+  }
+  for (const byHome of foundMissing.values()) {
+    for (const mark of byHome.values()) epochs.set(mark.epoch, (epochs.get(mark.epoch) ?? 0) + 1)
   }
   const epoch = [...epochs].sort((a, b) => b[1] - a[1])[0]?.[0]
   if (epoch !== undefined) index.epoch = epoch
@@ -369,15 +448,30 @@ function hydrate(): void {
     unconfirmed.add(key)
     restored.add(key)
   }
+  /*
+   * Answered missing on this timeline, in every collection it may be in: it
+   * settles as missing, as it did online, and is asked again when opened.
+   */
+  const restoredMissing = new Set<SubjectKey>()
+  for (const [key, byHome] of foundMissing) {
+    if (restored.has(key)) continue
+    const kind = subjectOf(key)?.kind
+    if (kind === undefined) continue
+    const agree = markerHomes(kind).every((home) => byHome.get(home)?.epoch === epoch)
+    if (!agree) continue
+    states.set(key, { kind: 'missing' })
+    unconfirmed.add(key)
+    restoredMissing.add(key)
+  }
   const writes = new Writes()
-  for (const key of new Set([...index.holders(), ...found.keys()])) {
+  for (const key of new Set([...index.holders(), ...found.keys(), ...foundMissing.keys()])) {
     if (restored.has(key)) continue
     writes.letGoAll(key)
     index.forgetSubject(key)
-    writes.mark(key, undefined)
+    if (!restoredMissing.has(key)) writes.mark(key, undefined)
   }
-  writes.flush()
-  for (const key of restored) if (holdsOf(key) === 0) releaseLater(key)
+  void writes.flush()
+  for (const key of [...restored, ...restoredMissing]) if (holdsOf(key) === 0) releaseLater(key)
 }
 
 /* ----------------------------- Between tabs ------------------------------- */
@@ -395,6 +489,12 @@ type Told =
   | { kind: 'open'; keys: SubjectKey[] }
   | { kind: 'holds'; tab: string; holds: [SubjectKey, number][] }
   | { kind: 'askAgain'; key: SubjectKey; whole: boolean }
+  /** A follower's write landed: the leader asks what it holds again. */
+  | { kind: 'askHeld' }
+  /** A follower's write landed with what it wrote: the leader applies it as its own. */
+  | { kind: 'wrote'; wrote: Wrote[] }
+  /** What a follower's poll or socket heard: the leader, perhaps hidden, asks for it. */
+  | { kind: 'heard'; heard: Heard }
   | { kind: 'bye'; tab: string }
   /** The account signs out: close the file and remove it. */
   | { kind: 'forget' }
@@ -407,7 +507,7 @@ function tell(told: Told): void {
 
 function listen(): void {
   if (channel !== undefined || typeof BroadcastChannel === 'undefined') return
-  channel = new BroadcastChannel(`subjects:v${String(tabProtocol)}:${currentPlayerId()}`)
+  channel = new BroadcastChannel(`subjects:${tabGeneration}:${currentPlayerId()}`)
   channel.addEventListener('message', (event: MessageEvent<Told>) => {
     heard(event.data)
   })
@@ -437,6 +537,9 @@ function heard(told: Told): void {
     for (const key of before?.keys() ?? []) if (holdsOf(key) === 0) releaseLater(key)
     tellStatesSoon()
   } else if (told.kind === 'askAgain') askAgain(told.key, told.whole)
+  else if (told.kind === 'askHeld') askHeldAgain()
+  else if (told.kind === 'wrote') applyWrote(told.wrote)
+  else if (told.kind === 'heard') heardMoves(told.heard)
   else if (told.kind === 'bye') dropTab(told.tab)
 }
 
@@ -641,7 +744,7 @@ export function release(key: SubjectKey): void {
   writes.letGoAll(key)
   index.forgetSubject(key)
   writes.mark(key, undefined)
-  writes.flush()
+  void writes.flush()
   states.delete(key)
   wanted.delete(key)
   unconfirmed.delete(key)
@@ -751,8 +854,12 @@ async function ask(keys: SubjectKey[]): Promise<void> {
     })
   } catch (error) {
     for (const key of keys) {
-      /* A subject already shown stays as it was; the next signal asks again. */
-      if (states.get(key)?.kind !== 'ready') states.set(key, { kind: 'failed', error })
+      /*
+       * A subject already settled stays as it was, shown or known missing (with
+       * no connection, a mark the device kept); the next signal asks again.
+       */
+      const kind = states.get(key)?.kind
+      if (kind !== 'ready' && kind !== 'missing') states.set(key, { kind: 'failed', error })
     }
     /* The session is over: nothing it read stays on the device. */
     if (error instanceof ApiRequestError && error.code === 'unauthenticated') void forgetDevice()
@@ -788,7 +895,7 @@ function resourceNamed(name: string): ResourceName | undefined {
  */
 class Writes {
   /* Subjects whose marker changes: the new one, or `undefined` to clear it. */
-  readonly #marks = new Map<SubjectKey, Marker | undefined>()
+  readonly #marks = new Map<SubjectKey, Marker | MissingMark | undefined>()
   /* Whether the collection had the key before this answer. */
   readonly #had = new Map<ResourceName, Map<string, boolean>>()
   /* Keys with a new row from this answer. */
@@ -842,12 +949,14 @@ class Writes {
     }
   }
 
-  mark(subject: SubjectKey, marker: Marker | undefined): void {
+  mark(subject: SubjectKey, marker: Marker | MissingMark | undefined): void {
     this.#marks.set(subject, marker)
   }
 
-  flush(): void {
-    const marksIn = new Map<ResourceName, [SubjectKey, Marker | undefined][]>()
+  /** Writes everything; resolves once it is visible, or `undefined` when it already is. */
+  flush(): Promise<void> | undefined {
+    const pending: Promise<void>[] = []
+    const marksIn = new Map<ResourceName, [SubjectKey, Marker | MissingMark | undefined][]>()
     for (const [subject, marker] of this.#marks) {
       const kind = subjectOf(subject)?.kind
       if (kind === undefined) continue
@@ -872,11 +981,13 @@ class Writes {
         else if (!held && present) feed.remove(key)
       }
       for (const [subject, marker] of marksIn.get(resource) ?? []) feed.mark(subject, marker)
-      feed.commit()
+      const visible = feed.commit()
+      if (visible !== true) pending.push(visible)
     }
     if (this.dropped > 0) {
       reportCaught(new Error(`${String(this.dropped)} subject rows did not match the contract`))
     }
+    return pending.length === 0 ? undefined : Promise.all(pending).then(() => undefined)
   }
 }
 
@@ -899,19 +1010,30 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
 
   /* What each subject's rows in this answer name, to tell who holds a named row. */
   const namers = new Map<SubjectKey, Set<string>>()
+  /* Subjects this answer makes ready, set once their rows are visible. */
+  const readied: [SubjectKey, SubjectState & { kind: 'ready' }][] = []
   const sinceSubjects: SubjectKey[] = []
 
   for (const subject of answer.subjects) {
     unconfirmed.delete(subject.key)
     if (subject.kind === 'missing') {
       /* Not there or not this reader's any more (a lost membership): its rows leave the device. */
+      const already = states.get(subject.key)?.kind === 'missing'
       writes.letGoAll(subject.key)
       index.forgetSubject(subject.key)
-      writes.mark(subject.key, undefined)
+      writes.mark(subject.key, { missing: true, epoch: answer.epoch })
       states.set(subject.key, { kind: 'missing' })
+      /*
+       * Told once, when it becomes missing: asked again and still missing, the
+       * answers read from it were dropped then. A subject let go and then
+       * lost (its state forgotten) is told again, so nothing read under a
+       * membership outlives it.
+       */
+      if (!already) lost(subject.key, 'missing')
       continue
     }
     const held = index.subject(subject.key)
+    if (held !== undefined && held.access !== subject.access) lost(subject.key, 'access')
     const from = askedFrom.get(subject.key)
     askedFrom.delete(subject.key)
     if (sameEpoch && held !== undefined && held.version > subject.version) {
@@ -971,7 +1093,7 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
       access: subject.access,
       epoch: answer.epoch,
     })
-    states.set(subject.key, { kind: 'ready', version: subject.version, access: subject.access })
+    readied.push([subject.key, { kind: 'ready', version: subject.version, access: subject.access }])
   }
 
   /* The rows the answer names, taken first: who holds them is settled below. */
@@ -1023,12 +1145,45 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
     }
   }
 
-  writes.flush()
+  const visible = writes.flush()
+  /*
+   * A subject read for the first time turns ready only once its rows are
+   * visible: the device's file commits after a turn, and a screen that waits
+   * for the subject would otherwise find nothing (a deep link's "not found").
+   * One already shown keeps showing what it has meanwhile.
+   */
+  if (visible === undefined) for (const [key, state] of readied) states.set(key, state)
+  else {
+    for (const [key, state] of readied)
+      if (states.get(key)?.kind === 'ready') states.set(key, state)
+    void visible.then(() => {
+      let any = false
+      for (const [key, state] of readied) {
+        if (index.subject(key)?.version !== state.version) continue
+        states.set(key, state)
+        any = true
+      }
+      if (any) changed()
+    })
+  }
 
-  /* A move heard while this answer was on its way: ask again for it. */
+  /*
+   * A move heard while this answer was on its way: ask again for it, once.
+   * A version that is still not there after that is not coming (another
+   * tab's mock numbers its own, a version from before a restore): asking
+   * again on every answer would never stop.
+   */
   for (const key of answered) {
     const held = index.subject(key)
-    if (held !== undefined && (heardVersions.get(key) ?? 0) > held.version) wanted.add(key)
+    const heard = heardVersions.get(key) ?? 0
+    if (held === undefined || heard <= held.version) continue
+    if (askedAgainFor.get(key) === heard) {
+      heardVersions.delete(key)
+      askedAgainFor.delete(key)
+      continue
+    }
+    askedAgainFor.set(key, heard)
+    wanted.add(key)
   }
   return { rows: writes.rows, dropped: writes.dropped }
 }
@@ -1043,6 +1198,11 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
  */
 export function applyWrote(wrote: readonly Wrote[]): void {
   if (forgotten) return
+  /* Only the leader holds the index and asks the server: a follower hands it over. */
+  if (mode === 'follower') {
+    tell({ kind: 'wrote', wrote: [...wrote] })
+    return
+  }
   /* Local runs only: what the API published for this write, carried by the fake vendor (`fake-vendor.ts`). */
   const origin = currentClientId()
   fakePublish(wrote.map((entry) => ({ subject: entry.subject, version: entry.version, origin })))
@@ -1055,6 +1215,7 @@ export function applyWrote(wrote: readonly Wrote[]): void {
     if (held === undefined || held.version >= entry.version) continue
     if (held.access !== entry.access) {
       countReread('access')
+      lost(key.data, 'access')
       askWhole.add(key.data)
       wanted.add(key.data)
     } else if (held.version === entry.from) {
@@ -1081,8 +1242,61 @@ export function applyWrote(wrote: readonly Wrote[]): void {
  * refused: what it changed is not known here, so every held subject asks "since".
  */
 export function askHeldAgain(): void {
+  /* Only the leader asks the server: a write made in a follower tells it. */
+  if (mode === 'follower') {
+    tell({ kind: 'askHeld' })
+    return
+  }
   for (const key of index.subjects()) wanted.add(key)
   void pump()
+}
+
+/** How often a tab looks whether what a command wrote has reached it, and for how long at most. */
+const wroteLookMs = 25
+const wroteWaitAtMostMs = 10_000
+
+/**
+ * Whether this tab holds a written subject at the version written, or no
+ * longer needs to: it does not hold it, or it is missing or failed. The
+ * marker of every collection that holds the subject's rows says so: each is
+ * written in the commit of its rows, here and in a follower alike. In
+ * memory (no markers) the leader's own index says.
+ */
+function wroteHere(entry: Wrote): boolean {
+  const key = SubjectKey.safeParse(entry.subject)
+  if (!key.success) return true
+  if (!holds.has(key.data) && index.subject(key.data) === undefined) return true
+  const state = stateOf(key.data)
+  if (state.kind === 'missing' || state.kind === 'failed') return true
+  const kind = subjectOf(key.data)?.kind
+  if (kind === undefined) return true
+  let marked = false
+  for (const home of markerHomes(kind)) {
+    const marker = feedOf(home)?.marker(key.data)
+    if (marker === undefined) continue
+    marked = true
+    if (marker.version < entry.version) return false
+  }
+  if (marked) return true
+  const held = index.subject(key.data)
+  return mode !== 'leader' || held === undefined || held.version >= entry.version
+}
+
+/**
+ * Resolves once this tab holds what a command wrote (`wrote`), so a layer
+ * laid over it can go without the screen showing the rows before it for a
+ * moment: in a follower tab the rows come from the leader after its
+ * outcome. Never later than `wroteWaitAtMostMs`, and never rejects.
+ */
+export function whenWroteHere(wrote: readonly Wrote[]): Promise<void> {
+  const began = Date.now()
+  return new Promise((resolve) => {
+    function look(): void {
+      if (wrote.every(wroteHere) || Date.now() - began >= wroteWaitAtMostMs) resolve()
+      else setTimeout(look, wroteLookMs)
+    }
+    look()
+  })
 }
 
 /** Whether subjects are being read whole after another epoch: the outbox holds meanwhile. */

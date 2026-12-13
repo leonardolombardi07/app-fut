@@ -11,7 +11,7 @@ import { ChevronDown, ClipboardList } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
-import { setMatchPlace, useVenues } from '@/lib/data'
+import { setMatchPlace, coreSubject, daySubject, useNamedVenues } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { dot, withKicks } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
@@ -40,8 +40,8 @@ export function DayMatches({
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
-  const venues = useVenues()
   const { session, play } = day
+  const venues = useNamedVenues([daySubject(session.id), coreSubject(session.groupId)])
   const [opened, setOpened] = useState<string | undefined>(openedAtFirst)
   const places = sessionPlaces(session)
   const mayEditPlaces = day.can('session.manage')

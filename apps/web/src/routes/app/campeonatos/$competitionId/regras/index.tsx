@@ -4,7 +4,7 @@ import { Pencil } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { useNow, useSeriesList } from '@/lib/data'
+import { useNow, useSeries } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
@@ -366,7 +366,7 @@ function Availability({ championship }: { championship: Championship }) {
 function Series({ championship }: { championship: Championship }) {
   const intl = useIntl()
   const { competition } = championship
-  const series = useSeriesList().find((row) => row.id === competition.series?.seriesId)
+  const series = useSeries(competition.series?.seriesId)
   return (
     <Block title={intl.formatMessage({ id: 'rules.series' })} tab="rules">
       {series && competition.series ? (

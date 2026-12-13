@@ -1,4 +1,4 @@
-import { type ResourceName } from '@repo/domain'
+import { tooOldToSend, type ResourceName } from '@repo/domain'
 
 /*
  * Where waiting commands are kept (docs/design/data-loading.md section 6):
@@ -9,8 +9,7 @@ import { type ResourceName } from '@repo/domain'
 
 /** One row a command writes over the confirmed ones: put whole, or removed by key. */
 export type Mutation =
-  | { resource: ResourceName; put: unknown }
-  | { resource: ResourceName; remove: string }
+  { resource: ResourceName; put: unknown } | { resource: ResourceName; remove: string }
 
 export type Waiting = {
   /** Assigned by the store, in the order commands were made on this device, across tabs. */
@@ -22,6 +21,16 @@ export type Waiting = {
   input: unknown
   rows: Mutation[]
   madeAt: number
+  /**
+   * The tab it was tapped in (`tabId`), which says its refusal to the person
+   * there; the leader says it when that tab is gone. Absent in older records.
+   */
+  tab?: string
+  /**
+   * When the outbox stopped sending it (`tooOldToSend`). Kept so the stop
+   * stays: a clock moved back never sends it after it was shown as not sent.
+   */
+  notSentAt?: number
 }
 
 const databaseName = 'outbox'
@@ -65,6 +74,21 @@ function database(): Promise<IDBDatabase> {
   return opening
 }
 
+/** Every waiting command of every account, gone: the prototype's "Zerar dados" (`resetMockData`). */
+export async function forgetAllWaiting(): Promise<void> {
+  const db = await database()
+  const transaction = db.transaction(storeName, 'readwrite')
+  transaction.objectStore(storeName).clear()
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => {
+      resolve()
+    }
+    transaction.onerror = () => {
+      reject(transaction.error ?? new Error('IndexedDB clear failed'))
+    }
+  })
+}
+
 /** Keep a command; resolves once it is stored, so a tab closed after this keeps it. */
 export async function keep(waiting: Waiting): Promise<void> {
   const db = await database()
@@ -102,6 +126,52 @@ export async function forget(commandIds: readonly string[]): Promise<void> {
     }
   }
   await done(transaction)
+}
+
+/** Whether a kept command is no longer sent: marked so, or too old by now (`tooOldToSend`). */
+export function isNotSent(waiting: Waiting, nowMs: number): boolean {
+  return waiting.notSentAt !== undefined || tooOldToSend(waiting.madeAt, nowMs)
+}
+
+/** Mark commands as no longer sent; one already marked keeps its first mark. */
+export async function markNotSent(commandIds: readonly string[], at: number): Promise<void> {
+  if (commandIds.length === 0) return
+  const db = await database()
+  const transaction = db.transaction(storeName, 'readwrite')
+  const index = transaction.objectStore(storeName).index('commandId')
+  for (const commandId of commandIds) {
+    const request = index.openCursor(commandId)
+    request.onsuccess = () => {
+      const cursor = request.result
+      const row: unknown = cursor?.value
+      if (cursor === null || !isWaiting(row) || row.notSentAt !== undefined) return
+      cursor.update({ ...row, notSentAt: at })
+    }
+  }
+  await done(transaction)
+}
+
+/**
+ * Put `fresh` in the place of a command that was not sent, in one
+ * transaction: true only if the old one was still kept, so two tabs sending
+ * it again at once make one command, and a crash leaves one or the other.
+ */
+export async function replaceNotSent(commandId: string, fresh: Waiting): Promise<boolean> {
+  const db = await database()
+  const transaction = db.transaction(storeName, 'readwrite')
+  const store = transaction.objectStore(storeName)
+  let replaced = false
+  const request = store.index('commandId').openCursor(commandId)
+  request.onsuccess = () => {
+    const cursor = request.result
+    const row: unknown = cursor?.value
+    if (cursor === null || !isWaiting(row) || !isNotSent(row, Date.now())) return
+    cursor.delete()
+    store.add(fresh)
+    replaced = true
+  }
+  await done(transaction)
+  return replaced
 }
 
 function done(transaction: IDBTransaction): Promise<void> {

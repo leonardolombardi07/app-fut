@@ -16,6 +16,8 @@ import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
 import {
   answerSession,
+  coreSubject,
+  daySubject,
   useMemberships,
   usePlayers,
   useRoster,
@@ -82,7 +84,7 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
   /* From outside the group a position not on someone's own card is not known, never "none". */
   const inGroup = useInGroup(session.groupId)
   const roster = useRoster(session.id, session.capacity)
-  const players = usePlayers()
+  const players = usePlayers([daySubject(session.id), coreSubject(session.groupId)])
   const memberships = useMemberships(session.groupId)
   /* Only an organizer answers for someone, also to put a live or finished day's list right. */
   const answers = can('session.manage') && session.status !== 'cancelled'

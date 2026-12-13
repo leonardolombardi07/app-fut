@@ -131,7 +131,7 @@ function HeaderMenu({ group }: { group: Group }) {
   const intl = useIntl()
   const quick = useQuickActions(group)
   if (quick.actions.length === 0) return null
-  function preloadAll() {
+  function preloadSheets() {
     for (const action of quick.actions) {
       if (action.kind === 'sheet') sheets[action.sheet].preload()
     }
@@ -143,9 +143,9 @@ function HeaderMenu({ group }: { group: Group }) {
           <IconButton
             label={intl.formatMessage({ id: 'quick.title' })}
             data-testid="quick-actions"
-            onPointerEnter={preloadAll}
-            onFocus={preloadAll}
-            onTouchStart={preloadAll}
+            onPointerEnter={preloadSheets}
+            onFocus={preloadSheets}
+            onTouchStart={preloadSheets}
           >
             <Zap aria-hidden="true" className="size-5" />
           </IconButton>

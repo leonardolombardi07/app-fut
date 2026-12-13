@@ -10,6 +10,8 @@ import {
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import {
+  coreSubject,
+  daySubject,
   useAttendances,
   useMemberships,
   usePlayers,
@@ -26,7 +28,7 @@ export function useSessionMediaScope(session: Session, play: SessionPlay): Media
   const intl = useIntl()
   const viewer = useViewer()
   const { standing } = useStanding(session.groupId, viewer.playerId)
-  const players = usePlayers()
+  const players = usePlayers([daySubject(session.id), coreSubject(session.groupId)])
   const memberships = useMemberships(session.groupId)
   const attendances = useAttendances(session.id)
   const today = useToday()

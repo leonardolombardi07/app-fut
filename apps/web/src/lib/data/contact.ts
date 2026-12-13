@@ -1,48 +1,36 @@
-import {
-  contactLookups,
-  contactRelation,
-  visibleContact,
-  type ContactLink,
-  type PlayerId,
-} from '@repo/domain'
-import { inArray, useLiveQuery } from '@tanstack/react-db'
+import { type ContactLink, type PlayerId } from '@repo/domain'
 import { useMemo } from 'react'
-import { collections } from './collections'
-import { useToday } from './clock'
-import { useReady } from './ready'
-import { useViewer } from './persona'
-import { useAllSessions, usePlayers } from './queries'
+import { useNamedQueries } from './named-queries'
+import { useViewer } from './viewer'
 
-/*
- * The mock sends everyone's contact to every client and this filter is the
- * screen's; the real API must apply the same rule (architecture.md 10 "What
- * the mock fakes").
+/** The most ids one `contacts` question takes (the contract's limit). */
+const perQuestion = 100
+
+/**
+ * How the viewer may reach these players, and themselves: answered by the
+ * API (`contacts`), which applies the contact rule over every group's rows,
+ * since the device holds neither other groups' members nor the bookings
+ * that open a contact (architecture.md section 10, "Contact"). Someone who
+ * shows the viewer nothing is absent. Waits for its answers.
  */
 export function useContacts(playerIds: readonly PlayerId[]): ReadonlyMap<PlayerId, ContactLink[]> {
-  useReady('memberships', 'attendances')
   const viewerId = useViewer().playerId
-  const ids = useMemo(() => [...new Set([viewerId, ...playerIds])].sort(), [viewerId, playerIds])
-  const memberships = useLiveQuery((q) =>
-    q.from({ row: collections().memberships }).where(({ row }) => inArray(row.playerId, ids)),
-  ).data
-  const attendances = useLiveQuery((q) =>
-    q.from({ row: collections().attendances }).where(({ row }) => inArray(row.playerId, ids)),
-  ).data
-  const sessions = useAllSessions()
-  const players = usePlayers()
-  const today = useToday()
-
-  return useMemo(() => {
-    const lookups = contactLookups({ memberships, attendances, sessions })
-    const links = new Map<PlayerId, ContactLink[]>()
-    for (const id of ids) {
-      const player = players.get(id)
-      if (!player) continue
-      links.set(
-        id,
-        visibleContact(player, contactRelation({ viewerId, playerId: id, ...lookups }), today),
-      )
+  const inputs = useMemo(() => {
+    const ids = [...new Set([viewerId, ...playerIds])].sort()
+    const asked: { playerIds: PlayerId[] }[] = []
+    for (let at = 0; at < ids.length; at += perQuestion) {
+      asked.push({ playerIds: ids.slice(at, at + perQuestion) })
     }
-    return links
-  }, [ids, memberships, attendances, sessions, players, viewerId, today])
+    return asked
+  }, [viewerId, playerIds])
+  const answers = useNamedQueries('contacts', inputs)
+  return useMemo(
+    () =>
+      new Map(
+        answers.flatMap((answer) =>
+          answer.contacts.map((row): [PlayerId, ContactLink[]] => [row.playerId, row.links]),
+        ),
+      ),
+    [answers],
+  )
 }

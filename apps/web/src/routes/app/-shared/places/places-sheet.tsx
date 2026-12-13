@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet } from '@/components/ui/sheet'
-import { setCompetitionPlaces, setSessionPlaces, useVenues } from '@/lib/data'
+import { setCompetitionPlaces, setSessionPlaces, useVenuesById } from '@/lib/data'
 import { CourtsSelect } from './court-select'
 import { placeKey, placeLabel } from './place-label'
 import { PlacePickerSheet } from './place-picker'
@@ -89,10 +89,10 @@ export function PlacesEditor({
   form?: { value: Draft; onChange: (next: Draft) => void }
 }) {
   const intl = useIntl()
-  const venues = useVenues()
   const [draft, setDraft] = useState<Draft>()
   const value = form?.value ?? draft ?? storedPlaces(target)
   const { list, main } = value
+  const venues = useVenuesById(list.map((use) => use.venueId))
   const [adding, setAdding] = useState(false)
   /* The group's venues come first in the picker. */
   const groupId = target.kind === 'session' ? target.session.groupId : target.competition.groupId

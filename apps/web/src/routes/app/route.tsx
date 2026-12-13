@@ -1,12 +1,14 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Outlet, createFileRoute, redirect, useLocation, useParams } from '@tanstack/react-router'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ToastAnchor } from '@/lib/toast-region'
 import {
+  useOwnSubjects,
   DataBoundary,
+  readAheadAround,
   PageGroup,
-  useLoadGrace,
   useGroupIdBehind,
   useHomeGroupId,
   useMembershipsOf,
@@ -19,12 +21,16 @@ import { PeekHost } from './-shared/player-peek'
 import { SkeletonFor } from './-shared/screen-skeleton'
 import { BottomNav } from './-route/bottom-nav'
 import { PageClock } from './-route/page-clock'
+import { QueueIndicator } from './-route/queue-indicator'
 import { UploadsIndicator } from './-route/uploads-indicator'
-import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
+import { AppSkeleton, RailSkeleton, skeletonDrawnFor } from './-route/shell-skeleton'
 import { useHistoryTrail } from './-shared/history-trail'
+import { IndicatorHomeProvider } from './-shared/queue/indicator-home'
 import { pageHead } from '@/lib/head'
 import { appCard } from '@/lib/link-preview/cards'
+import { currentPlayerId } from '@/lib/data/persona'
 import { prototypeEnabled } from '@/lib/data/prototype'
+import { heldDays, onHeldDays } from '@/lib/offline/held-days'
 import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/domain/wire'
 
 /*
@@ -34,6 +40,9 @@ import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/d
  * scoreboard, a caixa), told from the address: nothing of the screen itself.
  * In the browser each screen's own head then names it in the tab.
  */
+/** The longest the layout waits for the device's kept answers. */
+const keptAnswersWaitMs = 300
+
 export const Route = createFileRoute('/app')({
   head: ({ matches }) =>
     pageHead({ hidden: true, card: appCard(matches.at(-1)?.pathname ?? '/app') }),
@@ -54,10 +63,29 @@ export const Route = createFileRoute('/app')({
    * Not awaited, and imported on demand: the data starts loading beside the
    * screen's code, and the data layer stays out of the first script.
    */
-  loader: () => {
+  loader: async () => {
     void import('@/lib/data/warm').then((module) => {
       module.warm()
     })
+    if (prototypeEnabled || typeof document === 'undefined') return
+    /*
+     * The keeper of this device's answers listens before any screen asks: an
+     * answer that landed first would not be kept, and the screen that asked it
+     * would not open with no connection (seen on the group's home). Its code is
+     * the data layer every screen here needs, so this holds nothing back.
+     * Never the reason a page fails: without the keeper the screens ask as they did.
+     */
+    const keeper = await import('@/lib/offline/kept-answers').catch(() => undefined)
+    if (keeper === undefined) return
+    /*
+     * Then the one thing waited for: the answers kept are put back before a
+     * screen asks, or with no connection the screen would fail first. A read
+     * of the device, bounded so a slow one never holds the app.
+     */
+    await Promise.race([
+      keeper.startKeptAnswers(currentPlayerId()).catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, keptAnswersWaitMs)),
+    ])
   },
   component: AppLayout,
   /*
@@ -71,13 +99,76 @@ export const Route = createFileRoute('/app')({
   pendingMinMs: 0,
 })
 
+function neverChanges(): () => void {
+  return () => undefined
+}
+
 function AppPending() {
   const pathname = useLocation({ select: (location) => location.pathname })
-  return <AppSkeleton pathname={pathname} immersive={isImmersive(pathname)} />
+  /*
+   * Hydration draws what the document holds, then the address's own skeleton:
+   * the page the offline worker serves was drawn for /app, whatever the address.
+   */
+  const drawn = useSyncExternalStore(
+    neverChanges,
+    () => pathname,
+    () => skeletonDrawnFor() ?? pathname,
+  )
+  return <AppSkeleton pathname={drawn} immersive={isImmersive(drawn)} />
+}
+
+/*
+ * The offline worker, in a real production build only (docs/design/offline-day.md):
+ * the prototype's mock server is itself a service worker, and `pnpm dev` must
+ * never be answered from a cache. Both tests are literals, so every other
+ * build drops the import. Started when the page has nothing else to do.
+ */
+function useOfflineWorker(): void {
+  useEffect(() => {
+    if (!import.meta.env.PROD || import.meta.env.VITE_PROTOTYPE !== '0') return
+    const timer = window.setTimeout(() => {
+      void import('@/lib/offline/register').then((module) => {
+        module.startOffline()
+      })
+    }, 2000)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [])
+}
+
+/**
+ * The days held on this device keep their rows (docs/design/offline-day.md,
+ * section 5). The code that holds them starts the subject store, so it loads
+ * only once a day is held.
+ */
+function useHeldDays(): void {
+  useEffect(() => {
+    const account = currentPlayerId()
+    let letGo: (() => void) | undefined
+    let gone = false
+    let loading = false
+    function start(): void {
+      if (loading || heldDays(account).length === 0) return
+      loading = true
+      void import('@/lib/offline/hold-days').then((module) => {
+        if (!gone) letGo = module.holdHeldDays(account)
+      })
+    }
+    start()
+    const stop = onHeldDays(start)
+    return () => {
+      gone = true
+      stop()
+      letGo?.()
+    }
+  }, [])
 }
 
 function AppLayout() {
   useAppTheme()
+  useOfflineWorker()
+  useHeldDays()
   /* Outside the data's boundary, so no step is missed while the shell loads. */
   useHistoryTrail()
   const pathname = useLocation({ select: (location) => location.pathname })
@@ -103,18 +194,19 @@ function isImmersive(pathname: string): boolean {
  * any other screen it is the group they were last in.
  */
 function useShownGroupId(viewerId: PlayerId, onScreen: GroupId | undefined): GroupId | undefined {
-  const memberships = useMembershipsOf(viewerId)
+  const memberships = useMembershipsOf(viewerId, useOwnSubjects())
   const last = useHomeGroupId(viewerId)
   return memberships.some((membership) => membership.groupId === onScreen) ? onScreen : last
 }
 
 function Shell() {
-  useLoadGrace()
   useEffect(watchPageKeys, [])
   const viewer = useViewer()
   const params = useParams({ strict: false })
   const behind = useGroupIdBehind(params.sessionId, params.competitionId)
   const groupId = useShownGroupId(viewer.playerId, params.groupId ?? behind)
+  /* The days and championships the shown group's home most likely leads to, read while the page is idle. */
+  useEffect(() => (groupId === undefined ? undefined : readAheadAround(groupId)), [groupId])
   /* A pelada's or championship's page: its group, or none for an open championship. */
   const pageGroup =
     params.sessionId === undefined && params.competitionId === undefined
@@ -124,6 +216,8 @@ function Shell() {
   /* A pelada that is not there, or not the viewer's to see, says so inside the shell, with its way home. */
   const immersive = isImmersive(pathname) && behind !== undefined
   const [dock, setDock] = useState<HTMLElement | null>(null)
+  /* A screen's header may offer the queue indicator a place (the board: its lower edge is the goal buttons). */
+  const [indicatorHome, setIndicatorHome] = useState<HTMLElement | null>(null)
 
   return (
     <>
@@ -138,32 +232,42 @@ function Shell() {
             <BottomNav viewerId={viewer.playerId} groupId={groupId} />
           </Suspense>
         )}
-        <SideDock value={dock}>
-          {/* Who the viewer is, on a pelada or championship and in its side panel, follows its group. */}
-          <PageGroup value={pageGroup}>
-            {/* So do the clock its times are shown on and the days they fall on. */}
-            <PageClock groupId={params.groupId ?? behind} competitionId={params.competitionId}>
-              <PeekHost groupId={groupId} full={immersive}>
-                {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
-                <div
-                  className="scroll-page min-w-0 flex-1"
-                  data-shell-scroller=""
-                  data-scroll-restoration-id="shell"
-                >
-                  {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
-                  <ToastAnchor at="sticky" />
-                  <Suspense fallback={<SkeletonFor pathname={pathname} />}>
-                    <Outlet />
-                  </Suspense>
-                </div>
-                {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
-                <div ref={setDock} className="contents" />
-              </PeekHost>
-            </PageClock>
-          </PageGroup>
-        </SideDock>
-        {/* Files still on their way, on whichever screen the person went to meanwhile. */}
-        <UploadsIndicator />
+        {indicatorHome === null ? null : createPortal(<QueueIndicator compact />, indicatorHome)}
+        <IndicatorHomeProvider value={setIndicatorHome}>
+          <SideDock value={dock}>
+            {/* Who the viewer is, on a pelada or championship and in its side panel, follows its group. */}
+            <PageGroup value={pageGroup}>
+              {/* So do the clock its times are shown on and the days they fall on. */}
+              <PageClock groupId={params.groupId ?? behind} competitionId={params.competitionId}>
+                <PeekHost groupId={groupId} full={immersive}>
+                  {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
+                  <div
+                    className="scroll-page min-w-0 flex-1"
+                    data-shell-scroller=""
+                    data-scroll-restoration-id="shell"
+                  >
+                    {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
+                    <ToastAnchor at="sticky" />
+                    <Suspense fallback={<SkeletonFor pathname={pathname} />}>
+                      <Outlet />
+                    </Suspense>
+                  </div>
+                  {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
+                  <div ref={setDock} className="contents" />
+                </PeekHost>
+              </PageClock>
+            </PageGroup>
+          </SideDock>
+        </IndicatorHomeProvider>
+        {/*
+         * What is still on its way, on whichever screen the person went to
+         * meanwhile: files, and actions made with no connection. One stack, so
+         * the two never sit on each other; only the pills take a press.
+         */}
+        <div className="bottom-over-actions pointer-events-none fixed left-4 z-30 flex flex-col items-start gap-2 md:right-4 md:left-auto md:items-end">
+          {indicatorHome === null ? <QueueIndicator /> : null}
+          <UploadsIndicator />
+        </div>
       </div>
     </>
   )

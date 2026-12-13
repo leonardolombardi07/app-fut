@@ -1,9 +1,12 @@
 import {
   ageDayOf,
+  competitionPlaces,
   groupOfCupsHead,
   Instant,
+  placeList,
   queries,
   rowKey,
+  sessionPlaces,
   subjectKey,
   subjectOf,
   type QueryReader,
@@ -302,10 +305,19 @@ async function sliceOf(
     ((rows.get('players') ?? []) as Row<'players'>[]).map((row) => row.id),
   )
   const own = [...reader.selves].filter((id) => !have.has(id)).sort()
+  /* Where the slice's days and championships are played: a venue is the directory's, named beside them. */
+  const places = new Set<string>()
+  for (const session of (rows.get('sessions') ?? []) as Row<'sessions'>[]) {
+    for (const use of placeList(sessionPlaces(session))) places.add(use.venueId)
+  }
+  for (const competition of (rows.get('competitions') ?? []) as Row<'competitions'>[]) {
+    for (const use of placeList(competitionPlaces(competition))) places.add(use.venueId)
+  }
   const extra = await source.byKeys(
     new Map<ResourceName, readonly string[]>([
       ['people', [...persons].sort()],
       ['players', own],
+      ['venues', [...places].sort()],
     ]),
   )
   merge(rows, extra)

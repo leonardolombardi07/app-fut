@@ -2156,14 +2156,37 @@ class MoveMismatch extends Error {
   }
 }
 
-/** Serve from `store_rows` again. Safe while `store_rows` is kept current (this release). */
-export async function moveBack(): Promise<{ moved: boolean; reason?: 'notCurrent' | 'already' }> {
+/** How long after a page last read by subject going back is refused without the web's word. */
+const readingWindow = '24 hours'
+
+/**
+ * Serve from `store_rows` again. Safe while `store_rows` is kept current (this
+ * release), and refused (`webReading`) within a day of a page reading by
+ * subject (`subjects_read_at`): that build cannot read the rows engine, so
+ * its pages would stop loading. `webRolledBack` is the operator's word that
+ * the web build before it serves again (docs/operations.md, the rollback rows).
+ */
+export async function moveBack(options: { webRolledBack: boolean }): Promise<{
+  moved: boolean
+  reason?: 'notCurrent' | 'already' | 'webReading'
+  /** For `webReading`: when a page last read by subject. */
+  lastRead?: string
+}> {
   return await database().transaction(async (tx) => {
     await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [writeLock])
-    const [meta] = await tx.query('SELECT engine, rows_current FROM store_meta WHERE id = 1')
+    const [meta] = await tx.query(
+      `SELECT engine, rows_current,
+              subjects_read_at > now() - $1::interval AS reading,
+              to_char(subjects_read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_read
+       FROM store_meta WHERE id = 1`,
+      [readingWindow],
+    )
     if (!meta) throw new Error('The store was not set up')
     if (text(meta, 'engine') === 'rows') return { moved: false, reason: 'already' }
     if (meta.rows_current !== true) return { moved: false, reason: 'notCurrent' }
+    if (meta.reading === true && !options.webRolledBack) {
+      return { moved: false, reason: 'webReading', lastRead: text(meta, 'last_read') }
+    }
     await tx.query(
       `UPDATE store_meta SET engine = 'rows', typed_generation = typed_generation + 1 WHERE id = 1`,
     )

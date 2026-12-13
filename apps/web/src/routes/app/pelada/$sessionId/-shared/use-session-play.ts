@@ -11,9 +11,10 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  daySubject,
   groupEventsByMatch,
-  useMatchEvents,
   useMatches,
+  useMatchEvents,
   useSessionTeams,
   useTallies,
 } from '@/lib/data'
@@ -39,7 +40,8 @@ export function useSessionPlay(sessionId: SessionId) {
     () => [...unsortedTeams].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)),
     [unsortedTeams],
   )
-  const allMatches = useMatches()
+  const held = useMemo(() => [daySubject(sessionId)], [sessionId])
+  const allMatches = useMatches(held)
   const matches = useMemo(
     () =>
       allMatches
@@ -53,7 +55,7 @@ export function useSessionPlay(sessionId: SessionId) {
     [allMatches, sessionId],
   )
   const matchIds = useMemo(() => matches.map((match) => match.id), [matches])
-  const events = useMatchEvents(matchIds)
+  const events = useMatchEvents(held, matchIds)
   const eventsByMatch = useMemo<Map<MatchId, MatchEvent[]>>(
     () => groupEventsByMatch(events),
     [events],

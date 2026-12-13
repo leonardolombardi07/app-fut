@@ -1,6 +1,6 @@
 import { VenueId, type Venue } from '@repo/domain'
 import { type ReactNode } from 'react'
-import { useVenue } from '@/lib/data'
+import { useVenuePage } from '@/lib/data'
 import { NotFound } from '../../../-shared/not-found'
 import { useVenueAccess, type VenueAccess } from './access'
 import { VenueHub, type VenueArea } from './venue-hub'
@@ -18,8 +18,8 @@ export function VenueScreen({
   fill?: boolean
   children: (venue: Venue, access: VenueAccess) => ReactNode
 }) {
-  const venue = useVenue(VenueId.parse(venueId))
-  if (!venue) return <NotFound />
+  const venue = useVenuePage(VenueId.parse(venueId)).venue
+  if (venue === null) return <NotFound />
   return (
     <Loaded venue={venue} area={area} fill={fill}>
       {children}

@@ -13,9 +13,10 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  daySubject,
   groupEventsByMatch,
-  useMatchEvents,
   useMatches,
+  useMatchEvents,
   useNow,
   useRoster,
   useTallies,
@@ -82,7 +83,8 @@ export function useSessionReview(
 
 /** For the header's icon: none of the day's numbers, table or leaders are computed for it. */
 export function useHeaderReview(session: Session): LoggingReview {
-  const all = useMatches()
+  const day = useMemo(() => [daySubject(session.id)], [session.id])
+  const all = useMatches(day)
   const matches = useMemo(
     () =>
       all.filter(
@@ -94,7 +96,7 @@ export function useHeaderReview(session: Session): LoggingReview {
     [all, session.id],
   )
   const ids = useMemo(() => matches.map((match) => match.id), [matches])
-  const events = useMatchEvents(ids)
+  const events = useMatchEvents(day, ids)
   const eventsByMatch = useMemo(() => groupEventsByMatch(events), [events])
   const sessionIds = useMemo(() => [session.id], [session.id])
   const tallies = useTallies(sessionIds)

@@ -6,9 +6,18 @@ import { Suspense, useEffect, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
-import { startSession, useAskDayLedger, useGroup, usePlayers, useSession } from '@/lib/data'
+import {
+  coreSubject,
+  daySubject,
+  startSession,
+  useAskDayLedger,
+  useGroup,
+  usePlayers,
+  useSession,
+} from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { NotFound } from '../../../-shared/not-found'
+import { QueueIndicatorHome } from '../../../-shared/queue/indicator-home'
 import { useSessionDay } from '../-shared/use-session-day'
 import { PlayStep } from './-index/play-step'
 import { PresenceStep } from './-index/presence-step'
@@ -48,7 +57,7 @@ function Board({ session }: { session: Session }) {
   const intl = useIntl()
   const navigate = useNavigate()
   const group = useGroup(session.groupId)
-  const players = usePlayers()
+  const players = usePlayers([daySubject(sessionId), coreSubject(session.groupId)])
   const day = useSessionDay(session)
   const { can, roster, play } = day
   /* The wrap step checks the day's money: asked while the games are played, not when they end. */
@@ -101,6 +110,7 @@ function Board({ session }: { session: Session }) {
             <FormattedMessage id="board.title" />
           </h1>
         </div>
+        <QueueIndicatorHome />
         <Tooltip label={intl.formatMessage({ id: 'scoreboard.open' })}>
           <Link
             to="/app/pelada/$sessionId/placar"

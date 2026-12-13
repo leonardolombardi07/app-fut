@@ -2,7 +2,7 @@ import { type Media, type MediaId, type Player, type PlayerId } from '@repo/doma
 import { Link } from '@tanstack/react-router'
 import { Image as ImageIcon, MessageSquare, Play } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { mediaUrl, thumbnailOf, usePlayers } from '@/lib/data'
+import { cupSubject, daySubject, mediaUrl, thumbnailOf, usePlayers } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { dot, minuteText } from '@/lib/punctuation'
 import { Faces } from '../stats/faces'
@@ -123,7 +123,11 @@ const facesShown = 4
 export function useCardText(scope: Pick<MediaScope, 'matches' | 'nameOf' | 'context'>) {
   const intl = useIntl()
   const titleOf = useMediaTitle(scope)
-  const players = usePlayers()
+  const players = usePlayers([
+    scope.context.kind === 'session'
+      ? daySubject(scope.context.sessionId)
+      : cupSubject(scope.context.competitionId),
+  ])
   return function textOf(media: Media): CardContent {
     const title = titleOf(media)
     const match = scope.matches.find((row) => row.id === media.match?.matchId)

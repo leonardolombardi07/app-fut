@@ -143,7 +143,7 @@ function Trail({ entry, nameOf }: { entry: LedgerEntry; nameOf: NameOf }) {
           <h3 className="text-sm font-semibold text-text-muted">
             <FormattedMessage id="ledger.entry.files" />
           </h3>
-          <AttachmentList ids={entry.attachments} />
+          <AttachmentList groupId={entry.groupId} ids={entry.attachments} />
         </div>
       )}
       <p className="text-xs text-text-muted">

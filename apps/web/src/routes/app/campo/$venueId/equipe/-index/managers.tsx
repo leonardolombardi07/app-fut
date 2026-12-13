@@ -1,4 +1,4 @@
-import { displayName, type Club, type PlayerId, type Venue } from '@repo/domain'
+import { displayName, membershipOfPlayer, type Club, type PlayerId, type Venue } from '@repo/domain'
 import { UserMinus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -6,11 +6,11 @@ import { Card } from '@/components/ui/card'
 import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
 import {
+  useOwnSubjects,
   addClubManager,
   removeClubManager,
-  useMembershipsIn,
   useMembershipsOf,
-  usePlayers,
+  useKnownPlayers,
   useViewer,
 } from '@/lib/data'
 import { space } from '@/lib/punctuation'
@@ -30,17 +30,23 @@ export function Managers({
 }) {
   const intl = useIntl()
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = useKnownPlayers()
   const [sending, setSending] = useState(false)
   /*
    * Only people from the viewer's own groups are offered: the lists may hold
    * others for a moment (a public championship's players, in their visitor
    * version), and who runs a place is not picked from strangers.
    */
-  const mine = useMembershipsOf(viewer.playerId)
-  const myGroups = useMemo(() => mine.map((row) => row.groupId), [mine])
-  const together = useMembershipsIn(myGroups)
-  const known = useMemo(() => new Set<PlayerId>(together.map((row) => row.playerId)), [together])
+  const mine = useMembershipsOf(viewer.playerId, useOwnSubjects())
+  const known = useMemo(() => {
+    const groups = new Set<string>(mine.map((row) => row.groupId))
+    return new Set<PlayerId>(
+      [...players.values()].flatMap((player) => {
+        const membership = membershipOfPlayer(player)
+        return membership !== undefined && groups.has(membership.groupId) ? [player.id] : []
+      }),
+    )
+  }, [mine, players])
 
   if (venue.claim.kind === 'unclaimed' || club === undefined) {
     return (

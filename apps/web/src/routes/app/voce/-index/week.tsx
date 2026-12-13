@@ -20,17 +20,21 @@ import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/sheet'
 import {
+  useOwnSubjects,
   now,
-  useOpenSessions,
   useAttendancesOfSessions,
   useCallSessions,
   useComingGames,
-  useCompetitions,
+  useCompetitionsOfGroups,
   useGroups,
   useMembershipsOf,
   useMyCalls,
+  useOpenSessionsOf,
   useRoster,
-  useVenues,
+  useNamedVenues,
+  coreSubject,
+  daySubject,
+  intentProps,
   useViewer,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -86,14 +90,27 @@ export function Week({
   /* A person is someone else in each group (P2): each pelada asks for their Player there. */
   const { playerInGroup } = useViewer()
   const groups = useGroups()
-  const memberships = useMembershipsOf(viewerId)
-  const sessions = useOpenSessions()
-  const competitions = useCompetitions()
+  const memberships = useMembershipsOf(viewerId, useOwnSubjects())
   /* Served: the games of their teams alone, never every game on the device. */
   const games = useComingGames()
+  const gameGroups = useMemo(() => [...new Set((games ?? []).map((game) => game.groupId))], [games])
+  const competitions = useCompetitionsOfGroups(gameGroups)
   /* A pelada of a group they are hired into: its group is not on the device, its call says its clock. */
   const { calls } = useMyCalls()
   const called = useCallSessions(calls)
+  const groupIds = useMemo(() => memberships.map((membership) => membership.groupId), [memberships])
+  /* The days they were hired to play: the call's day, once their answer was taken. */
+  const hired = useMemo(
+    () =>
+      calls.flatMap((call) =>
+        call.kind === 'session' &&
+        call.applications.some((application) => application.status === 'accepted')
+          ? [call.sessionId]
+          : [],
+      ),
+    [calls],
+  )
+  const sessions = useOpenSessionsOf(groupIds, hired)
   const [answering, setAnswering] = useState<SessionId>()
   const from = useMemo(() => new Date(Date.parse(now()) - grace).toISOString(), [])
   const upcoming = useMemo(
@@ -278,6 +295,7 @@ export function Week({
                   <Link
                     to="/app/pelada/$sessionId"
                     params={{ sessionId: session.id }}
+                    {...intentProps(daySubject(session.id))}
                     data-testid={`week-${session.id}`}
                     className={rowClass}
                   >
@@ -346,7 +364,8 @@ function AnswerSheet({
   onClose: () => void
 }) {
   const roster = useRoster(session.id, session.capacity)
-  const venues = useVenues()
+  /* Only a pelada of one of their own groups opens here: its day and its group's core name its court. */
+  const venues = useNamedVenues([daySubject(session.id), coreSubject(session.groupId)])
   const intl = useIntl()
   return (
     <Sheet

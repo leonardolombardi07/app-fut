@@ -22,7 +22,10 @@ import { Slug } from './address'
 import { Competition, Ruling } from './competition'
 import { Match, MatchEvent } from './match'
 import { Series } from './series'
-import { Venue } from './venue'
+import { Club, Venue, VenueChange } from './venue'
+import { Booking } from './booking'
+import { VenueMedia } from './media'
+import { VenueDirectoryAnswer, VenueDirectoryInput } from './venue-directory'
 import { Session, SessionMinutes, TeamColours } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
@@ -130,6 +133,9 @@ function query<Input extends z.ZodType, Output extends z.ZodType>(
 ): QuerySpec<Input, Output> {
   return spec
 }
+
+/** How many days one `dayLabels` question names by id. */
+export const dayLabelsMax = 50
 
 /** A person as a result names them: the id to use in a command, and what to call them. */
 const person = z.object({ playerId: z.string(), name: z.string() })
@@ -703,7 +709,10 @@ export const queries = {
       hasCompetitions: z.boolean(),
       /** What can be picked in the period, whatever is picked. */
       options: z.object({
-        sessions: z.array(z.object({ sessionId: SessionId, startsAt: Instant })),
+        /** `name`: what its group calls the day, when it has one. */
+        sessions: z.array(
+          z.object({ sessionId: SessionId, startsAt: Instant, name: z.string().optional() }),
+        ),
         competitions: z.array(z.object({ competitionId: CompetitionId, name: z.string() })),
         weekdays: z.array(z.number().int().min(0).max(6)),
       }),
@@ -879,7 +888,7 @@ export const queries = {
       subjectKey('history', input.groupId),
       ...(input.before === undefined ? [cupsHead(input.groupId)] : []),
     ],
-    revision: 3,
+    revision: 4,
     days: true,
     description:
       "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject. Paged like a history page: pass 'next' as 'before' for older days; null: no more. A later page holds no championships. A cursor this query did not give is refused as invalid.",
@@ -910,6 +919,13 @@ export const queries = {
           mvp: PlayerId.optional(),
         }),
       ),
+      /**
+       * The venues these days and championships name, whole: a list names
+       * where each was played however old, as a subject's named rows do.
+       * Absent from an API before revision 4: none, and the web looks them
+       * up by id as before (a newer web must read an older API's answer).
+       */
+      venues: z.array(Venue).default([]),
       championships: z.array(
         z.object({
           competitionId: CompetitionId,
@@ -1388,6 +1404,10 @@ export const queries = {
           startsAt: Instant,
           status: Session.shape.status,
           venueId: VenueId,
+          /** Where it is, for a reader who holds no subject naming it. Absent: no such venue, or an API before it. */
+          venue: z
+            .object({ venueId: VenueId, name: z.string(), neighborhood: z.string() })
+            .optional(),
           courtId: CourtId.optional(),
           playersPerTeam: z.number().int(),
           /** `null`: matches without a set length. */
@@ -1403,6 +1423,54 @@ export const queries = {
           askerIn: z.boolean(),
         }),
       ),
+    }),
+  }),
+
+  venueDirectory: query({
+    description:
+      "The venue directory, for anyone signed in choosing a place: every venue whose name, neighbourhood, city or address holds each word of 'text', nearest first from 'near' (venues with no pin after, by name) or by name, a page at a time ('cursor' is a page's 'nextCursor'). Each venue whole, as its page shows it. A venue a group, day or championship already uses comes with that instead.",
+    input: VenueDirectoryInput,
+    output: VenueDirectoryAnswer,
+  }),
+
+  dayLabels: query({
+    forPages: true,
+    /* Who may ask, the core; a day still open, the core too; a finished one, the history. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
+    description:
+      "How a group's pelada days are named, however old: when each was, its own name, where and whether it was played, nothing else of it (no answers, games or money). The days asked by id that are this group's, and the latest finished or cancelled days, newest first, up to `latest`. A day of another group, or unknown, is left out. Members of the group only, any role; anyone else is told the group is not found.",
+    input: z.object({
+      groupId: GroupId,
+      /** The days a screen names (a caixa's entries, its spending): at most 50 a question. */
+      sessionIds: z.array(SessionId).max(dayLabelsMax).default([]),
+      /** How many of the latest days the history holds to add: 0, none. */
+      latest: z.number().int().min(0).max(20).default(0),
+    }),
+    output: z.object({
+      groupId: GroupId,
+      /** Each day once, the latest first. */
+      days: z.array(
+        Session.pick({ id: true, startsAt: true, name: true, venueId: true, status: true }),
+      ),
+    }),
+  }),
+
+  venuePage: query({
+    description:
+      "One venue's own page, for anyone signed in: the venue whole, the club that runs it (with its managers) or null, whether the reader manages it and may edit it, who changed it (newest first), its own photos and videos (taken-down ones included, as the page decides what to show), and every booking of its courts, whatever became of it. The directory's rows: what any signed-in reader may see. Who plays and the days themselves are the agenda's (`venueAgenda`).",
+    input: z.object({ venueId: VenueId }),
+    output: z.object({
+      /** Null: no such venue, which its page says as a page not found; the rest is then empty. */
+      venue: Venue.nullable(),
+      club: Club.nullable(),
+      /** Answers bookings and holds courts for the venue itself. */
+      manages: z.boolean(),
+      /** May edit it, by the rule `editVenue` checks (`mayEditVenue`). */
+      editable: z.boolean(),
+      changes: z.array(VenueChange),
+      media: z.array(VenueMedia),
+      bookings: z.array(Booking),
     }),
   }),
 
@@ -1567,6 +1635,10 @@ export const queries = {
             /** How long it lasts. Absent: not said. */
             durationMinutes: SessionMinutes.optional(),
             venueId: VenueId,
+            /** Where it is, for a reader who holds no subject naming it. Absent: no such venue, or an API before it. */
+            venue: z
+              .object({ venueId: VenueId, name: z.string(), neighborhood: z.string() })
+              .optional(),
             capacity: z.number().int().optional(),
             confirmed: z.number().int(),
             /** How many wait for a place: a count. */
@@ -1608,6 +1680,15 @@ export const queries = {
       }),
     ]),
     forPages: true,
+  }),
+
+  contacts: query({
+    description:
+      "How to reach these people, for anyone signed in: each channel (WhatsApp, phone, Instagram) only to its audience as the contact rule defines it, across every Player of the asker and of each person (a group in common, or a group one is booked to play for while that pelada is scheduled or live; anyone else only where the asker may read their network card, as a call's manager reads who answered it). Only the links: never the audience or why. A minor's contact is never told. An id the asker may not reach, or who shows them nothing, is left out as an unknown one is.",
+    input: z.object({ playerIds: z.array(PlayerId).min(1).max(100) }),
+    output: z.object({
+      contacts: z.array(z.object({ playerId: PlayerId, links: z.array(ContactLink) })),
+    }),
   }),
 
   keeperJob: query({
@@ -1738,6 +1819,14 @@ export const queries = {
       peladas: z.array(careerPelada),
       championships: z.array(careerChampionship),
     }),
+  }),
+
+  seriesCompetitions: query({
+    forPages: true,
+    description:
+      "The league itself and its championships, every season and division: what a league's page opens one by one. A league of a group only to the group's members (refused as not found otherwise); a league of no group to anyone signed in, as its championships are.",
+    input: z.object({ seriesId: SeriesId }),
+    output: z.object({ series: Series, competitions: z.array(Competition) }),
   }),
 
   seriesTable: query({

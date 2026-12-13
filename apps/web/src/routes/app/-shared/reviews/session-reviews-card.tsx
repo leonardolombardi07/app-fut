@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FieldHelp } from '@/components/ui/field'
 import { useAttendances, useMyReviews, usePlayers, useViewer } from '@/lib/data'
-import { dayAbout, useRefusalWith } from './eligibility'
+import { dayAbout, reviewSubjects, useRefusalWith } from './eligibility'
 import { reviewSheet } from './lazy-review-sheet'
 
 /** After a pelada: the quickest moment to review, while the game is fresh. */
@@ -58,7 +58,7 @@ export function ReviewsCard({
 }) {
   const intl = useIntl()
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = usePlayers(reviewSubjects(groupId, about))
   const refusal = useRefusalWith(groupId, history)
   const mine = useMyReviews(groupId, viewer.playerId)
   const [open, setOpen] = useState(false)

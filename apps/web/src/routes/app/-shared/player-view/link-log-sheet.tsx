@@ -1,7 +1,7 @@
 import { PlayerId, displayName, type GroupId, type Player, type PlayerLink } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
-import { usePlayerLinkLog, usePlayers } from '@/lib/data'
+import { coreSubject, usePlayerLinkLog, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 
 /**
@@ -41,7 +41,7 @@ function Lines({ groupId, player }: { groupId: GroupId; player: Player }) {
   const intl = useIntl()
   const format = useFormat()
   const lines = usePlayerLinkLog(groupId, player.id)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   /* A person outside the group is no longer theirs to name: the log says someone. */
   function nameOf(id: string | undefined): string {
     const found = id === undefined ? undefined : players.get(PlayerId.parse(id))

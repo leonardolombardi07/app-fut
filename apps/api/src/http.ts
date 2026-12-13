@@ -599,15 +599,18 @@ async function rest(
       try {
         const answered = await readQuery(second, input, actor, request.headers.get('if-none-match'))
         note({ queryRead: answered.status === 304 ? 'notModified' : 'answered' })
-        const tagged =
-          answered.etag === undefined
+        const tagged = {
+          /* How far the store had got: a page that reads only queries still gets a change cursor. */
+          [changeSeqHeader]: String(answered.seq),
+          ...(answered.etag === undefined
             ? {}
             : {
                 etag: answered.etag,
                 ...(answered.reads === undefined
                   ? {}
                   : { [readsHeader]: readsValue(answered.reads) }),
-              }
+              }),
+        }
         if (answered.status === 304) {
           return new Response(null, { status: 304, headers: { ...noStore, ...tagged } })
         }
@@ -617,20 +620,19 @@ async function rest(
         if (!(error instanceof NotTyped)) throw error
       }
     }
-    const { runQuery } = await import('./agent')
+    const { runQueryAt } = await import('./agent')
+    const ran = await runQueryAt(second, input, actor)
     /* A public page's answer, the same for every reader: tagged by its content (`follows`). */
-    const answered = await contentTagged(
-      second,
-      await runQuery(second, input, actor),
-      request.headers.get('if-none-match'),
-    )
-    const tagged =
-      answered.etag === undefined
+    const answered = await contentTagged(second, ran.result, request.headers.get('if-none-match'))
+    const tagged = {
+      [changeSeqHeader]: String(ran.seq),
+      ...(answered.etag === undefined
         ? {}
         : {
             etag: answered.etag,
             ...(answered.reads === undefined ? {} : { [readsHeader]: readsValue(answered.reads) }),
-          }
+          }),
+    }
     if (answered.status === 304) {
       return new Response(null, { status: 304, headers: { ...noStore, ...tagged } })
     }

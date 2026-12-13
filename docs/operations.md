@@ -412,6 +412,37 @@ GB free) does not have: those run one at a time, like full checks. An `apps/api`
 light check needs about 5.1 or 4.1 GB, so it can run beside a holder that is past its peak; the
 lock decides.
 
+## The offline worker
+
+A real build (`VITE_PROTOTYPE=0`) writes `/sw.js`, the service worker that keeps the app for
+use with no connection, and `/app-shell.html`, the one page it answers every address under
+`/app` with (`docs/design/offline-day.md`).
+
+- **Checking a build**: `node scripts/offline-worker-check.mjs <build output>` (`apps/web/.output`
+  or `apps/web/.vercel/output`) fails if the worker names a file the output does not hold, and
+  prints the sizes of what a device fetches at install and for a day. The build itself fails
+  when either passes its budget (`apps/web/vite/offline-worker.ts`): something dragged other
+  screens in. Not yet a step of the release or the previews.
+- **Trying it**: on a production build on a port of its own, against the real API (never the
+  mock, whose own worker owns the address), in a real Chrome: the desktop app's browser pane
+  cannot register a service worker.
+- **`pnpm dev` and prototype builds** serve a `/sw.js` that retires: a browser that met a real
+  build on the same address is clean one reload later.
+- **The way back is a plain web rollback** (`docs/design/offline-day.md`, "When the server goes
+  back"). A browser keeps a worker whose script answers 404, so the worker asks the server
+  itself and steps aside when its script is "not found": nothing to release, nothing the older
+  build must serve. A device leaves the rolled-back release at its first contact with the
+  server: at its next open, or within 5 minutes for a page left open in front. A device with
+  actions still to send stays until they are sent (seconds, with the API in reach) and at most
+  one hour; after that it leaves with them kept on the device, sent when a build with the
+  outbox serves again. A device with no connection learns nothing until it has one. On leaving,
+  the app's files, faces, kept answers and device store are removed; the outbox never is.
+  Releasing the retiring worker (`apps/web/worker/retire.ts`) as `/sw.js` does the same at once
+  and is not needed.
+- **A release reaches a device** at its next open with nothing waiting to be sent and no live
+  day held, never in the middle of one. A device can so run the release before for a day: the
+  contract only adds between releases (`docs/backend.md`, "Version skew").
+
 ## Deploying
 
 A production release is `.github/workflows/release.yml`, started by hand: "Run workflow" on
@@ -820,6 +851,25 @@ only, and when N serves again its typed tables catch up by themselves (`syncedRo
 request, `engine.behind` back to 0); every other N instance then reads everything again (the
 sync raised `typed_generation`), so none serves what it read before.
 
+Once a web build that reads by subject serves (piece 9), its pages read only `POST /subjects`
+and the named queries, which the `rows` engine refuses (503). So `move --back` is refused
+within a day of the last subject read (`store_meta.subjects_read_at`, stamped at most every 10
+minutes): `A page read by subject at ...`. Roll the web back first (an Instant Rollback to the
+build before piece 9: it reads the lists, which both engines serve), then
+`node scripts/backend.mjs move --back --web-rolled-back`. Pages still open on the newer build
+cannot load until the older build replaces them: the offline worker brings it by itself (a
+reload alone would be answered from the device), at once on an open and within 5 minutes on a
+page left in front, or up to an hour later on a device that has actions it cannot send ("The
+offline worker", the way back). So the last subject read of a reachable device falls within
+the hour after the web rollback, well inside the day that `move --back` waits. Their device's outbox
+waits: taps not yet sent stay on the device, unseen by the older build, until a build that
+reads by subject serves again (then they are sent, or after 30 days shown as not sent). A tap
+redone by hand on the older build meanwhile is then sent twice with different command ids:
+a goal, card, substitution, moment or a team draft is recorded twice, and a presence,
+attributes or playstyles set then overwrites what was set since. Changes of teams, of the next
+match and of a draft name what they expected and are refused instead, as are a clock or period
+mark once the match is no longer live and a kick already taken.
+
 After an import into a store on `typed`, the typed tables are behind (`engine.behind` is the
 imported `seq`) until the first request, which takes the rows in; `verify` then says
 `The same.`.
@@ -905,8 +955,8 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   and a build without the DSN report nothing: without it the web build holds no SDK at all.
 - **Browser** (`lib/telemetry/sentry.ts`): what `report` in `lib/telemetry/reporter.ts` keeps
   (uncaught errors, unhandled rejections, what the error boundaries catch), each error once per
-  page load and at most 20, except a screen's data that could not be loaded (`DataLoadFailed`,
-  a network's story). The SDK is loaded only after the first error, never in the first script.
+  page load and at most 20, except a screen's data that could not be loaded (no answer, asked
+  to wait, or a 5xx the API already reported: `toldElsewhere` in `lib/load-failure.ts`). The SDK is loaded only after the first error, never in the first script.
 - **API** (`apps/api/src/report.ts`, `sentry.ts`): every answer of 500 or more, and a failure
   answered inside a 200 (an MCP tool's), from `observe`; never a 4xx, never 503 `behind` (the
   window between "migrate" and "deploy") or `noSignIn` (a way in not configured). An error that

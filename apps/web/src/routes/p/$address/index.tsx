@@ -2,7 +2,7 @@ import { Navigate, createFileRoute, redirect } from '@tanstack/react-router'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
-import { DataGate, useMembershipsOf, useSessionAt, useViewer } from '@/lib/data'
+import { DataGate, useSessionLanding } from '@/lib/data'
 import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/domain/wire'
 import { pageHead } from '@/lib/head'
 import { NotFoundActions } from '@/lib/route-states'
@@ -81,18 +81,15 @@ function SignInFirst() {
   return <Navigate to="/entrar" replace />
 }
 
-/**
- * The pelada, if the person is in its group: theirs to open, or not one of
- * theirs. Membership is checked here too because the data a person reads is
- * not yet scoped to their groups.
- */
+/** The pelada, if the person is in its group (the server says, `sessionAt`), or not one of theirs. */
 function Found() {
   const { address } = Route.useParams()
-  const session = useSessionAt(address)?.row
-  const memberships = useMembershipsOf(useViewer().playerId)
-  const member = session !== undefined && memberships.some((row) => row.groupId === session.groupId)
-  if (session === undefined || !member) return <NotYours />
-  return <Navigate to="/app/pelada/$sessionId" params={{ sessionId: session.id }} replace />
+  const landing = useSessionLanding(address)
+  if (landing?.kind === 'moved') {
+    return <Navigate to="/p/$address" params={{ address: landing.address }} replace />
+  }
+  if (landing?.kind !== 'member') return <NotYours />
+  return <Navigate to="/app/pelada/$sessionId" params={{ sessionId: landing.sessionId }} replace />
 }
 
 function NotYours() {

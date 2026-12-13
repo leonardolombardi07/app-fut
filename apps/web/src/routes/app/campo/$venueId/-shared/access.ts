@@ -1,6 +1,6 @@
-import { managesVenue, mayEditVenue, type GroupId, type Venue } from '@repo/domain'
+import { type Club, type GroupId, type Venue } from '@repo/domain'
 import { useMemo } from 'react'
-import { useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
+import { useMembershipsOf, useOwnSubjects, useVenuePage, useViewer } from '@/lib/data'
 
 /** Computed once per screen and passed down. */
 export type VenueAccess = {
@@ -8,31 +8,26 @@ export type VenueAccess = {
   editable: boolean
   /** Answers bookings and holds courts for the venue itself. */
   manages: boolean
+  /** The club that runs it, once claimed. */
+  club: Club | undefined
   /** The groups the viewer may book for. */
   adminOf: readonly GroupId[]
 }
 
-/** By the domain's rules, which the API checks too. */
-export function useVenueAccess(venue: Pick<Venue, 'id' | 'claim' | 'addedBy'>): VenueAccess {
+/** By the domain's rules, answered by the API that checks them (`venuePage`). */
+export function useVenueAccess(venue: Pick<Venue, 'id'>): VenueAccess {
   const viewer = useViewer()
-  const memberships = useMembershipsOf(viewer.playerId)
-  const groups = useGroups()
-  const clubs = useClubs()
-  return useMemo(() => {
-    const adminOf = memberships.flatMap((membership) =>
-      membership.role === 'admin' ? [membership.groupId] : [],
-    )
-    const runs = new Set(adminOf)
-    const managerOf = clubs.filter((club) => club.managers.includes(viewer.playerId))
-    return {
-      editable: mayEditVenue(
-        venue,
-        viewer.playerId,
-        groups.filter((group) => runs.has(group.id)),
-        managerOf,
+  const memberships = useMembershipsOf(viewer.playerId, useOwnSubjects())
+  const { editable, manages, club } = useVenuePage(venue.id)
+  return useMemo(
+    () => ({
+      editable,
+      manages,
+      club: club ?? undefined,
+      adminOf: memberships.flatMap((membership) =>
+        membership.role === 'admin' ? [membership.groupId] : [],
       ),
-      manages: managesVenue(venue, managerOf),
-      adminOf,
-    }
-  }, [venue, memberships, groups, clubs, viewer.playerId])
+    }),
+    [editable, manages, club, memberships],
+  )
 }

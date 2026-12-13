@@ -1,4 +1,4 @@
-import { ExpenseCategory, type PlayerId } from '@repo/domain'
+import { ExpenseCategory, type GroupId, type PlayerId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { CalendarRange, ChevronDown, Shapes, User, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { ComboboxMenu } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
-import { usePlayers } from '@/lib/data'
+import { coreSubject, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { type Filters } from '../../../../-shared/ledger/filters'
 import { categoryIcon, categoryLabel } from '../../../../-shared/ledger/model'
@@ -116,6 +116,7 @@ export function FilterBar({
   today,
   people,
   nameOf,
+  groupId,
 }: {
   filters: Filters
   onChange: (next: Filters) => void
@@ -123,9 +124,10 @@ export function FilterBar({
   /** Who can be picked. Empty hides the choice. */
   people: readonly PlayerId[]
   nameOf: NameOf
+  groupId: GroupId
 }) {
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const format = useFormat()
   const period = periodOf(filters, today)
   const [custom, setCustom] = useState(period === 'custom')

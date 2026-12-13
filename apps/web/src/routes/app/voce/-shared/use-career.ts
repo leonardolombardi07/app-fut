@@ -14,7 +14,7 @@ import {
   type QueryInput,
 } from '@repo/domain'
 import { useMemo } from 'react'
-import { useCareerAnswer, useGroups, useMembershipsOf, useNow } from '@/lib/data'
+import { useOwnSubjects, useCareerAnswer, useGroups, useMembershipsOf, useNow } from '@/lib/data'
 import { type DayClocks } from '../../-shared/stats/day-clocks'
 import { type ClosedDays } from '../../-shared/stats/occasion'
 import { daysOf, type Period } from '../../-shared/stats/period'
@@ -78,7 +78,7 @@ export function useCareer(
     [groupId, from, to],
   )
   const { answer, pending } = useCareerAnswer(asked)
-  const memberships = useMembershipsOf(playerId)
+  const memberships = useMembershipsOf(playerId, useOwnSubjects())
   const groups = useGroups()
 
   const input = useMemo(

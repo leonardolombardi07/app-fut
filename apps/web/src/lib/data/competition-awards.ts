@@ -8,19 +8,26 @@ import {
 } from '@repo/domain'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { newId } from './clock'
-import { collections } from './collections'
-import { useReady } from './ready'
 import { send } from './send'
+import { subjectCollections } from './subjects/collections'
+import { useReady } from './subjects/ready'
+import { cupSubject, useSubjectRows } from './subjects/rows'
 
 /** None for an award until its first ballot. */
 export function useCompetitionPolls(competitionId: CompetitionId): CompetitionPoll[] {
-  useReady('competitionPolls')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().competitionPolls })
-      .where(({ row }) => eq(row.competitionId, competitionId)),
-  ).data
+  /* The championship's own subject: its polls travel there. */
+  useReady(cupSubject(competitionId))
+  const rows = useSubjectRows('competitionPolls')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined
+        ? undefined
+        : q.from({ row: rows }).where(({ row }) => eq(row.competitionId, competitionId)),
+    ).data ?? noPolls
+  )
 }
+
+const noPolls: CompetitionPoll[] = []
 
 /** Write the championship's description, or take it away with `null`. */
 export function setCompetitionDescription(input: {
@@ -49,7 +56,7 @@ export function submitCompetitionBallot(input: {
 }): Promise<boolean> {
   const competitionId = CompetitionId.parse(input.competitionId)
   /* The award's poll, or the id of the one the first ballot creates. */
-  const poll = [...collections().competitionPolls.values()].find(
+  const poll = [...(subjectCollections().competitionPolls?.values() ?? [])].find(
     (row) => row.competitionId === competitionId && row.award === input.award,
   )
   return send('submitCompetitionBallot', {
