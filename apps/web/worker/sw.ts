@@ -113,13 +113,29 @@ async function readState(): Promise<State> {
 /* One change of the state at a time: events interleave at every await. */
 let turn: Promise<unknown> = Promise.resolve()
 
+const stateLock = 'offline:state'
+
+/**
+ * Alone among every worker of this origin. While a new script installs, the
+ * one before it is still the active worker and still hears the page: each
+ * reads the state, edits and writes it back, and without this the old one's
+ * write could land on the new one's and lose the release just set aside.
+ */
+function alone<T>(run: () => Promise<T>): Promise<T> {
+  /* Declared always there; an engine without it keeps the order inside one worker. */
+  if (!('locks' in worker.navigator)) return run()
+  return worker.navigator.locks.request(stateLock, run)
+}
+
 function change(edit: (state: State) => void): Promise<State> {
-  const next = turn.then(async () => {
-    const state = await readState()
-    edit(state)
-    await (await caches.open(metaCache)).put(stateKey, json(state))
-    return state
-  })
+  const next = turn.then(() =>
+    alone(async () => {
+      const state = await readState()
+      edit(state)
+      await (await caches.open(metaCache)).put(stateKey, json(state))
+      return state
+    }),
+  )
   turn = next.catch(() => undefined)
   return next
 }
@@ -208,6 +224,21 @@ async function install(): Promise<void> {
     else if (state.inUse !== mine.release) state.aside = mine.release
   })
   await worker.skipWaiting()
+}
+
+/**
+ * This script's release has its place again if it lost it. A worker made
+ * before the state was locked (or an engine with no locks) may have written
+ * over the line that set it aside; without it `tidy` would remove a release
+ * kept whole, and the device would wait for the release after it.
+ */
+async function standBy(): Promise<void> {
+  const whole = (await (await caches.open(cacheOf(mine.release))).match(listKey)) !== undefined
+  if (!whole) return
+  await change((state) => {
+    if (state.inUse === null) state.inUse = mine.release
+    else if (state.inUse !== mine.release) state.aside = mine.release
+  })
 }
 
 /** Releases that are neither in use nor set aside go. */
@@ -397,6 +428,7 @@ worker.addEventListener('install', (event) => {
 worker.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
+      await standBy()
       await tidy()
       await worker.clients.claim()
       await keepHeldSoon()
