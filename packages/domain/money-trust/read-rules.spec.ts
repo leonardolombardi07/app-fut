@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CompetitionPoll,
   Group,
+  Poll,
+  bestOf,
+  bestOfServed,
+  competitionPollAsRead,
+  pollAsRead,
+  pollWinner,
+  tallyPoll,
+  tallyVotes,
   Instant,
   LedgerEntry,
   PaymentClaim,
@@ -646,5 +655,92 @@ describe("the caixa's rows and receipts (C27.4, C27.5)", () => {
     expect(sees('ana', 'attachments', receipt('pix', 'bruno'), 'own')).toBe(true)
     expect(sees('bruno', 'attachments', receipt('loose', 'bruno'))).toBe(true)
     expect(sees('ana', 'attachments', receipt('loose', 'bruno'))).toBe(false)
+  })
+})
+
+describe('a poll as each reader gets it (C27.9)', () => {
+  const at = '2026-12-09T22:00:00.000Z'
+  const goal = Poll.parse({
+    id: 'poll-goal',
+    sessionId: 'session-1',
+    kind: 'bestGoal',
+    status: 'open',
+    votes: [
+      { voterId: 'ana', choiceId: 'caio' },
+      { voterId: 'bruno', choiceId: 'caio' },
+      { voterId: 'caio', choiceId: 'ana' },
+    ],
+  })
+  const best = Poll.parse({
+    id: 'poll-best',
+    sessionId: 'session-1',
+    kind: 'bestPlayer',
+    status: 'closed',
+    ballots: [
+      { voterId: 'ana', voice: 'organizer', ranking: ['caio', 'bruno'], at },
+      { voterId: 'bruno', voice: 'player', ranking: ['caio'], at },
+      { voterId: 'caio', voice: 'player', ranking: ['bruno', 'ana'], at },
+    ],
+  })
+  const award = CompetitionPoll.parse({
+    id: 'poll-award',
+    competitionId: 'cup-1',
+    award: 'bestPlayer',
+    ballots: best.kind === 'bestPlayer' ? best.ballots : [],
+  })
+  function voters(poll: Poll): string[] {
+    return poll.kind === 'bestGoal'
+      ? poll.votes.map((vote) => vote.voterId)
+      : poll.ballots.map((ballot) => ballot.voterId)
+  }
+
+  it("sends each reader their own vote and everyone's count, never who voted for whom", () => {
+    for (const [reader, own] of [
+      ['ana', ['ana']],
+      ['bruno', ['bruno']],
+      ['dora', []],
+    ] as const) {
+      const selves = new Set<string>([reader])
+      const goalSeen = pollAsRead(selves, goal)
+      const bestSeen = pollAsRead(selves, best)
+      expect(voters(goalSeen), reader).toEqual(own)
+      expect(voters(bestSeen), reader).toEqual(own)
+      const awardSeen = competitionPollAsRead(selves, award)
+      expect(
+        awardSeen.ballots.map((ballot) => ballot.voterId),
+        reader,
+      ).toEqual(own)
+      /* The count is everyone's, whoever reads it. */
+      if (goal.kind === 'bestGoal' && goalSeen.kind === 'bestGoal') {
+        expect(goalSeen.result?.tally, reader).toEqual(tallyVotes(goal.votes))
+      }
+      if (best.kind === 'bestPlayer' && bestSeen.kind === 'bestPlayer') {
+        expect(bestSeen.result?.best, reader).toEqual(bestOf(best.ballots))
+        expect(awardSeen.result?.best, reader).toEqual(bestOf(best.ballots))
+      }
+    }
+  })
+
+  it("crowns and counts on the device what the server counted, not the reader's own pick", () => {
+    const seen = pollAsRead(new Set(['caio']), best)
+    /* Caio's own ballot puts Bruno first; everyone's puts Caio first. */
+    expect(pollWinner(seen)).toBe('caio')
+    expect(pollWinner(seen)).toBe(pollWinner(best))
+    const goalSeen = pollAsRead(new Set(['caio']), goal)
+    expect(goalSeen.kind === 'bestGoal' ? tallyPoll(goalSeen) : []).toEqual([
+      { choiceId: 'caio', votes: 2 },
+      { choiceId: 'ana', votes: 1 },
+    ])
+    expect(
+      bestOfServed(competitionPollAsRead(new Set(['caio']), award)).standings[0]?.playerId,
+    ).toBe('caio')
+  })
+
+  it('parses as a row, and an older reader without the count still parses it', () => {
+    const seen = pollAsRead(new Set(['ana']), best)
+    expect(Poll.parse(JSON.parse(JSON.stringify(seen)))).toEqual(seen)
+    const older: Record<string, unknown> = { ...seen }
+    delete older.result
+    expect(Poll.safeParse(older).success).toBe(true)
   })
 })

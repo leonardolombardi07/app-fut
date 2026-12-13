@@ -2,6 +2,7 @@ import {
   HistoryCursor,
   historyRowMatches,
   can,
+  competitionPollAsRead,
   countsInHistory,
   historyDayContent,
   historyOrder,
@@ -20,6 +21,7 @@ import {
   personAsRead,
   placementOf,
   playerAsRead,
+  pollAsRead,
   readerFrom,
   rowKey,
   sessionAsRead,
@@ -177,8 +179,10 @@ const outsiderReads = hiredDayReads
  * 4: a receipt goes only where what names it goes, and to its uploader (C27.5).
  * 5: a day's hired player is sent who plays next, as the list sends it (C27.8);
  * a "since" would not send a plan that did not move, so his device reads whole.
+ * 6: a poll carries only the reader's own vote or ballot and the server's
+ * count (C27.9); a device that held the others' votes reads whole and drops them.
  */
-const rulesVersion = 5
+const rulesVersion = 6
 
 /**
  * A short digest of what this reader may see in a subject (section 4,
@@ -264,6 +268,15 @@ function cut(
       : (rows as Row<'playerLinks'>[]).filter(
           (row) => row.personId !== undefined && own(reader, row.personId),
         )
+  }
+  /* A poll's votes are the voter's own; everyone else is sent what they add up to (C27.9). */
+  if (resource === 'polls') {
+    return (rows as Row<'polls'>[]).map((row) => pollAsRead(reader.selves, row))
+  }
+  if (resource === 'competitionPolls') {
+    return (rows as Row<'competitionPolls'>[]).map((row) =>
+      competitionPollAsRead(reader.selves, row),
+    )
   }
   if (resource === 'paymentClaims') {
     return allowed('ledger.edit')

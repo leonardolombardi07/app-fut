@@ -427,11 +427,11 @@ Read from `apps/api/src/typed-tables.ts` and the entity schemas on 2026-12-09, *
 | openCalls | `core:<group>`; also the directory's queries | `group_id` | - |
 | competitions | `core:<group>` when run by a group; `cup:<id>` always | `group_id`, key | - |
 | sessions | `day:<id>` always; `core:<group>` while `scheduled` or `live`; `history:<group>` once `finished` or `cancelled` | key, `group_id`, a generated `status` | - |
-| attendances, teams, nextMatches, tallies, polls | `day:<session>` | `session_id` | The outsider's reduced day (section 3) |
+| attendances, teams, nextMatches, tallies, polls | `day:<session>` | `session_id` | The outsider's reduced day (section 3); a poll as `pollAsRead` sends it: the reader's own vote and the server's count (C27.9) |
 | matches | `day:<session>` or `cup:<competition>` | `session_id`, `competition_id` | - |
 | matchEvents | its match's day or championship | its match's `session_id` or `competition_id` | - |
 | teamDrafts | `day:<session>` or `cup:<competition>` | `session_id`, `competition_id` | Organizers only |
-| rulings, competitionLog, competitionPolls | `cup:<competition>` | `competition_id` | - |
+| rulings, competitionLog, competitionPolls | `cup:<competition>` | `competition_id` | An award vote as `competitionPollAsRead` sends it: the reader's own ballot and the server's ranking (C27.9) |
 | noticesSeen | `cup:<competition>` | `competition_id`, `player_id` | The reader's own only |
 | ledger | `history:<group>` | `group_id` | By the caixa's visibility: own entries, the spending, or all; a reversal travels with what it reverses |
 | paymentClaims | `history:<group>` | `group_id` | Whoever records money sees all; everyone else their own |
