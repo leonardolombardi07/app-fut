@@ -4,6 +4,7 @@ import { api, ensureBackend } from './backend'
 import { newCommandId } from './clock'
 import { refresh } from './collections'
 import { reportFailure } from './errors'
+import { askHeldAgain } from './subjects/store'
 import { beginWrite, inOrder } from './write-queue'
 
 /*
@@ -15,6 +16,13 @@ import { beginWrite, inOrder } from './write-queue'
  * - Optimistic: the rows are written locally at once, then sent, and never
  *   read back on success. For match events and presence the local row is
  *   exactly the row the API stores.
+ */
+
+/*
+ * While screens move to the subjects (piece 9), a write sent here reaches
+ * the subjects held as a "since" read (`askHeldAgain`): one command's answer
+ * carries no `wrote`, so what it changed is not known here. A tab that does
+ * not lead asks nothing; the leader hears the write as any change.
  */
 
 const answerWithin = 20_000
@@ -108,6 +116,7 @@ async function deliver<Name extends CommandName>(
       }
     })
     if (!endWrite) await refresh(commands[name].touches)
+    askHeldAgain()
     return { ok: true }
   } catch (error) {
     console.error(`Command "${name}" failed`, error)
@@ -115,6 +124,7 @@ async function deliver<Name extends CommandName>(
     const stale =
       error instanceof ApiRequestError && (error.code === 'conflict' || error.code === 'notFound')
     await refresh(stale ? resourceNames : commands[name].touches).catch(() => undefined)
+    askHeldAgain()
     return { ok: false, error }
   }
 }

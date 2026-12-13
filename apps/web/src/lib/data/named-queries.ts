@@ -25,7 +25,7 @@ import {
 } from '@tanstack/react-query'
 import { use, useEffect, useMemo } from 'react'
 import { onHeard, type Heard } from './live'
-import { useViewer } from './persona'
+import { useViewer } from './viewer'
 import { prototypeEnabled } from './prototype'
 import { ApiRequestError, type AnswerReads, type HistoryPage } from '@repo/api-client'
 

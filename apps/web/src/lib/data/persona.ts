@@ -1,11 +1,9 @@
-import { GroupId, PersonId, PlayerId } from '@repo/domain'
+import { PersonId, PlayerId, type GroupId } from '@repo/domain'
 import { personas, type Persona } from '@repo/mocks/ids'
-import { eq, useLiveQuery } from '@tanstack/react-db'
-import { useParams } from '@tanstack/react-router'
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
-import { collections } from './collections'
-import { pickedGroupId, usePickedGroupId } from './current-group'
+import { createContext, useMemo, useSyncExternalStore } from 'react'
+import { pickedGroupId } from './current-group'
 import { prototypeEnabled } from './prototype'
+import { subjectCollections } from './subjects/collections'
 import { dismissToast } from './toast-store'
 import { cookieValue, viewerCookie } from '@repo/domain/wire'
 
@@ -51,7 +49,7 @@ export type Viewer = {
   playerInGroup: (groupId: string | undefined) => PlayerId
 }
 
-type Account = Omit<Viewer, 'playerId' | 'playerInGroup'>
+export type Account = Omit<Viewer, 'playerId' | 'playerInGroup'>
 
 function accountOf(stored: string): Account {
   if (!prototypeEnabled) {
@@ -68,13 +66,13 @@ function accountOf(stored: string): Account {
 
 /**
  * The account's Player in a group: the one linked to its Person there, read
- * from the players already loaded (the shell loads every list), else the
- * account's own id.
+ * from the account's own subject (`me`), which the shell waits for before any
+ * screen can write (`useViewer`), else the account's own id.
  */
 function playerIn(accountId: PlayerId, groupId: string | null): PlayerId {
   if (groupId === null) return accountId
   const personId = PersonId.parse(accountId)
-  for (const player of collections().players.values()) {
+  for (const player of subjectCollections().players?.values() ?? []) {
     if (player.personId === personId && player.groupId === groupId) return player.id
   }
   return accountId
@@ -126,35 +124,10 @@ export function currentPlayerIdIn(groupId: string | null = pickedGroupId()): Pla
  */
 export const PageGroup = createContext<GroupId | null | undefined>(undefined)
 
-export function useViewer(): Viewer {
+/** The account acting and the persona picked, as the page knows them now. */
+export function useAccount(): Account {
   const stored = useSyncExternalStore(subscribe, read, () =>
     prototypeEnabled ? defaultPersona : '',
   )
-  const account = accountOf(stored)
-  /* The group of the page (in its address, or of the pelada or championship it opens), else the one picked. */
-  const routeGroup = useParams({ strict: false, select: (params) => params.groupId })
-  const pageGroup = useContext(PageGroup)
-  const picked = usePickedGroupId()
-  /* `null`: the page is of no group (an open championship), where they are their own account, as the server has it. */
-  const groupId = routeGroup ?? (pageGroup === undefined ? picked : pageGroup)
-  /*
-   * Not waited for: the shell holds every page until the lists are in
-   * (`useLoadGrace`), and an account of today's shape has no linked Player.
-   */
-  const personId = PersonId.parse(account.accountId)
-  const { data: linked } = useLiveQuery((q) =>
-    q.from({ row: collections().players }).where(({ row }) => eq(row.personId, personId)),
-  )
-  return useMemo(() => {
-    const byGroup = new Map(linked.map((player) => [player.groupId, player.id]))
-    function playerInGroup(id: string | undefined): PlayerId {
-      return (id === undefined ? undefined : byGroup.get(GroupId.parse(id))) ?? account.accountId
-    }
-    return {
-      persona: account.persona,
-      accountId: account.accountId,
-      playerId: playerInGroup(groupId ?? undefined),
-      playerInGroup,
-    }
-  }, [account.persona, account.accountId, linked, groupId])
+  return useMemo(() => accountOf(stored), [stored])
 }
