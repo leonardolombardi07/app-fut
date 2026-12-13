@@ -455,7 +455,9 @@ describe('the opening balance and who outside the group was paid', () => {
   })
 
   it('keeps the opening to the whole caixa, on its own date', () => {
-    const dayOf = (instant: string) => instant.slice(0, 10)
+    function dayOf(instant: string) {
+      return instant.slice(0, 10)
+    }
     expect(
       ledgerEntriesIn(kitty, { scope: { kind: 'session', id: session } }, dayOf),
     ).not.toContainEqual(expect.objectContaining({ kind: 'opening' }))
@@ -509,8 +511,9 @@ describe('the opening balance and who outside the group was paid', () => {
   })
 
   it('suggests the payees most used first, as they were last typed', () => {
-    const paid = (id: string, minute: number, payee: string) =>
-      expense(id, minute, 'pot', 100, { method: 'equal', among: ['pot'] }, { payee })
+    function paid(id: string, minute: number, payee: string) {
+      return expense(id, minute, 'pot', 100, { method: 'equal', among: ['pot'] }, { payee })
+    }
     const entries = [
       paid('a', 1, 'Seu Zé'),
       paid('b', 2, 'Juiz Carlos'),
