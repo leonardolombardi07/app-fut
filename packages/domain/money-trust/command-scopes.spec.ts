@@ -119,4 +119,33 @@ describe('what each command reads', () => {
       ['answerGroupInvitation', 'deleteGroup', 'linkPlayer', 'mergePlayers', 'restoreGroup'].sort(),
     )
   })
+
+  /*
+   * What a command writes outside its input's rows is locked before it plans
+   * (`writes`): a trust command that changes a Person names that Person, and a
+   * person named only to be read (a payer, an applicant) is never locked.
+   */
+  it('locks the Person a trust command writes (the claimant, the one verified), and no person it only reads', () => {
+    const writing = (kind: 'me' | 'people') =>
+      commandNames.filter((name) => (declared(name).writes ?? []).includes(kind)).sort()
+    expect(writing('people')).toEqual(['verifyIdentity'])
+    expect(writing('me')).toEqual(
+      [
+        'claimProfile',
+        'postAvailability',
+        'setContact',
+        'setPersonCode',
+        'updatePerson',
+        'withdrawAvailability',
+      ].sort(),
+    )
+    expect(declared('verifyIdentity').people).toEqual(['p'])
+    expect(declared('claimProfile').people).toEqual(['p'])
+  })
+
+  it('takes the address lock for a new championship, and its own scope when no group hosts it', () => {
+    const entry = commandScopes.createCompetition as (input: unknown) => ScopeAsk
+    expect(entry({ competitionId: 'k', groupId: 'g' }).writes).toEqual(['address'])
+    expect(entry({ competitionId: 'k' }).writes).toEqual(['address', { cup: 'k' }])
+  })
 })
