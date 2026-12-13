@@ -33,6 +33,7 @@ import { useViewer } from './viewer'
 import { prototypeEnabled } from './prototype'
 import { startRealtime } from './signals'
 import { ApiRequestError, type AnswerReads, type HistoryPage } from '@repo/api-client'
+import type * as NamedQueryClient from './named-query-client'
 
 /*
  * Named queries asked by the screens, for what lies outside the reader's
@@ -1195,4 +1196,134 @@ export function askHistorySliceAhead(
   namedQueryClient
     .query(historySlice(resource, viewer, groupId, filter, asked))
     .catch(() => undefined)
+}
+
+/* ------------------------- Confirming a kept answer ------------------------ */
+
+/** What asking a kept answer again found (`confirmKept`). */
+export type KeptConfirmed = 'answered' | 'refused' | 'unreachable'
+
+/**
+ * Ask the server again for the answer kept under this key (a named answer,
+ * a history list's first page, or a narrowed history read whole), offering
+ * the `ETag` of a tagged copy held: for what keeps answers on the device
+ * (C22.7), so one a reader may no longer have leaves it. `answered`: a 200 or
+ * a 304, landed as any answer does (`onNamedAnswer`). `refused`: the server
+ * says this reader may not have it (not found, forbidden); the copy leaves
+ * the cache, so no screen shows it. `unreachable`: anything else (offline,
+ * a server failure, a key that is not one of these); nothing changes. A
+ * paged answer is confirmed by its first page and kept as it is when
+ * answered. Never throws, shows nothing and reports nothing: the caller
+ * decides.
+ */
+export async function confirmKept(queryKey: readonly unknown[]): Promise<KeptConfirmed> {
+  try {
+    const client = await import('./named-query-client')
+    const asked = askedFor(queryKey, client)
+    if (asked === undefined) return 'unreachable'
+    await asked()
+    return 'answered'
+  } catch (error) {
+    if (!refusedToReader(error)) return 'unreachable'
+    namedQueryClient.removeQueries({ queryKey, exact: true })
+    return 'refused'
+  }
+}
+
+/** Not this reader's: a validation or a server failure is not a refusal. */
+function refusedToReader(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError && (error.code === 'notFound' || error.code === 'forbidden')
+  )
+}
+
+type QueryClientModule = typeof NamedQueryClient
+
+function isScreenQuery(name: string): name is ScreenQuery {
+  return Object.hasOwn(answeredFrom, name)
+}
+
+/** The question a kept key stands for, asked once with no retry; nothing for a key of no known shape. */
+function askedFor(
+  queryKey: readonly unknown[],
+  client: QueryClientModule,
+): (() => Promise<unknown>) | undefined {
+  const [kind, name] = queryKey
+  if (kind === 'named') {
+    const pagedKey = queryKey.length === 5 && queryKey[4] === 'pages'
+    if (queryKey.length !== 4 && !pagedKey) return undefined
+    if (typeof name !== 'string' || !isScreenQuery(name)) return undefined
+    return askNamedAgain(name, queryKey[3], queryKey, client)
+  }
+  if (kind !== 'history') return undefined
+  const history = client.historyKeyOf(queryKey)
+  if (history === undefined) return undefined
+  const { resource, groupId, filter, whole } = history
+  /* A slice not asked holds nothing for anyone: there is nothing to confirm. */
+  if (whole === false) return () => Promise.resolve()
+  if (whole === true) {
+    return () =>
+      namedQueryClient.query({
+        queryKey,
+        queryFn: () => everyPage(resource, groupId, filter),
+        staleTime: 0,
+        retry: false,
+      })
+  }
+  return () =>
+    namedQueryClient.infiniteQuery({
+      queryKey,
+      queryFn: ({ pageParam }: { pageParam: string | null }) =>
+        historyPage(resource, groupId, pageParam, filter),
+      initialPageParam: firstPage,
+      getNextPageParam: (last: HistoryPage<HistoryResource>) => last.next,
+      staleTime: 0,
+      retry: false,
+    })
+}
+
+function askNamedAgain(
+  name: ScreenQuery,
+  input: unknown,
+  queryKey: readonly unknown[],
+  client: QueryClientModule,
+): (() => Promise<unknown>) | undefined {
+  if (!client.inputFits(name, input)) return undefined
+  /*
+   * A paged answer (its pages kept under one key) is confirmed by its first
+   * page, asked beside the cache: a single answer must not replace its pages.
+   * An answer leaves the copy as it is (a screen asks the rest when shown),
+   * so it does not land through `onNamedAnswer`.
+   */
+  if (pagedAt(queryKey)) return () => ask(name, input)
+  return () =>
+    namedQueryClient.query({
+      queryKey,
+      queryFn: () => ask(name, input, { queryKey }),
+      staleTime: 0,
+      retry: false,
+    })
+}
+
+/** Whether a named key holds pages: `groupFacts`' (`'pages'` after its input) or `usePages`' lists. */
+function pagedAt(queryKey: readonly unknown[]): boolean {
+  if (queryKey.length === 5) return true
+  const held: unknown = namedQueryClient.getQueryData(queryKey)
+  return typeof held === 'object' && held !== null && 'pages' in held
+}
+
+/** Every page of a narrowed history; unlike `historySlice`, a refusal is told, not read as nothing. */
+async function everyPage(
+  resource: HistoryResource,
+  groupId: GroupId,
+  filter: HistoryFilter,
+): Promise<unknown[]> {
+  const rows: unknown[] = []
+  let before: string | null = firstPage
+  do {
+    const page: HistoryPage<HistoryResource> = await historyPage(resource, groupId, before, filter)
+    rows.push(...page.rows)
+    before = page.next
+  } while (before !== null)
+  return rows
 }
