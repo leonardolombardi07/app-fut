@@ -50,7 +50,7 @@ export type CommandPermission =
   | { kind: 'group'; action: Action; also?: Action; source?: Action }
   /** `board.operate` for a pelada's match or draft, `competition.manage` for a championship's. */
   | { kind: 'match' }
-  /** `competition.manage` in the group that hosts it; with no host, any person creates it and nobody manages it. */
+  /** `competition.manage` in the group that hosts it. With a new group, any person creates both and organizes it; a championship of no group from before is managed by nobody. */
   | { kind: 'competition' }
   /** The caixa's rules (`ledgerAccess`, `mayRecordPayment`, `mayRecordExpense`). */
   | { kind: 'ledger' }

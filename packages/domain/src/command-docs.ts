@@ -658,7 +658,7 @@ export const commandDocs = {
   },
   createCompetition: {
     description:
-      'Creates a championship with its format, stages, dates, venues and seeded teams, optionally with signed-up players of the group. Organizers of the group; without a group, anyone signed in. Refused if dates do not fit or a player is not in the group. New ids: competitionId, teams[].teamId.',
+      'Creates a championship with its format, stages, dates, venues and seeded teams, optionally with signed-up players of the group and an address (which publishes its page). Organizers of the group. Without a group, anyone signed in, with newGroup and an address: a group is made for it, with the caller as its organizer, and the championship is published from the start. Refused with neither groupId nor newGroup, with both, if dates do not fit, the address is taken, or a player is not in the group. New ids: competitionId, teams[].teamId; with newGroup, its groupId, membershipId and playerId (absent: the membershipId stands for it).',
     undoneBy: 'deleteCompetition',
   },
   changeCompetitionPlayers: {

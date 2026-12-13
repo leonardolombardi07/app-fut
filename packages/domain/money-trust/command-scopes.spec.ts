@@ -119,4 +119,36 @@ describe('what each command reads', () => {
       ['answerGroupInvitation', 'deleteGroup', 'linkPlayer', 'mergePlayers', 'restoreGroup'].sort(),
     )
   })
+
+  /*
+   * What a command writes outside its input's rows is locked before it plans
+   * (`writes`): a trust command that changes a Person names that Person, and a
+   * person named only to be read (a payer, an applicant) is never locked.
+   */
+  it('locks the Person a trust command writes (the claimant, the one verified), and no person it only reads', () => {
+    function writing(kind: 'me' | 'people'): CommandName[] {
+      return commandNames.filter((name) => (declared(name).writes ?? []).includes(kind)).sort()
+    }
+    expect(writing('people')).toEqual(['verifyIdentity'])
+    expect(writing('me')).toEqual(
+      [
+        'claimProfile',
+        'postAvailability',
+        'setContact',
+        'setPersonCode',
+        'updatePerson',
+        'withdrawAvailability',
+      ].sort(),
+    )
+    expect(declared('verifyIdentity').people).toEqual(['p'])
+    expect(declared('claimProfile').people).toEqual(['p'])
+  })
+
+  it('takes the address lock for a new championship, and locks the group it makes', () => {
+    const entry = commandScopes.createCompetition as (input: unknown) => ScopeAsk
+    expect(entry({ competitionId: 'k', groupId: 'g' }).writes).toEqual(['address'])
+    const opened = entry({ competitionId: 'k', newGroup: { groupId: 'ng', membershipId: 'ms' } })
+    expect(opened.writes).toEqual(['address'])
+    expect(opened.core).toEqual([{ group: 'ng' }])
+  })
 })

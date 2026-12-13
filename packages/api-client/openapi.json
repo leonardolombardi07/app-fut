@@ -8335,6 +8335,11 @@
                                   }
                                 ]
                               },
+                              "payee": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              },
                               "date": {
                                 "type": "string",
                                 "format": "date",
@@ -8416,6 +8421,69 @@
                               "date",
                               "method",
                               "shares"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "groupId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "recordedBy": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "note": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "attachments": {
+                                "default": [],
+                                "maxItems": 6,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "kind": {
+                                "type": "string",
+                                "const": "opening"
+                              },
+                              "amount": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "date": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "replacesId": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "groupId",
+                              "at",
+                              "recordedBy",
+                              "kind",
+                              "amount",
+                              "date"
                             ]
                           },
                           {
@@ -59839,7 +59907,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Creates a championship with its format, stages, dates, venues and seeded teams, optionally with signed-up players of the group. Organizers of the group; without a group, anyone signed in. Refused if dates do not fit or a player is not in the group. New ids: competitionId, teams[].teamId. Changes: competitions, matches, competitionLog.",
+        "description": "Creates a championship with its format, stages, dates, venues and seeded teams, optionally with signed-up players of the group and an address (which publishes its page). Organizers of the group. Without a group, anyone signed in, with newGroup and an address: a group is made for it, with the caller as its organizer, and the championship is published from the start. Refused with neither groupId nor newGroup, with both, if dates do not fit, the address is taken, or a player is not in the group. New ids: competitionId, teams[].teamId; with newGroup, its groupId, membershipId and playerId (absent: the membershipId stands for it). Changes: competitions, matches, competitionLog, groups, players.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -59896,6 +59964,38 @@
                       "groupId": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "newGroup": {
+                        "type": "object",
+                        "properties": {
+                          "groupId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "membershipId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "playerId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 40
+                          }
+                        },
+                        "required": [
+                          "groupId",
+                          "membershipId"
+                        ]
+                      },
+                      "address": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 40,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
                       },
                       "venueId": {
                         "type": "string",
@@ -98893,6 +98993,11 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "opening": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -98901,6 +99006,12 @@
                             "spent"
                           ],
                           "additionalProperties": false
+                        },
+                        "payees": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         },
                         "outstanding": {
                           "type": "integer",

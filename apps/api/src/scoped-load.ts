@@ -424,7 +424,7 @@ class Batch {
       `SELECT ${String(tag)} AS part, NULL::text AS resource, command_id AS key, NULL::integer AS version,
               NULL::boolean AS gone, NULL::text AS scope, NULL::text AS body, NULL::text AS deleted_by,
               NULL::timestamptz AS deleted_at
-       FROM ${processedTable} WHERE command_id = ANY(${String(this.params.length)}::text[])`,
+       FROM ${processedTable} WHERE command_id = ANY($${String(this.params.length)}::text[])`,
     )
     return { found: () => this.of(tag).length > 0 }
   }

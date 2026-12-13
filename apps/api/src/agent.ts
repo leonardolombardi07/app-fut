@@ -115,6 +115,17 @@ function refused(status: 403 | 409, code: ApiErrorCode, message: string): ApiRes
   return { status, body: { error: { code, message } } }
 }
 
+/** Whether the command makes a group: `createGroup`, or a championship of no group (`newGroup`). */
+function foundsGroup(name: string, input: unknown): boolean {
+  if (name === 'createGroup') return true
+  return (
+    name === 'createCompetition' &&
+    typeof input === 'object' &&
+    input !== null &&
+    Reflect.get(input, 'newGroup') !== undefined
+  )
+}
+
 /**
  * A command applied for `actor` through `channel`. Through an agent, one
  * that needs a confirmation is refused without a good one, and refused when
@@ -132,7 +143,10 @@ export async function applyCommand(
 ): Promise<ApiResponse> {
   const envelope = CommandEnvelope.safeParse(body)
   const commandId = envelope.success ? envelope.data.commandId : ''
-  if (name === 'createGroup' && !mayFoundGroup(actor)) {
+  if (
+    foundsGroup(name, envelope.success ? envelope.data.input : undefined) &&
+    !mayFoundGroup(actor)
+  ) {
     return refused(403, 'forbidden', 'New groups are by invitation for now')
   }
   if (channel.kind === 'agent' && channel.scopes !== undefined && isCommand(name)) {

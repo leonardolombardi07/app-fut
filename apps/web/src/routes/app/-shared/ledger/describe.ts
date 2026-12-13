@@ -48,6 +48,8 @@ export function useDescribe(
         }
         case 'payments':
           return intl.formatMessage({ id: 'ledger.payments.title' })
+        case 'opening':
+          return intl.formatMessage({ id: 'ledger.opening.title' })
       }
     },
     [intl, monthName, nameOf, sessionDay],

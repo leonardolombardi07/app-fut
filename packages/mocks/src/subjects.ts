@@ -8,8 +8,13 @@ import {
   historyPageLimit,
   idsNamedBy,
   isHistoryResource,
-  involves,
   ledgerAccess,
+  ledgerRowsSeen,
+  hiredDayReads,
+  readsInvites,
+  readsReview,
+  receiptsNamedBy,
+  receiptsSeen,
   groupAsRead,
   hiredDays,
   personAsRead,
@@ -163,18 +168,17 @@ function openingOf(
 }
 
 /** What an outsider playing a day reads of it: its polls too (the owner, 2026-12-11), no drafts, media or plans. */
-const outsiderReads: ReadonlySet<ResourceName> = new Set([
-  'sessions',
-  'attendances',
-  'teams',
-  'matches',
-  'matchEvents',
-  'tallies',
-  'polls',
-])
+const outsiderReads = hiredDayReads
 
-/** Bumped when what a role reads changes, so every device reads its subjects whole again. */
-const rulesVersion = 2
+/**
+ * Bumped when what a role reads changes, so every device reads its subjects
+ * whole again. 3: under the pot's spending, an expense between other players
+ * is no longer sent (C27.4); a device that held one drops it on that read.
+ * 4: a receipt goes only where what names it goes, and to its uploader (C27.5).
+ * 5: a day's hired player is sent who plays next, as the list sends it (C27.8);
+ * a "since" would not send a plan that did not move, so his device reads whole.
+ */
+const rulesVersion = 5
 
 /**
  * A short digest of what this reader may see in a subject (section 4,
@@ -195,6 +199,7 @@ function accessOf(reader: SubjectReader, opening: Opening, context: SubjectConte
       : [
           can(role, 'ties.view') ? 't' : '',
           can(role, 'roster.edit') ? 'r' : '',
+          can(role, 'session.manage') ? 's' : '',
           can(role, 'board.operate') ? 'b' : '',
           can(role, 'competition.manage') ? 'c' : '',
           can(role, 'ledger.edit') ? 'l' : '',
@@ -266,11 +271,16 @@ function cut(
       : (rows as Row<'paymentClaims'>[]).filter((row) => own(reader, row.playerId))
   }
   if (resource === 'reviews') {
-    return allowed('reviews.view')
-      ? [...rows]
-      : (rows as Row<'reviews'>[]).filter((row) => own(reader, row.reviewerId))
+    return (rows as Row<'reviews'>[]).filter((row) => readsReview(role, reader.selves, row))
   }
   if (resource === 'ledger') return ledgerSeen(reader, context, role, rows as Row<'ledger'>[])
+  /*
+   * A receipt read alone goes to its uploader; the rest travel with the entry
+   * or claim that names them (`withReceipts`, C27.5).
+   */
+  if (resource === 'attachments') {
+    return receiptsSeen(reader.selves, new Set(), rows as Row<'attachments'>[])
+  }
   return [...rows]
 }
 
@@ -293,7 +303,7 @@ function readsAny(
   }
   /* Only these resources are closed to some members; the rest are every member's. */
   if (resource === 'ties') return allowed('ties.view')
-  if (resource === 'invites') return allowed('roster.edit')
+  if (resource === 'invites') return readsInvites(role)
   if (resource === 'teamDrafts')
     return allowed(kind === 'cup' ? 'competition.manage' : 'board.operate')
   if (resource === 'overrides') return allowed('policy.edit')
@@ -327,7 +337,12 @@ function goneFor(
   return out
 }
 
-/** The caixa's visibility (`ledgerAccess`): everything, where the pot's money went, or one's own. */
+/**
+ * The caixa's visibility (`ledgerAccess`): everything, where the pot's money
+ * went, or one's own. The domain's rule (`ledgerRowsSeen`), the one the
+ * caixa's answer, the lists and the screens follow, so a subject never sends
+ * what they hide.
+ */
 function ledgerSeen(
   reader: SubjectReader,
   context: SubjectContext,
@@ -335,22 +350,7 @@ function ledgerSeen(
   rows: readonly Row<'ledger'>[],
 ): Row<'ledger'>[] {
   if (context.group === undefined || role === undefined) return []
-  const access = ledgerAccess(role, context.group.ledger)
-  if (access.manage || access.sees === 'everything') return [...rows]
-  if (access.sees === 'none') return []
-  function mine(entry: Row<'ledger'>): boolean {
-    for (const self of reader.selves) if (involves(entry, self as never)) return true
-    return false
-  }
-  const seen = new Set<string>()
-  for (const entry of rows) {
-    if (entry.kind === 'reversal') continue
-    if (mine(entry) || (access.sees === 'spending' && entry.kind === 'expense')) seen.add(entry.id)
-  }
-  /* A reversal travels with what it reverses. */
-  return rows.filter((entry) =>
-    entry.kind === 'reversal' ? seen.has(entry.reversesId) : seen.has(entry.id),
-  )
+  return ledgerRowsSeen(reader.selves, ledgerAccess(role, context.group.ledger), rows)
 }
 
 /**
@@ -406,6 +406,77 @@ async function reversedFor(
   return new Map(((found ?? []) as Row<'ledger'>[]).map((entry) => [entry.id, entry]))
 }
 
+/** What travels with the rows an answer holds: what a reversal reverses, the receipts an entry names. */
+type Travelling = {
+  reversed: ReadonlyMap<string, Row<'ledger'>>
+  receipts: ReadonlyMap<string, Row<'attachments'>>
+}
+
+/** `reversedFor` and `receiptsFor`, for the rows of every answer at once. */
+async function travellingFor(source: SubjectSource, rows: readonly RowsBy[]): Promise<Travelling> {
+  const [reversed, receipts] = await Promise.all([
+    reversedFor(
+      source,
+      rows.map((each) => each.get('ledger')),
+    ),
+    receiptsFor(source, rows),
+  ])
+  return { reversed, receipts }
+}
+
+/**
+ * The receipts the entries and claims among these rows name that the rows do
+ * not hold: a receipt is written once, before what names it, so a "since",
+ * a command's rows or a page holding the entry may not hold its receipt.
+ */
+async function receiptsFor(
+  source: SubjectSource,
+  rows: readonly RowsBy[],
+): Promise<Map<string, Row<'attachments'>>> {
+  const missing = new Set<string>()
+  for (const each of rows) {
+    const held = new Set<string>(
+      ((each.get('attachments') ?? []) as Row<'attachments'>[]).map((file) => file.id),
+    )
+    const named = receiptsNamedBy([
+      ...((each.get('ledger') ?? []) as Row<'ledger'>[]),
+      ...((each.get('paymentClaims') ?? []) as Row<'paymentClaims'>[]),
+    ])
+    for (const id of named) if (!held.has(id)) missing.add(id)
+  }
+  if (missing.size === 0) return new Map()
+  const found = (await source.byKeys(new Map([['attachments', [...missing].sort()]]))).get(
+    'attachments',
+  )
+  return new Map(((found ?? []) as Row<'attachments'>[]).map((file) => [file.id, file]))
+}
+
+/**
+ * The receipts an answer sends (C27.5): those of its rows the reader
+ * uploaded, and every receipt the entries and claims it sends name, read for
+ * it when its rows do not hold them. The domain's rule (`receiptsSeen`), the
+ * one the lists and a file's download follow.
+ */
+function withReceipts(
+  reader: SubjectReader,
+  sent: Readonly<Record<string, unknown[]>>,
+  held: readonly unknown[],
+  receipts: ReadonlyMap<string, Row<'attachments'>>,
+): Row<'attachments'>[] {
+  const named = receiptsNamedBy([
+    ...((sent.ledger ?? []) as Row<'ledger'>[]),
+    ...((sent.paymentClaims ?? []) as Row<'paymentClaims'>[]),
+  ])
+  const files = new Map<string, Row<'attachments'>>(
+    (held as Row<'attachments'>[]).map((file) => [file.id, file]),
+  )
+  for (const id of named) {
+    const file = receipts.get(id)
+    if (file !== undefined && !files.has(id)) files.set(id, file)
+  }
+  return receiptsSeen(reader.selves, named, [...files.values()])
+}
+
 /** Every resource's rows cut, rows in key order, so every source answers alike. */
 function cutAll(
   reader: SubjectReader,
@@ -413,14 +484,20 @@ function cutAll(
   kind: SubjectKind,
   context: SubjectContext,
   rows: RowsBy,
-  reversed: ReadonlyMap<string, Row<'ledger'>>,
+  travelling: Travelling,
 ): Record<string, unknown[]> {
   const out: Record<string, unknown[]> = {}
   for (const resource of subjectContent[kind]) {
     const list = rows.get(resource)
     if (list === undefined) continue
-    const kept = cutRows(reader, opening, kind, context, resource, list, reversed)
+    const kept = cutRows(reader, opening, kind, context, resource, list, travelling.reversed)
     if (kept.length > 0) out[resource] = sortedByKey(resource, kept)
+  }
+  const carries = subjectContent[kind].some((resource) => resource === 'attachments')
+  if (carries && readsAny(reader, opening, kind, context, 'attachments')) {
+    const files = withReceipts(reader, out, rows.get('attachments') ?? [], travelling.receipts)
+    if (files.length > 0) out.attachments = sortedByKey('attachments', files)
+    else delete out.attachments
   }
   return out
 }
@@ -728,10 +805,7 @@ export async function answerSubjects(
     }
     sinceRows.set(index, fetched)
   }
-  const reversed = await reversedFor(source, [
-    ...[...wholeRows.values()].map((rows) => rows.get('ledger')),
-    ...[...sinceRows.values()].map((rows) => rows.get('ledger')),
-  ])
+  const travelling = await travellingFor(source, [...wholeRows.values(), ...sinceRows.values()])
   const answers: SubjectAnswer[] = []
   const named = new Set<string>()
   let oldestSince: number | undefined
@@ -744,7 +818,7 @@ export async function answerSubjects(
     const version = heads.get(asked.key) ?? 0
     const whole = wholeRows.get(index)
     if (whole !== undefined) {
-      const rows = cutAll(reader, open.opening, open.kind, open.context, whole, reversed)
+      const rows = cutAll(reader, open.opening, open.kind, open.context, whole, travelling)
       idsOf(rows, named)
       answers.push({ kind: 'whole', key: asked.key, version, access: open.access, rows })
       continue
@@ -756,7 +830,7 @@ export async function answerSubjects(
       open.kind,
       open.context,
       sinceRows.get(index) ?? new Map<ResourceName, unknown[]>(),
-      reversed,
+      travelling,
     )
     idsOf(changed, named)
     answers.push({
@@ -805,9 +879,17 @@ export async function wroteForEach(
     reader,
     flat.map((entry) => entry.subject),
   )
-  const reversed = await reversedFor(
+  const travelling = await travellingFor(
     source,
-    flat.map((entry) => entry.changed.ledger),
+    flat.map(
+      (entry) =>
+        new Map(
+          (['ledger', 'paymentClaims', 'attachments'] as const).flatMap((resource) => {
+            const list = entry.changed[resource]
+            return list === undefined ? [] : [[resource, list] as const]
+          }),
+        ),
+    ),
   )
   let at = 0
   return batch.map((entries) =>
@@ -824,7 +906,7 @@ export async function wroteForEach(
         {
           ...entry,
           access: open.access,
-          changed: cutAll(reader, open.opening, open.kind, open.context, rows, reversed),
+          changed: cutAll(reader, open.opening, open.kind, open.context, rows, travelling),
           gone: goneFor(reader, open.opening, open.kind, open.context, entry.gone),
         },
       ]
@@ -888,10 +970,21 @@ export async function answerHistoryPage(
   const zoned = await inGroupZone(source, asked.id, filter)
   const rows: unknown[] = []
   let from = cursor
+  /*
+   * A page of receipts holds none of what names them: the entries and claims
+   * the reader is sent are read for it, once (C27.5). Only a device scrolling
+   * receipts back asks; a page of entries sends no receipts.
+   */
+  const named =
+    resource === 'attachments' ? await receiptsNamedIn(source, reader, open, asked.id) : undefined
   for (;;) {
     const read = await source.history(resource, asked.id, from, historyScan, zoned)
     const reversed = await reversedFor(source, resource === 'ledger' ? [read] : [])
-    rows.push(...cutRows(reader, opening, 'history', context, resource, read, reversed))
+    rows.push(
+      ...(named === undefined
+        ? cutRows(reader, opening, 'history', context, resource, read, reversed)
+        : receiptsSeen(reader.selves, named, read as Row<'attachments'>[])),
+    )
     const last = read.at(-1)
     if (rows.length > size || read.length < historyScan || last === undefined) break
     from = { at: historyAt(resource, last), key: rowKey(resource, last as never) }
@@ -903,6 +996,25 @@ export async function answerHistoryPage(
       ? JSON.stringify({ at: historyAt(resource, last), key: rowKey(resource, last as never) })
       : null
   return { status: 200, body: { rows: page, next } }
+}
+
+/** The receipts named by the entries and claims of a history the reader is sent. */
+async function receiptsNamedIn(
+  source: SubjectSource,
+  reader: SubjectReader,
+  open: Opened,
+  group: string,
+): Promise<Set<string>> {
+  const [rows] = await source.rows([{ kind: 'history', id: group }])
+  if (rows === undefined) return new Set()
+  const cut = cutAll(reader, open.opening, 'history', open.context, rows, {
+    reversed: new Map(),
+    receipts: new Map(),
+  })
+  return receiptsNamedBy([
+    ...((cut.ledger ?? []) as Row<'ledger'>[]),
+    ...((cut.paymentClaims ?? []) as Row<'paymentClaims'>[]),
+  ])
 }
 
 /** A day range with no zone is read on the group's clock (C25.14; absent, `defaultTimeZone`), as `groupMoney` is. */

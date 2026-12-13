@@ -52,6 +52,7 @@ import {
   Importing,
   Outdated,
   StoreUnavailable,
+  changesAndMoved,
   changesSince,
   isResource,
   read,
@@ -203,7 +204,9 @@ async function answer(request: Request): Promise<Response> {
 
   if (first === 'changes' && second === undefined && method === 'GET') {
     if (actor === null && visiting === null) return signedOut()
-    return await countedRead(request, actor, 'feed', () => feed(url, actor, visiting, origin))
+    return await countedRead(request, actor, 'feed', () =>
+      feed(url, actor, visiting, origin, 'sql'),
+    )
   }
 
   if (first === 'subjects' && second === undefined && method === 'POST') {
@@ -215,7 +218,7 @@ async function answer(request: Request): Promise<Response> {
     /* A visitor listens only on a public page: its channel is anyone's. */
     const shown = url.searchParams.get(publicChannelParam)
     if (actor === null && shown === null) return signedOut()
-    return await countedRead(request, actor, 'queries', () => signals(actor, shown))
+    return await countedRead(request, actor, 'queries', () => signals(actor, shown, 'sql'))
   }
 
   if (first === 'commands' && second === undefined && method === 'POST') {
@@ -250,7 +253,9 @@ function feedVersionOf(url: URL): number {
  * Where the poll and `/signals` learn who listens: the whole-store cache, or
  * SQL alone (`listenerOf` in `subjects.ts`, step 9a of
  * w25-handlers-move.md), so a cold instance answers without loading the
- * store. The routes still read the cache; the rows engine always does.
+ * store. The routes read SQL (switched on 2026-12-13, owner decision 3);
+ * the cache stays callable for the equivalence proofs, and the rows engine
+ * always reads it.
  */
 export type ListenFrom = 'cache' | 'sql'
 
@@ -342,12 +347,22 @@ export async function feed(
     const shown = await publicChannelOf(address, from)
     if (shown !== undefined) channels = [...channels, shown]
   }
-  const changes = await changesSince(since, origin, groups)
+  /* From SQL, what changed and what moved come in one statement (step 9b). */
+  const { movedLimit } = await import('./subjects')
+  const changes =
+    from === 'sql'
+      ? await changesAndMoved(
+          since,
+          origin,
+          groups,
+          since !== undefined && channels.length > 0 ? movedLimit : null,
+        )
+      : { ...(await changesSince(since, origin, groups)), moved: null }
   const feed: ChangeFeed = {
     seq: changes.seq,
     epoch: changes.epoch,
     changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
-    ...(await movedFor(since, changes.seq, channels, feedVersionOf(url), from)),
+    ...(await movedFor(since, changes.seq, channels, feedVersionOf(url), from, changes.moved)),
   }
   return json(200, feed)
 }
@@ -366,11 +381,13 @@ async function movedFor(
   channels: readonly SignalChannel[],
   feed: number,
   from: ListenFrom,
+  /** What moved, already read with the changes; null: read it here. */
+  preread: { subject: string; version: number }[] | undefined | null,
 ): Promise<Pick<ChangeFeed, 'moved' | 'everything'>> {
   if (since === undefined || channels.length === 0) return { moved: [] }
   if (since > head) return { everything: true }
   const { movedBetween } = await import('./subjects')
-  const moved = await movedBetween(since, head)
+  const moved = preread === null ? await movedBetween(since, head) : preread
   if (moved === undefined) return { everything: true }
   const parsed = moved.flatMap((one) => {
     const valid = Moved.safeParse(one)

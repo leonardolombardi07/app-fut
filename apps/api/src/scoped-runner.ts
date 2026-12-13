@@ -1,4 +1,12 @@
-import { CommandEnvelope, resourceNames, type ResourceName } from '@repo/domain'
+import {
+  CommandEnvelope,
+  commands,
+  resourceNames,
+  scopeOf,
+  type CommandName,
+  type ResourceName,
+  type ScopeRef,
+} from '@repo/domain'
 import {
   Need,
   NeedsLoop,
@@ -6,6 +14,7 @@ import {
   maxScopedPasses,
   scopedPass,
   takeAnswers,
+  wasApplied,
   type Answer,
   type ApiResponse,
   type Pass,
@@ -83,7 +92,7 @@ export type ScopedGiven = {
 export const scopeCopies = new ScopeCopies()
 
 /** What one run planned, or answered without writing. */
-type Ran =
+export type Ran =
   | { kind: 'answered'; response: ApiResponse; repeated: boolean; passes: number }
   | {
       kind: 'planned'
@@ -117,9 +126,13 @@ function unreadWrites(pass: Pass, loaded: Loaded, copy: ScopedCopy): string[] {
   return [...unread]
 }
 
-/** Whether the command id was applied before this run (asked by every run whose body parses). */
-function repeatedIn(copy: ScopedCopy, commandId: string): boolean {
-  return copy.processed.get(commandId) === true
+/**
+ * Whether the caller's command was applied before this run, by the handlers'
+ * own rule (`wasApplied`: the caller's key, then the bare id), over what the
+ * run asked. Asking the bare id alone missed every caller's resend.
+ */
+function repeatedIn(copy: ScopedCopy, actorId: string | null, commandId: string): boolean {
+  return wasApplied({ wasProcessed: (id) => copy.processed.get(id) === true }, actorId, commandId)
 }
 
 /**
@@ -165,7 +178,7 @@ async function runAndPlan(
   for (let passes = 1; passes <= maxScopedPasses; passes += 1) {
     try {
       const result = scopedPass(command, copy, minted)
-      const repeated = repeatedIn(copy, commandId)
+      const repeated = repeatedIn(copy, command.actorId, commandId)
       if (result.response.status !== 204) {
         return { kind: 'answered', response: result.response, repeated, passes }
       }
@@ -220,7 +233,8 @@ async function checkHead(
   return { ...checkMeta(start.meta), start }
 }
 
-function checkMeta(meta: Row): { seq: number; epoch: string } {
+/** The head as the typed engine checks it, from `store_meta`'s row (`seq, epoch, shape, importing, engine, typed_seq`). */
+export function checkMeta(meta: Row): { seq: number; epoch: string } {
   if (text(meta, 'engine') !== 'typed') throw new EngineSwitched('rows')
   const seq = whole(meta, 'seq')
   if (whole(meta, 'typed_seq') < seq) throw new Behind()
@@ -231,14 +245,55 @@ function checkMeta(meta: Row): { seq: number; epoch: string } {
 }
 
 /**
+ * What a command's declaration says it writes, before anything is read
+ * (`ScopeWrite` in `@repo/domain`): the groups its `core` and `whole` name
+ * (a group it creates too), the actor's Person, the address lock; and
+ * the memberships and people whose scopes one statement resolves.
+ */
+type DeclaredLocks = { scopes: string[]; memberships: string[]; people: string[] }
+
+function isCommandName(name: string): name is CommandName {
+  return Object.hasOwn(commands, name)
+}
+
+function declaredLocks(name: string, input: unknown, actor: string | null): DeclaredLocks {
+  const locks: DeclaredLocks = { scopes: [], memberships: [], people: [] }
+  if (!isCommandName(name)) return locks
+  const parsed = commands[name].input.safeParse(input)
+  if (!parsed.success) return locks
+  /* Sound: `name` selected the schema that produced `parsed.data`. */
+  const ask = scopeOf(name, parsed.data as never)
+  function place(ref: ScopeRef): void {
+    if ('group' in ref) locks.scopes.push(`g:${ref.group}`)
+    else if ('membership' in ref) locks.memberships.push(ref.membership)
+  }
+  for (const ref of [...(ask.core ?? []), ...(ask.whole ?? [])]) place(ref)
+  for (const write of ask.writes ?? []) {
+    if (write === 'me') {
+      if (actor !== null) locks.scopes.push(`p:${actor}`)
+    } else if (write === 'address') locks.scopes.push(addressScope)
+    else {
+      for (const person of ask.people ?? []) {
+        if (typeof person === 'string') locks.people.push(person)
+        else if ('membership' in person) locks.memberships.push(person.membership)
+      }
+    }
+  }
+  return locks
+}
+
+/**
  * The first guess of the scopes a command writes: those of the rows its input
- * names (a person's aside, as `guessScopes` does), and the address lock when
- * it gives an address. Read before the locks, so only to choose them: what
- * the command runs on is read after.
+ * names (a person's aside, as `guessScopes` does), the address lock when it
+ * gives an address, and what its declaration says it writes
+ * (`declaredLocks`). Read before the locks, so only to choose them: what the
+ * command runs on is read after, and a plan outside them runs again.
  */
 async function guessScopes(
   tx: Queryable,
+  name: string,
   input: unknown,
+  actor: string | null,
   copies: ScopeCopies | undefined,
 ): Promise<string[]> {
   const keys = new Set<string>()
@@ -252,7 +307,19 @@ async function guessScopes(
     }
   }
   walk(input)
-  const found = new Set<string>(named.address ? [addressScope] : [])
+  const declared = declaredLocks(name, input, actor)
+  const found = new Set<string>([...declared.scopes, ...(named.address ? [addressScope] : [])])
+  if (declared.memberships.length > 0 || declared.people.length > 0) {
+    /* A membership's group by `players_by_membership`; a named person's own scopes. */
+    const records = await tx.query(
+      `SELECT scope FROM players WHERE NOT gone AND (body->>'membershipId' = ANY($1::text[]) OR key = ANY($1::text[]))
+       UNION SELECT scope FROM people WHERE key = ANY($2::text[])
+       UNION SELECT 'p:' || (body->>'personId') FROM players WHERE key = ANY($2::text[]) AND body->>'personId' IS NOT NULL
+       UNION SELECT scope FROM players WHERE key = ANY($2::text[]) AND scope LIKE 'p:%'`,
+      [pgArray(declared.memberships), pgArray(declared.people)],
+    )
+    for (const record of records) found.add(text(record, 'scope'))
+  }
   /* The copies know where the rows they hold live: no statement, as the typed engine guesses from its cache. */
   const held = copies?.guess(keys) ?? []
   if (held.length > 0) return [...new Set([...found, ...held])].sort()
@@ -314,7 +381,13 @@ export async function scopedWrite(
     try {
       const response = await database().transaction(async (tx) => {
         const copies = given.copies === null ? undefined : (given.copies ?? scopeCopies)
-        held ??= await guessScopes(tx, envelope.success ? envelope.data.input : null, copies)
+        held ??= await guessScopes(
+          tx,
+          arrival.name,
+          envelope.success ? envelope.data.input : null,
+          arrival.actor,
+          copies,
+        )
         const locks = await takeLocks(tx, exclusive, held)
         waited = {
           ...waited,
@@ -416,4 +489,48 @@ export async function scopedWrite(
       throw error
     }
   }
+}
+
+/**
+ * The shadow's run (step 6, `shadow.ts`): plan `arrival` through the scoped
+ * runner inside `tx`, the real write's transaction before it stores, with
+ * the real run's clock and ids, storing nothing. It reads under the locks the
+ * real write holds and through this instance's copies, as the switch will;
+ * `held` is what the scoped runner would have locked itself.
+ */
+export async function shadowPlan(
+  tx: Queryable,
+  arrival: Arrival,
+  at: Date,
+  minted: readonly string[],
+): Promise<{ ran: Ran; held: string[] }> {
+  const body = parsedBody(arrival)
+  const envelope = CommandEnvelope.safeParse(body)
+  const held = await guessScopes(
+    tx,
+    arrival.name,
+    envelope.success ? envelope.data.input : null,
+    arrival.actor,
+    scopeCopies,
+  )
+  const head = await checkHead(tx, scopeCopies, held, arrival.actor)
+  const command: ScopedCommand = {
+    name: arrival.name,
+    body,
+    actorId: arrival.actor,
+    at,
+    minted,
+    mint: newEntityId,
+    simulatedChecks: simulatedChecks(),
+    open: openAreas(),
+  }
+  const ran = await runAndPlan(
+    tx,
+    command,
+    envelope.success ? envelope.data.commandId : arrival.commandId,
+    undefined,
+    scopeCopies,
+    head.start,
+  )
+  return { ran, held }
 }

@@ -170,6 +170,8 @@ client reports (last request id)  <- x-request-id, server-timing, x-web-commit
 | Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out) |
 | Every refused command or upload (4xx), every server failure (5xx), every sign-in step (asked, succeeded, failed) and account change | `store_events` | 30 days |
 | Browser errors, each page's web vitals and what its subject store counted | `store_events` (`client.error`, `client.vitals`, `client.data`) | 30 days |
+| While `SCOPED_SHADOW=1`: each arriving command's name, status, how it ended and what the scoped runner's shadow planned differently (C22.8 step 6) | `store_events` (`shadow`: no actor, id or input) | 30 days |
+| Every applied command id, so a resent command is acknowledged and not applied again | `processed_commands` | Forever (owner decision 4 of 2026-12-13); read by key, one write at a time, never whole |
 | What each write did to each subject, for the devices' "since" reads | `subject_changes` | 30 days: `subjects-prune.yml` calls `backend.mjs prune` daily; a device away longer reads whole |
 
 Reads that succeed, and reads refused for want of a session (the change feed polls every 1.5 s),
@@ -223,7 +225,7 @@ panel's Timing tab.
 ## The durable tables
 
 `store_events`: `at`, `kind` (`refused`, `error`, `client.error`, `client.vitals`, `client.data`, `signIn`,
-`account`), `request_id`,
+`account`, `shadow`), `request_id`,
 `trace_id`, `actor`, `client_id`, `route`, `command`, `command_id`, `status`, `code` (the outcome;
 for a browser error where it was caught: `error`, `rejection` or `boundary`), `message` (a
 refusal's words, an error's name and message), `detail` (JSON text: a stack; for browser reports
@@ -234,7 +236,13 @@ is `asked`, `succeeded` or `failed`, its `message` the reason or the refusal
 code), its `detail` the provider; an `account` event's `code` is `claimLinkMade`, `claimed`,
 `rebound`, `playerCreated`, `sessionsEnded` or `signOutFailed` (`/sair` could not end the
 session on the server; its cookies were cleared anyway), with the
-player in `actor` or `detail`. Neither ever holds an email address or a secret.
+player in `actor` or `detail`. Neither ever holds an email address or a secret. A `shadow` event
+(C22.8 step 6, while the API has `SCOPED_SHADOW=1`) holds only the command's name in `command`,
+its HTTP `status`, `same` or the kinds that differed in `code` (`answer`, `repeated`, `rows`,
+`readers`, `effect`, `ids`, `scope`, `outside`, `failed`) and how the old runner ended it in
+`detail` (`applied`, `repeated` or `answered`); `events` lists them only with `--kind shadow`, and
+`node scripts/backend.mjs shadow [--days n]` counts them by name, lists the money and trust
+commands not yet applied, and says whether the window is clean (`scope` alone does not count).
 
 The sign-in tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`,
 `auth_rate_limit`, `auth_claims`, `auth_email_sends`) belong to Better Auth and `account.ts`;
@@ -971,11 +979,12 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   - A script a package ships already built (the device store's OPFS worker) is copied as it
     is, not built, so it would keep the package's own `sourceMappingURL`: the build takes the
     comment out of every copied script and style and moves the map it named (beside the
-    package's file, or inline) out with the others, so it is sent too. Only the release's build
-    path runs the scan: `pnpm check` and CI build the prototype on the default preset and do
-    not scan, so check a change to what the browser loads with `NITRO_PRESET=vercel
-    VITE_PROTOTYPE=0 pnpm --filter @repo/web build`, then `node scripts/prototype-left-out.mjs
-    apps/web/.vercel/output`.
+    package's file, or inline) out with the others, so it is sent too.
+  - Every pull request builds the web as the release does and runs the scan on it and on the
+    maps (`ci.yml`, job `release-build`, beside `check`: about three runner minutes more a run,
+    no secret). `pnpm check` builds the prototype on the default preset and does not scan; to
+    see it before a pull request, run `NITRO_PRESET=vercel VITE_PROTOTYPE=0 pnpm --filter
+    @repo/web build`, then `node scripts/prototype-left-out.mjs apps/web/.vercel/output`.
   - The release sends them after the web build and its scan, before the deploy ("Source maps
     to Sentry", `scripts/source-maps-upload.mjs`): under the release the events carry (the
     commit, read from what the build wrote, never recomputed), to `SENTRY_WEB_PROJECT`, matched

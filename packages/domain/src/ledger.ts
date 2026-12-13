@@ -50,6 +50,14 @@ export type SplitMethod = z.infer<typeof SplitMethod>
 export const EntryNote = z.string().trim().min(1).max(500)
 
 /**
+ * Who outside the group an expense was paid to, in the recorder's words (the
+ * court's owner, a referee): a name only, never a party, so it moves no
+ * balance. Suggested from earlier expenses (`payeesOf`), never kept apart.
+ */
+export const Payee = z.string().trim().min(1).max(80)
+export type Payee = z.infer<typeof Payee>
+
+/**
  * How an expense is divided, as the person typed it. `units` is by weight:
  * someone who brought a guest counts twice.
  */
@@ -139,6 +147,8 @@ export const LedgerEntry = z.discriminatedUnion('kind', [
     category: ExpenseCategory,
     amount: positive,
     paidBy: Party,
+    /** Who outside the group received it (row shape 13). */
+    payee: Payee.optional(),
     /** The day it was spent, which may be before it was recorded. */
     date: LocalDate,
     method: SplitMethod,
@@ -152,15 +162,30 @@ export const LedgerEntry = z.discriminatedUnion('kind', [
     /** An edit: this entry takes the place of an earlier expense, which then counts for nothing. */
     replacesId: LedgerEntryId.optional(),
   }),
+  /**
+   * What the pot already held when the group began keeping its caixa here
+   * (row shape 13). It is the pot's cash and nobody's debt: it moves no
+   * party's position. One stands at a time (`standingOpening`); a correction
+   * replaces it, a reversal takes it out.
+   */
+  z.object({
+    ...entryBase,
+    kind: z.literal('opening'),
+    amount: positive,
+    /** The day the pot held it. */
+    date: LocalDate,
+    replacesId: LedgerEntryId.optional(),
+  }),
   z.object({ ...entryBase, kind: z.literal('reversal'), reversesId: LedgerEntryId }),
 ])
 export type LedgerEntry = z.infer<typeof LedgerEntry>
 export type ChargeEntry = Extract<LedgerEntry, { kind: 'charge' }>
 export type PaymentEntry = Extract<LedgerEntry, { kind: 'payment' }>
 export type ExpenseEntry = Extract<LedgerEntry, { kind: 'expense' }>
+export type OpeningEntry = Extract<LedgerEntry, { kind: 'opening' }>
 export type ReversalEntry = Extract<LedgerEntry, { kind: 'reversal' }>
 /** An entry that moves money, as opposed to one that corrects another. */
-export type MoneyEntry = ChargeEntry | PaymentEntry | ExpenseEntry
+export type MoneyEntry = ChargeEntry | PaymentEntry | ExpenseEntry | OpeningEntry
 
 /* --------------------------------- Splitting ------------------------------- */
 
@@ -229,14 +254,12 @@ function negate(amount: number): number {
   return 0 - amount
 }
 
-/** Ids that no longer count: reversed, or replaced by a newer version of an expense or a payment. */
+/** Ids that no longer count: reversed, or replaced by a newer version of an expense, a payment or the opening. */
 export function supersededIds(entries: readonly LedgerEntry[]): Set<LedgerEntryId> {
   const ids = new Set<LedgerEntryId>()
   for (const entry of entries) {
     if (entry.kind === 'reversal') ids.add(entry.reversesId)
-    if ((entry.kind === 'expense' || entry.kind === 'payment') && entry.replacesId !== undefined) {
-      ids.add(entry.replacesId)
-    }
+    else if (entry.kind !== 'charge' && entry.replacesId !== undefined) ids.add(entry.replacesId)
   }
   return ids
 }
@@ -270,6 +293,9 @@ export function postings(entry: MoneyEntry): { party: Party; amount: number }[] 
         { party: entry.paidBy, amount: negate(entry.amount) },
         ...entry.shares.map((share) => ({ party: share.party, amount: share.amount })),
       ]
+    /* The pot's own cash from before: nobody owes it and it owes nobody. */
+    case 'opening':
+      return []
   }
 }
 
@@ -290,6 +316,8 @@ export function involves(entry: LedgerEntry, party: Party): boolean {
       return entry.from === party || entry.to === party
     case 'expense':
       return entry.paidBy === party || entry.shares.some((share) => share.party === party)
+    case 'opening':
+      return party === 'pot'
     case 'reversal':
       return false
   }
@@ -320,13 +348,14 @@ export function balances(entries: readonly LedgerEntry[]): Map<PlayerId, Centavo
 }
 
 /**
- * The money the pot should be holding: what was paid into it, less what it
- * paid out. Can go below zero when the pot is recorded spending more than was
- * paid into it.
+ * The money the pot should be holding: what it held at the opening and what
+ * was paid into it, less what it paid out. Can go below zero when the pot is
+ * recorded spending more than it had.
  */
 export function potCash(entries: readonly LedgerEntry[]): Centavos {
   let cash = 0
   for (const entry of effectiveEntries(entries)) {
+    if (entry.kind === 'opening') cash += entry.amount
     if (entry.kind === 'payment') {
       if (entry.to === 'pot') cash += entry.amount
       if (entry.from === 'pot') cash -= entry.amount
@@ -337,6 +366,8 @@ export function potCash(entries: readonly LedgerEntry[]): Centavos {
 }
 
 export type LedgerSummary = {
+  /** What the pot held when the caixa began here: zero when none stands. */
+  opening: Centavos
   /** Everything players still owe. */
   outstanding: Centavos
   /** Everything paid into the pot. */
@@ -351,13 +382,16 @@ export type LedgerSummary = {
 export function summarize(entries: readonly LedgerEntry[]): LedgerSummary {
   const effective = effectiveEntries(entries)
   const owed = [...balances(entries).values()].filter((balance) => balance > 0)
+  let opening = 0
   let received = 0
   let spent = 0
   for (const entry of effective) {
+    if (entry.kind === 'opening') opening += entry.amount
     if (entry.kind === 'payment' && entry.to === 'pot') received += entry.amount
     if (entry.kind === 'expense' && entry.paidBy === 'pot') spent += entry.amount
   }
   return {
+    opening: centavos(opening),
     outstanding: centavos(owed.reduce((sum, balance) => sum + balance, 0)),
     received: centavos(received),
     spent: centavos(spent),
@@ -426,6 +460,8 @@ export function pairwiseDebts(entries: readonly LedgerEntry[]): Transfer[] {
       case 'expense':
         for (const share of entry.shares) owe(share.party, entry.paidBy, share.amount)
         break
+      case 'opening':
+        break
     }
   }
   return [...pairs.values()]
@@ -445,6 +481,29 @@ export function paidCharges(entries: readonly LedgerEntry[]): Map<LedgerEntryId,
     if (entry.kind === 'payment' && entry.settles !== undefined) paid.set(entry.settles, entry)
   }
   return paid
+}
+
+/** The opening that stands, if any: at most one counts at a time. */
+export function standingOpening(entries: readonly LedgerEntry[]): OpeningEntry | undefined {
+  return effectiveEntries(entries).find((entry): entry is OpeningEntry => entry.kind === 'opening')
+}
+
+/**
+ * The names expenses were paid to, most used first, then the latest: what
+ * the expense form suggests, so the court's owner is typed once.
+ */
+export function payeesOf(entries: readonly LedgerEntry[]): Payee[] {
+  const seen = new Map<string, { name: Payee; uses: number; last: string }>()
+  for (const entry of effectiveEntries(entries)) {
+    if (entry.kind !== 'expense' || entry.payee === undefined) continue
+    const key = entry.payee.toLocaleLowerCase('pt-BR')
+    const known = seen.get(key)
+    if (known === undefined) seen.set(key, { name: entry.payee, uses: 1, last: entry.at })
+    else seen.set(key, { name: entry.payee, uses: known.uses + 1, last: entry.at })
+  }
+  return [...seen.values()]
+    .sort((a, b) => b.uses - a.uses || b.last.localeCompare(a.last) || a.name.localeCompare(b.name))
+    .map((payee) => payee.name)
 }
 
 /** The months whose fee has been charged and not taken back. */
@@ -574,10 +633,20 @@ export function mayRecordPayment(
   return access.recordOwn && payment.from === actor && payment.to !== 'pot'
 }
 
-/** Organizers correct anything; a member, the entries they recorded themselves. Charges are the organizers'. */
+/** The opening is the pot's own money: only who manages the caixa sets or corrects it. */
+export function mayRecordOpening(access: LedgerAccess): boolean {
+  return access.manage
+}
+
+/** Organizers correct anything; a member, the entries they recorded themselves. Charges and the opening are the organizers'. */
 export function mayAmend(access: LedgerAccess, actor: PlayerId, entry: LedgerEntry): boolean {
   if (access.manage) return true
-  return access.recordOwn && entry.recordedBy === actor && entry.kind !== 'charge'
+  return (
+    access.recordOwn &&
+    entry.recordedBy === actor &&
+    entry.kind !== 'charge' &&
+    entry.kind !== 'opening'
+  )
 }
 
 /**

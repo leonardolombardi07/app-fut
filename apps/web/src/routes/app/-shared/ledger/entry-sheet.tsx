@@ -200,7 +200,8 @@ export function EntrySheet({
         </Button>
         <ReverseButton entryId={editable.id} onDone={onClose} />
       </div>
-    ) : item.kind === 'payment' && mayAmend(access, viewer, item.entry) ? (
+    ) : (item.kind === 'payment' || item.kind === 'opening') &&
+      mayAmend(access, viewer, item.entry) ? (
       <ReverseButton entryId={item.entry.id} onDone={onClose} />
     ) : undefined
 
@@ -228,6 +229,11 @@ export function EntrySheet({
               <Fact label={intl.formatMessage({ id: 'ledger.entry.paidBy' })}>
                 {nameOf(item.entry.paidBy)}
               </Fact>
+              {item.entry.payee === undefined ? null : (
+                <Fact label={intl.formatMessage({ id: 'ledger.entry.payee' })}>
+                  <span data-testid="entry-payee">{item.entry.payee}</span>
+                </Fact>
+              )}
               {item.entry.sessionId === undefined ? null : (
                 <Fact label={intl.formatMessage({ id: 'ledger.entry.session' })}>
                   {sessionDay(item.entry.sessionId)}
@@ -279,6 +285,20 @@ export function EntrySheet({
                   <FormattedMessage id={`ledger.payment.method.${item.entry.method}`} />
                 </Fact>
               )}
+            </dl>
+            <Trail entry={item.entry} nameOf={nameOf} />
+          </>
+        ) : null}
+
+        {item.kind === 'opening' ? (
+          <>
+            <p className="text-sm text-text-muted">
+              <FormattedMessage id="ledger.opening.about" />
+            </p>
+            <dl className="divide-y divide-border">
+              <Fact label={intl.formatMessage({ id: 'ledger.entry.date' })}>
+                {format.date(`${item.entry.date}T12:00:00Z`)}
+              </Fact>
             </dl>
             <Trail entry={item.entry} nameOf={nameOf} />
           </>

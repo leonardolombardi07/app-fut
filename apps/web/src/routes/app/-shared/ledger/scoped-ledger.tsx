@@ -490,7 +490,10 @@ function ScopedBody({
   function contextOf(item: FeedItem): string | undefined {
     /* Only a player's caixa mixes peladas and championships: name where each entry belongs. */
     if (subject.kind !== 'player') return undefined
-    if (item.kind === 'payment' || item.kind === 'payments') return undefined
+    /* The opening is the whole caixa's: it names no pelada or championship. */
+    if (item.kind === 'payment' || item.kind === 'payments' || item.kind === 'opening') {
+      return undefined
+    }
     const entry = item.kind === 'expense' ? item.entry : item.entries[0]
     if (entry?.competitionId !== undefined) return competitionName(entry.competitionId)
     if (item.kind === 'expense' && entry?.sessionId !== undefined) {

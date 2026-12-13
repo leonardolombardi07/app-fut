@@ -267,18 +267,7 @@ These are built from the numbers above. Every assumption is in "How it was measu
 
 ## For C22.8: what still reads the whole-store cache
 
-Finding 1 is held for C22.8. Its step 9 ("the cache goes") names the lists and the untagged queries as the cache's last readers. These other request paths also call `read()` or `operate()` (`apps/api/src/store.ts:1072`), so a cold instance loads the whole store for them too. Each needs its own way off the cache before step 9 can delete it, and moving them early ends the cold load on the paths every open phone hits.
-
-| Path | Where | What it reads from the cache | Way off |
-|---|---|---|---|
-| The poll, `GET /changes` | `http.ts:277` (`readerOf`), `http.ts:325` (`heardBy` through `lookupIn`) | the reader's groups and selves; the rows a moved subject names | `readerFrom` (the subjects' SQL reader) and one statement for the names |
-| `/signals` | `http.ts:350` (`readerOf`); `http.ts:250` (`publicChannelOf`, `visibleRows` over championships) | the reader; one published championship | check the vendor first (`none` needs no reader), then `readerFrom` and a keyed row read |
-| Files | `http.ts:557` (`mayReadFile`), `files.ts:278` (row exists), `files.ts:110` and `:310` (`admitUpload`, `admitPhotoCopy`) | the reader, the file's row, the upload checks | keyed reads through the scoped loader; the uploads are already named in step 9 |
-| Dry runs and agent previews | `http.ts:469`, `agent.ts:80`, `mcp.ts:390` | the whole command plan | run through the scoped runner once `execute` does (step 7) |
-| Closing due polls | `polls.ts:52-54` (`operate` with `readerOf`, `closeDuePolls`) | the reader and every poll, under the global write lock | a command through the scoped runner, scoped to the reader's groups |
-| Account, channel, admin and simulated checks | `account.ts:179-329`, `channel.ts:108`, `oauth-http.ts:292`, `simulated.ts:88-123`, `admin.ts:287-403` | single rows by id (person, player, minor) | keyed SQL reads; rare paths, so last |
-
-Also outside the plan: `processed_commands` is read whole on every cold load (`typed-store.ts:537-544`) and only the move empties it (`typed-store.ts:1912`). Pruning it by age, beyond the resend window, keeps that load bounded until step 9.
+Finding 1 is held for C22.8. The table this review drew of the other request paths that still call `read()` or `operate()`, so that a cold instance loads the whole store for them too, and the note on `processed_commands`, now live in one list: `docs/design/notes/w25-handlers-move.md`, "What else reads the cache", with steps 9a to 9g and what is built and measured of each.
 
 ## Further findings
 

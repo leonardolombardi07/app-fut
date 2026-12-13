@@ -1,5 +1,6 @@
 import { readsOf, readsValue } from '@repo/domain/wire'
 import {
+  AttachmentId,
   Attendance,
   CompetitionId,
   GroupId,
@@ -41,6 +42,9 @@ import {
 import { mockSubjectReader, mockSubjectSource, type SubjectLog } from '../src/subjects'
 import { createSeed } from '../src/seed'
 import { visibleRows } from '../src/deletions'
+import { closeReads, duePollIds } from '../src/poll-close'
+import { rowsDb } from '../src/rows-db'
+import { readerOf } from '../src/standing'
 import { harness, ids, people, start, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*
@@ -170,6 +174,7 @@ describe('opening a subject', () => {
         votes: [{ voterId: people.member, choiceId: people.admin }],
       }),
     )
+    world.db.put('nextMatches', { sessionId: SessionId.parse(ids.live) })
     if (hire === undefined) return
     world.db.put(
       'openCalls',
@@ -203,6 +208,8 @@ describe('opening a subject', () => {
     expect(played.rows.teamDrafts).toBeUndefined()
     /* The day's polls are theirs to read and vote in (the owner, 2026-12-11). */
     expect(keysOf('polls', played.rows.polls)).toEqual(['poll-live'])
+    /* Who plays next, as the list tells him (C27.8). */
+    expect(keysOf('nextMatches', played.rows.nextMatches)).toEqual([ids.live])
     const member = await whole(world, 'member', day)
     expect(member.rows.sessions?.map((row) => (row as { courtCost: number }).courtCost)).toEqual([
       12000,
@@ -291,6 +298,179 @@ describe('what travels', () => {
     const member = keysOf('ledger', (await whole(world, 'member', history)).rows.ledger)
     expect(member).toContain('pay-member')
     expect(member).not.toContain('pay-drop-in')
+  })
+
+  it('sends a receipt where what names it goes, and to its uploader (C27.5)', async () => {
+    const world = harness({ subjects: true, shared: true })
+    /* A receipt is uploaded before the entry or claim that names it. */
+    function upload(id: string, by: string) {
+      world.db.put('attachments', {
+        id: AttachmentId.parse(id),
+        groupId: GroupId.parse(ids.group),
+        name: 'comprovante.jpg',
+        contentType: 'image/jpeg',
+        size: 1000,
+        uploadedBy: PlayerId.parse(by),
+        at: Instant.parse(start),
+      })
+    }
+    upload('side-receipt', people.hired)
+    upload('court-receipt', people.admin)
+    upload('pix', people.member)
+    upload('loose', people.monthly)
+    const before = await whole(world, 'member', history)
+    function spent(entryId: string, paidBy: string, among: string[], attachments: string[]) {
+      return {
+        entryId,
+        groupId: ids.group,
+        category: 'referee',
+        amount: 6000,
+        paidBy,
+        date: '2026-12-10',
+        split: { method: 'equal', among },
+        attachments,
+      }
+    }
+    /* Two players split a referee, the pot not in it; the pot pays the court; the member says he paid. */
+    const recorded = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'recordExpense',
+            commandId: 'c-side',
+            input: spent('side', people.monthly, [people.monthly, people.dropIn], ['side-receipt']),
+          },
+        ],
+      },
+      people.admin,
+    )
+    world.ok('recordExpense', spent('court', 'pot', ['pot'], ['court-receipt']), 'admin')
+    world.ok(
+      'claimPayment',
+      { claimId: 'claim', groupId: ids.group, amount: 2500, method: 'pix', attachments: ['pix'] },
+      'member',
+    )
+    async function sent(as: Person): Promise<string[]> {
+      return keysOf('attachments', (await whole(world, as, history)).rows.attachments)
+    }
+    async function paged(as: Person): Promise<string[]> {
+      const answer = await world.backend.historyPage(
+        'attachments',
+        { subject: history, before: null, limit: 50, params: new URLSearchParams() },
+        people[as],
+      )
+      return answer.status === 200 ? keysOf('attachments', answer.body.rows).sort() : []
+    }
+    async function since(as: Person, from: typeof before): Promise<string[]> {
+      const [answer] = (
+        await read(world, as, [{ key: history, since: from.version, access: from.access }])
+      ).subjects
+      return answer?.kind === 'since' ? keysOf('attachments', answer.changed.attachments) : []
+    }
+    /* The default, `spending`: the member is sent the court's receipt and his own, never the split's. */
+    for (const each of [sent, paged]) {
+      expect(await each('member')).toEqual(['court-receipt', 'pix'])
+    }
+    /* "Since" an hour before the entries, which moved no receipt: they travel with them. */
+    expect(await since('member', before)).toEqual(['court-receipt', 'pix'])
+    expect(await since('monthly', await whole(world, 'monthly', history))).toEqual([])
+    for (const as of ['hired', 'monthly', 'dropIn', 'admin'] as const) {
+      expect(await sent(as), as).toContain('side-receipt')
+      expect(await paged(as), as).toContain('side-receipt')
+    }
+    /* The claim's receipt: its claimant and who manages the caixa. A lone upload: its uploader. */
+    expect(await sent('admin')).toContain('pix')
+    expect(await sent('monthly')).not.toContain('pix')
+    expect(await sent('monthly')).toContain('loose')
+    expect(await sent('admin')).not.toContain('loose')
+    /* What the organizer's command wrote carries the receipt it names, though he did not upload it. */
+    if (recorded.status !== 200) throw new Error(JSON.stringify(recorded.body))
+    const [outcome] = recorded.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error('not applied')
+    const wrote = outcome.wrote.find((entry) => entry.subject === history)
+    expect(keysOf('attachments', wrote?.changed.attachments)).toEqual(['side-receipt'])
+    world.ok(
+      'setLedgerSettings',
+      { groupId: ids.group, settings: { recording: 'organizers', visibility: 'own' } },
+      'admin',
+    )
+    expect(await sent('member')).toEqual(['pix'])
+    expect(await paged('member')).toEqual(['pix'])
+    expect(await sent('dropIn')).toEqual(['side-receipt'])
+    world.ok(
+      'setLedgerSettings',
+      { groupId: ids.group, settings: { recording: 'organizers', visibility: 'everything' } },
+      'admin',
+    )
+    expect(await sent('member')).toEqual(['court-receipt', 'pix', 'side-receipt'])
+    /* Seeing everyone's entries is not reading another's claim. */
+    expect(await sent('monthly')).toEqual(['court-receipt', 'loose', 'side-receipt'])
+  })
+
+  it("sends an expense between players to them and the organizers, never to who sees only the pot's spending (C27.4)", async () => {
+    const world = harness({ subjects: true, shared: true })
+    const before = await whole(world, 'member', history)
+    function spent(entryId: string, paidBy: string, among: string[]) {
+      return {
+        entryId,
+        groupId: ids.group,
+        category: 'referee',
+        amount: 6000,
+        paidBy,
+        date: '2026-12-10',
+        split: { method: 'equal', among },
+      }
+    }
+    /* Two players split a referee between them, the pot not in it; and the pot pays the court. */
+    world.ok(
+      'recordExpense',
+      spent('side', people.monthly, [people.monthly, people.dropIn]),
+      'admin',
+    )
+    world.ok('recordExpense', spent('court', 'pot', ['pot']), 'admin')
+    async function sent(as: Person): Promise<string[]> {
+      return keysOf('ledger', (await whole(world, as, history)).rows.ledger)
+    }
+    async function paged(as: Person): Promise<string[]> {
+      const answer = await world.backend.historyPage(
+        'ledger',
+        { subject: history, before: null, limit: 50, params: new URLSearchParams() },
+        people[as],
+      )
+      return answer.status === 200 ? keysOf('ledger', answer.body.rows) : []
+    }
+    /* The default, `spending`: the member sees where the pot's money went, nothing between others. */
+    expect(await sent('member')).toContain('court')
+    expect(await sent('member')).not.toContain('side')
+    const [since] = (
+      await read(world, 'member', [{ key: history, since: before.version, access: before.access }])
+    ).subjects
+    expect(since?.kind).toBe('since')
+    const moved = since?.kind === 'since' ? keysOf('ledger', since.changed.ledger) : []
+    expect(moved).toContain('court')
+    expect(moved).not.toContain('side')
+    expect(await paged('member')).toContain('court')
+    expect(await paged('member')).not.toContain('side')
+    for (const as of ['monthly', 'dropIn', 'admin'] as const) {
+      expect(await sent(as), as).toContain('side')
+      expect(await paged(as), as).toContain('side')
+    }
+    world.ok(
+      'setLedgerSettings',
+      { groupId: ids.group, settings: { recording: 'organizers', visibility: 'everything' } },
+      'admin',
+    )
+    expect(await sent('member')).toContain('side')
+    expect(await paged('member')).toContain('side')
+    world.ok(
+      'setLedgerSettings',
+      { groupId: ids.group, settings: { recording: 'organizers', visibility: 'own' } },
+      'admin',
+    )
+    expect(await sent('member')).not.toContain('side')
+    expect(await sent('member')).not.toContain('court')
+    expect(await sent('dropIn')).toContain('side')
+    expect(await sent('dropIn')).not.toContain('court')
   })
 
   it('sends ties to organizers only, and the key of a tie gone to nobody else', async () => {
@@ -1883,6 +2063,14 @@ describe("a group's championships, counted by its cups head", () => {
   const cups = cupsHead(ids.group)
 
   function created(world: Harness, competitionId: string, groupId?: string): void {
+    /* Of no group the creator had: a group is made for it (decision 5). */
+    const where =
+      groupId === undefined
+        ? {
+            newGroup: { groupId: `${competitionId}-group`, membershipId: `${competitionId}-m` },
+            address: competitionId,
+          }
+        : { groupId }
     const fit = presetFor('knockout', 4, stageNames)
     if (!fit.fits) throw new Error('A knockout of four does not fit')
     world.ok(
@@ -1891,7 +2079,7 @@ describe("a group's championships, counted by its cups head", () => {
         competitionId,
         name: 'Copa',
         format: 'society',
-        ...(groupId === undefined ? {} : { groupId }),
+        ...where,
         startsAt: '2026-06-01T09:00',
         endsAt: '2026-06-30T18:00',
         stages: fit.stages,
@@ -1906,7 +2094,7 @@ describe("a group's championships, counted by its cups head", () => {
     )
   }
 
-  it("moves with the group's championships, never with one no group hosts", () => {
+  it("moves with the group's championships, never with another group's", () => {
     const world = harness({ subjects: true })
     const log = world.subjectLog
     if (log === undefined) throw new Error('This world keeps no subjects')
@@ -1916,6 +2104,7 @@ describe("a group's championships, counted by its cups head", () => {
     expect(moved).toBeGreaterThan(0)
     created(world, 'cup-alone')
     expect(log.head(cups)).toBe(moved)
+    expect(log.head(cupsHead('cup-alone-group'))).toBeGreaterThan(0)
   })
 
   it("places a game's goal in the cup and moves the hosting group's head, two steps away", () => {
@@ -2994,6 +3183,32 @@ describe('a day poll closes by itself (C25.15)', () => {
     expect(world.backend.closeDuePolls(people.admin)).toBe(0)
     expect(world.backend.closeDuePolls(people.member)).toBe(0)
     expect(world.snapshot()).toBe(closed)
+  })
+
+  it('closes over what a scoped close reads exactly what it closes over the whole store', () => {
+    /* The API reads only the open polls of the reader's groups and their days (`closeReads`). */
+    const world = voted()
+    for (const at of [justBefore, deadline]) {
+      world.at(at)
+      const instant = Instant.parse(at)
+      for (const as of Object.keys(people) as Person[]) {
+        const scope = { groups: readerOf(world.db, people[as]).groups }
+        const read = closeReads(world.db, scope.groups)
+        const part = rowsDb(
+          [
+            ...read.polls.map((row) => ({ resource: 'polls' as const, row })),
+            ...read.sessions.map((row) => ({ resource: 'sessions' as const, row })),
+          ],
+          [],
+        )
+        expect(duePollIds(part, instant, scope), `${as} at ${at}`).toEqual(
+          duePollIds(world.db, instant, scope),
+        )
+      }
+    }
+    expect(duePollIds(world.db, Instant.parse(deadline), { groups: new Set([ids.group]) })).toEqual(
+      ['poll-z'],
+    )
   })
 
   it("closes a poll with a stored deadline at it, not at the day's", () => {

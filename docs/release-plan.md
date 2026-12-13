@@ -108,8 +108,12 @@ What is open is for the owner, in "For the owner to decide": how long the observ
 | 20b | The rest of `staging`: 9b, zone decisions 10 to 12, C22.8 steps 1 to 4, D2 pieces 4 and 5 | `9d0dbd16` | 12 / 12 | `scope_heads`, `probe_indexes` (concurrent) | none | Yes, both | interval |
 | Links | C24.15 screens: linking, undoing and joining Players, the log of links | `staging` after 20b (merged from `claude/w25-link-players-screens`) | unchanged | `player_links`, `player_links_indexes` (concurrent) | none | Yes, both | 24 h |
 | 21 | P3e: the membership tables go | `claude/w25-person-p3e`, merged into `staging` after 20b and the log of links | 12 / 12 | `membership_tables` (drops two tables) | none | Yes, both | - |
+| Reader | C22.8 step 9a: the poll's reader finds hired calls by index | `staging` after 21 | unchanged | `reader_calls_index` (concurrent) | none | Yes, both | same day |
+| Ids | Applied command ids read by key, stored whole | `staging` after 21 | unchanged | none | none | Yes, both | same day |
+| Shadow | C22.8 step 6: the scoped runner plans every arrival beside the old one, storing nothing; `SCOPED_SHADOW=1` set in production | `staging` after Ids | unchanged | none | none | Export | a clean week |
+| Switch | C22.8 step 7: `execute` uses the scoped runner | To build after the shadow's clean week | unchanged | none | none | Yes, both | - |
 
-Twenty-four releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
+Twenty-eight releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
 
 Release order is forced by three things:
 
@@ -851,6 +855,43 @@ SELECT count(*)::int AS loose_players,
   - to the release before; the table stays, unread;
   - drop it only with a later migration, if the log is ever abandoned.
 - **Wait:** 24 hours.
+
+### Reader: the poll's reader finds hired calls by index (C22.8 step 9a)
+
+- **What it carries:** the poll and `/signals` read their reader from SQL (step 9a, switched on by owner decision 3 of 2026-12-13), and the statement asks for a person's hired calls through an indexed expression: the accepted applicants' ids of an open call. Without the index the statement reads every open call; with it, only the calls that hired one of the person's selves. The statement gives the same answers with or without the index, so the code may ship before the index or after it.
+- **Built from:** `staging` after release 21, which holds the migration folder last.
+- **Shape:** unchanged.
+- **Migration:** `20261212183300_reader_calls_index`: one GIN index, `open_calls_by_accepted`, built `CONCURRENTLY`, no transaction, written to run again (owner decision 5 of 2026-12-13). Players by Person needs none: `players_by_person` (release 15's `subject_indexes`) already serves the reader. Proven on a throwaway PGlite only, never on a real database: every migration in order, `status` with no invalid index, the file run twice; on the seed and on 100 cloned groups with answers written on every call after the index was built, the old and new statements found the same calls for all 2,283 ids, with and without sequential scans, and the reader's plan reads `open_calls` through the index (`docs/design/notes/w25-handlers-move.md`, step 9a).
+- **Row upgrade:** none.
+- **Read-only checks before:** the size of `open_calls` from the baseline, since the concurrent build follows it.
+- **Verify after:** the migration is listed and no index is invalid; a signed-in device's poll answers.
+- **Roll back:** the code to the release before; the index stays, unread. Drop it only with a later `DROP INDEX CONCURRENTLY IF EXISTS` file.
+- **Wait:** none beyond the baseline.
+
+### Ids: applied command ids read by key, stored whole
+
+- **What it carries:** owner decision 4 of 2026-12-13. A command id is remembered for ever, and no instance reads them all: each write reads its own two keys (the caller's key and the bare id) in one indexed statement, and the cache never holds them, so a cold instance's load no longer grows with every command ever applied. Ids are already stored whole: the fix to `pgArray` (C26.2) went out in the release candidate of 2026-12-12, with the per-caller ids, so production never stored one mangled. A lookup still asks both forms (`storedForms`), for previews and local stores written before the fix.
+- **Built from:** `staging` after release 21.
+- **Shape:** unchanged.
+- **Migration:** none (proven on PGlite: 40 worlds written by the code before the fix, every applied command resent cold, all acknowledged, no table moved).
+- **Verify after:** a command sent twice from the app answers the second time without a second effect; `SELECT count(*) FROM processed_commands WHERE command_id LIKE '%u001f%'` is 0.
+- **Roll back:** to the release before. Ids stored whole stay; the old code finds them while warm and through the key as before.
+
+### Shadow: the scoped runner plans beside the old one (C22.8 step 6)
+
+- **What it carries:** owner decision 4 of 2026-12-13. Each command that arrives is stored by the old runner as today, and is also planned by the scoped runner inside the same transaction, under the same locks, with the same clock and ids, under a savepoint that is always rolled back (`shadow.ts`). The two are compared: the answer, whether the id was found applied, the rows planned, the money effect, how many ids were taken, and whether the scoped runner would have locked every scope written; a read outside a command's declaration or any other failure of the scoped run is counted too, and never reaches the person. After the command commits, one `store_events` row of kind `shadow` keeps the command's name, its status, how the old runner ended it (applied, resent or only answered) and what differed, each from a fixed set: no actor, no id, no input. Only arrivals are shadowed: no dry run, replay or row upgrade.
+- **Built from:** `staging` after Ids. It needs Ids first: before it, a warm resend is found applied by the old runner and missed by the scoped one, a false `repeated`.
+- **Shape and migration:** unchanged; none.
+- **Switched on by:** `SCOPED_SHADOW=1` in the API's production environment, set by the owner with the release (unset, the build behaves as the one before). Read on each write: unsetting it turns the shadow off with no new release.
+- **Verify after:** `node apps/api/scripts/backend.mjs shadow` lists commands with `seen` and `applied` growing and `same` equal to `seen` (a `scope` count alone is expected: the scoped runner takes a new scope's lock and runs again, as the old one does); the API's write times rise by about two fifths and no more (measured on PGlite: 18.1 statements a command off, 25.6 on; 292 to 415 ms a command at 5 ms a round trip, 575 to 814 ms at 20 ms; `docs/design/notes/w25-handlers-move.md`). More than that, or any time-out, is reason to unset `SCOPED_SHADOW`.
+- **Watch for a week:** `backend.mjs shadow --days 7` each day. Any difference (every kind but `scope`) is a finding for the scoped runner, fixed in a new build, and the week starts again. A money or trust command counts once it was applied, not only refused or resent. Those not applied in production by the end are driven by hand on a preview against a copy of production with `SCOPED_SHADOW=1`, never on production; that preview's own `backend.mjs shadow` must show each of them applied with no difference. The two reports together are the gate.
+- **Roll back:** unset `SCOPED_SHADOW`, or back to the release before.
+
+### Switch: the scoped runner stores (C22.8 step 7)
+
+- **When:** its own release, after a week in which production's `backend.mjs shadow --days 7` shows no difference that counts, and every money and trust command (the contract's `money` and `trust` flags) was applied at least once there or on the preview of the Shadow release.
+- **What it carries:** `execute` uses the scoped runner and the guard throws; the old path stays in the build for one release (the version-skew rule). To be built then; this row holds its place.
+- **Roll back:** Instant Rollback of the API: no stored shape changes.
 
 ## For the owner to decide
 
