@@ -315,9 +315,6 @@ importers:
       '@tanstack/browser-db-sqlite-persistence':
         specifier: 1.0.0-rc.1.8
         version: 1.0.0-rc.1.8(@journeyapps/wa-sqlite@1.7.2)(typescript@6.0.3)
-      '@tanstack/query-db-collection':
-        specifier: 1.5.4
-        version: 1.5.4(@tanstack/db@1.0.0-rc.1.8(typescript@6.0.3))(@tanstack/query-core@5.108.2)(typescript@6.0.3)
       '@tanstack/react-db':
         specifier: 1.0.0-rc.1.8
         version: 1.0.0-rc.1.8(react@19.3.1)(typescript@6.0.3)
@@ -1323,16 +1320,6 @@ packages:
 
   '@tanstack/query-core@5.108.2':
     resolution: {integrity: sha512-0l+0xDKqn71hfJBKaAvFP/X7WYM0TbscEk6nK1pHaWQUWUEA+WJD0VlT8wF+HIJANMV9B/DouPWwDnX3w/l9BA==}
-
-  '@tanstack/query-db-collection@1.5.4':
-    resolution: {integrity: sha512-QUfePtXhaNmSZ/6lodj5L70IbE9OZJezh8IprqD1UTszR9RcnSAK0ddiYCo0pZumkHl/mNF/dBbTZUGfq2GPjg==}
-    peerDependencies:
-      '@tanstack/db': ^1.0.0-rc.0
-      '@tanstack/query-core': ^5.90.15
-      typescript: '>=4.7'
-    peerDependenciesMeta:
-      typescript:
-        optional: true
 
   '@tanstack/react-db@1.0.0-rc.1.8':
     resolution: {integrity: sha512-YzjVC335bCogHIU1oZOmAjolbe3asswJ8SLFn1aFX6yd82j8MigiPfPXV03UwFjvjk1hEes9kdSxuvihKlvGkA==}
@@ -4405,14 +4392,6 @@ snapshots:
   '@tanstack/pacer-lite@0.3.0': {}
 
   '@tanstack/query-core@5.108.2': {}
-
-  '@tanstack/query-db-collection@1.5.4(@tanstack/db@1.0.0-rc.1.8(typescript@6.0.3))(@tanstack/query-core@5.108.2)(typescript@6.0.3)':
-    dependencies:
-      '@standard-schema/spec': 1.1.0
-      '@tanstack/db': 1.0.0-rc.1.8(typescript@6.0.3)
-      '@tanstack/query-core': 5.108.2
-    optionalDependencies:
-      typescript: 6.0.3
 
   '@tanstack/react-db@1.0.0-rc.1.8(react@19.3.1)(typescript@6.0.3)':
     dependencies:

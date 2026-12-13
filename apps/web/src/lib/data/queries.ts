@@ -22,7 +22,6 @@ import {
   rotationRulesOf,
   sessionPlay,
   type GroupId,
-  type InviteId,
   type Play,
   type Player,
   PersonId,
@@ -30,6 +29,7 @@ import {
   type RotationRules,
   type Session,
   type SessionId,
+  type SeriesId,
   VenueId,
   dayLabelsMax,
   type QueryInput,
@@ -37,7 +37,6 @@ import {
 } from '@repo/domain'
 import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
-import { collections } from './collections'
 import {
   seenDayLabels,
   seenVenues,
@@ -48,7 +47,6 @@ import {
 } from './named-queries'
 import { useVenuePage } from './venue-page'
 import { useOwnSubjects, useViewer } from './viewer'
-import { useReady } from './ready'
 import { useHolding, useSubject, useSubjectsReady } from './subjects/ready'
 import { coreSubject, daySubject, distinctKeys, meSubject, useSubjectRows } from './subjects/rows'
 
@@ -299,16 +297,6 @@ export function useMembershipsOf(playerId: PlayerId, keys: readonly SubjectKey[]
   )
 }
 
-export function useInvite(inviteId: InviteId) {
-  useReady('invites')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().invites })
-      .where(({ row }) => eq(row.id, inviteId))
-      .findOne(),
-  ).data
-}
-
 export function useInvites(groupId: GroupId): Invite[] {
   useSubjectsReady(coreSubject(groupId))
   const rows = useSubjectRows('invites')
@@ -528,24 +516,6 @@ export function useTies(groupId: GroupId): Tie[] {
   )
 }
 
-export function useLedger(groupId: GroupId) {
-  useReady('ledger')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().ledger }).where(({ row }) => eq(row.groupId, groupId)),
-  ).data
-}
-
-/**
- * The group's payment claims the viewer may read: their own, or all of them
- * for whoever manages the caixa (`seesClaim`; the API serves only these).
- */
-export function usePaymentClaims(groupId: GroupId) {
-  useReady('paymentClaims')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().paymentClaims }).where(({ row }) => eq(row.groupId, groupId)),
-  ).data
-}
-
 /** The group's rateios: people who share expenses apart from the pot. */
 export function usePools(groupId: GroupId): Pool[] {
   useSubjectsReady(coreSubject(groupId))
@@ -559,9 +529,21 @@ export function usePools(groupId: GroupId): Pool[] {
   )
 }
 
-export function useSeriesList() {
-  useReady('series')
-  return useLiveQuery((q) => q.from({ row: collections().series })).data
+/**
+ * A league by id, from what the device holds: its group's core, or the rows
+ * named beside a championship's subject (a league of no group lives in no
+ * core). Read where its championship is already held; `undefined` for none.
+ */
+export function useSeries(seriesId: SeriesId | undefined): Series | undefined {
+  const rows = useSubjectRows('series')
+  return useLiveQuery((q) =>
+    rows === undefined || seriesId === undefined
+      ? undefined
+      : q
+          .from({ row: rows })
+          .where(({ row }) => eq(row.id, seriesId))
+          .findOne(),
+  ).data
 }
 
 /** The seasons-and-divisions leagues one group runs. */
@@ -575,11 +557,6 @@ export function useGroupSeries(groupId: GroupId): Series[] {
         : q.from({ row: rows }).where(({ row }) => eq(row.groupId, groupId)),
     ).data ?? noSeries
   )
-}
-
-export function useVouches() {
-  useReady('vouches')
-  return useLiveQuery((q) => q.from({ row: collections().vouches })).data
 }
 
 /** A group's calls for players, open and closed, from its core. */
@@ -659,25 +636,6 @@ export function useVenuesById(venueIds: readonly VenueId[]): Venue[] {
   }, [answers, held, wanted])
 }
 
-export function useOpenCalls() {
-  useReady('openCalls')
-  return useLiveQuery((q) => q.from({ row: collections().openCalls })).data
-}
-
-/**
- * Every review of one player in a group, withdrawn ones included (the
- * reviewer's own history shows them). Read them through `reviewSummary`,
- * `reviewTrend` and `reviewAccess`: who reviewed is for the organizers only.
- */
-export function usePlayerReviews(groupId: GroupId, playerId: PlayerId) {
-  useReady('reviews')
-  return useLiveQuery((q) =>
-    q
-      .from({ row: collections().reviews })
-      .where(({ row }) => and(eq(row.groupId, groupId), eq(row.playerId, playerId))),
-  ).data
-}
-
 /** The viewer's own reviews in a group, withdrawn ones included: who they reviewed and when. */
 export function useMyReviews(groupId: GroupId, reviewerId: PlayerId): Review[] {
   /* Every page: who was reviewed already decides what is offered next. */
@@ -712,22 +670,33 @@ export function useAttributeChanges(groupId: GroupId): AttributeChange[] {
  * skeleton instead of mistaking "not yet" for "none".
  */
 export function useRecentSource(groupId: GroupId) {
-  useReady('sessions')
-  const sessions = useLiveQuery((q) =>
-    q.from({ row: collections().sessions }).where(({ row }) => eq(row.groupId, groupId)),
-  )
-  /* The championships are the group's core: held here without suspending, like the rest. */
+  /*
+   * The group's core, held here without suspending: its open days and its
+   * championships. Days already played come from the served facts (`useRecent`).
+   */
   const core = useSubject(coreSubject(groupId))
+  const sessionRows = useSubjectRows('sessions')
+  const sessions = useLiveQuery((q) =>
+    sessionRows === undefined
+      ? undefined
+      : q
+          .from({ row: sessionRows })
+          .where(({ row }) => and(eq(row.groupId, groupId), inArray(row.status, openStatuses))),
+  ).data
   const rows = useSubjectRows('competitions')
   const competitions = useLiveQuery((q) =>
     rows === undefined
       ? undefined
       : q.from({ row: rows }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
-  const ready = sessions.isReady && core.kind !== 'loading' && competitions !== undefined
+  const ready = core.kind !== 'loading' && sessions !== undefined && competitions !== undefined
   return useMemo(
-    () => ({ ready, sessions: sessions.data, competitions: competitions ?? noCompetitions }),
-    [ready, sessions.data, competitions],
+    () => ({
+      ready,
+      sessions: sessions ?? noSessions,
+      competitions: competitions ?? noCompetitions,
+    }),
+    [ready, sessions, competitions],
   )
 }
 

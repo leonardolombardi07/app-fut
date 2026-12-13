@@ -2850,6 +2850,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     /* A group's league is its members' alone, as its core is. */
     if (series.groupId !== undefined) groupFor(ctx, series.groupId)
     return {
+      series,
       competitions: ctx
         .rows('competitions')
         .filter((row) => row.series?.seriesId === series.id && row.groupId === series.groupId),

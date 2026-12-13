@@ -1,7 +1,7 @@
 import { maxAttachments, type Attachment, type AttachmentId, type GroupId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { FileText, Paperclip, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Suspense, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -48,8 +48,35 @@ function Tile({ attachment }: { attachment: Attachment }) {
   )
 }
 
-export function AttachmentList({ ids }: { ids: readonly AttachmentId[] }) {
-  const attachments = useAttachments(ids)
+/** While the receipts come: one tile's room for each. */
+function TilesSkeleton({ count }: { count: number }) {
+  return (
+    <ul className="flex flex-wrap gap-2" aria-hidden="true">
+      {Array.from({ length: count }, (_, index) => (
+        <li key={index} className="size-20 animate-pulse rounded-xl bg-surface-muted" />
+      ))}
+    </ul>
+  )
+}
+
+export function AttachmentList({
+  groupId,
+  ids,
+}: {
+  groupId: GroupId
+  ids: readonly AttachmentId[]
+}) {
+  /* No files, no question: the receipts are asked only for an entry that names some. */
+  if (ids.length === 0) return null
+  return (
+    <Suspense fallback={<TilesSkeleton count={ids.length} />}>
+      <EntryFiles groupId={groupId} ids={ids} />
+    </Suspense>
+  )
+}
+
+function EntryFiles({ groupId, ids }: { groupId: GroupId; ids: readonly AttachmentId[] }) {
+  const attachments = useAttachments(groupId, ids)
   if (attachments.length === 0) return null
   return (
     <ul className="flex flex-wrap gap-2" data-testid="entry-files">
@@ -75,11 +102,9 @@ export function AttachmentPicker({
   /** Saving waits while a file is still on its way. */
   onBusyChange: (busy: boolean) => void
 }) {
-  const intl = useIntl()
   const input = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(0)
   const [problem, setProblem] = useState<UploadProblem>()
-  const attachments = useAttachments(value)
   const full = value.length + uploading >= maxAttachments
 
   async function add(files: readonly File[]) {
@@ -102,27 +127,15 @@ export function AttachmentPicker({
   return (
     <div className="flex flex-col gap-2">
       {value.length === 0 ? null : (
-        <ul className="flex flex-wrap gap-2" data-testid="attachment-picked">
-          {attachments.map((attachment) => (
-            <li key={attachment.id} className="relative">
-              <Tile attachment={attachment} />
-              <span className="absolute -top-2 -right-2">
-                <IconButton
-                  className="border border-border bg-surface"
-                  label={intl.formatMessage(
-                    { id: 'ledger.files.remove' },
-                    { name: attachment.name },
-                  )}
-                  onClick={() => {
-                    onChange(value.filter((id) => id !== attachment.id))
-                  }}
-                >
-                  <X aria-hidden="true" />
-                </IconButton>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <Suspense fallback={<TilesSkeleton count={value.length} />}>
+          <PickedFiles
+            groupId={groupId}
+            ids={value}
+            onRemove={(removed) => {
+              onChange(value.filter((id) => id !== removed))
+            }}
+          />
+        </Suspense>
       )}
       <input
         ref={input}
@@ -165,5 +178,38 @@ export function AttachmentPicker({
         </p>
       ) : null}
     </div>
+  )
+}
+
+function PickedFiles({
+  groupId,
+  ids,
+  onRemove,
+}: {
+  groupId: GroupId
+  ids: readonly AttachmentId[]
+  onRemove: (id: AttachmentId) => void
+}) {
+  const intl = useIntl()
+  const attachments = useAttachments(groupId, ids)
+  return (
+    <ul className="flex flex-wrap gap-2" data-testid="attachment-picked">
+      {attachments.map((attachment) => (
+        <li key={attachment.id} className="relative">
+          <Tile attachment={attachment} />
+          <span className="absolute -top-2 -right-2">
+            <IconButton
+              className="border border-border bg-surface"
+              label={intl.formatMessage({ id: 'ledger.files.remove' }, { name: attachment.name })}
+              onClick={() => {
+                onRemove(attachment.id)
+              }}
+            >
+              <X aria-hidden="true" />
+            </IconButton>
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

@@ -7,7 +7,6 @@ import {
   useOwnSubjects,
   DataBoundary,
   PageGroup,
-  useLoadGrace,
   useGroupIdBehind,
   useHomeGroupId,
   useMembershipsOf,
@@ -110,7 +109,6 @@ function useShownGroupId(viewerId: PlayerId, onScreen: GroupId | undefined): Gro
 }
 
 function Shell() {
-  useLoadGrace()
   useEffect(watchPageKeys, [])
   const viewer = useViewer()
   const params = useParams({ strict: false })

@@ -466,7 +466,14 @@ export const directoryResources = ['venues', 'venueChanges', 'clubs', 'venueMedi
  * The resources a subject's answer may carry beside it, as rows its rows
  * name (section 3, "rows a subject only names").
  */
-export const namedResources = ['players', 'people', 'photos', 'venues', 'groups'] as const
+export const namedResources = [
+  'players',
+  'people',
+  'photos',
+  'venues',
+  'groups',
+  'series',
+] as const
 export type NamedResource = (typeof namedResources)[number]
 
 /** Every string a row holds, at any depth: the ids it may name. */

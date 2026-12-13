@@ -8,7 +8,7 @@ import {
 } from '@repo/domain'
 import { api } from './backend'
 import { newId } from './clock'
-import { refresh } from './collections'
+import { askAgain } from './named-queries'
 import { reportFailure } from './errors'
 import { uploadNow } from './upload-queue'
 import { inOrder } from './write-queue'
@@ -41,7 +41,7 @@ export async function uploadPhoto(playerId: PlayerId, bytes: Blob): Promise<Phot
     bytes,
   })
   if (!stored) return undefined
-  await refresh(['photos']).catch(() => undefined)
+  await askAgain(['photos']).catch(() => undefined)
   return id
 }
 
@@ -61,7 +61,7 @@ export async function copyPhoto(playerId: PlayerId, from: PlayerId): Promise<Pho
     reportFailure(error)
     return undefined
   }
-  await refresh(['photos']).catch(() => undefined)
+  await askAgain(['photos']).catch(() => undefined)
   return id
 }
 

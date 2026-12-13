@@ -72,8 +72,9 @@ const webForApi = {
   message: 'apps/api imports nothing from apps/web: share through a package.',
 }
 
+/** The rows the device holds: a screen reads them through the hooks, never the collections. */
 const collectionInternals = {
-  group: ['@/lib/data/collections', '**/lib/data/collections'],
+  group: ['@/lib/data/subjects/collections', '**/lib/data/subjects/collections'],
   message: 'Read with the hooks and write with the commands exported from @/lib/data.',
 }
 
@@ -219,13 +220,14 @@ export default tseslint.config(
   },
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
-    ignores: ['apps/web/src/lib/data/**'],
+    ignores: ['apps/web/src/lib/data/**', 'apps/web/src/routes/dev/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [collectionInternals, serverForWeb] }],
     },
   },
   {
-    files: ['apps/web/src/lib/data/**/*.{ts,tsx}'],
+    /* The data layer, and the /dev proofs that show what the device holds. */
+    files: ['apps/web/src/lib/data/**/*.{ts,tsx}', 'apps/web/src/routes/dev/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [serverForWeb] }],
     },

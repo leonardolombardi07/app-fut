@@ -497,6 +497,61 @@ describe('what travels', () => {
   })
 })
 
+describe('a league beside the championships that name it', () => {
+  it("carries a league beside its championship's subject, and with its championships to the group's members only", async () => {
+    const world = harness({ subjects: true, shared: true })
+    const fit = presetFor('knockout', 4, stageNames)
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId: 'cup-league',
+        name: 'Copa da Liga',
+        format: 'society',
+        groupId: ids.group,
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: ['a', 'b', 'c', 'd'].map((letter) => ({ teamId: `league-${letter}`, name: letter })),
+      },
+      'admin',
+    )
+    world.ok(
+      'createSeries',
+      { seriesId: 'liga-1', name: 'Liga da Quinta', movement: 1, divisions: ['cup-league'] },
+      'admin',
+    )
+    /* The championship's own subject names its league: the league comes beside it. */
+    const beside = (await read(world, 'member', [{ key: 'cup:cup-league' }])).named.series
+    expect(keysOf('series', beside)).toEqual(['liga-1'])
+    expect(beside?.[0]).toMatchObject({ name: 'Liga da Quinta', groupId: ids.group })
+    /* Asked with the core, which holds it, it travels once, there. */
+    const withCore = await read(world, 'member', [{ key: 'cup:cup-league' }, { key: core }])
+    expect(keysOf('series', withCore.named.series)).toEqual([])
+    /* The league's page: the league and its championships, to members of any role. */
+    for (const as of ['admin', 'member', 'guest'] as const) {
+      expect(world.query('seriesCompetitions', { seriesId: 'liga-1' }, as), as).toMatchObject({
+        status: 200,
+        body: {
+          result: {
+            series: { id: 'liga-1', name: 'Liga da Quinta' },
+            competitions: [{ id: 'cup-league' }],
+          },
+        },
+      })
+    }
+    /* Anyone else is told it is not there; signed out, to sign in. */
+    for (const as of ['outsider', 'otherAdmin'] as const) {
+      expect(world.query('seriesCompetitions', { seriesId: 'liga-1' }, as), as).toMatchObject({
+        status: 404,
+      })
+    }
+    expect(world.query('seriesCompetitions', { seriesId: 'liga-1' }, null)).toMatchObject({
+      status: 401,
+    })
+  })
+})
+
 describe('a group beside the subjects that name it', () => {
   it("carries a person's own groups whole beside their own subject, and a group that invites them as its face", async () => {
     const world = harness({ subjects: true, shared: true })

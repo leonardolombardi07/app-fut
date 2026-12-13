@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { FieldHelp } from '@/components/ui/field'
-import { useNow, useOpenCalls, useStanding, useViewer } from '@/lib/data'
+import { useGroupOpenCalls, useNow, useStanding, useViewer } from '@/lib/data'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { competitionTeamNameById } from '@/lib/team-label'
 
@@ -35,7 +35,8 @@ function Hiring({
   const at = useNow()
   const { can } = useStanding(groupId, viewer.playerId)
   const [role, setRole] = useState<CallRole>()
-  const allCalls = useOpenCalls()
+  /* The championship's group runs its calls: its core holds them. */
+  const allCalls = useGroupOpenCalls(groupId)
   /* What was already asked for these two teams: shown, so nobody asks twice. */
   const open = useMemo(
     () =>

@@ -112969,7 +112969,7 @@
         "tags": [
           "queries"
         ],
-        "description": "The championships of one league, every season and division: what a league's page opens one by one. A league of a group only to the group's members (refused as not found otherwise); a league of no group to anyone signed in, as its championships are.",
+        "description": "The league itself and its championships, every season and division: what a league's page opens one by one. A league of a group only to the group's members (refused as not found otherwise); a league of no group to anyone signed in, as its championships are.",
         "requestBody": {
           "required": true,
           "content": {
@@ -113010,6 +113010,35 @@
                     "result": {
                       "type": "object",
                       "properties": {
+                        "series": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 2,
+                              "maxLength": 60
+                            },
+                            "groupId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "movement": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 8
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "movement"
+                          ],
+                          "additionalProperties": false
+                        },
                         "competitions": {
                           "type": "array",
                           "items": {
@@ -115093,6 +115122,7 @@
                         }
                       },
                       "required": [
+                        "series",
                         "competitions"
                       ],
                       "additionalProperties": false

@@ -8,13 +8,13 @@ import {
 } from '@repo/domain'
 import { api, ensureBackend } from './backend'
 import { newCommandId } from './clock'
-import { refresh } from './collections'
+import { askAgain } from './named-queries'
 import { reportFailure } from './errors'
 import { prototypeEnabled } from './prototype'
 import { signedIn } from './real-api'
 import { refusalError } from './subjects/outbox'
 import { applyWrote, askHeldAgain, storeMode, whenWroteHere } from './subjects/store'
-import { beginWrite, inOrder } from './write-queue'
+import { inOrder } from './write-queue'
 
 /*
  * Two write styles (architecture.md 9), through one queue so the API sees
@@ -116,25 +116,20 @@ async function deliver<Name extends CommandName>(
   name: Name,
   input: CommandInput<Name>,
   options: CommandOptions,
-  /** For an optimistic write: lets reads through again. */
-  endWrite?: () => void,
+  /** Its rows are on screen already, so it never reads back on success. */
+  optimistic = false,
 ): Promise<Delivered> {
   /* Minted here, once: every try of this command carries the same id. */
   const sent: CommandOptions = { ...options, commandId: options.commandId ?? newCommandId() }
   try {
     let wrote: readonly Wrote[] | undefined
     await inOrder(async () => {
-      try {
-        wrote = await answered(
-          /* Retries stay inside this turn of the queue, so the order of commands holds. */
-          (gaveUp) => sendOnce(name, input, sent, gaveUp),
-          /* Reported as failed, but the API has it: show what is stored. */
-          () => void refresh(commands[name].touches).catch(() => undefined),
-        )
-      } finally {
-        /* Before any read back, which would wait for this very write. */
-        endWrite?.()
-      }
+      wrote = await answered(
+        /* Retries stay inside this turn of the queue, so the order of commands holds. */
+        (gaveUp) => sendOnce(name, input, sent, gaveUp),
+        /* Reported as failed, but the API has it: show what is stored. */
+        () => void askAgain(commands[name].touches).catch(() => undefined),
+      )
     })
     /*
      * The prototype runs a backend in each tab, each its own epoch: what a
@@ -144,7 +139,7 @@ async function deliver<Name extends CommandName>(
     const ours = wrote !== undefined && !(prototypeEnabled && storeMode() === 'follower')
     if (ours && wrote !== undefined && wrote.length > 0) applyWrote(wrote)
     else askHeldAgain()
-    if (!endWrite) await refresh(commands[name].touches)
+    if (!optimistic) await askAgain(commands[name].touches)
     if (ours && wrote !== undefined) await whenWroteHere(wrote)
     return { ok: true }
   } catch (error) {
@@ -152,7 +147,7 @@ async function deliver<Name extends CommandName>(
     /* A conflict or a missing row means this client's picture is stale, so everything reloads. */
     const stale =
       error instanceof ApiRequestError && (error.code === 'conflict' || error.code === 'notFound')
-    await refresh(stale ? resourceNames : commands[name].touches).catch(() => undefined)
+    await askAgain(stale ? resourceNames : commands[name].touches).catch(() => undefined)
     askHeldAgain()
     return { ok: false, error }
   }
@@ -195,17 +190,9 @@ export function sendOptimistic<Name extends CommandName>(
   input: CommandInput<Name>,
   write: () => unknown,
 ): { shown: Promise<unknown>; saved: Promise<boolean> } {
-  const endWrite = beginWrite(commands[name].touches)
-  let shown: Promise<unknown>
-  try {
-    shown = Promise.resolve(write())
-  } catch (error) {
-    /* Nothing is on its way: reads must not wait for it. */
-    endWrite()
-    throw error
-  }
+  const shown = Promise.resolve(write())
   /* Queued now, so it keeps its place among the commands made after it. */
-  const saved = reported(deliver(name, input, {}, endWrite))
+  const saved = reported(deliver(name, input, {}, true))
   return { shown, saved }
 }
 

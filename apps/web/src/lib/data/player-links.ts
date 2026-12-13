@@ -9,9 +9,10 @@ import {
 } from '@repo/domain'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useNow } from './clock'
-import { collections } from './collections'
 import { useNamedQueryUnwaited, useNamedQueryWhileTyping } from './named-queries'
-import { useReady } from './ready'
+import { useSubjectsReady } from './subjects/ready'
+import { coreSubject, useSubjectRows } from './subjects/rows'
+import { useOwnSubjects } from './viewer'
 
 /*
  * Who a Player is, as the group's log of links keeps it (owner's decisions 7
@@ -22,14 +23,18 @@ import { useReady } from './ready'
 
 /** The lines about one Player of a group, the one it absorbed in a join included, newest first. */
 export function usePlayerLinkLog(groupId: GroupId, playerId: PlayerId): PlayerLink[] {
-  useReady('playerLinks')
+  /* The group's core: every line to its organizers, a member's own to them (the read rules). */
+  useSubjectsReady(coreSubject(groupId))
+  const rows = useSubjectRows('playerLinks')
   const lines = useLiveQuery((q) =>
-    q
-      .from({ row: collections().playerLinks })
-      .where(({ row }) => eq(row.groupId, groupId))
-      .orderBy(({ row }) => row.at, 'desc'),
+    rows === undefined
+      ? undefined
+      : q
+          .from({ row: rows })
+          .where(({ row }) => eq(row.groupId, groupId))
+          .orderBy(({ row }) => row.at, 'desc'),
   ).data
-  return lines.filter(
+  return (lines ?? noLines).filter(
     (line) => line.playerId === playerId || (line.kind === 'joined' && line.merged === playerId),
   )
 }
@@ -40,13 +45,19 @@ export function usePlayerLinkLog(groupId: GroupId, playerId: PlayerId): PlayerLi
  * goes unnoticed.
  */
 export function useUnlinkNotices(personId: PersonId): Extract<PlayerLink, { kind: 'unlinked' }>[] {
-  useReady('playerLinks')
+  /* The person's own subject carries every line that names them, from any group. */
+  useSubjectsReady(...useOwnSubjects())
   const at = useNow()
+  const rows = useSubjectRows('playerLinks')
   const lines = useLiveQuery((q) =>
-    q.from({ row: collections().playerLinks }).where(({ row }) => eq(row.personId, personId)),
+    rows === undefined
+      ? undefined
+      : q.from({ row: rows }).where(({ row }) => eq(row.personId, personId)),
   ).data
-  return unlinkNotices(lines, new Set([personId]), at)
+  return unlinkNotices(lines ?? noLines, new Set([personId]), at)
 }
+
+const noLines: PlayerLink[] = []
 
 /**
  * What the person reads of a Player offered them before taking it: the

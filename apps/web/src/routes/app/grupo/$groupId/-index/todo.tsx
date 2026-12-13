@@ -28,7 +28,7 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { now, useGroupCompetitions, useMyCalls, useOpenCalls } from '@/lib/data'
+import { now, useGroupCompetitions, useGroupOpenCalls, useMyCalls } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { headerLinkClass } from './header-links'
@@ -89,7 +89,7 @@ export function useTodos({
   const format = useFormat()
   const monthName = useMonthName()
   /* This group's calls, for who answers them; the viewer's own invitations come from every group, by query. */
-  const calls = useOpenCalls()
+  const calls = useGroupOpenCalls(group.id)
   const mine = useMyCalls().calls
   const competitions = useGroupCompetitions(group.id)
 

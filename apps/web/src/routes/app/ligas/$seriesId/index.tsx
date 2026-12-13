@@ -8,7 +8,14 @@ import {
   type Series,
   type TeamId,
 } from '@repo/domain'
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { ApiRequestError } from '@repo/api-client'
+import {
+  CatchBoundary,
+  Link,
+  createFileRoute,
+  useNavigate,
+  type ErrorComponentProps,
+} from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, ChevronRight, Trophy } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -25,8 +32,8 @@ import {
   useMatchEvents,
   useMemberships,
   useRulingsIn,
+  useLeague,
   useSeriesCompetitions,
-  useSeriesList,
   useSeriesTable,
   useViewer,
 } from '@/lib/data'
@@ -43,8 +50,21 @@ export const Route = createFileRoute('/app/ligas/$seriesId/')({
 
 function SeriesScreen() {
   const { seriesId } = Route.useParams()
-  const series = useSeriesList().find((row) => row.id === seriesId)
-  if (!series) return <NotFound />
+  return (
+    <CatchBoundary getResetKey={() => seriesId} errorComponent={LeagueError}>
+      <League seriesId={seriesId} />
+    </CatchBoundary>
+  )
+}
+
+/** No league this reader may see at this address; any other failure is the app's. */
+function LeagueError({ error }: ErrorComponentProps) {
+  if (error instanceof ApiRequestError && error.code === 'notFound') return <NotFound />
+  throw error
+}
+
+function League({ seriesId }: { seriesId: SeriesId }) {
+  const { series } = useLeague(seriesId)
   return series.groupId === undefined ? (
     <OpenSeries series={series} />
   ) : (

@@ -60,7 +60,6 @@ export * from './place-commands'
 export * from './hiring-commands'
 export * from './competition-awards'
 export { useContacts } from './contact'
-export * from './ready'
 export { useHistoryPages, useVenueDirectoryPages } from './named-queries'
 /* The seam for a copy of answers kept off the network (C22.7). */
 export {
@@ -106,6 +105,7 @@ export { useAskGroupFormAndBonds, useGroupBonds } from './group-bonds'
 export {
   useAddressFree,
   useChampionshipPage,
+  useLeague,
   useGroupMoney,
   useGroupMoneyUnwaited,
   useNamedQueryKept,
