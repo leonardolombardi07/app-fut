@@ -97,6 +97,7 @@ The worker must know the exact hashed names of this build's files, and which of 
 ## 6. The queue indicator
 
 - One pill in the shell, where the uploads line is, on every screen: how many actions wait to be sent. Nothing shows while nothing waits. Plain register (it is about trust in what was recorded).
+- **On the board it sits in the header**, as the icon and the count (its words are its name and tooltip): the board's lower edge is the goal buttons, the very thing pressed with no connection, and at 360 wide the floating pill covered "Gol" of the first team (seen 2026-12-13). A screen offers the place (`QueueIndicatorHome`) and the layout draws the indicator there instead of floating it.
 - Tapping it opens a sheet: what waits, in order, with when each was made; the actions kept more than thirty days without being sent (`NotSentActions`), with "send again" and "discard"; and whether the day is kept on this device.
 - The board, the scoreboard and every other screen look the same online and offline. A confirmed-first action (money, trust) without a connection fails at once with its clear message, as section 6 of data-loading.md says.
 
@@ -148,6 +149,17 @@ Not proven: a lost subject dropping its answers (no membership was removed; its 
 - on a game started before the connection went, after a reload with none: a goal, its scorer and a goal for the other side show at once (1-1) and the pill counts "3 ações a enviar";
 - the browser killed and opened again, still with no server: the board opens live at 1-1 with both lines and the three actions waiting, in order;
 - the servers back, the page left open and not reloaded: within 45 seconds the outbox is empty, the pill is gone and the server holds 1-1 (the outbox tries again at most every 30 seconds; a look at 25 seconds was too early).
+
+**After piece 9's switch (the old layer gone, the kept format changed), proven on 2026-12-13** on real builds over the local API (PGlite), in a headless Chrome:
+
+- **a device that held a live day under the old format** (the build of `e2b6d4e5`, file `subjects-v1-k1-1oqth9s-…`), the new build deployed: at its next open the new release is fetched and set aside, the old one keeps answering, online and with both servers stopped (browser killed and reopened: the board opens live at 1-1 from the old file). It is not taken while the day is live. Once the day was finished, the next open with a connection took the new release: the old cache and the old file were removed, a file of the new format made (`…-k1-8cosch-…`) and the day read whole and shown. With no connection the probe fails, so a release whose format differs never takes over where it could not read again;
+- **online, on the switch's build, a fresh database and a clean device**: sign-in, the group's home, Peladas, Campeonatos, Caixa, Jogadores (and its tabs), Sobre, Habilidades, Comparar, Você, Descobrir, three championships, a player, and every screen of the day open with no error in the console but one, fixed here (below); teams made and a game started on the board;
+- **with both servers stopped**, on the build of `9161d79b`: every screen of the day reloads (the overview, the board, Partidas, Times, Jogadores, Resenha, Caixa, Mídia, the scoreboard, Goleiro) and the group's home; a goal, its scorer and a goal for the other side show at once (1-1), three actions waiting (`recordGoal`, `amendEvent`, `recordGoal`); the browser killed and reopened: the same; the servers back and the page left alone: within 50 seconds the outbox is empty, the pill gone, and the day read whole from the server holds both goals and the scorer.
+
+**Found by this run and fixed** (neither came from the switch):
+
+- the page the worker serves is drawn for `/app`, and a day or a championship drew its own skeleton over it at hydration: React error 418 in the console on every such open (the screen still came up). The first skeleton now hydrates as the document holds it (`data-skeleton-for`), then becomes the address's own;
+- the pill over the goal button on a phone (section 6).
 
 **What a day cannot do with no connection, by the rule of what is optimistic (architecture.md, section 9), not by a fault:** starting a game ("Começar jogo") and every other confirmed write answer "Sem conexão. Nada foi salvo; tente de novo." and keep nothing. Ana, with no signal at the court, keeps recording the game that is on, but cannot start the next one until the signal returns. Whether starting and ending a game join the optimistic list is the owner's choice; it is a change to that list and to piece 9's outbox, not to this stage.
 
