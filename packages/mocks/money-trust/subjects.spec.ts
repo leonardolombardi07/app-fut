@@ -8,6 +8,7 @@ import {
   MatchEvent,
   OpenCall,
   PlayerCode,
+  Player,
   PlayerId,
   Poll,
   Ruling,
@@ -1182,15 +1183,18 @@ describe('named queries by subject', () => {
     expect(JSON.stringify(latest)).toContain(ids.live)
     expect(JSON.stringify(latest)).not.toContain(ids.ahead)
     /* Someone in no group of ours, the other group's organizer, a visitor, someone who left: not found. */
-    world.db.put('players', {
-      id: 'p-visitor~group-1',
-      firstName: 'Renan',
-      ageBand: 'adult',
-      groupId: ids.group,
-      personId: people.outsider,
-      linkedAt: '2026-12-01T12:00:00.000Z',
-      standing: { kind: 'visitor' },
-    })
+    world.db.put(
+      'players',
+      Player.parse({
+        id: 'p-visitor~group-1',
+        firstName: 'Renan',
+        ageBand: 'adult',
+        groupId: ids.group,
+        personId: people.outsider,
+        linkedAt: '2026-12-01T12:00:00.000Z',
+        standing: { kind: 'visitor' },
+      }),
+    )
     world.ok('removeMember', { membershipId: `m-${people.dropIn}-${ids.group}` }, 'admin')
     for (const as of ['outsider', 'otherAdmin', 'dropIn'] as const) {
       expect((await bySubject(world, as, 'dayLabels', null, input)).status, as).toBe(404)
