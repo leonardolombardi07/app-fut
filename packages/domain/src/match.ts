@@ -130,7 +130,10 @@ export const Match = z.object({
   awayTeamId: TeamId,
   /** `discarded` was recorded by mistake: kept, and counted nowhere. */
   status: z.enum(['scheduled', 'live', 'finished', 'discarded']),
-  /** When it is meant to start. A championship game's is its plan's (`planMatches`). */
+  /**
+   * When it is meant to start. A championship game's is its plan's (`planMatches`);
+   * one started with none takes its start (`startMatch`).
+   */
   scheduledAt: Instant.optional(),
   /** When it is meant to end. Absent: not said, the usual for a pelada match. */
   scheduledEndAt: Instant.optional(),

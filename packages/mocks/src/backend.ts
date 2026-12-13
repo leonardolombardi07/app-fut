@@ -3878,6 +3878,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (after.scheduledEndAt !== null) next.scheduledEndAt = after.scheduledEndAt
     if (after.startedAt !== null) next.startedAt = after.startedAt
     if (after.endedAt !== null) next.endedAt = after.endedAt
+    /* A championship game dated by its start (`startMatch`) keeps that date on the corrected start. */
+    if (
+      match.context.kind === 'competition' &&
+      now.scheduledAt !== null &&
+      now.scheduledAt === now.startedAt &&
+      after.startedAt !== null
+    ) {
+      next.scheduledAt = after.startedAt
+    }
     ctx.db.put('matches', next)
   },
 
@@ -4050,11 +4059,19 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       if (!gameReadiness(competition, match).ready) {
         refuse('conflict', 'Both teams of this game need people before it starts')
       }
+      /*
+       * A game started with no date, or postponed, takes its start as its date, so lists and
+       * the schedule show it on the day it was played. The championship's dates are not
+       * checked: they bound planning, and a start is a fact that is never refused.
+       */
+      const context = { ...match.context, sides: sidesOf(competition, match) }
+      delete context.postponed
       ctx.db.put('matches', {
         ...match,
-        context: { ...match.context, sides: sidesOf(competition, match) },
+        context,
         status: 'live',
         startedAt: input.at,
+        scheduledAt: match.scheduledAt ?? input.at,
       })
       return
     }
