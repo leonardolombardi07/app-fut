@@ -55,8 +55,12 @@ function arrival(key: SubjectKey): Promise<void> | FulfilledReactPromise<void> {
   return wait
 }
 
-/** Hold the subjects while mounted; one effect for all, keyed by the list. */
-function useHolding(keys: readonly SubjectKey[]): void {
+/**
+ * Hold the subjects while mounted, without waiting for them: they are asked,
+ * and kept up to date, while what is already held shows. One effect for all,
+ * keyed by the list.
+ */
+export function useHolding(keys: readonly SubjectKey[]): void {
   const joined = keys.join(' ')
   useEffect(() => {
     const stops = joined === '' ? [] : joined.split(' ').map((key) => hold(key))

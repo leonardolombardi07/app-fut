@@ -39,7 +39,7 @@ import { seenVenues, useGroupFactsKept, useNamedQueries, useWholeHistory } from 
 import { useVenuePage } from './venue-page'
 import { useOwnSubjects, useViewer } from './viewer'
 import { useReady } from './ready'
-import { useSubject, useSubjectsReady } from './subjects/ready'
+import { useHolding, useSubject, useSubjectsReady } from './subjects/ready'
 import { coreSubject, daySubject, distinctKeys, meSubject, useSubjectRows } from './subjects/rows'
 
 /*
@@ -173,9 +173,15 @@ export function useVenueMedia(venueId: VenueId): VenueMedia[] {
  * The groups the viewer's own subject names: each group they are in, whole,
  * and the face of one that invites them (`me` carries them beside it). With
  * them, any other group a held subject names (a championship's), as read.
+ * A group's change is logged in its core alone, so the cores of their groups
+ * are held too, not waited for: an edit reaches the row `me` brought.
  */
 export function useGroups(): Group[] {
-  useSubjectsReady(...useOwnSubjects())
+  const own = useOwnSubjects()
+  useSubjectsReady(...own)
+  const { playerId } = useViewer()
+  const memberships = useMembershipsOf(playerId, own)
+  useHolding(distinctKeys(memberships.map((membership) => coreSubject(membership.groupId))))
   const rows = useSubjectRows('groups')
   return (
     useLiveQuery((q) => (rows === undefined ? undefined : q.from({ row: rows }))).data ?? noGroups

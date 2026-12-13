@@ -529,6 +529,26 @@ describe('a group beside the subjects that name it', () => {
     /* The other group's organizer, in no way named to it: nothing of it either. */
     expect(keysOf('groups', await groupsBeside('otherAdmin'))).not.toContain(ids.group)
   })
+
+  it("tells a group's edit in its core, which the device holds beside `me`, not in `me`", async () => {
+    const world = harness({ subjects: true, shared: true })
+    const mine = await whole(world, 'member', `me:${people.member}`)
+    const theirs = await whole(world, 'member', core)
+    world.ok('setGroupIdentity', { groupId: ids.group, name: 'Quinta Renomeada' }, 'admin')
+    const answer = await read(world, 'member', [
+      { key: `me:${people.member}`, since: mine.version, access: mine.access },
+      { key: core, since: theirs.version, access: theirs.access },
+    ])
+    const [me, group] = answer.subjects
+    expect(me?.kind).toBe('since')
+    expect(group?.kind).toBe('since')
+    const told = group?.kind === 'since' ? (group.changed.groups ?? []) : []
+    expect(told).toContainEqual(
+      expect.objectContaining({ id: ids.group, name: 'Quinta Renomeada' }),
+    )
+    /* `me` moves for none of it: a group's row is logged in its core alone (useGroups holds both). */
+    expect(me?.kind === 'since' ? me.version : undefined).toBe(mine.version)
+  })
 })
 
 describe('since', () => {
