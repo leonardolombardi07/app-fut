@@ -1,10 +1,19 @@
 import { ApiRequestError, type CommandOptions } from '@repo/api-client'
-import { commands, resourceNames, type CommandInput, type CommandName } from '@repo/domain'
+import {
+  commands,
+  resourceNames,
+  type CommandInput,
+  type CommandName,
+  type Wrote,
+} from '@repo/domain'
 import { api, ensureBackend } from './backend'
 import { newCommandId } from './clock'
 import { refresh } from './collections'
 import { reportFailure } from './errors'
-import { askHeldAgain } from './subjects/store'
+import { prototypeEnabled } from './prototype'
+import { signedIn } from './real-api'
+import { refusalError } from './subjects/outbox'
+import { applyWrote, askHeldAgain, storeMode, whenWroteHere } from './subjects/store'
 import { beginWrite, inOrder } from './write-queue'
 
 /*
@@ -19,10 +28,13 @@ import { beginWrite, inOrder } from './write-queue'
  */
 
 /*
- * While screens move to the subjects (piece 9), a write sent here reaches
- * the subjects held as a "since" read (`askHeldAgain`): one command's answer
- * carries no `wrote`, so what it changed is not known here. A tab that does
- * not lead asks nothing; the leader hears the write as any change.
+ * A confirmed write is sent as a batch of one, whose outcome says what it
+ * wrote: those subjects are moved here at once (`applyWrote`), and the
+ * command resolves only once this tab holds them, so a screen that reads
+ * subjects has changed when the caller goes on (navigates, closes a sheet).
+ * A command sent as someone else (`actor`, a link guest) or signed out goes
+ * alone, as before: its answer carries no `wrote`, so every held subject
+ * asks "since".
  */
 
 const answerWithin = 20_000
@@ -31,22 +43,22 @@ const answerWithin = 20_000
  * Commands go one at a time, so a request that never answers would hold back
  * every write after it: it fails as a lost connection instead.
  */
-function answered(
-  request: (gaveUp: () => boolean) => Promise<void>,
+function answered<T>(
+  request: (gaveUp: () => boolean) => Promise<T>,
   onLate: () => void,
-): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
     let late = false
     const timer = setTimeout(() => {
       late = true
       reject(new ApiRequestError('network', 'The API did not answer in time'))
     }, answerWithin)
     request(() => late).then(
-      () => {
+      (value) => {
         clearTimeout(timer)
         /* It landed after all, when this client had already given up on it. */
         if (late) onLate()
-        resolve()
+        resolve(value)
       },
       (error: unknown) => {
         clearTimeout(timer)
@@ -76,12 +88,20 @@ async function sendOnce<Name extends CommandName>(
   input: CommandInput<Name>,
   options: CommandOptions,
   gaveUp: () => boolean,
-): Promise<void> {
+): Promise<readonly Wrote[] | undefined> {
   await ensureBackend()
   for (let attempt = 1; ; attempt += 1) {
     try {
-      await api.command(name, input, options)
-      return
+      /* The batch is a signed-in device's (the API refuses it signed out). */
+      if (options.actor !== undefined || !(prototypeEnabled || signedIn())) {
+        await api.command(name, input, options)
+        return undefined
+      }
+      const commandId = options.commandId ?? newCommandId()
+      const [outcome] = await api.commands({ commands: [{ name, commandId, input }] })
+      if (outcome === undefined) throw new ApiRequestError('contract', 'No outcome')
+      if (outcome.outcome === 'refused') throw refusalError(outcome)
+      return outcome.wrote
     } catch (error) {
       if (attempt >= tries || !unanswered(error) || gaveUp()) throw error
       await new Promise((resume) => setTimeout(resume, retryAfter * attempt))
@@ -102,9 +122,10 @@ async function deliver<Name extends CommandName>(
   /* Minted here, once: every try of this command carries the same id. */
   const sent: CommandOptions = { ...options, commandId: options.commandId ?? newCommandId() }
   try {
+    let wrote: readonly Wrote[] | undefined
     await inOrder(async () => {
       try {
-        await answered(
+        wrote = await answered(
           /* Retries stay inside this turn of the queue, so the order of commands holds. */
           (gaveUp) => sendOnce(name, input, sent, gaveUp),
           /* Reported as failed, but the API has it: show what is stored. */
@@ -115,8 +136,16 @@ async function deliver<Name extends CommandName>(
         endWrite?.()
       }
     })
+    /*
+     * The prototype runs a backend in each tab, each its own epoch: what a
+     * follower's backend wrote is numbered in another timeline than the
+     * leader holds, so it is asked "since" instead (the API keeps one log).
+     */
+    const ours = wrote !== undefined && !(prototypeEnabled && storeMode() === 'follower')
+    if (ours && wrote !== undefined && wrote.length > 0) applyWrote(wrote)
+    else askHeldAgain()
     if (!endWrite) await refresh(commands[name].touches)
-    askHeldAgain()
+    if (ours && wrote !== undefined) await whenWroteHere(wrote)
     return { ok: true }
   } catch (error) {
     console.error(`Command "${name}" failed`, error)

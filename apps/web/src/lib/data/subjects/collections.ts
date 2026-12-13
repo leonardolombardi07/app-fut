@@ -65,6 +65,12 @@ export type Feed = {
   commit: () => void
   /** What the device kept here (nothing in memory). */
   kept: () => Kept
+  /**
+   * The subject's marker as this tab's copy of the collection has it: a
+   * follower tab receives it in the same commit as the rows it marks, so it
+   * says those rows are here. `undefined` in memory, or when there is none.
+   */
+  marker: (subject: string) => Marker | undefined
 }
 
 /**
@@ -183,6 +189,10 @@ function createSubjectCollection<Name extends ResourceName>(
       parsed.clear()
       /* Applied in order whatever the receipt says; with no abort signal it never rejects. */
       void live().commit()
+    },
+    marker(subject) {
+      const parsed = Marker.safeParse(controls?.metadata?.collection.get(`v:${subject}`))
+      return parsed.success ? parsed.data : undefined
     },
     kept() {
       const metadata = live().metadata

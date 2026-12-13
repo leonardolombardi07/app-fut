@@ -417,6 +417,8 @@ type Told =
   | { kind: 'askAgain'; key: SubjectKey; whole: boolean }
   /** A follower's write landed: the leader asks what it holds again. */
   | { kind: 'askHeld' }
+  /** A follower's write landed with what it wrote: the leader applies it as its own. */
+  | { kind: 'wrote'; wrote: Wrote[] }
   | { kind: 'bye'; tab: string }
   /** The account signs out: close the file and remove it. */
   | { kind: 'forget' }
@@ -460,6 +462,7 @@ function heard(told: Told): void {
     tellStatesSoon()
   } else if (told.kind === 'askAgain') askAgain(told.key, told.whole)
   else if (told.kind === 'askHeld') askHeldAgain()
+  else if (told.kind === 'wrote') applyWrote(told.wrote)
   else if (told.kind === 'bye') dropTab(told.tab)
 }
 
@@ -1066,6 +1069,11 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
  */
 export function applyWrote(wrote: readonly Wrote[]): void {
   if (forgotten) return
+  /* Only the leader holds the index and asks the server: a follower hands it over. */
+  if (mode === 'follower') {
+    tell({ kind: 'wrote', wrote: [...wrote] })
+    return
+  }
   /* Local runs only: what the API published for this write, carried by the fake vendor (`fake-vendor.ts`). */
   const origin = currentClientId()
   fakePublish(wrote.map((entry) => ({ subject: entry.subject, version: entry.version, origin })))
@@ -1111,6 +1119,54 @@ export function askHeldAgain(): void {
   }
   for (const key of index.subjects()) wanted.add(key)
   void pump()
+}
+
+/** How often a tab looks whether what a command wrote has reached it, and for how long at most. */
+const wroteLookMs = 25
+const wroteWaitAtMostMs = 10_000
+
+/**
+ * Whether this tab holds a written subject at the version written, or no
+ * longer needs to: it does not hold it, or it is missing or failed. The
+ * marker of every collection that holds the subject's rows says so: each is
+ * written in the commit of its rows, here and in a follower alike. In
+ * memory (no markers) the leader's own index says.
+ */
+function wroteHere(entry: Wrote): boolean {
+  const key = SubjectKey.safeParse(entry.subject)
+  if (!key.success) return true
+  if (!holds.has(key.data) && index.subject(key.data) === undefined) return true
+  const state = stateOf(key.data)
+  if (state.kind === 'missing' || state.kind === 'failed') return true
+  const kind = subjectOf(key.data)?.kind
+  if (kind === undefined) return true
+  let marked = false
+  for (const home of markerHomes(kind)) {
+    const marker = feedOf(home)?.marker(key.data)
+    if (marker === undefined) continue
+    marked = true
+    if (marker.version < entry.version) return false
+  }
+  if (marked) return true
+  const held = index.subject(key.data)
+  return mode !== 'leader' || held === undefined || held.version >= entry.version
+}
+
+/**
+ * Resolves once this tab holds what a command wrote (`wrote`), so a layer
+ * laid over it can go without the screen showing the rows before it for a
+ * moment: in a follower tab the rows come from the leader after its
+ * outcome. Never later than `wroteWaitAtMostMs`, and never rejects.
+ */
+export function whenWroteHere(wrote: readonly Wrote[]): Promise<void> {
+  const began = Date.now()
+  return new Promise((resolve) => {
+    function look(): void {
+      if (wrote.every(wroteHere) || Date.now() - began >= wroteWaitAtMostMs) resolve()
+      else setTimeout(look, wroteLookMs)
+    }
+    look()
+  })
 }
 
 /** Whether subjects are being read whole after another epoch: the outbox holds meanwhile. */

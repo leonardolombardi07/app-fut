@@ -28,7 +28,14 @@ import {
   type Mutation,
   type Waiting,
 } from './outbox-storage'
-import { applyWrote, askHeldAgain, isRereading, onStore, whenStoreOpen } from './store'
+import {
+  applyWrote,
+  askHeldAgain,
+  isRereading,
+  onStore,
+  whenStoreOpen,
+  whenWroteHere,
+} from './store'
 
 /*
  * The outbox (docs/design/data-loading.md sections 6 and 17, D2 piece 5).
@@ -192,6 +199,8 @@ function layOver(waiting: Waiting, settledHere: Promise<Settled>): void {
     mutationFn: async () => {
       const settled = await settledHere
       if (settled.kind !== 'applied') throw new ApiRequestError('conflict', 'Not saved')
+      /* Until its rows are confirmed here, or the layer would lift onto the rows before it. */
+      await whenWroteHere(settled.wrote)
     },
   })
   try {
@@ -793,7 +802,8 @@ export async function sendConfirmed<Name extends CommandName>(
   }
 }
 
-function refusalError(outcome: BatchOutcome & { outcome: 'refused' }): ApiRequestError {
+/** A refused outcome as the error a single command's refusal throws. */
+export function refusalError(outcome: BatchOutcome & { outcome: 'refused' }): ApiRequestError {
   const code = ApiError.shape.error.shape.code.safeParse(outcome.error.code)
   return new ApiRequestError(
     code.success ? code.data : 'invalid',
