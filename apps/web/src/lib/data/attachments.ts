@@ -1,9 +1,14 @@
-import { inArray, useLiveQuery } from '@tanstack/react-db'
-import { AttachmentId, AttachmentType, maxAttachmentBytes, type GroupId } from '@repo/domain'
+import { useMemo } from 'react'
+import {
+  AttachmentId,
+  AttachmentType,
+  maxAttachmentBytes,
+  type Attachment,
+  type GroupId,
+} from '@repo/domain'
 import { api } from './backend'
 import { newId } from './clock'
-import { collections, refresh } from './collections'
-import { useReady } from './ready'
+import { askAgain, useWholeHistory } from './named-queries'
 import { uploadNow } from './upload-queue'
 import { inOrder } from './write-queue'
 
@@ -71,7 +76,8 @@ export async function uploadAttachment(
     bytes: ready.bytes,
   })
   if (!stored) return { problem: 'failed' }
-  await refresh(['attachments']).catch(() => undefined)
+  /* The receipts' history is asked again, so the new file shows where it is picked. */
+  await askAgain(['attachments']).catch(() => undefined)
   return { id }
 }
 
@@ -79,9 +85,16 @@ export function attachmentUrl(id: AttachmentId): string {
   return api.fileUrl(id)
 }
 
-export function useAttachments(ids: readonly AttachmentId[]) {
-  useReady('attachments')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().attachments }).where(({ row }) => inArray(row.id, [...ids])),
-  ).data
+/**
+ * These receipts, from the group's served history of receipts (C27.5: those
+ * the reader uploaded, and those the entries and claims they read name), read
+ * whole, a page after another: a group keeps few files beside its entries.
+ * Call it only with ids to show, so a sheet without files asks nothing.
+ */
+export function useAttachments(groupId: GroupId, ids: readonly AttachmentId[]): Attachment[] {
+  const { rows } = useWholeHistory('attachments', groupId, {})
+  return useMemo(() => {
+    const wanted = new Set<string>(ids)
+    return rows.filter((row) => wanted.has(row.id))
+  }, [rows, ids])
 }

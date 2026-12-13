@@ -8,6 +8,7 @@ import {
   type QueryResult,
   type ResourceName,
   type Row,
+  type SeriesId,
   type Venue,
   type VenueId,
 } from '@repo/domain'
@@ -20,6 +21,7 @@ import {
   skipToken,
   useInfiniteQuery,
   usePrefetchQuery,
+  useQueries,
   useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
@@ -126,6 +128,8 @@ const answeredFrom = {
   /* A venue renamed, moved or added shows at the next ask. */
   venueDirectory: ['venues'],
   /* A venue's own page: its edits, club, photos and bookings, asked again after each of these. */
+  /* A day put, moved, renamed or finished; who is a member, a Player row. */
+  dayLabels: ['sessions', 'players'],
   venuePage: ['venues', 'venueChanges', 'clubs', 'venueMedia', 'bookings'],
   venueAgenda: [
     'sessions',
@@ -253,7 +257,8 @@ function tagsOf(data: unknown): Tag[] {
  * socket open, its own signals are not heard back, and a tagged answer
  * still current costs only a `304`.
  */
-export function askAgain(changed: readonly ResourceName[], bySubject = false): Promise<void> {
+export function askAgain(told: readonly ResourceName[], bySubject = false): Promise<void> {
+  const changed = withReceipts(told)
   const asked: Promise<void>[] = []
   for (const [name, from] of Object.entries(answeredFrom)) {
     if (from.some((resource) => changed.includes(resource))) {
@@ -270,6 +275,16 @@ export function askAgain(changed: readonly ResourceName[], bySubject = false): P
   }
   /* Resolves once the lists on screen have their new answer: a failed one is reported where it is read. */
   return Promise.allSettled(asked).then(() => undefined)
+}
+
+/**
+ * A receipt is read where an entry or claim that names it is (C27.5): it was
+ * written before them, and nobody but its uploader read it then. A new entry
+ * or claim brings the receipts it names, so the receipts are asked again too.
+ */
+function withReceipts(names: readonly ResourceName[]): readonly ResourceName[] {
+  const named = names.includes('ledger') || names.includes('paymentClaims')
+  return named && !names.includes('attachments') ? [...names, 'attachments'] : names
 }
 
 /** Answers are kept per person: in the prototype the persona changes without a reload. */
@@ -538,7 +553,7 @@ export function useNamedQueryUnwaited<Name extends ScreenQuery>(
 
 /**
  * The same query asked once per input, all at once, waiting for every answer
- * as a list read waits for its rows (`useReady`): for an input that has to be
+ * as a subject read waits for its rows (`useReady`): for an input that has to be
  * split to fit a query's limits. No inputs, no question.
  */
 export function useNamedQueries<Name extends ScreenQuery>(
@@ -565,6 +580,49 @@ export function useNamedQueries<Name extends ScreenQuery>(
     },
     namedQueryClient,
   )
+}
+
+/**
+ * The same query asked once per input without waiting: an answer is
+ * `undefined` until it comes (or while it cannot), and what is drawn from it
+ * fills in then. For what a list shows beside rows it already has.
+ */
+export function useNamedQueriesSoon<Name extends ScreenQuery>(
+  name: Name,
+  inputs: readonly QueryInput<Name>[],
+  known?: (input: QueryInput<Name>) => QueryResult<Name> | undefined,
+): (QueryResult<Name> | undefined)[] {
+  const viewer = useViewer().playerId
+  return useQueries(
+    {
+      queries: inputs.map((input) => {
+        const queryKey = keyOf(name, viewer, input)
+        return {
+          queryKey,
+          queryFn: () => ask(name, input, { queryKey }),
+          ...(known === undefined
+            ? {}
+            : { initialData: () => known(input), initialDataUpdatedAt: 0 }),
+        }
+      }),
+      combine: (results) => results.map((result) => result.data),
+    },
+    namedQueryClient,
+  )
+}
+
+type DayLabelsAnswer = QueryResult<'dayLabels'>
+
+/** Every day of a group the `dayLabels` answers this device keeps have named, by id. */
+export function seenDayLabels(groupId: GroupId): Map<string, DayLabelsAnswer['days'][number]> {
+  const seen = new Map<string, DayLabelsAnswer['days'][number]>()
+  for (const [, data] of namedQueryClient.getQueriesData<DayLabelsAnswer>({
+    queryKey: ['named', 'dayLabels'],
+  })) {
+    if (data?.groupId !== groupId) continue
+    for (const day of data.days) seen.set(day.id, day)
+  }
+  return seen
 }
 
 type DirectoryAnswer = QueryResult<'venueDirectory'>
@@ -673,6 +731,18 @@ export function useNamedQueryKept<Name extends ScreenQuery>(
   input: QueryInput<Name>,
 ): QueryResult<Name> | undefined {
   return useKept(name, input, () => true).data
+}
+
+/**
+ * A league's page (`seriesCompetitions`): the league and its championships.
+ * Waits for it; a refusal (no such league this reader may see) throws to the
+ * page's boundary.
+ */
+export function useLeague(seriesId: SeriesId): QueryResult<'seriesCompetitions'> {
+  const inputs = useMemo(() => [{ seriesId }], [seriesId])
+  const [league] = useNamedQueries('seriesCompetitions', inputs)
+  if (league === undefined) throw new Error('seriesCompetitions: no answer')
+  return league
 }
 
 /**

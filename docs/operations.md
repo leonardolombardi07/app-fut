@@ -943,8 +943,8 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   and a build without the DSN report nothing: without it the web build holds no SDK at all.
 - **Browser** (`lib/telemetry/sentry.ts`): what `report` in `lib/telemetry/reporter.ts` keeps
   (uncaught errors, unhandled rejections, what the error boundaries catch), each error once per
-  page load and at most 20, except a screen's data that could not be loaded (`DataLoadFailed`,
-  a network's story). The SDK is loaded only after the first error, never in the first script.
+  page load and at most 20, except a screen's data that could not be loaded (no answer, asked
+  to wait, or a 5xx the API already reported: `toldElsewhere` in `lib/load-failure.ts`). The SDK is loaded only after the first error, never in the first script.
 - **API** (`apps/api/src/report.ts`, `sentry.ts`): every answer of 500 or more, and a failure
   answered inside a 200 (an MCP tool's), from `observe`; never a 4xx, never 503 `behind` (the
   window between "migrate" and "deploy") or `noSignIn` (a way in not configured). An error that

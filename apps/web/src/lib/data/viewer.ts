@@ -7,7 +7,7 @@ import { PageGroup, useAccount, type Viewer } from './persona'
 import { prototypeEnabled } from './prototype'
 import { signedIn } from './real-api'
 import { subjectCollections } from './subjects/collections'
-import { useSubjectsReady } from './subjects/ready'
+import { useReady } from './subjects/ready'
 import { onStore } from './subjects/store'
 
 const none: readonly SubjectKey[] = []
@@ -44,7 +44,7 @@ export function useViewer(): Viewer {
   const account = useAccount()
   const me = useMemo(() => meOf(account.accountId), [account.accountId])
   /* The shell waits here first, so no screen reads or writes before the account's Players are in. */
-  useSubjectsReady(...me)
+  useReady(...me)
   /* The group of the page (in its address, or of the pelada or championship it opens), else the one picked. */
   const routeGroup = useParams({ strict: false, select: (params) => params.groupId })
   const pageGroup = useContext(PageGroup)

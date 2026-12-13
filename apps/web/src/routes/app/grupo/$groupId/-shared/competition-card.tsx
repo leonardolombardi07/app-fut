@@ -23,6 +23,7 @@ import { competitionTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 import { useZoneNote } from '../../../-shared/item-clock'
 import { CourtFormat } from '../../../-shared/places/format-icon'
+import { cupSubject, intentProps } from '@/lib/data'
 
 /** Above the title's stretched link, so it is its own target. */
 const factLinkClass =
@@ -152,6 +153,7 @@ function CardOnClock({ competition, facts, venueName, seriesName, menu }: CardPr
                 <Link
                   to="/app/campeonatos/$competitionId"
                   params={params}
+                  {...intentProps(cupSubject(competition.id))}
                   data-testid={`competition-${competition.id}`}
                   className="line-clamp-2 outline-none after:absolute after:inset-0 after:rounded-2xl"
                 >

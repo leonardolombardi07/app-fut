@@ -134,6 +134,9 @@ function query<Input extends z.ZodType, Output extends z.ZodType>(
   return spec
 }
 
+/** How many days one `dayLabels` question names by id. */
+export const dayLabelsMax = 50
+
 /** A person as a result names them: the id to use in a command, and what to call them. */
 const person = z.object({ playerId: z.string(), name: z.string() })
 
@@ -1420,6 +1423,29 @@ export const queries = {
     output: VenueDirectoryAnswer,
   }),
 
+  dayLabels: query({
+    forPages: true,
+    /* Who may ask, the core; a day still open, the core too; a finished one, the history. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
+    description:
+      "How a group's pelada days are named, however old: when each was, its own name, where and whether it was played, nothing else of it (no answers, games or money). The days asked by id that are this group's, and the latest finished or cancelled days, newest first, up to `latest`. A day of another group, or unknown, is left out. Members of the group only, any role; anyone else is told the group is not found.",
+    input: z.object({
+      groupId: GroupId,
+      /** The days a screen names (a caixa's entries, its spending): at most 50 a question. */
+      sessionIds: z.array(SessionId).max(dayLabelsMax).default([]),
+      /** How many of the latest days the history holds to add: 0, none. */
+      latest: z.number().int().min(0).max(20).default(0),
+    }),
+    output: z.object({
+      groupId: GroupId,
+      /** Each day once, the latest first. */
+      days: z.array(
+        Session.pick({ id: true, startsAt: true, name: true, venueId: true, status: true }),
+      ),
+    }),
+  }),
+
   venuePage: query({
     description:
       "One venue's own page, for anyone signed in: the venue whole, the club that runs it (with its managers) or null, whether the reader manages it and may edit it, who changed it (newest first), its own photos and videos (taken-down ones included, as the page decides what to show), and every booking of its courts, whatever became of it. The directory's rows: what any signed-in reader may see. Who plays and the days themselves are the agenda's (`venueAgenda`).",
@@ -1788,9 +1814,9 @@ export const queries = {
   seriesCompetitions: query({
     forPages: true,
     description:
-      "The championships of one league, every season and division: what a league's page opens one by one. A league of a group only to the group's members (refused as not found otherwise); a league of no group to anyone signed in, as its championships are.",
+      "The league itself and its championships, every season and division: what a league's page opens one by one. A league of a group only to the group's members (refused as not found otherwise); a league of no group to anyone signed in, as its championships are.",
     input: z.object({ seriesId: SeriesId }),
-    output: z.object({ competitions: z.array(Competition) }),
+    output: z.object({ series: Series, competitions: z.array(Competition) }),
   }),
 
   seriesTable: query({

@@ -21,7 +21,7 @@ import {
   useGroupFactsPages,
   useGroupForm,
   usePlayers,
-  useSessions,
+  useGroupOpenSessions,
   useStanding,
   useGroupVenues,
   useViewer,
@@ -87,9 +87,17 @@ function Sessions({ groupId }: { groupId: GroupId }) {
   const viewer = useViewer()
   const group = useGroup(groupId)
   const { can } = useStanding(groupId, viewer.playerId)
-  const sessions = useSessions(groupId)
   const { ratings } = useGroupForm(groupId)
   const factsPages = useGroupFactsPages(groupId)
+  /* The days still open, from the core; the finished ones as their pages come. */
+  const open = useGroupOpenSessions(groupId)
+  const sessions = useMemo(() => {
+    const ids = new Set(open.map((session) => session.id))
+    return [
+      ...open,
+      ...factsPages.days.flatMap(({ session }) => (ids.has(session.id) ? [] : [session])),
+    ]
+  }, [open, factsPages.days])
   const facts = useSessionFacts(sessions, factsPages, ratings)
   const players = usePlayers([coreSubject(groupId)])
   const venues = useGroupVenues(groupId)

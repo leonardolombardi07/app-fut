@@ -311,7 +311,7 @@ const squad: Person[] = [
     rating: 3,
     billing: 'dropIn',
     role: 'guest',
-    account: 'guest',
+    /* The guest persona signs in, so he is a Person like every account (a guest's role, not a guest's account). */
     invitedBy: 'pedro',
   },
 ]

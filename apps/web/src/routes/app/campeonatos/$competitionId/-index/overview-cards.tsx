@@ -20,7 +20,7 @@ import {
   useGroup,
   useGroupMoney,
   useSeriesCompetitions,
-  useSeriesList,
+  useSeries,
   useStanding,
   useViewer,
 } from '@/lib/data'
@@ -206,7 +206,7 @@ export function StandingCard({
   const intl = useIntl()
   const { competition, view, teams } = championship
   const season = useSeriesCompetitions(competition.series?.seriesId, competition.groupId)
-  const zonesFor = useZonesFor(competition, season, useSeriesList())
+  const zonesFor = useZonesFor(competition, season, useSeries(competition.series?.seriesId))
   const phase = currentPhase(phases)
   const state = phase === undefined ? undefined : view.stages[phase.index]
   const title = intl.formatMessage({ id: 'championship.standing.title' })

@@ -4,7 +4,6 @@ import { FormattedMessage } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { isLoadFailure } from '@/lib/load-failure'
 import { reportCaught } from '@/lib/telemetry'
-import { useDataState } from './ready'
 import { startRealtime } from './signals'
 
 function Skeleton() {
@@ -46,22 +45,17 @@ function Failed() {
   )
 }
 
-/** For the pages outside the signed-in area; that area loads progressively (`DataBoundary`). */
+/** For the pages outside the signed-in area: their reads wait under a page-wide skeleton. */
 export function DataGate({ children }: { children: ReactNode }) {
+  return <DataBoundary fallback={<Skeleton />}>{children}</DataBoundary>
+}
+
+export function DataBoundary({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
   /*
    * Before the first read: what changes while it loads must not be missed.
    * During render on purpose; it only adds a listener once, so rendering twice
    * changes nothing.
    */
-  startRealtime()
-  const state = useDataState()
-  if (state === 'ready') return children
-  if (state === 'loading') return <Skeleton />
-  return <Failed />
-}
-
-export function DataBoundary({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
-  /* Before the first read, as in `DataGate`. */
   startRealtime()
   return (
     <CatchBoundary getResetKey={() => 'data'} errorComponent={DataError}>

@@ -4,6 +4,7 @@ import {
   keptFormat,
   keptFormatOf,
   keptRevision,
+  namedResources,
   subjectContent,
 } from '../src/index'
 
@@ -14,7 +15,7 @@ import {
  * when the format changes.
  */
 
-const content = { subjectContent, historyDayContent }
+const content = { subjectContent, historyDayContent, namedResources }
 
 describe('the kept format', () => {
   it('is this build revision and content', () => {
@@ -27,6 +28,7 @@ describe('the kept format', () => {
       keptFormatOf(1, {
         subjectContent: { ...subjectContent },
         historyDayContent: [...historyDayContent],
+        namedResources: [...namedResources],
       }),
     )
   })
@@ -39,8 +41,14 @@ describe('the kept format', () => {
         day: [...subjectContent.day, 'bookings'],
       },
       historyDayContent,
+      namedResources,
     }
     expect(keptFormatOf(1, moved)).not.toBe(keptFormatOf(1, content))
+  })
+
+  it('changes when a subject names one more kind of row', () => {
+    const fewer = { ...content, namedResources: namedResources.filter((name) => name !== 'series') }
+    expect(keptFormatOf(1, fewer)).not.toBe(keptFormatOf(1, content))
   })
 
   it('changes when the revision is raised by hand', () => {

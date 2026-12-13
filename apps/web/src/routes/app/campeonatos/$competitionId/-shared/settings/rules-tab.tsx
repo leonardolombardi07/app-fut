@@ -31,7 +31,7 @@ import {
   useMemberships,
   useNow,
   usePlayers,
-  useSeriesList,
+  useSeries,
 } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
@@ -499,9 +499,8 @@ function Referees({ championship, settings, save }: SectionProps) {
 function SeriesLink({ championship }: { championship: Championship }) {
   const intl = useIntl()
   const { competition } = championship
-  const seriesList = useSeriesList()
   const [creating, setCreating] = useState(false)
-  const series = seriesList.find((row) => row.id === competition.series?.seriesId)
+  const series = useSeries(competition.series?.seriesId)
   return (
     <Section title={intl.formatMessage({ id: 'rules.series' })}>
       <Card>

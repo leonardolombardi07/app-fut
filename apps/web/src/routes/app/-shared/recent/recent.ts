@@ -152,7 +152,7 @@ export type Recent =
       served: ServedFacts | undefined
     }
 
-/** Every pelada in the order of the home and the rail, without their facts (`about-menu`). */
+/** The open peladas in the order of the home and the rail, without their facts (`about-menu`). */
 export function useOrderedSessions(groupId: GroupId): readonly RecentSession[] | undefined {
   const source = useRecentSource(groupId)
   return useMemo(
@@ -167,7 +167,13 @@ export function useRecent(groupId: GroupId): Recent {
   return useMemo((): Recent => {
     if (!source.ready || facts.status === 'waiting') return { status: 'loading' }
     const at = Date.parse(now())
-    const ordered = recentSessions(source.sessions, at)
+    /* The open days from the core, then the played ones the served facts brought, each once. */
+    const open = new Set(source.sessions.map((session) => session.id))
+    const played = facts.status === 'failed' ? [] : facts.days.map((day) => day.session)
+    const ordered = recentSessions(
+      [...source.sessions, ...played.filter((session) => !open.has(session.id))],
+      at,
+    )
     const served: ServedFacts | undefined =
       facts.status === 'failed'
         ? undefined

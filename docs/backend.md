@@ -521,8 +521,10 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
 
 ### Reading by subject (stage B, C22.3)
 
-The reads the web app moves to in stages D and E (`docs/design/data-loading.md`, sections 3, 4
-and 14), built and answering, used by no screen yet.
+What every screen of the web app reads since the switch (stage D2, piece 9, 2026-12-13;
+`docs/design/data-loading.md`, sections 3, 4 and 14): a subject, a page of history or a named
+query. No screen reads a whole list (`GET /api/v1/{resource}` still answers, for a tab of the
+previous build).
 
 - **From Postgres, never from the instance's copy.** `POST /api/v1/subjects`, a page of history
   (`GET /api/v1/{resource}?subject=history:<group>`) and the cut of a command batch's `wrote`
@@ -564,6 +566,14 @@ and 14), built and answering, used by no screen yet.
   `groupAsRead`), from the same facts the lists use; a subject's own gates (who opens it, which
   of its resources a role reads, the caixa's visibility) come on top. The API's half is only the queries,
   which follow the placement rules of `@repo/domain` `subjects.ts`.
+- **What a subject's rows name travels beside it** (`named`, `namedResources` in `@repo/domain`
+  `subjects.ts`): the players, people, photos and venues, the groups and the leagues its rows
+  name and the answer does not already hold, fetched by key (`byKeys`) and cut like any row:
+  a group reads as its face (`groupAsRead`) outside it, a league travels whole (it is its group's,
+  which the reader is in, or open to everyone signed in). So a championship's page names its
+  league and a guest's day names its group with no list of every league or group.
+  `seriesCompetitions` answers the league itself beside its championships, to its group's members
+  in any role, and a league of no group to anyone signed in; anyone else is refused `notFound`.
 - **Every typed write keeps the versions** in its own transaction, after it takes the head:
   `subject_heads` (each subject's version) and `subject_changes` (what each write did to each
   subject, for "since"), worked out from the rows written, never from the command's name. Venues

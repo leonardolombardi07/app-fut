@@ -34,7 +34,7 @@ import {
   useMemberships,
   useNow,
   usePlayers,
-  useSessions,
+  useDayLabels,
   useStanding,
   useViewer,
 } from '@/lib/data'
@@ -43,7 +43,6 @@ import { Section } from '../screen'
 import { useMoneyZone, useWholeMoneyInput, viewMoneyInput } from '../whole-money'
 import { Balances, Tile, TileGrid } from './balances'
 import { ViewControls, ViewToggle } from './controls'
-import { useDescribe } from './describe'
 import { Entries } from './entries'
 import {
   ExpenseSheet,
@@ -72,6 +71,10 @@ export type LedgerSubject =
   | { kind: 'player'; playerId: PlayerId }
 
 /** The group's players, and a pelada's guests or a championship's entrants when the ledger is about one. */
+/** How many of the latest days played an expense may be put on, beside the open ones. */
+const recentDays = 8
+const noDays: readonly Session['id'][] = []
+
 function ledgerSubjects(groupId: GroupId, subject: LedgerSubject) {
   switch (subject.kind) {
     case 'session':
@@ -286,7 +289,9 @@ function ScopedBody({
   const viewer = useViewer().playerId
   const players = usePlayers(ledgerSubjects(groupId, subject))
   const memberships = useMemberships(groupId)
-  const sessions = useSessions(groupId)
+  /* The days its expenses may be about: the open ones and the latest played. */
+  const labels = useDayLabels(groupId, noDays, recentDays)
+  const sessions = useMemo(() => [...labels.values()], [labels])
   const competitions = useGroupCompetitions(groupId)
   const today = calendarDay(Date.parse(at), zone)
   const dayOf = useMemo(() => (instant: string) => calendarDay(Date.parse(instant), zone), [zone])
@@ -377,7 +382,7 @@ function ScopedBody({
       return sessions
         .filter((session) => session.status !== 'cancelled')
         .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
-        .slice(0, 8)
+        .slice(0, recentDays)
         .map((session) => ({
           id: session.id,
           label: format.shortDay(session.startsAt),
@@ -390,15 +395,10 @@ function ScopedBody({
     () => competitions.map((competition) => ({ id: competition.id, label: competition.name })),
     [competitions],
   )
-  const sessionDay = useMemo(() => {
-    const days = new Map(sessions.map((session) => [session.id, format.shortDay(session.startsAt)]))
-    return (id: Session['id']) => days.get(id)
-  }, [sessions, format])
   const competitionName = useMemo(() => {
     const names = new Map(competitions.map((competition) => [competition.id, competition.name]))
     return (id: Competition['id']) => names.get(id)
   }, [competitions])
-  const describe = useDescribe(nameOf, sessionDay)
   const people = useMemo(
     () =>
       memberships
@@ -502,7 +502,10 @@ function ScopedBody({
     else setPaying(editTarget(entry))
   }
 
-  function contextOf(item: FeedItem): string | undefined {
+  function contextOf(
+    item: FeedItem,
+    sessionDay: (id: Session['id']) => string | undefined,
+  ): string | undefined {
     /* Only a player's caixa mixes peladas and championships: name where each entry belongs. */
     if (subject.kind !== 'player') return undefined
     /* The opening is the whole caixa's: it names no pelada or championship. */
@@ -698,9 +701,7 @@ function ScopedBody({
         viewer={viewer}
         access={access}
         nameOf={nameOf}
-        describe={describe}
         contextOf={contextOf}
-        sessionDay={sessionDay}
         fees={whole.fees}
         onEdit={edit}
         shown={{ kind: 'all' }}

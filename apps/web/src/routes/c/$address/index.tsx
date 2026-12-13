@@ -259,7 +259,11 @@ function PublicTab({
   const venues = rows.venues
   const { competition, view, teams, matches, events } = championship
   const settled = settledTies(view)
-  const zonesFor = useZonesFor(competition, rows.competitions, rows.series)
+  const zonesFor = useZonesFor(
+    competition,
+    rows.competitions,
+    rows.series.find((row) => row.id === competition.series?.seriesId),
+  )
   /* Every venue's courts, named with their venue when there is more than one (section 18). */
   const listed = placeCourts(venues, competitionPlaces(competition))
   const courts = listed.flatMap(({ venue, courts: here }) =>

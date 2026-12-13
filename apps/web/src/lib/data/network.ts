@@ -1,8 +1,11 @@
 import {
+  membershipOfPlayer,
   type CallRole,
   type CompetitionId,
   type DiscoverFeedItem,
+  type Group,
   type GroupId,
+  type Membership,
   type NetworkFacts,
   type OpenCall,
   type OpenCallId,
@@ -11,36 +14,50 @@ import {
   type PlayerId,
   type QueryInput,
   type QueryResult,
+  type Row,
   type SessionId,
   type TeamId,
 } from '@repo/domain'
 import { eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
-import { collections } from './collections'
 import { useFreePlayerPages, useNamedQueries, useNamedQueryPages } from './named-queries'
-import { useViewer } from './viewer'
-import { useReady } from './ready'
+import { useGroups } from './queries'
+import { useOwnSubjects, useViewer } from './viewer'
+import { coreSubject, distinctKeys, useSubjectRows } from './subjects/rows'
+import { useReady } from './subjects/ready'
 
 /*
  * What the network sees of people: their cards come from a named query, as
  * the API answers it (in the prototype, the mock, with the same code).
  */
 
-/** Everyone's role in a few groups: how each group's policy sees the people asking. */
-export function useMembershipsIn(groupIds: readonly GroupId[]) {
-  useReady('memberships')
+/** Everyone's role in a few groups, from their cores: how each group's policy sees the people asking. */
+export function useMembershipsIn(groupIds: readonly GroupId[]): Membership[] {
+  useReady(...distinctKeys(groupIds.map(coreSubject)))
+  const rows = useSubjectRows('players')
   const ids = useMemo(() => [...groupIds], [groupIds])
-  return useLiveQuery((q) =>
-    q.from({ row: collections().memberships }).where(({ row }) => inArray(row.groupId, ids)),
+  const members = useLiveQuery((q) =>
+    rows === undefined || ids.length === 0
+      ? undefined
+      : q.from({ row: rows }).where(({ row }) => inArray(row.groupId, ids)),
   ).data
+  return useMemo(
+    () => (members ?? noPlayers).flatMap((player) => membershipOfPlayer(player) ?? []),
+    [members],
+  )
 }
 
 /** The viewer's own posts that they are free (their `me`): what Descobrir offers to edit. */
-export function useOwnAvailabilities(playerId: PlayerId) {
-  useReady('availabilities')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().availabilities }).where(({ row }) => eq(row.playerId, playerId)),
-  ).data
+export function useOwnAvailabilities(playerId: PlayerId): Row<'availabilities'>[] {
+  useReady(...useOwnSubjects())
+  const rows = useSubjectRows('availabilities')
+  return (
+    useLiveQuery((q) =>
+      rows === undefined
+        ? undefined
+        : q.from({ row: rows }).where(({ row }) => eq(row.playerId, playerId)),
+    ).data ?? noAvailabilities
+  )
 }
 
 /** One open post as `freePlayers` sends it: the post, and what recognises its player. */
@@ -76,32 +93,50 @@ export function useFreePlayersById(playerIds: readonly PlayerId[]): FreePlayer[]
 }
 
 /** The open calls of these groups: those the viewer answers for, in their groups' core. */
-export function useOpenCallsIn(groupIds: readonly GroupId[]) {
-  useReady('openCalls')
+export function useOpenCallsIn(groupIds: readonly GroupId[]): OpenCall[] {
+  useReady(...distinctKeys(groupIds.map(coreSubject)))
+  const rows = useSubjectRows('openCalls')
   const ids = useMemo(() => [...groupIds], [groupIds])
-  return useLiveQuery((q) =>
-    q.from({ row: collections().openCalls }).where(({ row }) => inArray(row.groupId, ids)),
-  ).data
+  return (
+    useLiveQuery((q) =>
+      rows === undefined || ids.length === 0
+        ? undefined
+        : q.from({ row: rows }).where(({ row }) => inArray(row.groupId, ids)),
+    ).data ?? noCalls
+  )
 }
 
 /** These groups' rows: the viewer's own, or named where they look. */
-export function useGroupsIn(groupIds: readonly GroupId[]) {
-  useReady('groups')
-  const ids = useMemo(() => [...groupIds], [groupIds])
-  return useLiveQuery((q) =>
-    q.from({ row: collections().groups }).where(({ row }) => inArray(row.id, ids)),
-  ).data
+export function useGroupsIn(groupIds: readonly GroupId[]): Group[] {
+  const groups = useGroups()
+  return useMemo(() => {
+    const ids = new Set<string>(groupIds)
+    return groups.filter((group) => ids.has(group.id))
+  }, [groups, groupIds])
 }
 
-/** These players' rows, by id: those the rows on screen name. */
+/**
+ * These players' rows, by id: those the rows on screen name, which travel
+ * beside the subjects the screen already holds (a call's applicants beside
+ * its group's core or its day). Waits for nothing of its own.
+ */
 export function usePlayersIn(playerIds: readonly PlayerId[]): Map<PlayerId, Player> {
-  useReady('players')
+  const rows = useSubjectRows('players')
   const ids = useMemo(() => [...playerIds], [playerIds])
-  const { data } = useLiveQuery((q) =>
-    q.from({ row: collections().players }).where(({ row }) => inArray(row.id, ids)),
+  const found = useLiveQuery((q) =>
+    rows === undefined || ids.length === 0
+      ? undefined
+      : q.from({ row: rows }).where(({ row }) => inArray(row.id, ids)),
+  ).data
+  return useMemo(
+    () => new Map((found ?? noPlayers).map((player) => [player.id, player])),
+    [found],
   )
-  return useMemo(() => new Map(data.map((player) => [player.id, player])), [data])
 }
+
+const noPlayers: Player[] = []
+const noCalls: OpenCall[] = []
+const noAvailabilities: Row<'availabilities'>[] = []
 
 /** At most this many ids per question: the queries' own limit. */
 const cardsPerQuestion = 100

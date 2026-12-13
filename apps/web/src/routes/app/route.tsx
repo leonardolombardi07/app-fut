@@ -6,8 +6,8 @@ import { ToastAnchor } from '@/lib/toast-region'
 import {
   useOwnSubjects,
   DataBoundary,
+  readAheadAround,
   PageGroup,
-  useLoadGrace,
   useGroupIdBehind,
   useHomeGroupId,
   useMembershipsOf,
@@ -179,12 +179,13 @@ function useShownGroupId(viewerId: PlayerId, onScreen: GroupId | undefined): Gro
 }
 
 function Shell() {
-  useLoadGrace()
   useEffect(watchPageKeys, [])
   const viewer = useViewer()
   const params = useParams({ strict: false })
   const behind = useGroupIdBehind(params.sessionId, params.competitionId)
   const groupId = useShownGroupId(viewer.playerId, params.groupId ?? behind)
+  /* The days and championships the shown group's home most likely leads to, read while the page is idle. */
+  useEffect(() => (groupId === undefined ? undefined : readAheadAround(groupId)), [groupId])
   /* A pelada's or championship's page: its group, or none for an open championship. */
   const pageGroup =
     params.sessionId === undefined && params.competitionId === undefined

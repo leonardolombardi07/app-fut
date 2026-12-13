@@ -60,7 +60,6 @@ export * from './place-commands'
 export * from './hiring-commands'
 export * from './competition-awards'
 export { useContacts } from './contact'
-export * from './ready'
 export { useHistoryPages, useVenueDirectoryPages } from './named-queries'
 /* The seam for a copy of answers kept off the network (C22.7). */
 export {
@@ -72,6 +71,7 @@ export {
   type AnswerTag,
 } from './named-queries'
 export { onSubjectLost, type SubjectLoss } from './subjects/store'
+export { intentProps, readAheadAround, type IntentProps } from './subjects/prefetch'
 export { resetMockData } from './backend'
 export { newId, now, useNow, useToday } from './clock'
 export { prototypeEnabled } from './prototype'
@@ -106,6 +106,7 @@ export { useAskGroupFormAndBonds, useGroupBonds } from './group-bonds'
 export {
   useAddressFree,
   useChampionshipPage,
+  useLeague,
   useGroupMoney,
   useGroupMoneyUnwaited,
   useNamedQueryKept,

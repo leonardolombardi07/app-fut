@@ -1881,6 +1881,31 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     return venueDirectoryPage(ctx.rows('venues'), asked, after)
   },
 
+  dayLabels(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const days = ctx.rows('sessions').filter((session) => session.groupId === group.id)
+    const asked = new Set<string>(input.sessionIds)
+    const latest = new Set(
+      days
+        .filter((session) => session.status === 'finished' || session.status === 'cancelled')
+        .sort((a, b) => b.startsAt.localeCompare(a.startsAt) || b.id.localeCompare(a.id))
+        .slice(0, input.latest)
+        .map((session) => session.id),
+    )
+    return {
+      groupId: group.id,
+      days: days
+        .filter((session) => asked.has(session.id) || latest.has(session.id))
+        .sort((a, b) => b.startsAt.localeCompare(a.startsAt) || b.id.localeCompare(a.id))
+        .map(({ id, startsAt, name, venueId, status }) => ({
+          id,
+          startsAt,
+          ...(name === undefined ? {} : { name }),
+          venueId,
+          status,
+        })),
+    }
+  },
   venuePage(ctx, input) {
     const actor = signedIn(ctx)
     const venue = ctx.rows('venues').find((row) => row.id === input.venueId)
@@ -2825,6 +2850,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     /* A group's league is its members' alone, as its core is. */
     if (series.groupId !== undefined) groupFor(ctx, series.groupId)
     return {
+      series,
       competitions: ctx
         .rows('competitions')
         .filter((row) => row.series?.seriesId === series.id && row.groupId === series.groupId),

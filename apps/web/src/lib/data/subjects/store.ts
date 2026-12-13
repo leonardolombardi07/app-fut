@@ -192,7 +192,7 @@ let opened: Promise<void> | undefined
 function start(): void {
   if (started) return
   started = true
-  startLeading()
+  startLeading(currentPlayerId())
   /* What tells `live.ts` that a subject moved: the poll, or another tab's mock. */
   startRealtime()
   opened = openStore()
@@ -279,7 +279,7 @@ async function openStore(): Promise<void> {
     () => mode,
   )
   if (device.kind === 'memory') mode = 'local'
-  else if ((await roleKnown()) === 'leader') becomeLeader()
+  else if ((await roleKnown(device.account)) === 'leader') becomeLeader()
   else becomeFollower()
   onLeading(() => {
     if (mode === 'follower') becomeLeader()

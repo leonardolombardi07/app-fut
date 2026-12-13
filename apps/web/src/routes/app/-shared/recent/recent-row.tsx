@@ -15,6 +15,7 @@ import {
   type RecentSession,
   type SessionFacts,
 } from './recent'
+import { cupSubject, daySubject, intentProps } from '@/lib/data'
 
 /**
  * `page` on a screen, where a finger may be the pointer (44px targets); `menu`
@@ -51,6 +52,7 @@ export function RecentRow({
               <Link
                 to="/app/pelada/$sessionId"
                 params={{ sessionId: item.session.id }}
+                {...intentProps(daySubject(item.session.id))}
                 className={titleClass(density)}
               >
                 <SessionHead item={item} prefix={prefix} />
@@ -59,6 +61,7 @@ export function RecentRow({
               <Link
                 to="/app/campeonatos/$competitionId"
                 params={{ competitionId: item.competition.id }}
+                {...intentProps(cupSubject(item.competition.id))}
                 className={titleClass(density)}
               >
                 <CompetitionHead item={item} prefix={prefix} />
