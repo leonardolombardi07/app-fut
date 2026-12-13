@@ -25,6 +25,7 @@ import { useGroups } from './queries'
 import { useOwnSubjects, useViewer } from './viewer'
 import { coreSubject, distinctKeys, useSubjectRows } from './subjects/rows'
 import { useReady } from './subjects/ready'
+import { useShown } from './shown-players'
 
 /*
  * What the network sees of people: their cards come from a named query, as
@@ -128,10 +129,8 @@ export function usePlayersIn(playerIds: readonly PlayerId[]): Map<PlayerId, Play
       ? undefined
       : q.from({ row: rows }).where(({ row }) => inArray(row.id, ids)),
   ).data
-  return useMemo(
-    () => new Map((found ?? noPlayers).map((player) => [player.id, player])),
-    [found],
-  )
+  const shown = useShown(found ?? noPlayers)
+  return useMemo(() => new Map(shown.map((player) => [player.id, player])), [shown])
 }
 
 const noPlayers: Player[] = []

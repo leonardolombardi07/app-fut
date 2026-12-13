@@ -37,6 +37,7 @@ import {
 } from '@repo/domain'
 import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
+import { useShown } from './shown-players'
 import {
   seenDayLabels,
   seenVenues,
@@ -89,7 +90,8 @@ export function usePlayers(keys: readonly SubjectKey[]): Map<PlayerId, Player> {
   const data = useLiveQuery((q) =>
     rows === undefined || keys.length === 0 ? undefined : q.from({ row: rows }),
   ).data
-  return useMemo(() => new Map((data ?? noPlayers).map((player) => [player.id, player])), [data])
+  const shown = useShown(data ?? noPlayers)
+  return useMemo(() => new Map(shown.map((player) => [player.id, player])), [shown])
 }
 
 /**
@@ -118,11 +120,12 @@ export function usePlayer(playerId: PlayerId, keys: readonly SubjectKey[]): Play
           .where(({ row }) => eq(row.id, personId))
           .findOne(),
   ).data
+  const [shown] = useShown(useMemo(() => (player === undefined ? [] : [player]), [player]))
   return useMemo(() => {
-    if (player !== undefined || person === undefined) return player
+    if (shown !== undefined || person === undefined) return shown
     /* Read as their own Player; whether they verified who they are is `useAccountFacts`'. */
     return { ...person, id: playerId, personId }
-  }, [player, person, playerId, personId])
+  }, [shown, person, playerId, personId])
 }
 
 /**
@@ -270,14 +273,14 @@ export function usePersonPlayers(personId: PersonId): Player[] {
   useReady(meSubject(personId))
   const players = useSubjectRows('players')
   const ownId = PlayerId.parse(personId)
-  return (
+  return useShown(
     useLiveQuery((q) =>
       players === undefined
         ? undefined
         : q
             .from({ row: players })
             .where(({ row }) => or(eq(row.personId, personId), eq(row.id, ownId))),
-    ).data ?? noPlayers
+    ).data ?? noPlayers,
   )
 }
 

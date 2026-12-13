@@ -70,7 +70,7 @@ A **vouch** is none of these: it is a statement a member makes for the network, 
 Two rules make the levels safe:
 
 - **A Player always holds a name of its own.** When it is made for a Person, it starts with the Person's names as they were then. While linked, the Person's current name shows; after an unlink or an account deletion, the group's recorded name shows again. No other trait of who someone is is copied into a Player: after an unlink, a Player that never had a photo of its own shows initials.
-- **Reading a trait goes through one function** (the shown value: the Player's override, else the linked Person's value, else the Player's own record). Every screen, the balancer and the seating rule read the shown value. Cross-group reads (the network card, Descobrir, search) read the Person alone, never a group's override.
+- **Reading a trait goes through one function** (the shown value: the Player's override, else the linked Person's value, else the Player's own record). Every screen, the balancer and the seating rule read the shown value (`shownPlayer` in `@repo/domain`): the server's lists and named queries make it from the store; a subject carries Players as stored with their People beside them, and the web makes it from the two (`useShown`), so a renamed Person reaches every Player of theirs (C27.17). Cross-group reads (the network card, Descobrir, search) read the Person alone, never a group's override.
 
 The list of today's fields sorted into the three kinds is Appendix A.
 

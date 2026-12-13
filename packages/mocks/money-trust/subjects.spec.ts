@@ -15,6 +15,10 @@ import {
   bestOf,
   competitionPollAsRead,
   pollAsRead,
+  personAsRead,
+  playerAsRead,
+  shownAsSent,
+  shownPlayer,
   tallyVotes,
   SessionId,
   callsHead,
@@ -270,6 +274,53 @@ describe('what travels', () => {
     const other =
       (await read(world, 'otherAdmin', [{ key: `core:${ids.otherGroup}` }])).named.people ?? []
     expect(keysOf('people', other)).not.toContain(people.teen)
+  })
+
+  it('shows a Player the same made on the device from what a subject sends as made before the cut (C27.17)', () => {
+    const world = harness({ subjects: true, shared: true })
+    const at = Instant.parse(world.now().toISOString())
+    /* What the row upgrade moved to the Person: the group's view of a linked Player defaults to it. */
+    const teen = world.db.get('people', people.teen)
+    if (teen === undefined) throw new Error('fixture: no teen Person')
+    world.db.put('people', { ...teen, nickname: 'Guizinho', position: 'striker', foot: 'left' })
+    const linked = world.db.rows('players').filter((row) => row.personId !== undefined)
+    expect(linked.length).toBeGreaterThan(4)
+    for (const as of [
+      'admin',
+      'member',
+      'monthly',
+      'hired',
+      'guest',
+      'teen',
+      'outsider',
+      'otherAdmin',
+    ] as const) {
+      const reader = mockSubjectReader(world.db, people[as], at).rules
+      for (const player of linked) {
+        const person = world.db.get('people', player.personId ?? '')
+        if (person === undefined) continue
+        /* The device: the Player and the Person each as the reader is sent them, then shown. */
+        const onDevice = shownAsSent(
+          playerAsRead(reader, player, at),
+          personAsRead(reader, person, at),
+        )
+        /* The lists: shown from the store, then cut for the reader. */
+        expect(onDevice, `${as} reads ${player.id}`).toEqual(
+          playerAsRead(reader, shownPlayer(player, person), at),
+        )
+      }
+    }
+    /* What the group calls the teen reaches its members, and nothing of who he is more than before. */
+    const teenPlayer = linked.find((row) => row.personId === people.teen)
+    const teenPerson = world.db.get('people', people.teen)
+    if (teenPlayer === undefined || teenPerson === undefined) throw new Error('fixture: no teen')
+    const member = mockSubjectReader(world.db, people.member, at).rules
+    const seen = shownAsSent(
+      playerAsRead(member, teenPlayer, at),
+      personAsRead(member, teenPerson, at),
+    )
+    expect(seen).toMatchObject({ nickname: 'Guizinho', position: 'striker', foot: 'left' })
+    expect(seen).not.toHaveProperty('adultFrom')
   })
 
   it('travels a Person by the read rules: their code to them alone, a contact to its audience', async () => {
