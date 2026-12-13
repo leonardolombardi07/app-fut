@@ -1,5 +1,6 @@
 import { buildCommit } from '@/lib/build'
 import { currentClientId, lastRequestId } from '@/lib/data/real-api'
+import { isLoadFailure } from '@/lib/load-failure'
 import { takeCounted, type Caught, type CountedReport } from './index'
 import type * as Sentry from './sentry'
 
@@ -113,7 +114,7 @@ const sentryDsn: unknown = import.meta.env.PROD ? import.meta.env.VITE_SENTRY_DS
 let sentry: Promise<typeof Sentry> | undefined
 
 function toSentry(caught: Caught, entry: ErrorReport): void {
-  if (typeof sentryDsn !== 'string' || sentryDsn === '' || entry.name === 'DataLoadFailed') return
+  if (typeof sentryDsn !== 'string' || sentryDsn === '' || isLoadFailure(caught.error)) return
   sentry ??= import('./sentry')
   sentry.then(
     (module) => {

@@ -2,8 +2,9 @@ import { CatchBoundary, type ErrorComponentProps } from '@tanstack/react-router'
 import { Suspense, useEffect, type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { isLoadFailure } from '@/lib/load-failure'
 import { reportCaught } from '@/lib/telemetry'
-import { DataLoadFailed, useDataState } from './ready'
+import { useDataState } from './ready'
 import { startRealtime } from './signals'
 
 function Skeleton() {
@@ -70,12 +71,12 @@ export function DataBoundary({ fallback, children }: { fallback: ReactNode; chil
 }
 
 function DataError({ error }: ErrorComponentProps) {
-  if (error instanceof DataLoadFailed) return <ReportedFailure error={error} />
+  if (isLoadFailure(error)) return <ReportedFailure error={error} />
   /* Not ours: on to the next boundary, as if this one were not here. */
   throw error
 }
 
-function ReportedFailure({ error }: { error: DataLoadFailed }) {
+function ReportedFailure({ error }: { error: unknown }) {
   useEffect(() => {
     reportCaught(error)
   }, [error])

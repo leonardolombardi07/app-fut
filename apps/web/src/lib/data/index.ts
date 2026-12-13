@@ -66,6 +66,7 @@ export { useHistoryPages, useVenueDirectoryPages } from './named-queries'
 export {
   onNamedAnswer,
   seedHistoryPage,
+  seedHistorySlice,
   seedNamedAnswer,
   type Answered,
   type AnswerTag,

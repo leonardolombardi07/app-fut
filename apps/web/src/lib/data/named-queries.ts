@@ -340,10 +340,16 @@ import.meta.hot?.dispose(() => {
 /** What a named answer or a history page was read from, and its `ETag`. */
 export type AnswerTag = Tag
 
-/** An answer as it landed: a named query's (`['named', name, viewer, input]`) or a history list's first page (`['history', ...]`). */
+/**
+ * An answer as it landed: a named query's (`['named', name, viewer, input]`),
+ * a history list's first page (`['history', ...]`), or a narrowed history read
+ * whole (`useHistorySlice`, `['history', ..., { whole }]`: its rows, from
+ * several pages, so with no one tag).
+ */
 export type Answered =
   | { kind: 'named'; queryKey: readonly unknown[]; data: unknown; tag: AnswerTag | undefined }
   | { kind: 'history'; queryKey: readonly unknown[]; page: unknown; tag: AnswerTag | undefined }
+  | { kind: 'slice'; queryKey: readonly unknown[]; rows: readonly unknown[] }
 
 /** Told each time an answer lands from the server; never for one put back by `seedNamedAnswer`. */
 export function onNamedAnswer(listener: (answered: Answered) => void): () => void {
@@ -360,7 +366,13 @@ export function onNamedAnswer(listener: (answered: Answered) => void): () => voi
       listener({ kind: 'named', queryKey, data, tag: tags.get(data) })
       return
     }
-    if (queryKey[0] !== 'history' || !('pages' in data) || !Array.isArray(data.pages)) return
+    if (queryKey[0] !== 'history') return
+    if (Array.isArray(data)) {
+      const rows: unknown[] = data
+      listener({ kind: 'slice', queryKey, rows })
+      return
+    }
+    if (!('pages' in data) || !Array.isArray(data.pages)) return
     const pages: unknown[] = data.pages
     const [page] = pages
     if (typeof page !== 'object' || page === null) return
@@ -393,6 +405,12 @@ export function seedHistoryPage(
   if (tag !== undefined) tags.set(page, tag)
   const data: InfiniteData<unknown, string | null> = { pages: [page], pageParams: [firstPage] }
   namedQueryClient.setQueryData(queryKey, data, { updatedAt: 0 })
+}
+
+/** The same for a narrowed history read whole: its rows, never over ones already here. */
+export function seedHistorySlice(queryKey: readonly unknown[], rows: readonly unknown[]): void {
+  if (queryKey[0] !== 'history' || namedQueryClient.getQueryData(queryKey) !== undefined) return
+  namedQueryClient.setQueryData(queryKey, [...rows], { updatedAt: 0 })
 }
 
 /** Where an answer is kept: a query's one answer, or one page of a paged query, by its cursor. */
