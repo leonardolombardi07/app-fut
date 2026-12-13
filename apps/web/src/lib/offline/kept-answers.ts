@@ -3,6 +3,7 @@ import {
   onNamedAnswer,
   onSubjectLost,
   seedHistoryPage,
+  seedHistorySlice,
   seedNamedAnswer,
   type Answered,
   type AnswerTag,
@@ -10,9 +11,10 @@ import {
 import { reportCaught } from '@/lib/telemetry'
 
 /*
- * The last answer of each named query and the first page of each history
- * list, kept on the device per account (docs/design/data-loading.md, section
- * 8; docs/design/offline-day.md, section 5): a screen shows them at once on
+ * The last answer of each named query, the first page of each history list
+ * and each narrowed history read whole, kept on the device per account
+ * (docs/design/data-loading.md, section 8; docs/design/offline-day.md,
+ * section 5): a screen shows them at once on
  * a return visit and, with no connection, instead of failing. Rows live in
  * the subject store; these are answers the server computed, which the device
  * cannot compute again, so their last copy is what there is to show.
@@ -48,10 +50,12 @@ const keptSchema = z.object({
   /** The query's key as text: one copy per query and input. */
   key: z.string(),
   account: z.string(),
-  kind: z.enum(['named', 'history']),
+  kind: z.enum(['named', 'history', 'slice']),
   queryKey: z.array(z.unknown()),
-  /** A named query's answer, or a history list's first page. */
+  /** A named query's answer, or a history list's first page; empty for a slice. */
   answer: z.record(z.string(), z.unknown()),
+  /** A narrowed history read whole: its rows. */
+  rows: z.array(z.unknown()).optional(),
   tag: tagSchema.optional(),
   keptAt: z.number(),
 })
@@ -120,28 +124,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** The row for an answer as it landed, or nothing when it is not one to keep. */
 function rowOf(account: string, answered: Answered, at: number): Kept | undefined {
-  const answer: unknown = answered.kind === 'named' ? answered.data : answered.page
+  const answer: unknown =
+    answered.kind === 'named' ? answered.data : answered.kind === 'history' ? answered.page : {}
   if (!isRecord(answer)) return undefined
-  /* A named query's key names its viewer: another's answer is never kept as this account's. */
-  if (answered.kind === 'named' && answered.queryKey[2] !== account) return undefined
+  const rows = answered.kind === 'slice' ? [...answered.rows] : undefined
+  /* Every key names its viewer third: another's answer is never kept as this account's. */
+  if (answered.queryKey[2] !== account) return undefined
   let key: string
   try {
     key = JSON.stringify(answered.queryKey)
-    if (JSON.stringify(answer).length > largestKept) return undefined
+    if (JSON.stringify(rows ?? answer).length > largestKept) return undefined
   } catch {
     return undefined
   }
-  const reads = answered.tag?.reads
+  const given = answered.kind === 'slice' ? undefined : answered.tag
+  const reads = given?.reads
   const tag =
-    answered.tag === undefined || reads === undefined
+    given === undefined || reads === undefined
       ? undefined
-      : { etag: answered.tag.etag, reads: reads === 'everything' ? reads : [...reads] }
+      : { etag: given.etag, reads: reads === 'everything' ? reads : [...reads] }
   return {
     key,
     account,
     kind: answered.kind,
     queryKey: [...answered.queryKey],
     answer,
+    rows,
     tag,
     keptAt: at,
   }
@@ -179,6 +187,7 @@ let listening = false
 function putBack(): void {
   for (const row of mine.values()) {
     if (row.kind === 'named') seedNamedAnswer(row.queryKey, row.answer, tagOf(row))
+    else if (row.kind === 'slice') seedHistorySlice(row.queryKey, row.rows ?? [])
     else seedHistoryPage(row.queryKey, row.answer, tagOf(row))
   }
 }
