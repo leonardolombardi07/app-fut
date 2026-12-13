@@ -31,11 +31,21 @@ import {
   type Session,
   type SessionId,
   VenueId,
+  dayLabelsMax,
+  type QueryInput,
+  type QueryResult,
 } from '@repo/domain'
 import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
-import { seenVenues, useGroupFactsKept, useNamedQueries, useWholeHistory } from './named-queries'
+import {
+  seenDayLabels,
+  seenVenues,
+  useGroupFactsKept,
+  useNamedQueries,
+  useNamedQueriesSoon,
+  useWholeHistory,
+} from './named-queries'
 import { useVenuePage } from './venue-page'
 import { useOwnSubjects, useViewer } from './viewer'
 import { useReady } from './ready'
@@ -330,17 +340,81 @@ export function useGroupOpenSessions(groupId: GroupId): Session[] {
   )
 }
 
+/** How a day is named: when it was, its own name, where, and whether it was played. */
+export type DayLabel = Pick<Session, 'id' | 'startsAt' | 'name' | 'venueId' | 'status'>
+
+/** The ids a screen names that the core does not hold, a question per `dayLabelsMax`. */
+function dayLabelInputs(
+  groupId: GroupId,
+  sessionIds: readonly SessionId[],
+  open: readonly Session[],
+): QueryInput<'dayLabels'>[] {
+  const held = new Set<string>(open.map((session) => session.id))
+  const ids = [...new Set(sessionIds)].filter((id) => !held.has(id)).sort()
+  const inputs: QueryInput<'dayLabels'>[] = []
+  for (let start = 0; start < ids.length; start += dayLabelsMax) {
+    inputs.push({ groupId, sessionIds: ids.slice(start, start + dayLabelsMax), latest: 0 })
+  }
+  return inputs
+}
+
+/** An answer the device can give already: every day it asks was named by an earlier one. */
+function knownDayLabels(groupId: GroupId) {
+  return function known(input: QueryInput<'dayLabels'>): QueryResult<'dayLabels'> | undefined {
+    const asked = input.sessionIds ?? []
+    if ((input.latest ?? 0) > 0 || asked.length === 0) return undefined
+    const seen = seenDayLabels(groupId)
+    const days = asked.flatMap((id) => seen.get(id) ?? [])
+    return days.length === asked.length ? { groupId, days } : undefined
+  }
+}
+
+function labelsOf(
+  open: readonly Session[],
+  answers: readonly (QueryResult<'dayLabels'> | undefined)[],
+): ReadonlyMap<SessionId, DayLabel> {
+  const labels = new Map<SessionId, DayLabel>()
+  for (const answer of answers) for (const day of answer?.days ?? []) labels.set(day.id, day)
+  /* A day still open is the core's, as it is now. */
+  for (const session of open) labels.set(session.id, session)
+  return labels
+}
+
 /**
- * Every day of a group: those still to play or being played from its core,
- * the finished and cancelled ones from its served history, every page.
+ * How a group's days are named, however old: the open ones from its core,
+ * and the days a screen names and the `latest` finished ones from
+ * `dayLabels`, which only its members are told. Waits for them, unless every
+ * day asked was named before.
  */
-export function useSessions(groupId: GroupId): Session[] {
+export function useDayLabels(
+  groupId: GroupId,
+  sessionIds: readonly SessionId[],
+  latest = 0,
+): ReadonlyMap<SessionId, DayLabel> {
   const open = useGroupOpenSessions(groupId)
-  const { rows: past } = useWholeHistory('sessions', groupId, {})
-  return useMemo(() => {
-    const ids = new Set(open.map((session) => session.id))
-    return [...open, ...past.filter((session) => !ids.has(session.id))]
-  }, [open, past])
+  const inputs = useMemo(
+    () => [
+      ...(latest > 0 ? [{ groupId, sessionIds: [], latest }] : []),
+      ...dayLabelInputs(groupId, sessionIds, open),
+    ],
+    [groupId, sessionIds, open, latest],
+  )
+  const answers = useNamedQueries('dayLabels', inputs, knownDayLabels(groupId))
+  return useMemo(() => labelsOf(open, answers), [open, answers])
+}
+
+/** `useDayLabels` without waiting: a day not named yet fills in when its answer comes. */
+export function useDayLabelsSoon(
+  groupId: GroupId,
+  sessionIds: readonly SessionId[],
+): ReadonlyMap<SessionId, DayLabel> {
+  const open = useGroupOpenSessions(groupId)
+  const inputs = useMemo(
+    () => dayLabelInputs(groupId, sessionIds, open),
+    [groupId, sessionIds, open],
+  )
+  const answers = useNamedQueriesSoon('dayLabels', inputs, knownDayLabels(groupId))
+  return useMemo(() => labelsOf(open, answers), [open, answers])
 }
 
 /** A group's own court bookings, from its core: a booking for the venue itself is in no group's. */

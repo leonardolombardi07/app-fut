@@ -134,6 +134,9 @@ function query<Input extends z.ZodType, Output extends z.ZodType>(
   return spec
 }
 
+/** How many days one `dayLabels` question names by id. */
+export const dayLabelsMax = 50
+
 /** A person as a result names them: the id to use in a command, and what to call them. */
 const person = z.object({ playerId: z.string(), name: z.string() })
 
@@ -1418,6 +1421,29 @@ export const queries = {
       "The venue directory, for anyone signed in choosing a place: every venue whose name, neighbourhood, city or address holds each word of 'text', nearest first from 'near' (venues with no pin after, by name) or by name, a page at a time ('cursor' is a page's 'nextCursor'). Each venue whole, as its page shows it. A venue a group, day or championship already uses comes with that instead.",
     input: VenueDirectoryInput,
     output: VenueDirectoryAnswer,
+  }),
+
+  dayLabels: query({
+    forPages: true,
+    /* Who may ask, the core; a day still open, the core too; a finished one, the history. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
+    description:
+      "How a group's pelada days are named, however old: when each was, its own name, where and whether it was played, nothing else of it (no answers, games or money). The days asked by id that are this group's, and the latest finished or cancelled days, newest first, up to `latest`. A day of another group, or unknown, is left out. Members of the group only, any role; anyone else is told the group is not found.",
+    input: z.object({
+      groupId: GroupId,
+      /** The days a screen names (a caixa's entries, its spending): at most 50 a question. */
+      sessionIds: z.array(SessionId).max(dayLabelsMax).default([]),
+      /** How many of the latest days the history holds to add: 0, none. */
+      latest: z.number().int().min(0).max(20).default(0),
+    }),
+    output: z.object({
+      groupId: GroupId,
+      /** Each day once, the latest first. */
+      days: z.array(
+        Session.pick({ id: true, startsAt: true, name: true, venueId: true, status: true }),
+      ),
+    }),
   }),
 
   venuePage: query({

@@ -1146,6 +1146,76 @@ describe('named queries by subject', () => {
     expect(readsOf(readsValue([core, history]))).toEqual([core, history])
     expect(readsOf(null)).toBeUndefined()
   })
+
+  it("names a group's days to its members, any role, and to nobody else", async () => {
+    const world = harness({ subjects: true, shared: true })
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-labels', courtEntryId: 'court-labels' },
+      'admin',
+    )
+    const input = {
+      groupId: ids.group,
+      sessionIds: [ids.live, ids.ahead, ids.otherLive, 'session-none'],
+      latest: 5,
+    }
+    for (const as of ['admin', 'member', 'guest', 'dropIn'] as const) {
+      const answer = await bySubject(world, as, 'dayLabels', null, input)
+      expect({ status: answer.status, body: answer.body }, as).toEqual(
+        world.query('dayLabels', input, as),
+      )
+      const result: unknown = answer.status === 200 ? Reflect.get(answer.body, 'result') : undefined
+      const days: unknown =
+        typeof result === 'object' && result !== null ? Reflect.get(result, 'days') : []
+      const listed = Array.isArray(days) ? days : []
+      /* Its own days alone, another group's and an unknown one left out; a label, never its money. */
+      expect(keysOf('sessions', listed).sort(), as).toEqual([ids.ahead, ids.live].sort())
+      for (const day of listed) {
+        expect(Object.keys(day as object).sort(), as).toEqual(
+          expect.arrayContaining(['id', 'startsAt', 'status', 'venueId']),
+        )
+        expect(day, as).not.toHaveProperty('courtCost')
+      }
+    }
+    /* The latest finished days, with nothing asked by id: the open one is the core's to show. */
+    const latest = world.query('dayLabels', { groupId: ids.group, latest: 5 }, 'member')
+    expect(JSON.stringify(latest)).toContain(ids.live)
+    expect(JSON.stringify(latest)).not.toContain(ids.ahead)
+    /* Someone in no group of ours, the other group's organizer, a visitor, someone who left: not found. */
+    world.db.put('players', {
+      id: 'p-visitor~group-1',
+      firstName: 'Renan',
+      ageBand: 'adult',
+      groupId: ids.group,
+      personId: people.outsider,
+      linkedAt: '2026-12-01T12:00:00.000Z',
+      standing: { kind: 'visitor' },
+    })
+    world.ok('removeMember', { membershipId: `m-${people.dropIn}-${ids.group}` }, 'admin')
+    for (const as of ['outsider', 'otherAdmin', 'dropIn'] as const) {
+      expect((await bySubject(world, as, 'dayLabels', null, input)).status, as).toBe(404)
+      expect(world.query('dayLabels', input, as), as).toMatchObject({ status: 404 })
+    }
+    expect(world.query('dayLabels', input, null)).toMatchObject({ status: 401 })
+  })
+
+  it('tells a device that holds the days named so, until one of them finishes', async () => {
+    const world = harness({ subjects: true, shared: true })
+    const input = { groupId: ids.group, sessionIds: [ids.live], latest: 3 }
+    const first = tagOf(await bySubject(world, 'member', 'dayLabels', null, input))
+    expect(await bySubject(world, 'member', 'dayLabels', first, input)).toMatchObject({
+      status: 304,
+    })
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-tag', courtEntryId: 'court-tag' },
+      'admin',
+    )
+    const after = await bySubject(world, 'member', 'dayLabels', first, input)
+    expect(after.status).toBe(200)
+    expect(tagOf(after)).not.toBe(first)
+    expect(JSON.stringify(after.body)).toContain('"finished"')
+  })
 })
 
 describe('reviews and trust by subject', () => {

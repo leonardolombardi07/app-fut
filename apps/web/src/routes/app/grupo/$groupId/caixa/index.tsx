@@ -14,7 +14,7 @@ import {
   type LedgerEntryId,
   type Pool,
   type PoolId,
-  type SessionId,
+  SessionId,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { ChevronDown, Layers, ListPlus, Plus } from 'lucide-react'
@@ -36,7 +36,8 @@ import {
   useNow,
   usePlayers,
   usePools,
-  useSessions,
+  useDayLabels,
+  useHeldSession,
   useStanding,
   useViewer,
 } from '@/lib/data'
@@ -46,7 +47,7 @@ import { dot } from '@/lib/punctuation'
 import { Screen, Section } from '../../../-shared/screen'
 import { Balances, type MonthlyAction, type Preset } from '../../../-shared/ledger/balances'
 import { Dashboard, recentShown, type ScopeRow } from './-index/dashboard'
-import { useDescribe, useMonthName } from '../../../-shared/ledger/describe'
+import { useMonthName } from '../../../-shared/ledger/describe'
 import {
   ExpenseSheet,
   draftOf,
@@ -207,8 +208,8 @@ function LedgerBody({
   const group = useGroup(groupId)
   const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
-  const sessions = useSessions(groupId)
   const allCompetitions = useGroupCompetitions(groupId)
+  const allPools = usePools(groupId)
   const { standing } = useStanding(groupId, viewer)
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const nameOf = usePartyNames(players, viewer)
@@ -244,6 +245,26 @@ function LedgerBody({
   const { spentOn, pendingOn } = whole
   const seesBalances = access.sees === 'everything'
 
+  /*
+   * The days the caixa names, however old: those money was recorded against
+   * or is missing in (the answer names championships and rateios there too,
+   * which the device already knows), the one in view, and the latest played.
+   */
+  const placeIds = useMemo(() => {
+    const others = new Set<string>([
+      ...allCompetitions.map((competition) => competition.id),
+      ...allPools.map((pool) => pool.id),
+    ])
+    const ids = new Set<SessionId>()
+    for (const id of [...spentOn.keys(), ...pendingOn.keys()]) {
+      if (!others.has(id)) ids.add(SessionId.parse(id))
+    }
+    if (scope.kind === 'session') ids.add(scope.id)
+    return [...ids]
+  }, [spentOn, pendingOn, allCompetitions, allPools, scope])
+  const labels = useDayLabels(groupId, placeIds, recentSessions)
+  const sessions = useMemo(() => [...labels.values()], [labels])
+
   /* Peladas worth listing: recent ones, and any that money was recorded against. */
   const listedSessions = useMemo(() => {
     const past = sessions
@@ -274,7 +295,6 @@ function LedgerBody({
     [allCompetitions, groupId],
   )
   /* Rateios: organizers see them all; a member, the ones they are in. */
-  const allPools = usePools(groupId)
   const pools = useMemo(
     () =>
       allPools
@@ -314,19 +334,12 @@ function LedgerBody({
     pending: pendingOn.get(competition.id),
   }))
 
-  const sessionDay = useMemo(() => {
-    const days = new Map<SessionId, string>(
-      sessions.map((session) => [session.id, format.shortDay(session.startsAt)]),
-    )
-    return (id: SessionId) => days.get(id)
-  }, [sessions, format])
   const competitionName = useMemo(() => {
     const names = new Map<CompetitionId, string>(
       competitions.map((competition) => [competition.id, competition.name]),
     )
     return (id: CompetitionId) => names.get(id)
   }, [competitions])
-  const describe = useDescribe(nameOf, sessionDay)
 
   const people = useMemo(
     () =>
@@ -431,7 +444,8 @@ function LedgerBody({
   const target =
     sessionChoices.find((choice) => scope.kind === 'session' && choice.id === scope.id) ??
     sessionChoices[0]
-  const targetSession = sessions.find((session) => session.id === target?.id)
+  /* The day itself, its court cost with it: held, as every listed day's answers are read. */
+  const targetSession = useHeldSession(target?.id)
   const targetDay = targetSession
     ? calendarDay(Date.parse(targetSession.startsAt), timeZone)
     : today
@@ -513,7 +527,10 @@ function LedgerBody({
     else setPaying(editTarget(entry))
   }
 
-  function contextOf(item: FeedItem): string | undefined {
+  function contextOf(
+    item: FeedItem,
+    sessionDay: (id: SessionId) => string | undefined,
+  ): string | undefined {
     if (scope.kind === 'session' || scope.kind === 'competition' || scope.kind === 'pool') {
       return undefined
     }
@@ -810,9 +827,7 @@ function LedgerBody({
     viewer,
     access,
     nameOf,
-    describe,
     contextOf,
-    sessionDay,
     fees: whole.fees,
     onEdit: edit,
   }
