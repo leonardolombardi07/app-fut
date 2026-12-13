@@ -827,6 +827,12 @@ export const queries = {
         subjectKey('history', group),
       ]),
     ],
+    /*
+     * A group they left, or played in from outside (a day they were hired
+     * for), is not one of theirs: its core does not open for them, and it is
+     * left out rather than emptying every other group (C27.10).
+     */
+    unopened: () => 'skip',
     /* 3: each group's clock (C25.16). */
     revision: 3,
     description:
@@ -1246,6 +1252,8 @@ export const queries = {
     forPages: true,
     /* Each group's Players and who runs it are its core; only the reader's groups can be organized by them. */
     reads: (_input, reader) => reader.groups.map((group) => subjectKey('core', group)),
+    /* A group they left or played in from outside has no roster of theirs to edit: left out, not refused (C27.10). */
+    unopened: () => 'skip',
     revision: 1,
     /* A minor's photo is not shown: the answer turns with a birthday. */
     ages: true,

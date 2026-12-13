@@ -15,6 +15,7 @@ import {
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
+import { useInGroup } from './in-group'
 import { useNamedQueries } from './named-queries'
 import { useMatchEvents, useMemberships, usePlayers, useSessions, useTallies } from './queries'
 import { useReady } from './ready'
@@ -37,10 +38,17 @@ export type GroupForm = {
 }
 
 const noIds: SessionId[] = []
+const noInputs: { groupId: GroupId }[] = []
 
+/**
+ * Empty for a reader outside the group (`useInGroup`): its form is not asked,
+ * and one day they were hired for is not counted either, which would read as
+ * the group's form. The screen says it is not shown to them.
+ */
 export function useGroupForm(groupId: GroupId): GroupForm {
   useReady('sessions', 'matches', 'matchEvents', 'tallies', 'players', 'memberships')
-  const [served] = useNamedQueries('groupForm', [{ groupId }])
+  const inGroup = useInGroup(groupId)
+  const [served] = useNamedQueries('groupForm', inGroup ? [{ groupId }] : noInputs)
   const sessions = useSessions(groupId)
   const memberships = useMemberships(groupId)
   const players = usePlayers()
@@ -60,12 +68,13 @@ export function useGroupForm(groupId: GroupId): GroupForm {
 
   /* Only the days the answer has not counted: their tallies and finished games. */
   const open = useMemo(() => {
+    if (!inGroup) return noIds
     const counted = new Set<SessionId>()
     for (const record of servedRecords.values()) {
       for (const id of record.sessionIds) counted.add(id)
     }
     return sessions.flatMap((session) => (counted.has(session.id) ? [] : [session.id]))
-  }, [sessions, servedRecords])
+  }, [inGroup, sessions, servedRecords])
   const openTallies = useTallies(open.length === 0 ? noIds : open)
   /* Finished only: a game being played changes on every tap of the board. */
   const finished = useLiveQuery((q) =>
@@ -77,10 +86,7 @@ export function useGroupForm(groupId: GroupId): GroupForm {
       (match) => match.context.kind === 'session' && ids.has(match.context.sessionId),
     )
   }, [finished, open])
-  const openMatchIds = useMemo<MatchId[]>(
-    () => openMatches.map((match) => match.id),
-    [openMatches],
-  )
+  const openMatchIds = useMemo<MatchId[]>(() => openMatches.map((match) => match.id), [openMatches])
   const openEvents = useMatchEvents(openMatchIds)
 
   return useMemo(() => {
