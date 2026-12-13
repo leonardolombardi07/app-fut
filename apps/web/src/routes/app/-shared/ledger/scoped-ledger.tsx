@@ -432,6 +432,7 @@ function ScopedBody({
         poolId: undefined,
         period: undefined,
         paidBy: access.manage ? 'pot' : viewer,
+        payee: '',
         method: 'equal',
         selected: access.manage ? [] : [viewer],
         amounts: {},
@@ -483,6 +484,8 @@ function ScopedBody({
   }
 
   function edit(entry: EditableEntry) {
+    /* The opening is the whole caixa's: a pelada's or championship's view never shows it. */
+    if (entry.kind === 'opening') return
     if (entry.kind === 'expense') startExpense(draftOf(entry), entry.id)
     else setPaying(editTarget(entry))
   }
@@ -873,6 +876,7 @@ function ScopedBody({
           sessions={sessionChoices}
           competitions={competitionChoices}
           pools={[]}
+          payees={whole.payees}
           access={access}
           viewer={viewer}
           nameOf={nameOf}

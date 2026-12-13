@@ -203,6 +203,7 @@ export const commandPermissions = {
   withdrawPaymentClaim: { kind: 'person' },
   addCharge: { kind: 'group', action: 'ledger.edit' },
   recordExpense: { kind: 'ledger' },
+  recordOpening: { kind: 'group', action: 'ledger.edit' },
   createPool: { kind: 'ledger' },
   editPool: { kind: 'ledger' },
   reverseEntry: { kind: 'ledger' },

@@ -43,6 +43,8 @@ export type ExpenseDraft = {
   poolId: PoolId | undefined
   period: string | undefined
   paidBy: Party
+  /** Who outside the group got it, as typed: blank is nobody named. */
+  payee: string
   method: SplitMethod
   selected: readonly Party[]
   amounts: Readonly<Partial<Record<Party, string>>>
@@ -62,6 +64,7 @@ export function draftOf(entry: ExpenseEntry): ExpenseDraft {
     poolId: entry.poolId,
     period: entry.period,
     paidBy: entry.paidBy,
+    payee: entry.payee ?? '',
     method: entry.method,
     selected: entry.shares.map((share) => share.party),
     amounts: Object.fromEntries(
@@ -104,6 +107,68 @@ function splitOf(draft: ExpenseDraft): SplitInput | undefined {
 const shareInput =
   'min-h-11 w-24 rounded-xl border border-border bg-surface px-3 text-right text-base text-text aria-invalid:border-danger'
 
+/** How many earlier names are offered at once: the most used, then the latest. */
+const payeesShown = 4
+
+/**
+ * Who outside the group got the money: free text, with the names earlier
+ * expenses were paid to one tap away, narrowed as one types.
+ */
+function PayeeField({
+  value,
+  payees,
+  onChange,
+}: {
+  value: string
+  payees: readonly string[]
+  onChange: (payee: string) => void
+}) {
+  const intl = useIntl()
+  const typed = value.trim().toLocaleLowerCase('pt-BR')
+  const offered = payees
+    .filter((name) => {
+      const known = name.toLocaleLowerCase('pt-BR')
+      return known !== typed && known.includes(typed)
+    })
+    .slice(0, payeesShown)
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <TextField
+        label={intl.formatMessage({ id: 'ledger.expense.payee' })}
+        help={intl.formatMessage({ id: 'ledger.expense.payee.help' })}
+        placeholder={intl.formatMessage({ id: 'ledger.expense.payee.placeholder' })}
+        value={value}
+        maxLength={80}
+        autoComplete="off"
+        onChange={(event) => {
+          onChange(event.target.value)
+        }}
+        data-testid="expense-payee"
+      />
+      {offered.length === 0 ? null : (
+        <div
+          className="scroll-strip flex gap-2 overflow-x-auto sm:flex-wrap"
+          role="group"
+          aria-label={intl.formatMessage({ id: 'ledger.expense.payee.earlier' })}
+        >
+          {offered.map((name) => (
+            <Chip
+              key={name}
+              className="shrink-0"
+              onClick={() => {
+                onChange(name)
+              }}
+              data-testid="expense-payee-suggestion"
+            >
+              {name}
+            </Chip>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function ExpenseSheet(props: ComponentProps<typeof ExpenseSheetContent>) {
   return (
@@ -125,6 +190,7 @@ function ExpenseSheetContent({
   sessions,
   competitions,
   pools,
+  payees,
   access,
   viewer,
   nameOf,
@@ -141,6 +207,8 @@ function ExpenseSheetContent({
   sessions: readonly SessionChoice[]
   competitions: readonly CompetitionChoice[]
   pools: readonly PoolChoice[]
+  /** Names earlier expenses were paid to outside the group, most used first (`payeesOf`). */
+  payees: readonly string[]
   access: LedgerAccess
   viewer: PlayerId
   nameOf: NameOf
@@ -253,6 +321,7 @@ function ExpenseSheetContent({
             category: draft.category,
             amount,
             paidBy: draft.paidBy,
+            payee: draft.payee,
             date: draft.date,
             split,
             ...(draft.sessionId === undefined ? {} : { sessionId: draft.sessionId }),
@@ -388,6 +457,13 @@ function ExpenseSheetContent({
               update({ paidBy })
             }}
             data-testid="expense-paid-by"
+          />
+          <PayeeField
+            value={draft.payee}
+            payees={payees}
+            onChange={(payee) => {
+              update({ payee })
+            }}
           />
           <TextArea
             label={intl.formatMessage({ id: 'ledger.expense.note' })}

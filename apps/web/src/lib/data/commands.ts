@@ -938,6 +938,8 @@ export function recordExpense(
     category: ExpenseCategory
     amount: number
     paidBy: Party
+    /** Who outside the group got it: blank is nobody named. */
+    payee?: string
     date: string
     split: SplitInput
     sessionId?: string
@@ -948,18 +950,37 @@ export function recordExpense(
   } & EntryExtras,
 ): Promise<boolean> {
   const title = input.title?.trim()
+  const payee = input.payee?.trim()
   return send('recordExpense', {
     groupId: input.groupId,
     ...(title ? { title } : {}),
     category: input.category,
     amount: input.amount,
     paidBy: input.paidBy,
+    ...(payee ? { payee } : {}),
     date: input.date,
     split: input.split,
     ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
     ...(input.competitionId === undefined ? {} : { competitionId: input.competitionId }),
     ...(input.poolId === undefined ? {} : { poolId: input.poolId }),
     ...(input.period === undefined ? {} : { period: input.period }),
+    ...(input.replacesId === undefined ? {} : { replacesId: input.replacesId }),
+    ...extras(input),
+    entryId: LedgerEntryId.parse(newId()),
+  })
+}
+
+/**
+ * What the pot held when the caixa began here. With `replacesId` it corrects
+ * the standing one, which stays in the log.
+ */
+export function recordOpening(
+  input: { groupId: string; amount: number; date: string; replacesId?: string } & EntryExtras,
+): Promise<boolean> {
+  return send('recordOpening', {
+    groupId: input.groupId,
+    amount: input.amount,
+    date: input.date,
     ...(input.replacesId === undefined ? {} : { replacesId: input.replacesId }),
     ...extras(input),
     entryId: LedgerEntryId.parse(newId()),

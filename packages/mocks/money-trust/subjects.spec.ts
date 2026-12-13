@@ -293,6 +293,27 @@ describe('what travels', () => {
     expect(member).not.toContain('pay-drop-in')
   })
 
+  it("sends the opening with the pot's cash: to who sees spending, never to who sees their own only", async () => {
+    const world = harness({ subjects: true, shared: true })
+    world.ok(
+      'recordOpening',
+      { entryId: 'open', groupId: ids.group, amount: 34000, date: '2026-12-01' },
+      'admin',
+    )
+    world.ok('reverseEntry', { entryId: 'rev-open', targetId: 'open' }, 'admin')
+    world.ok(
+      'recordOpening',
+      { entryId: 'open-2', groupId: ids.group, amount: 34000, date: '2026-12-01' },
+      'admin',
+    )
+    const member = keysOf('ledger', (await whole(world, 'member', history)).rows.ledger)
+    expect(member).toEqual(expect.arrayContaining(['open', 'rev-open', 'open-2']))
+    const guest = keysOf('ledger', (await whole(world, 'guest', history)).rows.ledger)
+    expect(guest).not.toContain('open')
+    expect(guest).not.toContain('rev-open')
+    expect(guest).not.toContain('open-2')
+  })
+
   it('sends ties to organizers only, and the key of a tie gone to nobody else', async () => {
     const world = harness({ subjects: true, shared: true })
     const before = {
