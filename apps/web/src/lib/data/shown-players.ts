@@ -1,10 +1,10 @@
-import { shownPlayer, type Person, type Player } from '@repo/domain'
+import { shownAsSent, type Person, type Player } from '@repo/domain'
 import { inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { useSubjectRows } from './subjects/rows'
 
 /*
- * A Player as every screen shows it (`shownPlayer`, person-player.md section
+ * A Player as every screen shows it (`shownAsSent`, person-player.md section
  * 2.4): a linked Player wears its Person's names and face, and the group's
  * own values over the Person's how-they-play (what the group calls them, the
  * positions the balancer reads). A subject carries Players as stored and
@@ -21,7 +21,9 @@ export function useShown(players: readonly Player[]): Player[] {
   const people = useSubjectRows('people')
   const ids = useMemo(
     () => [
-      ...new Set(players.flatMap((player) => (player.personId === undefined ? [] : [player.personId]))),
+      ...new Set(
+        players.flatMap((player) => (player.personId === undefined ? [] : [player.personId])),
+      ),
     ],
     [players],
   )
@@ -33,7 +35,7 @@ export function useShown(players: readonly Player[]): Player[] {
   return useMemo(() => {
     const byId = new Map((found ?? noPeople).map((person) => [person.id, person]))
     return players.map((player) =>
-      player.personId === undefined ? player : shownPlayer(player, byId.get(player.personId)),
+      player.personId === undefined ? player : shownAsSent(player, byId.get(player.personId)),
     )
   }, [players, found])
 }

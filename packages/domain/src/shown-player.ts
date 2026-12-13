@@ -59,6 +59,29 @@ export function shownPlayer(player: Player, person: Person | undefined): Player 
   return shown as Player
 }
 
+/**
+ * A Player as a device shows it from what a subject sent: the Player and its
+ * Person each as the reader may read them, put together as `shownPlayer`
+ * puts them, to give what the server's lists give (`shownPlayer`, then the
+ * read rules). A Player sent as a card (`ageBand` `withheld`: another
+ * group's, read rule 4) stays a card: the Person's names, what they are
+ * called and their face, nothing else of them, though the Person came whole.
+ */
+export function shownAsSent(player: Player, person: Person | undefined): Player {
+  const shown = shownPlayer(player, person)
+  if (player.ageBand !== 'withheld' || person === undefined) return shown
+  const card: Player = { ...player }
+  for (const trait of [...identityTraits, ...playingTraits]) Reflect.deleteProperty(card, trait)
+  return {
+    ...card,
+    firstName: shown.firstName,
+    ...(shown.lastName === undefined ? {} : { lastName: shown.lastName }),
+    ...(shown.nickname === undefined ? {} : { nickname: shown.nickname }),
+    ...(shown.photo === undefined ? {} : { photo: shown.photo }),
+    ageBand: 'withheld',
+  }
+}
+
 /** An account holder's Player that kept the Person's id: the brands differ, the values may not. */
 function sameId(a: string, b: string): boolean {
   return a === b
