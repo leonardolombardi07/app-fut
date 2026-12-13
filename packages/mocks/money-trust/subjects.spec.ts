@@ -296,6 +296,72 @@ describe('what travels', () => {
     expect(member).not.toContain('pay-drop-in')
   })
 
+  it("sends an expense between players to them and the organizers, never to who sees only the pot's spending (C27.4)", async () => {
+    const world = harness({ subjects: true, shared: true })
+    const before = await whole(world, 'member', history)
+    function spent(entryId: string, paidBy: string, among: string[]) {
+      return {
+        entryId,
+        groupId: ids.group,
+        category: 'referee',
+        amount: 6000,
+        paidBy,
+        date: '2026-12-10',
+        split: { method: 'equal', among },
+      }
+    }
+    /* Two players split a referee between them, the pot not in it; and the pot pays the court. */
+    world.ok(
+      'recordExpense',
+      spent('side', people.monthly, [people.monthly, people.dropIn]),
+      'admin',
+    )
+    world.ok('recordExpense', spent('court', 'pot', ['pot']), 'admin')
+    async function sent(as: Person): Promise<string[]> {
+      return keysOf('ledger', (await whole(world, as, history)).rows.ledger)
+    }
+    async function paged(as: Person): Promise<string[]> {
+      const answer = await world.backend.historyPage(
+        'ledger',
+        { subject: history, before: null, limit: 50, params: new URLSearchParams() },
+        people[as],
+      )
+      return answer.status === 200 ? keysOf('ledger', answer.body.rows) : []
+    }
+    /* The default, `spending`: the member sees where the pot's money went, nothing between others. */
+    expect(await sent('member')).toContain('court')
+    expect(await sent('member')).not.toContain('side')
+    const [since] = (
+      await read(world, 'member', [{ key: history, since: before.version, access: before.access }])
+    ).subjects
+    expect(since?.kind).toBe('since')
+    const moved = since?.kind === 'since' ? keysOf('ledger', since.changed.ledger) : []
+    expect(moved).toContain('court')
+    expect(moved).not.toContain('side')
+    expect(await paged('member')).toContain('court')
+    expect(await paged('member')).not.toContain('side')
+    for (const as of ['monthly', 'dropIn', 'admin'] as const) {
+      expect(await sent(as), as).toContain('side')
+      expect(await paged(as), as).toContain('side')
+    }
+    world.ok(
+      'setLedgerSettings',
+      { groupId: ids.group, settings: { recording: 'organizers', visibility: 'everything' } },
+      'admin',
+    )
+    expect(await sent('member')).toContain('side')
+    expect(await paged('member')).toContain('side')
+    world.ok(
+      'setLedgerSettings',
+      { groupId: ids.group, settings: { recording: 'organizers', visibility: 'own' } },
+      'admin',
+    )
+    expect(await sent('member')).not.toContain('side')
+    expect(await sent('member')).not.toContain('court')
+    expect(await sent('dropIn')).toContain('side')
+    expect(await sent('dropIn')).not.toContain('court')
+  })
+
   it('sends ties to organizers only, and the key of a tie gone to nobody else', async () => {
     const world = harness({ subjects: true, shared: true })
     const before = {
