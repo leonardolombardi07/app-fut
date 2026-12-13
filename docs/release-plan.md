@@ -60,9 +60,9 @@ The earlier plan's releases are now pieces of this one. Their sections stay belo
 9. **The way back.** It deploys via's web app without an address. It never rolls back by itself.
 
 **What people see meanwhile.**
-- **Hop 1.** From `close` on, production's pages load, but their writes answer with an error and nothing is lost.
+- **Hop 1.** From `close` on, production's API refuses every store write (503 `outdated`) and an account's claim or sign-up, so nothing is lost. Its reads in this stretch were not measured; `docs/operations.md` describes them as answers with errors.
 - **From hop 2's migration to the web app's promotion, no page loads.** It takes about 3 minutes, and up to 9 if the source-map upload hangs to its timeout. Production's API answers 500 to signed-in requests until the new API is promoted. Then production's web app asks for `/memberships`, which the new API no longer serves.
-- **The window stops refusing production's writes at the API's promotion,** although it stays closed until `finish`. From that promotion on, the new API takes the commands production's pages send. Only an account's change of player waits for `finish`.
+- **The window stops refusing production's writes at the API's promotion,** although it stays closed until `finish`. From that promotion on, the new API takes the commands production's pages send, except `updateMember`, which it no longer knows (404). Only an account's change of player waits for `finish`.
 - **A tab opened before the release needs a reload.** It cannot load until the person reloads it; production's build reloads only on its "try again" button. Its taps are written meanwhile.
 
 ## The way back
@@ -74,13 +74,13 @@ The earlier plan's releases are now pieces of this one. Their sections stay belo
 
 ## Rehearsed
 
-- **On PGlite** (throwaway folders, nothing real): the release's own steps, read from `release.yml`. The candidate passed four runs at `de08d740`, `600ef3a7` and this branch's head:
+- **On PGlite** (throwaway folders, nothing real): the release's own steps, read from `release.yml`. The candidate passed four runs at `de08d740`, `600ef3a7` and with C27.18 (the web's way back):
   - the production job, with a second run of the row upgrade;
   - an abort before hop 1;
   - a guest store;
   - the copy job.
 
-  Each run kept the invariants (ledger, centavos, members, no dangling Player). The notes are in the shared session notes, `w26-final-rehearsal.md`.
+  Each run kept the invariants (ledger, centavos, members, no dangling Player). C27.18's new steps also ran on a local build with a stand-in for Vercel: via's web build is refused when it carries another commit or the prototype, and its deployment is refused in front of another commit's web.
 - **On a real copy of production:** `copy.yml` ran both hops on 2026-12-12 (run 49041214309, at `70491b93`). It has not run on the candidate's current head, nor with via's web app.
 - **Only a real run proves:** via's web build on a runner (`vercel build` in a second checkout), its deployment, and its check against the promoted API. `copy.yml` proves them first.
 

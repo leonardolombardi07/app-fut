@@ -598,7 +598,8 @@ load: signed-in requests answer 500 until the API is promoted, then production's
 for `/memberships`, which the new API no longer serves (404). The window stays closed through
 all of it (`finish` runs after the web app's promotion and page check), but what it refuses
 changes at the API's promotion: before, production's API refuses every store write; after, the
-new API accepts the commands production's pages send (the version-skew rule), and only an
+new API accepts the commands production's pages send (the version-skew rule; `updateMember`, which
+it no longer knows, answers 404), and only an
 account's change of player is still held until `finish`. A tab opened before the release keeps
 production's page until the person reloads it (production's build reloads only on its "try
 again" button): it can no longer load, but its taps are written. The figures are from the
