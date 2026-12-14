@@ -99,7 +99,7 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
   app" and "Sair" (two Chrome-on-Windows sessions listed), not on the invite. Opening `/i/<id>` again
   by hand showed "Sem pelada marcada".
 - **Expected**: back on `/i/<id>` once signed in (`returnCookie`, read by `/api/account/landing`).
-- **To settle**: whether the invite page, for a signed-out visitor, sends to `/entrar` and leaves
+- **Answers**: the emailed link was opened in the same private window; the group has no pelada ahead in production, so "Sem pelada marcada" is right. Left to settle: whether the invite page, for a signed-out visitor, sends to `/entrar` and leaves
   the return cookie (`sessionLost` in `real-api.ts` sets it only after a request answers "signed
   out"), and whether the emailed link was opened in that same private window. Also whether the
   group has a pelada ahead in production ("Sem pelada marcada" is right only if not).
