@@ -70,3 +70,12 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 | 8 | Phone: pelada day online, "Pelada guardada neste aparelho" | Pending |
 | 9 | Phone offline: start, goal, end, reopen; actions still wait | Pending |
 | 10 | Connection back: queue empties, game shows on the computer | Pending |
+
+### Tooling: the claim link points at the API's host (164e7ead)
+
+- **Where**: `apps/api/scripts/backend.mjs link <playerId> --rebind`, run against the copy's API
+  deployment address (`APP_URL`), as `docs/operations.md` step 4 of the copy says.
+- **What happened**: the printed claim link is `<APP_URL>/entrar/vincular#<token>`; on the API's
+  host that page answers 404.
+- **Expected**: a link on the web app's address (the copy's alias), where the person is signed in.
+- **Workaround**: keep the path and the `#` part, change the host to the web alias.
