@@ -126,7 +126,7 @@ export const signIn = {
     'Fotos e vídeos em que você aparece ficam com o grupo; só as marcações com seu nome saem. Para tirar uma foto, peça ao organizador do grupo.',
   'signIn.erasure.when.title': 'Quando',
   'signIn.erasure.when.body':
-    'Ao confirmar, você sai de todos os aparelhos e os grupos deixam de ver sua conta. Seus dados são apagados a partir de {date}. Se você entrar de novo antes disso, o pedido é cancelado e tudo fica como estava.',
+    'Ao confirmar, você sai de todos os aparelhos e os grupos deixam de ver sua conta. A partir de {date}, seus dados são apagados. Se você entrar de novo antes disso, o pedido é cancelado e tudo fica como estava.',
   'signIn.erasure.copies':
     'Depois disso não dá para desfazer. As cópias de segurança que guardamos se apagam sozinhas em até 30 dias. Aparelhos de outras pessoas deixam de mostrar seus dados quando se conectarem de novo.',
   'signIn.erasure.alone.title': 'Antes, passe a organização',
@@ -145,19 +145,19 @@ export const signIn = {
   'signIn.erasure.keep': 'Voltar para o app',
   'signIn.erasure.ask.title': 'Apagar seus dados?',
   'signIn.erasure.ask.body':
-    'Você sai de todos os aparelhos agora. A partir de {date} não dá para desfazer.',
+    'Você sai de todos os aparelhos agora. A partir de {date}, não dá para desfazer.',
   'signIn.erasure.ask.yes': 'Sim, apagar',
   'signIn.erasure.ask.no': 'Cancelar',
   'signIn.erasure.done.title': 'Pedido recebido',
   'signIn.erasure.done.body':
-    'Você saiu de todos os aparelhos. Seus dados são apagados a partir de {date}. Se mudar de ideia, entre de novo antes disso e o pedido é cancelado.',
+    'Você saiu de todos os aparelhos. A partir de {date}, seus dados são apagados. Se mudar de ideia, entre de novo antes disso e o pedido é cancelado.',
   'signIn.erasure.cancelled.title': 'Pedido cancelado',
   'signIn.erasure.cancelled.body':
     'Você entrou de novo, então seu pedido para apagar os dados foi cancelado. Sua conta e seus grupos estão como antes. Assistentes que você tinha conectado precisam ser conectados de novo.',
   'signIn.erasure.cancelled.open': 'Abrir o app',
   'signIn.erasure.done.home': 'Ir para o início',
   'signIn.erasure.byContact':
-    'Por enquanto, o pedido para apagar seus dados é feito pelo contato da política de privacidade. Ele explica o que sai, o que fica e quando.',
+    'Por enquanto, peça para apagar seus dados pelo contato que está na política de privacidade.',
   'signIn.erasure.byContact.open': 'Abrir a política de privacidade',
   'signIn.erasure.signedOut': 'Entre para pedir que seus dados sejam apagados.',
 } as const
