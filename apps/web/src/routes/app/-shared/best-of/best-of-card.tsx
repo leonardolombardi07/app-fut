@@ -133,10 +133,18 @@ export function BestOfCard({
         standings.length === 0 ? null : (
           <>
             <p className="mx-4 text-sm text-on-stage-muted" data-testid="best-of-order-only">
-              <FormattedMessage id="recap.best.orderOnly" />
+              {closed ? (
+                <FormattedMessage id="recap.best.orderOnly.closed" />
+              ) : (
+                <FormattedMessage id="recap.best.orderOnly" />
+              )}
             </p>
             <Explained summary={<FormattedMessage id="recap.best.hiddenLabel" />}>
-              <FormattedMessage id="recap.best.hidden" />
+              {closed ? (
+                <FormattedMessage id="recap.best.hidden.closed" />
+              ) : (
+                <FormattedMessage id="recap.best.hidden" />
+              )}
             </Explained>
           </>
         )
