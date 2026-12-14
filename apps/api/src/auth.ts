@@ -1,9 +1,9 @@
-import { createHash, createHmac, randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { createAuthMiddleware } from 'better-auth/api'
 import { genericOAuth, magicLink, type GenericOAuthConfig } from 'better-auth/plugins'
-import { confirmPath, cookieValue, returnCookie, travelPath } from '@repo/domain/wire'
+import { confirmPath } from '@repo/domain/wire'
 import { authDatabase } from './auth-database'
 import {
   authAccount,
@@ -467,7 +467,7 @@ function build(config: Configured) {
          * replaces the five a minute it had.
          */
         rateLimit: { window: 3600, max: 30 },
-        async sendMagicLink({ email, token }, ctx) {
+        async sendMagicLink({ email, token }) {
           /*
            * Whatever happens here, the answer is the same: whether the address
            * has an account, was written to a moment ago, or could not be
@@ -492,18 +492,6 @@ function build(config: Configured) {
               }
               return
             }
-            /*
-             * Where the asker was going travels with the link, kept here beside
-             * it: whichever browser opens it goes back there (C27.19).
-             */
-            const place = travelPath(cookieValue(ctx?.headers?.get('cookie') ?? '', returnCookie))
-            if (place !== undefined && ctx !== undefined) {
-              await ctx.context.internalAdapter.createVerificationValue({
-                identifier: linkReturnId(token),
-                value: place,
-                expiresAt: new Date(Date.now() + linkSeconds * 1000),
-              })
-            }
             await sendEmail({ to: email, ...linkEmail(`${config.url}${confirmPath}#${token}`) })
           } catch (error) {
             /* Its name and status only: a provider's own message may repeat the address. */
@@ -521,15 +509,6 @@ function build(config: Configured) {
 let built: { auth: ReturnType<typeof build>; config: Configured } | undefined
 
 /** The one Better Auth instance, or `null` where sign-in is not configured. */
-/**
- * The row that keeps where an emailed link returns to (C27.19), named by the
- * link's secret hashed, as the link itself is kept: the table never holds
- * anything that signs someone in.
- */
-export function linkReturnId(token: string): string {
-  return `sign-in-return:${createHash('sha256').update(token).digest('base64url')}`
-}
-
 export function auth(): ReturnType<typeof build> | null {
   const config = authConfig()
   if (config === null) return null

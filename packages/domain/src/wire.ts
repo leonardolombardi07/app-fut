@@ -118,22 +118,6 @@ export function returnPath(value: string | undefined): string | undefined {
 }
 
 /**
- * The part of a return path that may travel with an emailed sign-in link, to
- * be set on whichever browser opens it (C27.19): the one who asks for a link
- * need not be the one who opens it. So only addresses that are themselves
- * links people hand each other (an invite, a public championship, a public
- * profile), as a path alone: sending someone there by email gives the asker
- * nothing a plain link would not. Never a claim link, a consent page or a
- * screen of the app, and never a query or a fragment, which may act on arrival.
- */
-export function travelPath(value: string | undefined): string | undefined {
-  const back = returnPath(value)
-  if (back === undefined) return undefined
-  const [path = ''] = back.split(/[?#]/)
-  return /^\/(?:i|c|p)\/[A-Za-z0-9\-._~]+$/.test(path) ? path : undefined
-}
-
-/**
  * `Set-Cookie` (or `document.cookie`) text that remembers where to come back
  * to. `secure`: the page is on https.
  */

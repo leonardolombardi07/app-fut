@@ -21,11 +21,10 @@ import {
   returnCookie,
   returnCookieGone,
   returnCookieText,
-  travelPath,
   returnPath,
   signInPath,
 } from '@repo/domain/wire'
-import { auth, authConfig, linkReturnId, signInWays } from './auth'
+import { auth, authConfig, signInWays } from './auth'
 import { recordStep, returnStep } from './auth-http'
 import { currentRequest, note } from './context'
 import { newEntityId } from './entity-id'
@@ -697,12 +696,6 @@ function sameOrigin(request: Request): boolean {
 async function verifyLink(secret: string, request: Request): Promise<Response> {
   const instance = auth()
   if (instance === null) throw new Refused('notFound')
-  /* Where the link was asked to return to, read before the secret is spent (C27.19). */
-  const context = await instance.$context
-  const returnId = linkReturnId(secret)
-  const travelled = travelPath(
-    (await context.internalAdapter.findVerificationValue(returnId))?.value ?? undefined,
-  )
   const response = await instance.api.magicLinkVerify({
     query: {
       token: secret,
@@ -717,12 +710,6 @@ async function verifyLink(secret: string, request: Request): Promise<Response> {
   const location = response.headers.get('location')
   const next = location === null ? '/entrar?erro=link' : new URL(location, 'http://local')
   const cookies = response.headers.getSetCookie()
-  const signedIn = typeof next !== 'string' && next.pathname === landingPath
-  if (signedIn && travelled !== undefined) {
-    /* It wins over a place this browser kept: the link is what was just opened. */
-    cookies.push(returnCookieText(travelled, isSecure(request)))
-    await context.internalAdapter.deleteVerificationByIdentifier(returnId)
-  }
   return json(
     200,
     { next: typeof next === 'string' ? next : `${next.pathname}${next.search}` },
