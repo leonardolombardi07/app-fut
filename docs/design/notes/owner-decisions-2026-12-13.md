@@ -132,7 +132,7 @@ Taken in the owner's guidance session after production moved to f849ab12 (branch
 
 ### 64. C27.3, the caixa's opening balance, write half (branch `claude/c27-3-caixa-opening-write`, e846f3b4)
 
-**Decision: the eight picks made while the owner was away stand** (notes folder, `c27-3-caixa-opening.md`): (1) the opening is an entry of its own kind with no postings, the pot's cash, moving no balance, on its own date and in no pelada, championship or rateio view; (2) the amount is positive, old debts are ordinary charges; (3) one opening stands at a time, corrected by replacement and removed by reversal; (4) organizers only (`ledger.edit`); (5) seen by whoever sees the pot's cash (`spending`, `everything`), not `own` nor guests; (6) the payee is free text, 1 to 80 characters, trimmed; (7) a payee is never a party and no record is kept apart; (8) payee suggestions come from earlier expenses the asker sees, and only to who may record. The write half ships in a release after the learn half (already in production with f849ab12 if the coordinator confirms), with its money and trust cases.
+**Decision: the eight picks made while the owner was away stand** (notes folder, `c27-3-caixa-opening.md`): (1) the opening is an entry of its own kind with no postings, the pot's cash, moving no balance, on its own date and in no pelada, championship or rateio view; (2) the amount is positive, old debts are ordinary charges; (3) one opening stands at a time, corrected by replacement and removed by reversal; (4) organizers only (`ledger.edit`); (5) seen by whoever sees the pot's cash (`spending`, `everything`), not `own` nor guests; (6) the payee is free text, 1 to 80 characters, trimmed; (7) a payee is never a party and no record is kept apart; (8) payee suggestions come from earlier expenses the asker sees, and only to who may record. The write half ships in a release after the learn half (the learn half, 47917713, is in production since f849ab12), with its money and trust cases.
 
 ### 65. Erasing a person's data on request (C27.14, `docs/design/notes/erasure.md`, section 4)
 
@@ -157,4 +157,4 @@ Taken in the owner's guidance session after production moved to f849ab12 (branch
 
 ### Production checked signed in (not a decision)
 
-On 2026-12-14 after the release the owner checked, in his own browser: a league game page of his championship opens (two games); a goal marked in a test pelada showed in another tab within seconds without a reload, and the test pelada was deleted; an invite link opened in a private window lands on `/entrar`; the caixa opens with the expected balance and entries.
+On 2026-12-14 after the release the owner checked, in his own browser: a league game page of his championship opens; a goal marked in a test pelada showed in another tab within seconds without a reload, and the test pelada was deleted; an invite link opened in a private window lands on `/entrar`; the caixa opens with the expected balance and entries.
