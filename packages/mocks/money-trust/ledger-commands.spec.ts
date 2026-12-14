@@ -1,4 +1,14 @@
-import { PlayerId, balances, positions, presetFor, queries, type CommandName } from '@repo/domain'
+import {
+  AttendanceId,
+  Instant,
+  PlayerId,
+  SessionId,
+  balances,
+  positions,
+  presetFor,
+  queries,
+  type CommandName,
+} from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { appendsOnly, harness, ids, people, start, type Harness } from './fixture'
 
@@ -788,5 +798,66 @@ describe('the opening balance and who outside the group was paid', () => {
     expect(world.query('groupMoney', { groupId: group }, 'member')).toMatchObject({
       body: { result: { payees: [] } },
     })
+  })
+})
+
+describe('who a ledger row says recorded it (C27.23)', () => {
+  it("records an organizer's Player in the row's group, never their account, in each of two groups", () => {
+    /* Bruno is a member of the first group (his Player there is his account's id) and an organizer of the second (a Player of its own). */
+    const world = harness({ shared: true })
+    const players = world.db.rows('players')
+    const there = players.find(
+      (row) => row.personId === people.member && row.groupId === ids.otherGroup,
+    )
+    if (there === undefined) throw new Error('No Player of Bruno in the second group')
+    expect(there.id).not.toBe(people.member)
+    const other = players.find(
+      (row) => row.personId === people.otherAdmin && row.groupId === ids.otherGroup,
+    )
+    if (other?.standing?.kind !== 'member')
+      throw new Error('No organizer Player in the second group')
+    /* Iara is billed monthly and Bruno came as a drop-in: each command has someone to charge. */
+    world.db.put('players', { ...other, standing: { ...other.standing, billing: 'monthly' } })
+    if (there.standing?.kind !== 'member') throw new Error('Bruno stands in the second group')
+    world.db.put('players', { ...there, standing: { ...there.standing, billing: 'dropIn' } })
+    world.db.put('attendances', {
+      id: AttendanceId.parse('a-bruno-other'),
+      sessionId: SessionId.parse(ids.otherLive),
+      playerId: there.id,
+      answer: 'in',
+      answeredAt: Instant.parse('2026-12-09T13:00:00.000Z'),
+      present: true,
+    })
+    const before = new Set(world.db.rows('ledger').map((row) => row.id))
+    world.ok(
+      'addCharge',
+      {
+        entryId: 'r-charge',
+        groupId: ids.otherGroup,
+        playerId: other.id,
+        amount: 2500,
+        reason: 'other',
+      },
+      'member',
+    )
+    world.ok('chargeMonthly', { groupId: ids.otherGroup, period: '2026-12' }, 'member')
+    world.ok('chargeDropIns', { sessionId: ids.otherLive }, 'member')
+    world.ok('splitCourt', { entryId: 'r-court', sessionId: ids.otherLive }, 'member')
+    world.ok(
+      'recordOpening',
+      { entryId: 'r-open', groupId: ids.otherGroup, amount: 1000, date: '2026-12-01' },
+      'member',
+    )
+    const written = world.db.rows('ledger').filter((row) => !before.has(row.id))
+    const kinds = new Set(
+      written.map((row) => `${row.kind}${row.kind === 'charge' ? `:${row.reason}` : ''}`),
+    )
+    expect(kinds).toEqual(
+      new Set(['charge:other', 'charge:monthly', 'charge:dropIn', 'expense', 'opening']),
+    )
+    for (const row of written) expect(row.recordedBy, row.id).toBe(there.id)
+    /* In the first group, where his account is his Player, the organizer there records as before. */
+    world.ok('addCharge', charge('r-first', people.member, 100), 'admin')
+    expect(world.db.get('ledger', 'r-first')).toMatchObject({ recordedBy: people.admin })
   })
 })
