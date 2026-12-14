@@ -93,3 +93,70 @@ The full list as asked is in the session transcript; each item below gives the o
 - 55: the first payee, if money ever moves through the app, is the venue. Recorded only, not worked on (with 53 and 56).
 
 All of 1 to 59 are now answered.
+
+## 2026-12-14, after the release (decisions 60 to 67)
+
+Taken in the owner's guidance session after production moved to f849ab12 (branch `claude/cool-thompson-9faf7f`). The guide recommended each one; the owner answered for all of them at once.
+
+**Answer.** "Pra todas as decisões pendentes: pode tomar as decisões recomendadas. Mas considere sempre esses princípios: 1) Fazer do jeito certo, não apenas conveniente - e.g. porque é fácil ou já foi feito assim. Sinta-se livre pra refazer algo do jeito CERTO se necessário 2) Simplifique. Se não está claro o valor gerado na UX (que é o que importa) ou em outra coisa, não tem pq fazer (mas pondere, em alguns casos obviamente vale)."
+
+**Standing rule added.** Every recommendation from here weighs both: the right model even when it means redoing what exists, and nothing built whose value to a person using the app is unclear.
+
+### 60. A voice's part of a ranked poll with fewer than two ballots
+
+**Journey.** Ana is her group's only organizer and ranks the players; Bruno is fifth. Bruno opens the resenha and reads "Organizadores: Bruno 5º": a voice with one ballot shows that ballot, so he learns how Ana ranked him, which C27.9 meant to stop.
+
+**Found while preparing it.** The combined standings show scores, which are the weighted sum of the two voices' parts (`bestOf`, `packages/domain/src/best-of.ts`). Hiding only the one-ballot part leaves it computable from the combined scores and the other part.
+
+**Options.** (A) hide a voice's part below two ballots (the coordinator's recommendation); (B) as A, and while a part is hidden the result shows only the combined order, without scores and without the other voice's part, so nothing can be subtracted back; (C) leave it. Recommended: B.
+
+**Decision: B.** A voice with fewer than two ballots shows no part, and while one is hidden the server sends the combined places only (no scores, no `firsts`, no parts). With two ballots or more everything shows as today. Note kept: with exactly two organizers each can still deduce the other's ballot from their own; accepted among organizers. It is a read rule: `pollAsRead`, the money and trust suite (`subjects.spec.ts`) in the same change.
+
+### 61. The place to return to travelling with the emailed sign-in link (C27.19 case ii)
+
+**Journey.** Pedro opens an invite signed out, signs in by an emailed link on another device or after the browser lost its cookie, and lands on the app's home instead of the invite.
+
+**Proposal.** 87f53553 (kept as a diff, reverted in 4f04705c): the place is stored with the emailed link's token and set when the link is opened.
+
+**Decision: not built now; built together with email sign-in.** Production signs in with Google only (no sending domain, decision 67), and with Google the `return-to` cookie (15 minutes) already brings Pedro back in the same browser: the landing after sign-in goes to the page asked for, and a new account keeps it through the name page (`apps/api/src/account.ts`, `nextOf` and the landing; read in the code, not seen on production). Seen today on production: an invite link opened signed out lands on `/entrar`. Both parts of 87f53553 wait: the place travelling with the emailed link, and the `/entrar` hand-off for someone already signed in, which only an emailed link reaches. The diff stays as the proposal for the day email sign-in reaches production.
+
+### 62. The rehearsal with a real championship on every pull request (C27.20b)
+
+**Proposal.** The C27.20b report and roadmap line name it in one sentence only ("Running it in CI on every pull request is a proposal, not built"): the rehearsal (`rehearse.ps1 -Candidate`, on PGlite: production, via, candidate) with `game-pages.mjs` as a CI job on every pull request. No fuller written proposal was found.
+
+**Decision: no job on every pull request; the real championship joins every release rehearsal.** The two hops it walks are over. What lasts (ids shaped as the app mints them) is already in the suite and the seed (C27.20, 43716381). Merge C27.20b's fixture and `game-pages.mjs` and run them in the local rehearsal (`rehearse.ps1` on PGlite) of every release that changes the database. A per-PR job would spend GitHub Actions minutes on every pull request to replay a jump that will not recur; a release rehearsal meets the same ids when it matters.
+
+### 63. C27.16, a code finds a person (`docs/design/notes/code-finds-a-person.md`, section 6)
+
+**Decision: the four recommendations.** (1a) Ana sees the card (face and name) when a code finds someone, so she knows it is the right Bruno; (2a) the server mints the code; (3a) an invitation stays outside the entry policy; (4a) Bruno is told in the app only (the invitation waits on Você), no email. Build per section 7, journeys first.
+
+### 64. C27.3, the caixa's opening balance, write half (branch `claude/c27-3-caixa-opening-write`, e846f3b4)
+
+**What is written down.** The backlog row says "the eight design picks are with the owner", but no list of eight is written anywhere found. The roadmap names three open ones (positive amounts only, earlier debts as ordinary charges, free-text payees with no kept list); the notes folder's `c27-3-caixa-opening.md` lists the calls made while the owner was away, read here as eight. The coordinator confirmed (2026-12-14) that these calls are the eight; no other list exists.
+
+**Decision: the calls made while the owner was away stand:** (1) the opening is an entry of its own kind with no postings, the pot's cash, moving no balance, on its own date and in no pelada, championship or rateio view; (2) the amount is positive, old debts are ordinary charges; (3) one opening stands at a time, corrected by replacement and removed by reversal; (4) organizers only (`ledger.edit`); (5) seen by whoever sees the pot's cash (`spending`, `everything`), not `own` nor guests; (6) the payee is free text, 1 to 80 characters, trimmed; (7) a payee is never a party and no record is kept apart; (8) payee suggestions come from earlier expenses the asker sees, and only to who may record. The write half ships in a release after the learn half (the learn half, 47917713, is in production since f849ab12), with its money and trust cases.
+
+### 65. Erasing a person's data on request (C27.14, `docs/design/notes/erasure.md`, section 4)
+
+**Decision: the recommendations, with one simplification.**
+- A: a 7-day grace period (at once: sessions end and the Person is hidden; signing in within 7 days cancels it; day 8 runs the irreversible part). **Simplified:** no emails at either end while there is no sending domain (decision 67); the confirm screen says the date, and signing in during the grace shows that the erasure was cancelled. Emails come with the sending domain. What this costs: someone whose session was misused to ask for erasure is not told, and learns of it only by signing in within the 7 days.
+- B: the person in the app with a fresh sign-in (last 10 minutes); by email to the contact, where the operator never acts on the sender's address alone; a guardian by the contact with proof; an organizer never erases an account holder.
+- C: in the app, hand over or delete the group first; by email, erase anyway and leave the group read-only until a member asks to take it over.
+- D: an organizer may forget a Player with no Person (`forgetPlayer`), asked first, irreversible.
+- E: decision 4 stands (each group keeps the name it recorded); the four questions go to the lawyer, and D's fallback is ready if the answer is no.
+- F: erasure removes the person's tags and the media stays with the group, as the confirm screen says.
+- The nightly export's age: 30 days, when its bucket is chosen.
+
+### 66. C27.13, creating a championship where there is no group
+
+**What is written down.** No three open choices are written for C27.13: its backlog row says the owner chose option C on 2026-12-13 and it is built (3991ab6b). The notes folder's `c27-13-create-championship.md` lists four calls made while the owner was away; they are confirmed below. The coordinator confirmed (2026-12-14) that no other choices were meant: the "three" were that session's own calls, covered here.
+
+**Decision: the calls stand.** (1) `/app/campeonatos/novo` with no group decides by the person: no group and may found, the wizard of no group; organizes one group and may not found, that group; otherwise "De qual grupo?", with "Nenhum" only for who may found. (2) The wizard of no group has four steps and asks the page's address, suggested from the name and checked as typed; the new group takes the championship's name, cut to 40 characters. (3) A deep link to found a group, for someone who may not, says why ("só por convite, por enquanto") with "Procurar onde jogar" instead of a form the server would refuse. (4) While asking whether the person may found a group fails, the screen reads it as "may not" and offers nothing.
+
+### 67. A sending domain for Resend
+
+**Decision: none now.** The owner pays nothing extra now (decisions 7 to 13). Production signs in with Google only. Whatever waits on email (61, the emails of 65, the email option of 63) waits on this; it comes back when the owner decides to buy a domain.
+
+### Production checked signed in (not a decision)
+
+On 2026-12-14 after the release the owner checked, in his own browser: a league game page of his championship opens; a goal marked in a test pelada showed in another tab within seconds without a reload, and the test pelada was deleted; an invite link opened in a private window lands on `/entrar`; the caixa opens with the expected balance and entries.
