@@ -25,6 +25,11 @@ type Step =
 
 const refusalMessage = {
   bad: 'signIn.claim.bad',
+  /*
+   * No secret at all: the page knows it alone, so saying so tells nobody
+   * whether a secret exists. What the server refuses stays one sentence.
+   */
+  missing: 'signIn.claim.missing',
   hasPlayer: 'signIn.claim.hasPlayer',
   taken: 'signIn.claim.taken',
   minor: 'signIn.claim.minor',
@@ -142,7 +147,7 @@ function ClaimFor({ secret, fromAddress }: { secret: string; fromAddress: boolea
     return (
       <Frame title={<FormattedMessage id="signIn.claim.title" />} testId="sign-in-claim-refused">
         <Notice tone="danger" testId="sign-in-claim-problem">
-          <FormattedMessage id={refusalMessage[step.kind === 'refused' ? step.why : 'bad']} />
+          <FormattedMessage id={refusalMessage[step.kind === 'refused' ? step.why : 'missing']} />
         </Notice>
         {step.kind === 'refused' && step.email !== undefined ? (
           <SignedInAs

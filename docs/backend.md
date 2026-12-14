@@ -987,6 +987,11 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
 - **Return after sign-in**: `return-to` (15 minutes) takes a path on this site only, at most 512
   characters, never `/api`, `/sair` or a sign-in page (a claim link excepted). A claim link's
   secret never goes in a cookie: it waits in `localStorage` for the same quarter of an hour.
+  The link in the address bar always wins (C27.19): the claim page follows the fragment as it
+  changes (a link pasted into a tab already on it loads nothing), reads the kept secret only
+  when it opens with none, and forgets it once a link is in the address, used or refused. A page
+  that gets no secret at all says the address lost the end of the link; what the server refuses
+  (used, expired, never made) stays one sentence.
 - **Age** is asked at sign-up (the owner, 2026-12-08), as a whole birth date, and kept at any
   age: age is ignored (C24.2, 2026-12-10), so nobody is refused and nobody is treated as a
   minor. The date records an age band (`ageBand: 'teen'` under 18, `signUpAgeOf`), a record
@@ -1669,7 +1674,8 @@ its path (`signIn`) and the link on its `AUTH_URL` (`claimLink`), the one origin
 accepts, which a script talking to the API's own address cannot know. An API from before C27.19
 answers only the path: the script then takes the web app's address from `--web <origin>` or
 `WEB_URL`, or uses `APP_URL` when that is the web app's (its answers carry `x-web-commit`), and
-otherwise prints the path and stops rather than print a link on the API's address. The page keeps
-the link in the address bar over anything it kept while its person signed in (`claim-secret.ts`). `.data/` (in `apps/api`) is ignored by git; deleting the
+otherwise prints no link at all rather than one on the API's address: `link` fails, `person` and
+`seed` keep what they wrote, and each names the command that makes the link. So does an API nobody
+signs in to (no `AUTH_SECRET`, as the preview seed's). `.data/` (in `apps/api`) is ignored by git; deleting the
 folder starts over. Stop both servers when done. After changing `schema.ts`: `pnpm db:generate`
 (from the root), read the SQL it wrote, `pnpm db:migrate`.

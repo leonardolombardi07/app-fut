@@ -79,6 +79,9 @@ export const signIn = {
   'signIn.claim.signInFirst': 'Entre primeiro: depois você volta aqui para confirmar o perfil.',
   'signIn.claim.bad':
     'Este link de vínculo já foi usado, venceu ou não está completo. Peça outro ao organizador.',
+  /** No secret reached the page: the address lost the end of the link (`#...`), or the wait to sign in ran out. */
+  'signIn.claim.missing':
+    'Este endereço não traz o fim do link de vínculo. Abra de novo o link que você recebeu, inteiro.',
   'signIn.claim.hasPlayer':
     'Esta conta já tem um perfil. Para usar este link, saia e entre com outra conta.',
   'signIn.claim.taken': 'Esse perfil já pertence a outra conta.',

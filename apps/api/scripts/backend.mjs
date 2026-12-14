@@ -209,11 +209,10 @@ async function call(method, path, body) {
  * A claim link as people open it (C27.19). It works only on the web app's
  * address: its sign-in accepts no other, and the API's own address does not
  * serve the page. The API names it (`claimLink`, on `AUTH_URL`) and is
- * believed over `--web`. An API from before C27.19 answers only the path:
- * then the web app's address is `--web`, or the site itself when the answer
- * came through the web app. Never the API's own address: the link made is
- * shown as a path, to be put on the web app's address or made again with
- * `--web` (a new one ends it).
+ * believed over `--web`. An API from before C27.19 (or one nobody signs in
+ * to) answers only the path: then the web app's address is `--web`, or the
+ * site itself when the answer came through the web app. Never the API's own
+ * address, and no secret printed that cannot be opened as it is: `undefined`.
  */
 function claimLinkOf(made) {
   if (typeof made.claimLink === 'string') {
@@ -226,10 +225,23 @@ function claimLinkOf(made) {
   }
   if (web !== '') return `${web}${made.signIn}`
   if (passedByWeb) return `${site}${made.signIn}`
-  console.log(`path:     ${made.signIn}`)
-  stop(
-    `${site} is the API's own address and this API does not name the web app's. Run it again with --web <the web app's address> (a new link ends this one).`,
+  return undefined
+}
+
+/**
+ * Prints a claim link, or says how to get one: `link <playerId> --web
+ * <origin>`, which ends the link just made. What was written stays written.
+ */
+function printClaim(made, playerId, padding) {
+  const link = claimLinkOf(made)
+  if (link !== undefined) {
+    console.log(`claim:${padding}${link}`)
+    return true
+  }
+  console.error(
+    `No claim link printed: ${site} is the API's own address and it does not name the web app's. For one: node scripts/backend.mjs link ${playerId}${options.has('rebind') ? ' --rebind' : ''} --web <the web app's address> (or APP_URL the web app's).`,
   )
+  return false
 }
 
 /* ---- Reading the logs ---- */
@@ -855,7 +867,7 @@ if (action === 'health') {
   const made = await call('POST', 'seed')
   console.log(`${String(made.rows)} rows of sample data.`)
   console.log(`organizer: ${made.playerId}`)
-  console.log(`claim:     ${claimLinkOf(made)}`)
+  printClaim(made, made.playerId, '     ')
 } else if (action === 'upgrades') {
   const { known, pending } = await call('GET', 'upgrades')
   console.log(`${String(known.length)} known, ${String(pending.length)} pending`)
@@ -1038,7 +1050,7 @@ if (action === 'health') {
     ...(lastName === '' ? {} : { lastName }),
   })
   console.log(`playerId: ${made.playerId}`)
-  console.log(`claim:    ${claimLinkOf(made)}`)
+  printClaim(made, made.playerId, '    ')
 } else if (action === 'people') {
   const list = await people()
   for (const person of list) {
@@ -1051,7 +1063,8 @@ if (action === 'health') {
   const [playerId] = rest
   if (playerId === undefined) stop('link needs a player id (see: people)')
   const made = await call('POST', 'links', { playerId, rebind: options.has('rebind') })
-  console.log(`claim:    ${claimLinkOf(made)}`)
+  /* The one command here for a link: without one it has failed. */
+  if (!printClaim(made, playerId, '    ')) process.exit(1)
 } else if (action === 'export') {
   await exportAction()
 } else if (action === 'commands') {

@@ -83,9 +83,10 @@ node scripts/backend.mjs link <playerId>
 
 The link comes out on the web address (`https://app-fut-beta.vercel.app/entrar/vincular#...`):
 the API names it (its `AUTH_URL`, the one address where signing in works), so it is sent as
-printed. An API from before C27.19 names none: then the script prints the link's path, says so
-and stops, never printing a link on the API's address. Run it again with
-`--web https://app-fut-beta.vercel.app` (or `$env:WEB_URL`); the new link ends the one before.
+printed. An API from before C27.19 names none: then the script prints no link, never one on the
+API's address, and says so (`link` fails; `person` has still made the person). Make it with
+`link <playerId> --web https://app-fut-beta.vercel.app` (or `$env:WEB_URL`); a new link ends the
+one before.
 
 **The release that refuses simulated checks (C23.6)** goes alone, with an export first: its
 row upgrade (`20261210_identity_unverified`) sets every stored "identity verified" back to
