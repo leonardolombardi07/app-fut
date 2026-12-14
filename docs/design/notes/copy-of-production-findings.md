@@ -63,7 +63,7 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 | 1 | Private window meets Vercel's wall | Passed (2026-12-14): the wall, not the app |
 | 2 | Sign in; group, players (nicknames, positions), caixa as in production | Passed: players (nicknames, positions) and caixa match production (signed in via rebind). Earlier block: after the fence was re-saved, address B still got no mail. Resend answered 403 to every send to it (200 to address A); the connected Resend account has no verified domain (testing mode delivers only to the owner). Not a production risk: production signs in with Google only and has no Resend variables (coordinator, from docs/operations.md). Not proven on the copy: email sign-in for a second address. Workaround: link his player to address A on the copy with `backend.mjs link --rebind` |
 | 3 | Past pelada and its resenha: scores, top scorer, polls with a result | Passed: match production |
-| 4 | Caixa: balance, entries, a receipt | Pending |
+| 4 | Caixa: balance, entries, a receipt | Passed: balance and entries match production; receipt behaves as expected without files |
 | 5 | Invite link in a private window: "Entrar" and back to the invite | Pending |
 | 6 | Tab hidden over 6 minutes, brought back, updates | Pending |
 | 7 | Two tabs, in-app invitation sent from the second | Pending |
