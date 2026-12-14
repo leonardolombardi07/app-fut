@@ -106,8 +106,9 @@ count is reversed as an organizer of its group, never edited:
 do, and the same with `--apply` does it.
 
 If the token is lost: make a new long random value, set it as `ADMIN_TOKEN` in the Vercel
-project `app-fut-api` (Production) and in GitHub (Actions secret `ADMIN_TOKEN`), then push to
-`main` so a release picks it up.
+project `app-fut-api` (Production) and in GitHub (Actions secret `ADMIN_TOKEN`), then run
+"Release" from `main` in its ordinary mode: a variable reaches only a new deployment, and
+Vercel's "Redeploy" refuses ours because they are prebuilt (`docs/owner-setup.md`, item 14).
 
 ### Where things are
 

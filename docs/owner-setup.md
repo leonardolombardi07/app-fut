@@ -423,12 +423,15 @@ it is replaced by a long random one.
   2. Vercel, `app-fut-api`, Production: replace `ADMIN_TOKEN` (Sensitive).
   3. GitHub, repository secrets: replace `ADMIN_TOKEN`. The export, the subject log's prune and
      the next release use it.
-  4. Redeploy the API's current production deployment, so it reads the new value (a variable
-     reaches only a new deployment).
+  4. Run "Release" from `main` in its ordinary mode, so the API gets a new deployment that reads
+     the new value (a variable reaches only a new deployment). Vercel's "Redeploy" button does
+     not do it: it refuses prebuilt deployments, which ours are (seen 2026-12-14). With nothing
+     new on `main` the run migrates nothing; its "Row upgrades, by the new API" step calls the
+     new deployment with GitHub's token, so it passes only when the two values match.
   5. Replace it wherever you keep it for the operator commands (`docs/operations.md`, "Operator
      commands").
-- **What you see:** for the minutes between steps 2 and 4 the old token still opens the API, and
-  after step 4 only the new one does. Do it away from 06:20 UTC, the nightly export's hour.
+- **What you see:** until step 4's run promotes the new API the old token still opens it, and
+  after that only the new one does. A mismatch fails the run before anything is promoted. Do it away from 06:20 UTC, the nightly export's hour.
 - **How you know it worked:** `node scripts/backend.mjs health --expect current` with the new
   token answers; the next "Export" run, started by hand on `main`, is green.
 
