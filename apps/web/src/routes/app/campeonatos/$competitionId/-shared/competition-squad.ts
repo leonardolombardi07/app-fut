@@ -6,7 +6,7 @@ import {
   type PlayerId,
 } from '@repo/domain'
 import { useMemo } from 'react'
-import { usePlayers } from '@/lib/data'
+import { coreSubject, cupSubject, usePlayers } from '@/lib/data'
 import { type Squad, type SquadPlayer } from '../../../-shared/use-squad'
 
 /**
@@ -14,7 +14,10 @@ import { type Squad, type SquadPlayer } from '../../../-shared/use-squad'
  * computed: what a championship with no group, or the data assistant, reads.
  */
 export function useCompetitionSquad(competition: Competition): Squad {
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(competition.id),
+    ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
+  ])
   return useMemo(() => {
     const byId = new Map<PlayerId, SquadPlayer>()
     for (const player of players.values()) {

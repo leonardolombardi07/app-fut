@@ -1,12 +1,13 @@
 import { type ComponentProps } from 'react'
-import { type GroupId } from '@repo/domain'
+import { can, type GroupId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { Check, ChevronRight } from 'lucide-react'
+import { Check, ChevronRight, Trophy } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
+import { useMayFoundGroup } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { DiscoverIcon, NewGroupIcon } from './destination-icons'
 import { GroupMark } from './group-mark'
@@ -48,6 +49,7 @@ export function GroupsCard({
   const intl = useIntl()
   const current = groups.filter(({ group }) => group.id === currentId)
   const others = groups.filter(({ group }) => group.id !== currentId)
+  const { newChampionship, newGroup } = useCreateOffers(groups)
   return (
     <ul
       className={sheetCardClass}
@@ -78,23 +80,56 @@ export function GroupsCard({
           </li>
         )
       })}
-      <li>
-        <Link
-          to="/app/grupo/novo"
-          data-testid="group-switch-new"
-          className={sheetRowClass}
-          onClick={onPick}
-        >
-          <RowIcon>
-            <NewGroupIcon className="size-5" />
-          </RowIcon>
-          <span className="min-w-0 flex-1 truncate">
-            <FormattedMessage id="you.newGroup" />
-          </span>
-        </Link>
-      </li>
+      {newChampionship ? (
+        <li>
+          <Link
+            to="/app/campeonatos/novo"
+            data-testid="group-switch-new-championship"
+            className={sheetRowClass}
+            onClick={onPick}
+          >
+            <RowIcon>
+              <Trophy className="size-5" />
+            </RowIcon>
+            <span className="min-w-0 flex-1 truncate">
+              <FormattedMessage id="you.newChampionship" />
+            </span>
+          </Link>
+        </li>
+      ) : null}
+      {newGroup ? (
+        <li>
+          <Link
+            to="/app/grupo/novo"
+            data-testid="group-switch-new"
+            className={sheetRowClass}
+            onClick={onPick}
+          >
+            <RowIcon>
+              <NewGroupIcon className="size-5" />
+            </RowIcon>
+            <span className="min-w-0 flex-1 truncate">
+              <FormattedMessage id="you.newGroup" />
+            </span>
+          </Link>
+        </li>
+      ) : null}
     </ul>
   )
+}
+
+/**
+ * What the reader is offered to create (C27.13): a group only when they may
+ * make one (`useMayFoundGroup`: by invitation for now), and a championship
+ * when they organize a group or may make one for it. Nothing until known.
+ */
+export function useCreateOffers(groups: readonly MyGroup[]): {
+  newChampionship: boolean
+  newGroup: boolean
+} {
+  const mayFound = useMayFoundGroup() === true
+  const organizes = groups.some(({ role }) => can(role, 'competition.manage'))
+  return { newChampionship: organizes || mayFound, newGroup: mayFound }
 }
 
 /** Each with its next pelada in view, so picking one rarely needs a look inside first. */

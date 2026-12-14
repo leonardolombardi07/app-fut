@@ -1,5 +1,7 @@
 import {
   aboutNamesOf,
+  caixaSeen,
+  receiptsSeen,
   aboutKey,
   type AboutNames,
   type Review,
@@ -79,8 +81,10 @@ import {
   networkCardOf,
   ledgerAccess,
   managesVenue,
+  mayEditVenue,
   paidCharges,
   placeList,
+  sessionPlaces,
   placeOf,
   playerHistory,
   playsAt,
@@ -145,6 +149,8 @@ import {
   CompetitionId,
   SessionId,
   type LinkOfferSummary,
+  venueCursorOf,
+  venueDirectoryPage,
 } from '@repo/domain'
 import { type Db } from './db'
 import { dayBothWereThere } from './repoint'
@@ -155,6 +161,7 @@ import {
   departuresOf,
   isActor,
   namedOutside,
+  membershipsOf,
   playerIn,
   playersOf,
   readerOf,
@@ -214,6 +221,34 @@ type Person = { playerId: string; name: string }
 
 function signedIn(ctx: Context): Actor {
   return ctx.actor ?? refuse('unauthenticated', 'This query needs a signed-in player')
+}
+
+/** Whether the asker reads a person's network card (`readsNetworkCard`), over any of their Players. */
+function cardFactsOf(ctx: Context): {
+  readsCard: (subject: { ids: ReadonlySet<string> }) => boolean
+} {
+  const reader = ctx.reader()
+  /* Who answered whose calls, and who posted that they are free: what opens a card beyond a group in common. */
+  const appliedTo = new Map<string, Set<string>>()
+  for (const call of ctx.rows('openCalls')) {
+    for (const row of call.applications) {
+      const groups = appliedTo.get(row.playerId) ?? new Set<string>()
+      groups.add(call.groupId)
+      appliedTo.set(row.playerId, groups)
+    }
+  }
+  const posted = new Set<string>(ctx.rows('availabilities').map((row) => row.playerId))
+  const none: ReadonlySet<string> = new Set()
+  /* Whoever knows any of their Players, or the Person the network names, reads the card. */
+  function readsCard(subject: { ids: ReadonlySet<string> }): boolean {
+    const ids = [...subject.ids]
+    const facts = {
+      appliedTo: new Set(ids.flatMap((id) => [...(appliedTo.get(id) ?? none)])),
+      posted: ids.some((id) => posted.has(id)),
+    }
+    return ids.some((id) => readsNetworkCard(reader, { id }, facts))
+  }
+  return { readsCard }
 }
 
 /** Whether a row inside a group names the asker: by any Player of theirs. */
@@ -425,6 +460,17 @@ function myGroupIds(ctx: Context): Set<GroupId> {
 
 function venueName(ctx: Context, venueId: string): string {
   return ctx.rows('venues').find((venue) => venue.id === venueId)?.name ?? 'Unknown venue'
+}
+
+/** A venue as a card names it, for a reader who holds no subject naming it. */
+function venueBrief(
+  ctx: Context,
+  venueId: string,
+): { venue?: { venueId: VenueId; name: string; neighborhood: string } } {
+  const venue = ctx.rows('venues').find((row) => row.id === venueId)
+  return venue === undefined
+    ? {}
+    : { venue: { venueId: venue.id, name: venue.name, neighborhood: venue.neighborhood } }
 }
 
 function briefOf(ctx: Context, session: Session): SessionBrief {
@@ -1164,8 +1210,21 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       },
     )
     const last = facts.days.at(-1)
+    /* Where they were played; a later page holds no championships, so names only its days' venues. */
+    const named = new Set<string>()
+    for (const { session } of facts.days) {
+      for (const use of placeList(sessionPlaces(session))) named.add(use.venueId)
+    }
+    for (const championship of facts.championships) {
+      const competition = ctx
+        .rows('competitions')
+        .find((row) => row.id === championship.competitionId)
+      if (competition === undefined) continue
+      for (const use of placeList(competitionPlaces(competition))) named.add(use.venueId)
+    }
     return {
       groupId: group.id,
+      venues: ctx.rows('venues').filter((venue) => named.has(venue.id)),
       next:
         facts.more && last !== undefined
           ? JSON.stringify({ at: last.session.startsAt, key: last.session.id })
@@ -1717,28 +1776,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
 
   networkCards(ctx, input) {
     signedIn(ctx)
-    const reader = ctx.reader()
     const wanted = new Set<string>(input.playerIds)
-    /* Who answered whose calls, and who posted that they are free: what opens a card beyond a group in common. */
-    const appliedTo = new Map<string, Set<string>>()
-    for (const call of ctx.rows('openCalls')) {
-      for (const row of call.applications) {
-        const groups = appliedTo.get(row.playerId) ?? new Set<string>()
-        groups.add(call.groupId)
-        appliedTo.set(row.playerId, groups)
-      }
-    }
-    const posted = new Set<string>(ctx.rows('availabilities').map((row) => row.playerId))
-    const none: ReadonlySet<string> = new Set()
-    /* Whoever knows any of their Players, or the Person the network names, reads the card. */
-    function readsCard(subject: { ids: ReadonlySet<string> }): boolean {
-      const ids = [...subject.ids]
-      const facts = {
-        appliedTo: new Set(ids.flatMap((id) => [...(appliedTo.get(id) ?? none)])),
-        posted: ids.some((id) => posted.has(id)),
-      }
-      return ids.some((id) => readsNetworkCard(reader, { id }, facts))
-    }
+    const { readsCard } = cardFactsOf(ctx)
     const data = {
       attendances: ctx.rows('attendances'),
       sessions: ctx.rows('sessions'),
@@ -1820,6 +1859,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           startsAt: session.startsAt,
           status: session.status,
           venueId: session.venueId,
+          ...venueBrief(ctx, session.venueId),
           ...(session.courtId === undefined ? {} : { courtId: session.courtId }),
           playersPerTeam: session.playersPerTeam,
           matchMinutes: session.matchMinutes,
@@ -1831,6 +1871,104 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ]
     })
     return { sessions: answered }
+  },
+
+  venueDirectory(ctx, input) {
+    signedIn(ctx)
+    const { cursor, ...asked } = input
+    const after = cursor === undefined ? undefined : venueCursorOf(cursor)
+    if (cursor !== undefined && after === undefined)
+      refuse('invalid', 'cursor: not one this query gave')
+    /* The directory is everyone's (read rule `directory`): deleted venues are left out with the rest. */
+    return venueDirectoryPage(ctx.rows('venues'), asked, after)
+  },
+
+  dayLabels(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const days = ctx.rows('sessions').filter((session) => session.groupId === group.id)
+    const asked = new Set<string>(input.sessionIds)
+    const latest = new Set(
+      days
+        .filter((session) => session.status === 'finished' || session.status === 'cancelled')
+        .sort((a, b) => b.startsAt.localeCompare(a.startsAt) || b.id.localeCompare(a.id))
+        .slice(0, input.latest)
+        .map((session) => session.id),
+    )
+    return {
+      groupId: group.id,
+      days: days
+        .filter((session) => asked.has(session.id) || latest.has(session.id))
+        .sort((a, b) => b.startsAt.localeCompare(a.startsAt) || b.id.localeCompare(a.id))
+        .map(({ id, startsAt, name, venueId, status }) => ({
+          id,
+          startsAt,
+          ...(name === undefined ? {} : { name }),
+          venueId,
+          status,
+        })),
+    }
+  },
+  receipts(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    function ofGroup<Row extends { groupId: string }>(rows: readonly Row[]): Row[] {
+      return rows.filter((row) => row.groupId === group.id)
+    }
+    /* The caixa's own rule (C27.5): what the entries and claims this reader may see name, and their own uploads. */
+    const seen = caixaSeen(
+      ctx.reader(),
+      (groupId) => (groupId === group.id ? group.ledger : undefined),
+      ofGroup(ctx.rows('ledger')),
+      ofGroup(ctx.rows('paymentClaims')),
+    )
+    const asked = new Set<string>(input.ids)
+    const files = ofGroup(ctx.rows('attachments')).filter((file) => asked.has(file.id))
+    return {
+      groupId: group.id,
+      receipts: receiptsSeen(ctx.reader().selves, seen.receipts, files).sort((a, b) =>
+        a.id.localeCompare(b.id),
+      ),
+    }
+  },
+
+  venuePage(ctx, input) {
+    const actor = signedIn(ctx)
+    const venue = ctx.rows('venues').find((row) => row.id === input.venueId)
+    if (!venue) {
+      return {
+        venue: null,
+        club: null,
+        manages: false,
+        editable: false,
+        changes: [],
+        media: [],
+        bookings: [],
+      }
+    }
+    const person = namedOutside(actor)
+    const { claim } = venue
+    const club =
+      claim.kind === 'claimed'
+        ? (ctx.rows('clubs').find((row) => row.id === claim.clubId) ?? null)
+        : null
+    /* The reach `editVenue` checks: the groups the reader runs, the clubs they manage. */
+    const mine = playersOf(ctx.db, actor)
+    const adminOf = membershipsOf(ctx.db)
+      .filter((membership) => mine.has(membership.playerId) && membership.role === 'admin')
+      .flatMap((membership) => ctx.db.get('groups', membership.groupId) ?? [])
+    const managerOf = ctx.rows('clubs').filter((row) => row.managers.includes(person))
+    /* Every row here is the directory's (read rule `directory`): nothing is cut by who asks. */
+    return {
+      venue,
+      club,
+      manages: managesVenue(venue, managerOf),
+      editable: mayEditVenue(venue, PlayerId.parse(actor), adminOf, managerOf),
+      changes: ctx
+        .rows('venueChanges')
+        .filter((row) => row.venueId === venue.id)
+        .sort((a, b) => b.at.localeCompare(a.at)),
+      media: ctx.rows('venueMedia').filter((row) => row.venueId === venue.id),
+      bookings: ctx.rows('bookings').filter((row) => row.venueId === venue.id),
+    }
   },
 
   venueAgenda(ctx, input) {
@@ -2426,6 +2564,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           ? {}
           : { durationMinutes: session.durationMinutes }),
         venueId: session.venueId,
+        ...venueBrief(ctx, session.venueId),
         ...(session.capacity === undefined ? {} : { capacity: session.capacity }),
         confirmed: roster.confirmed.length,
         waitlisted: roster.waitlist.length,
@@ -2434,6 +2573,38 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         ...(you === undefined ? {} : { you }),
       },
     }
+  },
+
+  contacts(ctx, input) {
+    signedIn(ctx)
+    const reader = ctx.reader()
+    const mine = [...ctx.mine()].map((id) => PlayerId.parse(id))
+    /*
+     * The rule is `contactRelation` over the rows as they are (`keeperJob`
+     * too): a group in common, or a group one is booked to play for while
+     * that pelada is scheduled or live, so a booking's contact ends by itself.
+     */
+    const lookups = contactLookups({
+      memberships: ctx.memberships(),
+      attendances: ctx.rows('attendances'),
+      sessions: ctx.rows('sessions'),
+    })
+    const facts = cardFactsOf(ctx)
+    const contacts = [...new Set(input.playerIds)].flatMap((id) => {
+      const subject = networkSubjectOf(ctx.db, id)
+      if (subject === undefined) return []
+      const theirs = [...subject.ids].map((each) => PlayerId.parse(each))
+      const self = theirs.some((each) => mine.includes(each)) || reader.selves.has(id)
+      const shared = theirs.some((playerId) =>
+        mine.some((viewerId) => contactRelation({ viewerId, playerId, ...lookups }) !== 'network'),
+      )
+      const relation = self ? 'self' : shared ? 'groups' : 'network'
+      /* Beyond a group in common, only someone with a reason to read their card (`readsNetworkCard`). */
+      if (relation === 'network' && !facts.readsCard(subject)) return []
+      const links = visibleContact(subject.player, relation, ctx.now)
+      return links.length === 0 ? [] : [{ playerId: PlayerId.parse(id), links }]
+    })
+    return { contacts }
   },
 
   keeperJob(ctx, input) {
@@ -2693,6 +2864,20 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ...(row === undefined ? {} : { numbers: numbersOf(row) }),
       peladas,
       championships,
+    }
+  },
+
+  seriesCompetitions(ctx, input) {
+    signedIn(ctx)
+    const series = ctx.rows('series').find((row) => row.id === input.seriesId)
+    if (series === undefined) return refuse('notFound', 'No such league')
+    /* A group's league is its members' alone, as its core is. */
+    if (series.groupId !== undefined) groupFor(ctx, series.groupId)
+    return {
+      series,
+      competitions: ctx
+        .rows('competitions')
+        .filter((row) => row.series?.seriesId === series.id && row.groupId === series.groupId),
     }
   },
 

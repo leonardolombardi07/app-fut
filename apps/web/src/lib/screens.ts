@@ -489,9 +489,19 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'organizer',
       },
       {
-        title: 'New championship (stepped; ?grupo= for a group other than the home one)',
+        title: 'New championship: "De qual grupo?" (the groups organized, and none)',
         path: '/app/campeonatos/novo',
         persona: 'organizer',
+      },
+      {
+        title: 'New championship of a group (stepped)',
+        path: `/app/campeonatos/novo?grupo=${seedIds.group}`,
+        persona: 'organizer',
+      },
+      {
+        title: 'New championship of no group (a group is made for it, with its address)',
+        path: '/app/campeonatos/novo?grupo=nenhum',
+        persona: 'newcomer',
       },
       ...(
         [

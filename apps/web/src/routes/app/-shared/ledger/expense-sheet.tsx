@@ -24,7 +24,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { RequiredMark, TextArea, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
-import { recordExpense, usePlayers } from '@/lib/data'
+import { coreSubject, recordExpense, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { AttachmentPicker } from './attachments'
@@ -215,7 +215,7 @@ function ExpenseSheetContent({
   nameOf: NameOf
 }) {
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const formId = useId()
   const format = useFormat()
   const [draft, setDraft] = useState(initial)

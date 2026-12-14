@@ -8,7 +8,14 @@ import {
   type Series,
   type TeamId,
 } from '@repo/domain'
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { ApiRequestError } from '@repo/api-client'
+import {
+  CatchBoundary,
+  Link,
+  createFileRoute,
+  useNavigate,
+  type ErrorComponentProps,
+} from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, ChevronRight, Trophy } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -16,16 +23,18 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import {
+  cupSubject,
+  intentProps,
   groupEventsByMatch,
   startSeason,
-  useCompetitions,
   useGroupCompetitions,
   useGroups,
-  useMatchEvents,
   useMatches,
+  useMatchEvents,
   useMemberships,
   useRulingsIn,
-  useSeriesList,
+  useLeague,
+  useSeriesCompetitions,
   useSeriesTable,
   useViewer,
 } from '@/lib/data'
@@ -42,8 +51,21 @@ export const Route = createFileRoute('/app/ligas/$seriesId/')({
 
 function SeriesScreen() {
   const { seriesId } = Route.useParams()
-  const series = useSeriesList().find((row) => row.id === seriesId)
-  if (!series) return <NotFound />
+  return (
+    <CatchBoundary getResetKey={() => seriesId} errorComponent={LeagueError}>
+      <League seriesId={seriesId} />
+    </CatchBoundary>
+  )
+}
+
+/** No league this reader may see at this address; any other failure is the app's. */
+function LeagueError({ error }: ErrorComponentProps) {
+  if (error instanceof ApiRequestError && error.code === 'notFound') return <NotFound />
+  throw error
+}
+
+function League({ seriesId }: { seriesId: SeriesId }) {
+  const { series } = useLeague(seriesId)
   return series.groupId === undefined ? (
     <OpenSeries series={series} />
   ) : (
@@ -82,12 +104,10 @@ function GroupSeries({ series, groupId }: { series: Series; groupId: GroupId }) 
  * them, until championships move to their own subjects.
  */
 function OpenSeries({ series }: { series: Series }) {
-  const competitions = useCompetitions()
-  const ids = useMemo(
-    () => competitions.flatMap((row) => (row.series?.seriesId === series.id ? [row.id] : [])),
-    [competitions, series.id],
-  )
-  const all = useMatches()
+  const competitions = useSeriesCompetitions(series.id, series.groupId)
+  const ids = useMemo(() => competitions.map((row) => row.id), [competitions])
+  const held = useMemo(() => ids.map(cupSubject), [ids])
+  const all = useMatches(held)
   const matches = useMemo(
     () =>
       all.filter(
@@ -96,7 +116,10 @@ function OpenSeries({ series }: { series: Series }) {
       ),
     [all, ids],
   )
-  const log = useMatchEvents(useMemo(() => matches.map((match) => match.id), [matches]))
+  const log = useMatchEvents(
+    held,
+    useMemo(() => matches.map((match) => match.id), [matches]),
+  )
   const rulings = useRulingsIn(ids)
   const league = useMemo(
     () => leagueSeasons(series.id, competitions, matches, groupEventsByMatch(log), rulings),
@@ -181,6 +204,7 @@ function SeriesView({
                   <Link
                     to="/app/campeonatos/$competitionId"
                     params={{ competitionId: competition.id }}
+                    {...intentProps(cupSubject(competition.id))}
                     className="flex min-h-20 items-center gap-3 rounded-2xl border border-border p-4 hover:bg-surface-muted"
                   >
                     <span className="flex min-w-0 flex-1 flex-col">

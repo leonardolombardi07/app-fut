@@ -1,6 +1,6 @@
 import { displayName, teamRoster, type ScorerRow } from '@repo/domain'
 import { FormattedMessage } from 'react-intl'
-import { usePlayers } from '@/lib/data'
+import { coreSubject, cupSubject, usePlayers } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
@@ -19,7 +19,12 @@ export function ScorerList({
   testId: string
 }) {
   const teamName = useTeamName()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(championship.competition.id),
+    ...(championship.competition.groupId === undefined
+      ? []
+      : [coreSubject(championship.competition.groupId)]),
+  ])
   const teamOf = new Map(
     championship.competition.teams.flatMap((team) =>
       teamRoster(team).map((playerId) => [playerId, team] as const),

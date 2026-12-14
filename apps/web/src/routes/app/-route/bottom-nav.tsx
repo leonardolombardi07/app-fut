@@ -9,7 +9,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
-import { usePlayer } from '@/lib/data'
+import { useOwnSubjects, usePlayer } from '@/lib/data'
 import { useIdlePrefetch } from '@/lib/prefetch'
 import { Brand } from '../-shared/brand'
 import { GroupMark } from '../-shared/group-mark'
@@ -115,7 +115,7 @@ export function BottomNav({
   const intl = useIntl()
   const rail = useRail()
   const pathname = useLocation({ select: (location) => location.pathname })
-  const player = usePlayer(viewerId)
+  const player = usePlayer(viewerId, useOwnSubjects())
   const mine = useMyGroups()
   const [switching, setSwitching] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)

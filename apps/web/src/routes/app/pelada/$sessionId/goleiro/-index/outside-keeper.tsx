@@ -8,7 +8,6 @@ import {
   type CallSession,
   useCallSessions,
   useMyCalls,
-  useVenues,
   useViewer,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -93,7 +92,8 @@ function OutsidePage({
   children: ReactNode
 }) {
   const format = useFormat()
-  const venue = useVenues().find((row) => row.id === day.venueId)
+  /* Named by the served day: an outside keeper holds neither the day nor its group's core. */
+  const venue = day.venue
   return (
     /* The pelada's areas are its group's: the way back is the keeper's own agenda. */
     <Screen title={format.date(day.startsAt)} group={group} back={{ to: '/app/goleiro' }}>

@@ -36,6 +36,8 @@ export const hubTool = 'sm:size-9 [&>svg]:size-4.5'
  * for Tailwind.
  */
 export const hubShownFrom = {
+  /* A pelada's alone: where the day is kept. The first to fold: it reports, the others act. */
+  kept: 'hidden sm:@lg/title:flex',
   places: 'hidden sm:@md/title:flex',
   review: 'hidden sm:@md/title:flex',
   level: 'hidden sm:@sm/title:flex',
@@ -44,7 +46,8 @@ export const hubShownFrom = {
 } as const
 
 /** "..." shows while anything this person has is folded (a championship's keeps deleting, so it stays). */
-export function hubMoreUntil(organizer: boolean, level: boolean): string {
+export function hubMoreUntil(organizer: boolean, level: boolean, kept = false): string {
+  if (kept) return `${hubTool} sm:@lg/title:hidden`
   if (organizer) return `${hubTool} sm:@md/title:hidden`
   return `${hubTool} ${level ? 'sm:@sm/title:hidden' : 'sm:@2xs/title:hidden'}`
 }

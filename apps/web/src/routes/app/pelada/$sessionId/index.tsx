@@ -6,15 +6,17 @@ import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import {
   answerSession,
-  useAskDayLedger,
-  useViewer,
+  coreSubject,
+  daySubject,
   setSessionDescription,
+  useAskDayLedger,
   useGroup,
   useInvites,
   useMemberships,
-  usePlayers,
   useNewestMediaOf,
+  usePlayers,
   useSession,
+  useViewer,
 } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { MediaHighlights } from '../../-shared/media/media-highlights'
@@ -74,7 +76,7 @@ function SessionDetail({ session }: { session: Session }) {
   const day = useSessionDay(session)
   const { viewer, can, standing, roster, form, play, squad } = day
   const access = useSessionAccess(session)
-  const players = usePlayers()
+  const players = usePlayers([daySubject(sessionId), coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const invites = useInvites(groupId)
   const teamPages = useTeamPages(session)
@@ -281,6 +283,18 @@ function SessionDetail({ session }: { session: Session }) {
               caption={intl.formatMessage({ id: 'players.title' })}
             />
           )}
+        </Section>
+      ) : seesDay ? (
+        /* Played from outside: the group's ratings are its members', and the block says so. */
+        <Section title={intl.formatMessage({ id: 'players.title' })}>
+          <Card className="flex flex-col gap-2 p-4" data-testid="session-players-outside">
+            <p className="text-sm text-text-muted">
+              <FormattedMessage id="players.outside" />
+            </p>
+            <AreaLink area="players" sessionId={sessionId}>
+              <FormattedMessage id="players.outside.open" />
+            </AreaLink>
+          </Card>
         </Section>
       ) : null}
 

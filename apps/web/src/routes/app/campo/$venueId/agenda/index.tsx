@@ -20,7 +20,7 @@ import { Chip } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { cn } from '@/lib/cn'
-import { useBookings, useMembershipsOf, useNow, useViewer } from '@/lib/data'
+import { useOwnSubjects, useBookings, useMembershipsOf, useNow, useViewer } from '@/lib/data'
 import { pageHead } from '@/lib/head'
 import { bookingsShown } from '@/lib/unfinished'
 import { NotFound } from '../../../-shared/not-found'
@@ -69,7 +69,7 @@ function Agenda({ venue, access }: { venue: Venue; access: VenueAccess }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const viewer = useViewer()
-  const memberships = useMembershipsOf(viewer.playerId)
+  const memberships = useMembershipsOf(viewer.playerId, useOwnSubjects())
   const memberOf = useMemo(
     () => new Set(memberships.map((membership) => membership.groupId)),
     [memberships],

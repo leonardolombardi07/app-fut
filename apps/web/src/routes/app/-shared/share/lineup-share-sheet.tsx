@@ -8,7 +8,14 @@ import {
   type TeamId,
 } from '@repo/domain'
 import { useIntl } from 'react-intl'
-import { useCompetition, useGroup, usePlayers, useSession } from '@/lib/data'
+import {
+  cupSubject,
+  daySubject,
+  useCompetition,
+  useGroup,
+  usePlayers,
+  useSession,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { absoluteUrl } from '@/lib/share'
 import { dot } from '@/lib/punctuation'
@@ -34,6 +41,11 @@ function placeOf(source: LineupSource): BoardPlace {
   return context.kind === 'session'
     ? { kind: 'session', sessionId: context.sessionId }
     : { kind: 'championship', competitionId: context.competitionId }
+}
+
+/** Whose players the lineups name: the day's, or the championship's entrants. */
+function placeSubject(place: BoardPlace) {
+  return place.kind === 'session' ? daySubject(place.sessionId) : cupSubject(place.competitionId)
 }
 
 /** The page the message links back to. */
@@ -138,7 +150,7 @@ function Lineups({
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
-  const players = usePlayers()
+  const players = usePlayers([placeSubject(placeOf(source))])
   const teams = teamsOf(source)
   function nameOf(playerId: PlayerId): string {
     const player = players.get(playerId)

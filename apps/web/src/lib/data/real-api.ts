@@ -1,4 +1,4 @@
-import { requestIdHeader } from '@repo/domain'
+import { apiPaths, requestIdHeader } from '@repo/domain'
 import {
   changeSeqHeader,
   clientHeader,
@@ -115,6 +115,20 @@ class Unanswered extends Error {
   }
 }
 
+/**
+ * Whether a request reads: a list, a page or a file (`GET`), a subject or a
+ * named query (a `POST` that writes nothing). A 401 on any of them means the
+ * session is gone, or there never was one: sign in and come back here. A
+ * write's 401 is not: the outbox keeps it for after, a form says so where it
+ * was sent, and leaving the page would lose what was typed.
+ */
+function isRead(path: string, method: string): boolean {
+  if (method === 'GET' || method === 'HEAD') return true
+  if (method !== 'POST') return false
+  const { pathname } = new URL(path, window.location.origin)
+  return pathname === apiPaths.subjects || pathname.startsWith(apiPaths.query(''))
+}
+
 /** `fetch` for the real API's paths. */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
@@ -132,9 +146,13 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     throw new Unanswered(error, requestId)
   }
   lastRequest = response.headers.get(requestIdHeader) ?? requestId
-  if ((init.method ?? 'GET') === 'GET' && response.status === 401) sessionLost()
-  /* A list or a subjects answer (a POST) says how far the store had got. */
+  if (response.status === 401 && isRead(path, init.method ?? 'GET')) sessionLost()
+  /*
+   * A list, a subjects answer (a POST) or a named query says how far the store
+   * had got; a query's "not modified" too, since what the page kept is as
+   * current as that.
+   */
   const seq = response.headers.get(changeSeqHeader)
-  if (response.ok && seq !== null) lowerCursor(Number(seq))
+  if ((response.ok || response.status === 304) && seq !== null) lowerCursor(Number(seq))
   return response
 }

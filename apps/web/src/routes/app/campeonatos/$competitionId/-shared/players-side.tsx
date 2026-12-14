@@ -3,7 +3,13 @@ import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { changeCompetitionPlayers, useCompetition, usePlayers } from '@/lib/data'
+import {
+  changeCompetitionPlayers,
+  coreSubject,
+  cupSubject,
+  useCompetition,
+  usePlayers,
+} from '@/lib/data'
 import { useTeamName } from '@/lib/team-label'
 import { useOpenSide } from '../../../-shared/player-peek'
 import { PlayerRow } from '../../../-shared/player-row'
@@ -70,7 +76,10 @@ function Players({
   onClose: () => void
 }) {
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(competition.id),
+    ...(competition.groupId === undefined ? [] : [coreSubject(competition.groupId)]),
+  ])
   const teamName = useTeamName()
   const manages = useManages(competition) && competition.status !== 'finished'
   const rostered = new Set(competition.teams.flatMap(teamRoster))

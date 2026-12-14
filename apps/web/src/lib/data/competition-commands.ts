@@ -1,6 +1,8 @@
 import {
   CompetitionId,
+  GroupId,
   MatchEventId,
+  MembershipId,
   MatchId,
   RulingId,
   resetTargets,
@@ -34,7 +36,7 @@ import {
   type Slug,
 } from '@repo/domain'
 import { newId, now } from './clock'
-import { collections } from './collections'
+import { rowNow, rowsNow } from './subjects/rows'
 import { saveDecider, type DeciderInput } from './commands'
 import { stamp } from './match-log'
 import { reportStale, send } from './send'
@@ -70,14 +72,37 @@ export async function createChampionship(input: {
   teams: { name?: string; colours?: TeamColours }[]
   /** Picked one by one: never the whole group by default. */
   players?: PlayerId[]
+  /** Made beforehand when something asks about it first, as whether an address is free for it. */
+  competitionId?: CompetitionId
+  /**
+   * A championship of no group the creator had: a group is made for it, the
+   * creator its organizer (C27.2). Its page is published from the start, by
+   * `address`.
+   */
+  newGroup?: { name: string }
+  address?: Slug
 }): Promise<CompetitionId | undefined> {
-  const competitionId = CompetitionId.parse(newId())
+  const { competitionId = newCompetitionId(), newGroup, ...rest } = input
   const applied = await send('createCompetition', {
-    ...input,
+    ...rest,
     competitionId,
+    ...(newGroup === undefined
+      ? {}
+      : {
+          newGroup: {
+            groupId: GroupId.parse(newId()),
+            membershipId: MembershipId.parse(newId()),
+            name: newGroup.name,
+          },
+        }),
     teams: input.teams.map((team) => ({ ...team, teamId: TeamId.parse(newId()) })),
   })
   return applied ? competitionId : undefined
+}
+
+/** A championship's id, made by the caller (architecture.md section 5). */
+export function newCompetitionId(): CompetitionId {
+  return CompetitionId.parse(newId())
 }
 
 /**
@@ -95,7 +120,7 @@ export function changeCompetitionPlayers(input: {
 
 /** A competition's teams as stored now, in board order. */
 export function competitionTeams(competitionId: CompetitionId): BoardTeam[] {
-  const competition = collections().competitions.get(competitionId)
+  const competition = rowNow('competitions', competitionId)
   return (competition?.teams ?? [])
     .map(boardTeam)
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
@@ -138,7 +163,7 @@ export function planGames(input: {
   plans: readonly { matchId: MatchId; after: MatchPlan }[]
 }): Promise<boolean> {
   const changes: PlanChange[] = input.plans.flatMap(({ matchId, after }) => {
-    const match = collections().matches.get(matchId)
+    const match = rowNow('matches', matchId)
     if (!match) return []
     const before = planOf(match)
     return samePlan(before, after) ? [] : [{ matchId, before, after }]
@@ -163,6 +188,7 @@ export function recordWalkover(input: {
   absent: 'home' | 'away' | 'both'
 }): Promise<boolean> {
   const base = stamp(input.matchId)
+  if (base === undefined) return Promise.resolve(false)
   return send('recordWalkover', {
     eventId: base.id,
     matchId: base.matchId,
@@ -205,7 +231,7 @@ export function restoreGame(input: { matchId: MatchId }): Promise<boolean> {
  */
 export function resetGame(input: { matchId: MatchId }): Promise<boolean> {
   const lines = resetTargets(
-    collections().matchEvents.toArray.filter((event) => event.matchId === input.matchId),
+    rowsNow('matchEvents').filter((event) => event.matchId === input.matchId),
   )
   return send('resetGame', {
     matchId: input.matchId,
@@ -230,7 +256,7 @@ export async function recordResult(
     extraGoals?: Score
   } & DeciderInput,
 ): Promise<boolean> {
-  const match = collections().matches.get(input.matchId)
+  const match = rowNow('matches', input.matchId)
   if (!match) return false
   if (match.status === 'scheduled') {
     if (!(await send('startMatch', { matchId: input.matchId, at: now() }))) return false
@@ -249,6 +275,7 @@ export async function recordResult(
   ]
   for (const { teamId, extraTime } of scorers) {
     const base = stamp(input.matchId)
+    if (base === undefined) return false
     const ok = await send('recordGoal', {
       eventId: base.id,
       matchId: base.matchId,
@@ -281,6 +308,7 @@ export function abandonGame(input: {
   minute?: MatchMinute
 }): Promise<boolean> {
   const base = stamp(input.matchId)
+  if (base === undefined) return Promise.resolve(false)
   return send('abandonMatch', {
     eventId: base.id,
     matchId: base.matchId,
@@ -342,7 +370,7 @@ export function setCompetitionDates(input: {
   after: CompetitionDates
   unschedule?: readonly MatchId[]
 }): Promise<boolean> {
-  const competition = collections().competitions.get(input.competitionId)
+  const competition = rowNow('competitions', input.competitionId)
   if (!competition) return Promise.resolve(reportStale())
   const before = datesOf(competition)
   if (sameDates(before, input.after)) return Promise.resolve(true)

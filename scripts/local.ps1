@@ -122,7 +122,7 @@ $linksProcess = Start-Process powershell -PassThru -ArgumentList @('-NoProfile',
   Write-Host ''
   if ($LASTEXITCODE -eq 0) {
     Write-Host 'Sample data created. The claim link makes you the organizer:' -ForegroundColor Green
-    $seeded | ForEach-Object { Write-Host ("  $_" -replace [regex]::Escape($apiUrl), $web) }
+    $seeded | ForEach-Object { Write-Host "  $_" }
   } else {
     Write-Host 'No sample data created. If the store already has data it is kept as it is (-Reset starts over). The seed said:'
     $seeded | ForEach-Object { Write-Host "  $_" }
@@ -132,7 +132,7 @@ $linksProcess = Start-Process powershell -PassThru -ArgumentList @('-NoProfile',
     Write-Host ''
     Write-Host "A link that makes you ${As}:" -ForegroundColor Green
     Invoke-Quiet "node scripts/backend.mjs link $As --rebind" |
-      ForEach-Object { Write-Host ("  $_" -replace [regex]::Escape($apiUrl), $web) }
+      ForEach-Object { Write-Host "  $_" }
   }
 
   Write-Host ''

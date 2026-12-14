@@ -475,6 +475,9 @@ export const group = {
   'newGroup.organizers.you': 'Você',
   'newGroup.organizers.guest': 'Sem conta ainda',
   'newGroup.invite': 'Criar um link de convite',
+  'newGroup.notOffered.title': 'Criar grupo é só por convite, por enquanto',
+  'newGroup.notOffered.description':
+    'Entre num grupo por um link de convite, ou procure onde jogar.',
   'newGroup.invite.help':
     'O link fica pronto em Sobre o grupo, em Autorizações, para mandar a quem vai jogar. Quem entra por ele é membro; organizador é quem já é do grupo e for escolhido.',
   'newGroup.invite.requires': 'O que o link pede',
@@ -525,6 +528,7 @@ export const group = {
     'Os dias do grupo seguem este fuso: os horários mostrados, as peladas, os calendários, as estatísticas e o dia e o mês de cada lançamento do caixa. Ao mudar, as peladas marcadas mantêm o dia e o horário no novo fuso; um pagamento ou uma cobrança feitos perto da meia-noite podem passar para outro dia ou mês; as despesas mantêm a própria data.',
   'about.days.members': 'Os dias de pelada são só de quem está no grupo.',
   'about.places.members': 'Os locais de costume são só de quem está no grupo.',
+  'about.people.members': 'Quem organiza e quem joga é só de quem está no grupo.',
   'about.days.add': 'Adicionar o primeiro dia',
   'about.fees.none': 'Sem mensalidade nem avulso: por enquanto, de graça.',
   'about.fees.set': 'Definir valores',

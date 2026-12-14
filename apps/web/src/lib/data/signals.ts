@@ -1,6 +1,6 @@
 import { ChangeFeed, resourceNames, type ResourceName } from '@repo/domain'
 import { z } from 'zod'
-import { refresh } from './collections'
+import { askAgain } from './named-queries'
 import { heard as heardMoved, heardEverything, liveSocketTells, pollAnswered } from './live'
 import { startLiveSocket } from './live-socket'
 import { prototypeEnabled } from './prototype'
@@ -214,7 +214,7 @@ export function startRealtime(): void {
        * again. Every source here tells the subjects too (`heard`, or
        * `heardEverything` for another tab's mock): a tagged answer waits for those.
        */
-      refresh(names, true).catch(() => undefined)
+      askAgain(names, true).catch(() => undefined)
     }, gatherFor)
   })
 }

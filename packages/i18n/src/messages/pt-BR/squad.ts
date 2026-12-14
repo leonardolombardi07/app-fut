@@ -181,6 +181,11 @@ export const squad = {
     'Toque em um nome para editar. A nota mistura atributos, colegas e resultados.',
   'players.hint.view':
     'A nota mistura atributos, colegas e resultados. O + de cada grupo abre os detalhes.',
+  /* Someone hired from outside for the day: the group's ratings are its members' (read rule 1). */
+  'players.hint.outside':
+    'Posições, atributos e notas são do grupo e ficam com quem é dele. Aqui estão quem joga e os números deste dia.',
+  'players.outside': 'As notas e os atributos de quem joga ficam com quem é do grupo.',
+  'players.outside.open': 'Ver quem joga',
   'profile.attributes': 'Atributos',
   'profile.tabs': 'Seções do perfil',
   'profile.tab.overview': 'Visão geral',

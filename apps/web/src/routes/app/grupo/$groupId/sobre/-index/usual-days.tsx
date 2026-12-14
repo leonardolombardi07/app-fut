@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem } from '@/components/ui/menu'
-import { removeGroupSlot, setMainSlot, useVenues } from '@/lib/data'
+import { removeGroupSlot, setMainSlot, useGroupVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
@@ -40,7 +40,7 @@ export function UsualDays({
   footer?: ReactNode
 }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useGroupVenues(group.id)
   const [editing, setEditing] = useState<Editing>({ kind: 'closed' })
   const byId = new Map(venues.map((venue) => [venue.id, venue]))
   /* A face has none: the usual days are the group's (the owner, 2026-12-11). */

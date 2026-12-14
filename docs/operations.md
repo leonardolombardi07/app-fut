@@ -81,8 +81,12 @@ node scripts/backend.mjs people
 node scripts/backend.mjs link <playerId>
 ```
 
-A link is printed with the API's address. It only works on the web address: replace
-`https://app-fut-api.vercel.app` with `https://app-fut-beta.vercel.app` before sending it.
+The link comes out on the web address (`https://app-fut-beta.vercel.app/entrar/vincular#...`):
+the API names it (its `AUTH_URL`, the one address where signing in works), so it is sent as
+printed. An API from before C27.19 names none: then the script prints no link, never one on the
+API's address, and says so (`link` fails; `person` has still made the person). Make it with
+`link <playerId> --web https://app-fut-beta.vercel.app` (or `$env:WEB_URL`); a new link ends the
+one before.
 
 **The release that refuses simulated checks (C23.6)** goes alone, with an export first: its
 row upgrade (`20261210_identity_unverified`) sets every stored "identity verified" back to
@@ -102,8 +106,9 @@ count is reversed as an organizer of its group, never edited:
 do, and the same with `--apply` does it.
 
 If the token is lost: make a new long random value, set it as `ADMIN_TOKEN` in the Vercel
-project `app-fut-api` (Production) and in GitHub (Actions secret `ADMIN_TOKEN`), then push to
-`main` so a release picks it up.
+project `app-fut-api` (Production) and in GitHub (Actions secret `ADMIN_TOKEN`), then run
+"Release" from `main` in its ordinary mode: a variable reaches only a new deployment, and
+Vercel's "Redeploy" refuses ours because they are prebuilt (`docs/owner-setup.md`, item 14).
 
 ### Where things are
 
@@ -170,6 +175,8 @@ client reports (last request id)  <- x-request-id, server-timing, x-web-commit
 | Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out) |
 | Every refused command or upload (4xx), every server failure (5xx), every sign-in step (asked, succeeded, failed) and account change | `store_events` | 30 days |
 | Browser errors, each page's web vitals and what its subject store counted | `store_events` (`client.error`, `client.vitals`, `client.data`) | 30 days |
+| While `SCOPED_SHADOW=1`: each arriving command's name, status, how it ended and what the scoped runner's shadow planned differently (C22.8 step 6) | `store_events` (`shadow`: no actor, id or input) | 30 days |
+| Every applied command id, so a resent command is acknowledged and not applied again | `processed_commands` | Forever (owner decision 4 of 2026-12-13); read by key, one write at a time, never whole |
 | What each write did to each subject, for the devices' "since" reads | `subject_changes` | 30 days: `subjects-prune.yml` calls `backend.mjs prune` daily; a device away longer reads whole |
 
 Reads that succeed, and reads refused for want of a session (the change feed polls every 1.5 s),
@@ -223,7 +230,7 @@ panel's Timing tab.
 ## The durable tables
 
 `store_events`: `at`, `kind` (`refused`, `error`, `client.error`, `client.vitals`, `client.data`, `signIn`,
-`account`), `request_id`,
+`account`, `shadow`), `request_id`,
 `trace_id`, `actor`, `client_id`, `route`, `command`, `command_id`, `status`, `code` (the outcome;
 for a browser error where it was caught: `error`, `rejection` or `boundary`), `message` (a
 refusal's words, an error's name and message), `detail` (JSON text: a stack; for browser reports
@@ -234,7 +241,13 @@ is `asked`, `succeeded` or `failed`, its `message` the reason or the refusal
 code), its `detail` the provider; an `account` event's `code` is `claimLinkMade`, `claimed`,
 `rebound`, `playerCreated`, `sessionsEnded` or `signOutFailed` (`/sair` could not end the
 session on the server; its cookies were cleared anyway), with the
-player in `actor` or `detail`. Neither ever holds an email address or a secret.
+player in `actor` or `detail`. Neither ever holds an email address or a secret. A `shadow` event
+(C22.8 step 6, while the API has `SCOPED_SHADOW=1`) holds only the command's name in `command`,
+its HTTP `status`, `same` or the kinds that differed in `code` (`answer`, `repeated`, `rows`,
+`readers`, `effect`, `ids`, `scope`, `outside`, `failed`) and how the old runner ended it in
+`detail` (`applied`, `repeated` or `answered`); `events` lists them only with `--kind shadow`, and
+`node scripts/backend.mjs shadow [--days n]` counts them by name, lists the money and trust
+commands not yet applied, and says whether the window is clean (`scope` alone does not count).
 
 The sign-in tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`,
 `auth_rate_limit`, `auth_claims`, `auth_email_sends`) belong to Better Auth and `account.ts`;
@@ -404,6 +417,42 @@ GB free) does not have: those run one at a time, like full checks. An `apps/api`
 light check needs about 5.1 or 4.1 GB, so it can run beside a holder that is past its peak; the
 lock decides.
 
+## The offline worker
+
+A real build (`VITE_PROTOTYPE=0`) writes `/sw.js`, the service worker that keeps the app for
+use with no connection, and `/app-shell.html`, the one page it answers every address under
+`/app` with (`docs/design/offline-day.md`).
+
+- **Checking a build**: `node scripts/offline-worker-check.mjs <build output>` (`apps/web/.output`
+  or `apps/web/.vercel/output`) fails if the worker names a file the output does not hold, and
+  prints the sizes of what a device fetches at install and for a day. The build itself fails
+  when either passes its budget (`apps/web/vite/offline-worker.ts`): something dragged other
+  screens in. Not yet a step of the release or the previews.
+- **Trying it**: on a production build on a port of its own, against the real API (never the
+  mock, whose own worker owns the address), in a real Chrome: the desktop app's browser pane
+  cannot register a service worker.
+- **`pnpm dev` and prototype builds** serve a `/sw.js` that retires: a browser that met a real
+  build on the same address is clean one reload later.
+- **The way back is a plain web rollback** (`docs/design/offline-day.md`, "When the server goes
+  back"). A browser keeps a worker whose script answers 404, so the worker asks the server
+  itself and steps aside when its script is "not found": nothing to release, nothing the older
+  build must serve. A device leaves the rolled-back release at its first contact with the
+  server: at its next open, or within 5 minutes for a page left open in front. A device with
+  actions still to send stays until they are sent (seconds, with the API in reach) and at most
+  one hour; after that it leaves with them kept on the device, sent when a build with the
+  outbox serves again. A device with no connection learns nothing until it has one. On leaving,
+  the app's files, faces, kept answers and device store are removed; the outbox never is.
+  Releasing the retiring worker (`apps/web/worker/retire.ts`) as `/sw.js` does the same at once
+  and is not needed. Measured on 2026-12-13 (headless Chrome, a device that kept the release,
+  rolled back to production's web and to via's): a page left open reloaded itself into the
+  older build within 5 minutes and a fresh open within seconds (the first answer still from the
+  device), with the outbox kept; that reloaded page still reports itself controlled until its
+  next open. The target must read this API: after the two-hop release that is via's web app
+  ("Two hops in one release").
+- **A release reaches a device** at its next open with nothing waiting to be sent and no live
+  day held, never in the middle of one. A device can so run the release before for a day: the
+  contract only adds between releases (`docs/backend.md`, "Version skew").
+
 ## Deploying
 
 A production release is `.github/workflows/release.yml`, started by hand: "Run workflow" on
@@ -411,8 +460,8 @@ A production release is `.github/workflows/release.yml`, started by hand: "Run w
 A push to `main` releases nothing by itself, so unattended sessions, some in the cloud, cannot
 release by mistake; branch protection would be the other guard, and it is not on GitHub's free
 plan for a private repository. That holds for the very push that brings this trigger to `main`
-too: GitHub reads the workflow file of the commit pushed, so from that push on (release 16,
-`59f29c84`, in `docs/release-plan.md`) every release is "Run workflow". Releases run one at a time,
+too: GitHub reads the workflow file of the commit pushed, so from that push on (the candidate's,
+`docs/release-plan.md`) every release is "Run workflow". Releases run one at a time,
 never cancelled (Vercel's own deploy of `main` is off, `apps/web/vercel.json`). The API goes
 first and the web app after it. Before anything is installed, every secret and variable it uses
 must be set (the list is in "Switch-over and what is set up where"): one that is not fails the
@@ -453,8 +502,8 @@ release at once, naming it.
    release deletes the earlier ones once its own exists. A rerun of the same commit keeps the
    branch its first attempt made, which is still the state before that attempt migrated. Then
    the run notes which deployment answers each public address (`scripts/serving.mjs`), so a
-   rollback promotes exactly that one again. And the deployments it needs (two, three for two
-   hops) must fit in the last 24 hours' 100 (`copy-deployments.mjs budget`): one the quota
+   rollback promotes exactly that one again. And the deployments it needs (two, four for two
+   hops: via's API and via's web app too) must fit in the last 24 hours' 100 (`copy-deployments.mjs budget`): one the quota
    refuses after a migration would leave production half released.
 3. `migrate.mjs` on `production` (the direct connection). One JSON line per file; a file that
    fails leaves nothing and stops the release here, with both running apps untouched and
@@ -488,7 +537,9 @@ API and is rolled back first.
 `node scripts/release-dry.mjs [--two-hops --via <commit>]`, from the repository root, prints
 every step of the workflow in order with whether it runs in that mode, the secrets it would be
 given (named, never read) and its commands; it fails if the file does not parse or a step uses
-a secret the first step does not check.
+a secret the first step does not check, and with `--two-hops` also if the web's way back lost
+its place (via's web built before `Close the store`, deployed after `Finish the window` by a
+step with `continue-on-error` and a timeout).
 
 ### Two hops in one release
 
@@ -521,7 +572,10 @@ hours, never lost or wrong data). What keeps the data right is the closed store
 3. The state before is kept (`pre-release/<commit>`), then `close`. Hop 1: via's migrations on
    `production`, via's API deployed and never promoted, its row upgrades through it, its
    health `current` (only the migrations this commit adds after via may be unknown to it).
-   Hop 2: this commit as in an ordinary release, from step 3 above, then `finish`.
+   Hop 2: this commit as in an ordinary release, from step 3 above, then `finish`. Via's web
+   app is built with this commit's, before anything is migrated (the prototype left out, and
+   via's commit in the build, which its deployment reports as `x-web-commit`), and deployed
+   after `finish` without an address: that step has a timeout and never fails the run.
 4. It never rolls back by itself: once `production` is migrated, the builds before fail on its
    store. On a failure before hop 1 migrated, it runs `reopen`; after, the store stays closed
    and it prints what it had done and the two ways on: forward (fix on `main` and run the two
@@ -529,7 +583,32 @@ hours, never lost or wrong data). What keeps the data right is the closed store
    `pre-release/<commit>`), or back (restore `production` from `pre-release/<commit>`, which
    is open, then promote the deployments the run began with). Never put the builds before
    back on a database migrated past them.
-5. On success: look at the app.
+5. On success: look at the app. The run's summary names the web's way back.
+
+**The way back after two hops.**
+- **The web: via's web app**, deployed and checked against the new API but never promoted;
+  `vercel promote <its deployment>` from the run's summary. Never the deployment the run began
+  with: it reads what hop 2 removes and shows "Não deu para carregar". Via's web loads, reads
+  the lists and writes; what is wrong on it is the poll results (it counts the votes it is
+  sent, and since rules 6 a reader is sent only their own, so a closed poll shows "Ninguém
+  votou ainda" or the reader's ballot alone). A device that met the new web leaves its offline
+  worker by itself ("The offline worker"). If the summary names no checked deployment, the run
+  warned: deploy via's web by hand (its build as the run made it) before relying on it.
+- **The API: none.** No API before this release reads the store hop 2 leaves. Fix forward, or
+  the owner restores `pre-release/<commit>` (the state before the run, its data since lost).
+
+While the run is between hop 2's migration and the web app's promotion (about 3 minutes in a
+release run, up to 9 if the source-map upload hangs to its timeout), production's pages do not
+load: signed-in requests answer 500 until the API is promoted, then production's web app asks
+for `/memberships`, which the new API no longer serves (404). The window stays closed through
+all of it (`finish` runs after the web app's promotion and page check), but what it refuses
+changes at the API's promotion: before, production's API refuses every store write; after, the
+new API accepts the commands production's pages send (the version-skew rule; `updateMember`, which
+it no longer knows, answers 404), and only an
+account's change of player is still held until `finish`. A tab opened before the release keeps
+production's page until the person reloads it (production's build reloads only on its "try
+again" button): it can no longer load, but its taps are written. The figures are from the
+release run of 2026-12-09, whose steps after a migration are hop 2's.
 
 ### A copy of production to try
 
@@ -565,8 +644,9 @@ store (C26.3 audit).
   values) and refuses if one is there.
 - **What it does**, in order: a `gate` job with no secret but the Vercel token (to read the
   web project's Preview settings, before anything is installed) builds the API, via and the web
-  app and checks them (the mail fence, the prototype left out), so a failing build costs no
-  Neon branch, deployment or hop; then the copy job refuses if two more deployments would leave fewer than 10 of the
+  app, and via's web app when there is a via, and checks them (the mail fence, the prototype
+  left out, via's commit in its build), so a failing build costs no Neon branch, deployment or
+  hop; then the copy job refuses if its deployments (two, three through via) would leave fewer than 10 of the
   last 24 hours' 100 (`scripts/copy-deployments.mjs budget`); refuses a forbidden name; deletes
   an earlier copy and cuts `copy-<commit>` from `production`, expiring in 3 days (refused if the
   project would pass Neon's 10 branches); builds the API and refuses one without
@@ -578,7 +658,10 @@ store (C26.3 audit).
   (Vercel does not document that a deployment's value wins over a project's); deploys the web
   app at `<PREVIEW_ALIAS_PREFIX>copy.vercel.app`, never promoted; asks every address of the copy
   as a stranger and refuses unless Vercel's sign-in wall answers (public championship pages show
-  real names); checks both answer; removes the earlier copy's deployments. The address is on the
+  real names); checks both answer; through via, deploys via's web app on the copy's API, without
+  the address, as the release's way back for the web, and checks it the way the release does
+  (here a failure fails the copy, which is where those steps are proved); removes the earlier
+  copy's deployments. The address is on the
   run's page, never in the pull request's text.
 - **Teardown**: remove the label, or close the pull request: the Neon branches `copy-*`, the
   deployments tagged `copyOf=copy` and the address go. By hand: `neonctl branches delete
@@ -611,8 +694,8 @@ store (C26.3 audit).
 4. To see the app as another person, without mailing them: sign in once with his second address,
    then, from `apps/api`, `APP_URL=<the copy's API address> ADMIN_TOKEN=<COPY_ADMIN_TOKEN>
    VERCEL_AUTOMATION_BYPASS_SECRET=<the API project's protection bypass, from Vercel> node
-   scripts/backend.mjs link <playerId> --rebind` prints a claim link (on his own machine, typed by
-   him); open it signed in as the
+   scripts/backend.mjs link <playerId> --rebind` prints a claim link on the copy's web address
+   (on his own machine, typed by him); open it signed in as the
    second address, and that player is his on the copy only (a minor's profile is refused).
 5. Done: remove the label.
 
@@ -689,8 +772,8 @@ Rehearsed on PGlite, with production's build writing throughout. The notes are i
 
 | What | Do | Safe because |
 | --- | --- | --- |
-| The web app misbehaves | Its project: promote the deployment before (dashboard, `vercel promote <deployment>`, or `vercel rollback <deployment>`; always name the deployment) | The version-skew rule: the API serves the web app before |
-| The API misbehaves | Roll the web app back first, then the API's project | Migrations only add, so the API before runs on the newer tables and says `ahead` |
+| The web app misbehaves | Its project: promote the deployment before (dashboard, `vercel promote <deployment>`, or `vercel rollback <deployment>`; always name the deployment). After a two-hop release: via's web app, named in the run's summary, never the deployment the run began with (poll results are wrong on it) | The version-skew rule: the API serves the web app before. A two-hop release keeps it only for via's web, so via's is deployed as the way back |
+| The API misbehaves | Roll the web app back first, then the API's project. After a two-hop release there is no API to roll back to: fix forward, or the owner restores `pre-release/<commit>` | Migrations only add, so the API before runs on the newer tables and says `ahead`. Hop 2 drops what the APIs before it read |
 | The migration failed | Nothing: it left nothing. Fix it in a new commit | One transaction per file |
 | The migration applied and was wrong | A new migration forward | - |
 | After a rollback, writes answer 503 `outdated` | The release rolled back from had started writing a row shape the one before does not read. Roll forward (promote the newer deployment again), or fix forward | The guard refuses instead of stripping fields |
@@ -812,6 +895,26 @@ only, and when N serves again its typed tables catch up by themselves (`syncedRo
 request, `engine.behind` back to 0); every other N instance then reads everything again (the
 sync raised `typed_generation`), so none serves what it read before.
 
+Once a web build that reads by subject serves (piece 9), its pages read only `POST /subjects`
+and the named queries, which the `rows` engine refuses (503). So `move --back` is refused
+within a day of the last subject read (`store_meta.subjects_read_at`, stamped at most every 10
+minutes): `A page read by subject at ...`. Roll the web back first (promote the web deployment
+before piece 9 that reads this API's lists: after the two-hop release that is via's web app,
+named in that run's summary; production's earlier web cannot load on this API), then
+`node scripts/backend.mjs move --back --web-rolled-back`. Pages still open on the newer build
+cannot load until the older build replaces them: the offline worker brings it by itself (a
+reload alone would be answered from the device), at once on an open and within 5 minutes on a
+page left in front, or up to an hour later on a device that has actions it cannot send ("The
+offline worker", the way back). So the last subject read of a reachable device falls within
+the hour after the web rollback, well inside the day that `move --back` waits. Their device's outbox
+waits: taps not yet sent stay on the device, unseen by the older build, until a build that
+reads by subject serves again (then they are sent, or after 30 days shown as not sent). A tap
+redone by hand on the older build meanwhile is then sent twice with different command ids:
+a goal, card, substitution, moment or a team draft is recorded twice, and a presence,
+attributes or playstyles set then overwrites what was set since. Changes of teams, of the next
+match and of a draft name what they expected and are refused instead, as are a clock or period
+mark once the match is no longer live and a kick already taken.
+
 After an import into a store on `typed`, the typed tables are behind (`engine.behind` is the
 imported `seq`) until the first request, which takes the rows in; `verify` then says
 `The same.`.
@@ -897,8 +1000,8 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   and a build without the DSN report nothing: without it the web build holds no SDK at all.
 - **Browser** (`lib/telemetry/sentry.ts`): what `report` in `lib/telemetry/reporter.ts` keeps
   (uncaught errors, unhandled rejections, what the error boundaries catch), each error once per
-  page load and at most 20, except a screen's data that could not be loaded (`DataLoadFailed`,
-  a network's story). The SDK is loaded only after the first error, never in the first script.
+  page load and at most 20, except a screen's data that could not be loaded (no answer, asked
+  to wait, or a 5xx the API already reported: `toldElsewhere` in `lib/load-failure.ts`). The SDK is loaded only after the first error, never in the first script.
 - **API** (`apps/api/src/report.ts`, `sentry.ts`): every answer of 500 or more, and a failure
   answered inside a 200 (an MCP tool's), from `observe`; never a 4xx, never 503 `behind` (the
   window between "migrate" and "deploy") or `noSignIn` (a way in not configured). An error that
@@ -1121,6 +1224,10 @@ already polls fast.
   limits on) on the API project and redeploy.
 - A request that never reached the server (offline) has a code in the notice and nothing on the
   server: `find` says so.
+- Someone removed from a group can keep hearing that group's signals for up to 15 minutes, by a
+  client changed on purpose (the app's own reconnects at once): which subjects moved, never a
+  row. Accepted by the owner on 2026-12-13 (`docs/backend.md`, "Signals"): a token cannot be
+  revoked at the vendor, and shorter tokens cost more than this exposes.
 - Vercel's Hobby plan takes 5,000 uploaded files a day, and a release that meets the limit
   stops at its deploy, after its migrations. The four deploys upload one archive
   (`--archive=tgz`), which counts as one file.

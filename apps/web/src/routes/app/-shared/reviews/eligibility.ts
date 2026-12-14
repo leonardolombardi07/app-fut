@@ -22,21 +22,40 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  coreSubject,
+  cupSubject,
+  daySubject,
   groupEventsByMatch,
+  useAttendancesOfSessions,
   useGroupBonds,
   useGroupCompetitions,
-  useMatchEvents,
-  useAttendancesOfSessions,
+  useHeldMatch,
   useMatches,
+  useMatchEvents,
   useMemberships,
   usePlayers,
-  useSessions,
+  useHeldSession,
   useToday,
   useViewer,
 } from '@/lib/data'
 
 /** `null` when the viewer may review them. */
 export type ReviewRefusalOf = (playerId: PlayerId, about?: ReviewAbout) => ReviewRefusal | null
+
+/** The group's players, and the pelada's or championship's when a review is about one. */
+export function reviewSubjects(groupId: GroupId, about: ReviewAbout | undefined) {
+  const group = coreSubject(groupId)
+  switch (about?.kind) {
+    case 'session':
+      return [group, daySubject(about.sessionId)]
+    case 'competition':
+    case 'day':
+      return [group, cupSubject(about.competitionId)]
+    case 'match':
+    case undefined:
+      return [group]
+  }
+}
 
 const noPresence: AboutHistory['present'] = new Map<SessionId, ReadonlySet<PlayerId>>()
 
@@ -83,7 +102,7 @@ export function championshipAbout(championship: {
  */
 export function useRefusalWith(groupId: GroupId, known: AboutHistory): ReviewRefusalOf {
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const today = useToday()
   return useMemo(() => {
@@ -121,23 +140,30 @@ const noSessionIds: SessionId[] = []
  * Nothing for no link. Enough for `useRefusalWith` to answer about it.
  */
 export function useAboutRows(groupId: GroupId, about: ReviewAbout | undefined): AboutHistory {
-  const sessions = useSessions(groupId)
   const competitions = useGroupCompetitions(groupId)
-  const allMatches = useMatches()
+  /* A sheet about one game opens over that game's page, which holds its subject. */
+  const linked = useHeldMatch(about?.kind === 'match' ? about.matchId : undefined)
   const anchor = useMemo(() => {
     if (about === undefined) return undefined
     if (about.kind === 'session') return { kind: 'session' as const, id: about.sessionId }
     if (about.kind === 'match') {
-      const match = allMatches.find((row) => row.id === about.matchId)
-      if (match === undefined) return undefined
-      return match.context.kind === 'session'
-        ? { kind: 'session' as const, id: match.context.sessionId }
-        : { kind: 'competition' as const, id: match.context.competitionId }
+      if (linked === undefined) return undefined
+      return linked.context.kind === 'session'
+        ? { kind: 'session' as const, id: linked.context.sessionId }
+        : { kind: 'competition' as const, id: linked.context.competitionId }
     }
     return { kind: 'competition' as const, id: about.competitionId }
-  }, [about, allMatches])
-  const session =
-    anchor?.kind === 'session' ? sessions.find((row) => row.id === anchor.id) : undefined
+  }, [about, linked])
+  const held = useMemo(
+    () =>
+      anchor === undefined
+        ? []
+        : [anchor.kind === 'session' ? daySubject(anchor.id) : cupSubject(anchor.id)],
+    [anchor],
+  )
+  const allMatches = useMatches(held)
+  /* Its day is held: `useMatches(held)` waited for it. */
+  const session = useHeldSession(anchor?.kind === 'session' ? anchor.id : undefined)
   const competition =
     anchor?.kind === 'competition' ? competitions.find((row) => row.id === anchor.id) : undefined
   const matches = useMemo(
@@ -154,7 +180,7 @@ export function useAboutRows(groupId: GroupId, about: ReviewAbout | undefined): 
     [allMatches, competition, session],
   )
   const matchIds = useMemo(() => matches.map((match) => match.id), [matches])
-  const events = useMatchEvents(matchIds)
+  const events = useMatchEvents(held, matchIds)
   const sessionIds = useMemo(() => (session === undefined ? noSessionIds : [session.id]), [session])
   const attendances = useAttendancesOfSessions(sessionIds)
   return useMemo(() => {
@@ -205,7 +231,7 @@ export function useOverallReview(groupId: GroupId): {
   mayReview: (playerId: PlayerId) => boolean
 } {
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const today = useToday()
   /* Days together only: ties are not part of the rule. */

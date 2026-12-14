@@ -22,6 +22,7 @@ import { actionClass, actionIconClass, CardActions, openClass } from './card-act
  */
 
 function List({
+  groupId,
   items,
   served,
   empty,
@@ -29,6 +30,8 @@ function List({
   actions,
   all,
 }: {
+  /** Whose days these are: their venues are looked up among the group's. */
+  groupId: GroupId
   items: readonly RecentItem[] | undefined
   served: ServedFacts | undefined
   empty: MessageKey
@@ -36,7 +39,7 @@ function List({
   actions: ReactNode
   all: ReactNode
 }) {
-  const facts = useFacts(items ?? none, served)
+  const facts = useFacts(groupId, items ?? none, served)
   if (items === undefined) return <RecentSkeleton density="menu" />
   return (
     <div className="flex flex-col">
@@ -67,6 +70,7 @@ export function SessionsMenu({ groupId }: { groupId: GroupId }) {
   const recent = useRecent(groupId)
   return (
     <List
+      groupId={groupId}
       label={intl.formatMessage({ id: 'nav.card.sessions.actions' })}
       actions={
         <>
@@ -122,6 +126,7 @@ export function CompetitionsMenu({ groupId }: { groupId: GroupId }) {
   const recent = useRecent(groupId)
   return (
     <List
+      groupId={groupId}
       label={intl.formatMessage({ id: 'nav.card.competitions.actions' })}
       actions={
         <>

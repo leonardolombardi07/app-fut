@@ -19,7 +19,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { TextArea } from '@/components/ui/field'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { issueRuling, usePlayers } from '@/lib/data'
+import { coreSubject, cupSubject, issueRuling, usePlayers } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { dot, versus } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
@@ -41,7 +41,12 @@ export function Discipline({
 }) {
   const teamName = useTeamName()
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(championship.competition.id),
+    ...(championship.competition.groupId === undefined
+      ? []
+      : [coreSubject(championship.competition.groupId)]),
+  ])
   const { competition, suspensions, matches, events, teams } = championship
   const [adjusting, setAdjusting] = useState<Adjusting>()
   const open = suspensions.filter((row) => row.remaining > 0)
@@ -359,7 +364,12 @@ function AdjustForm({
   const teamName = useTeamName()
   const intl = useIntl()
   const formId = useId()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(championship.competition.id),
+    ...(championship.competition.groupId === undefined
+      ? []
+      : [coreSubject(championship.competition.groupId)]),
+  ])
   const { competition } = championship
   const [teamId, setTeamId] = useState(start.teamId ?? competition.teams[0]?.id)
   const team = competition.teams.find((row) => row.id === teamId)

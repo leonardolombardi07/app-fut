@@ -15,7 +15,14 @@ import { Button } from '@/components/ui/button'
 import { FieldHelp } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
-import { setMatchPlace, setSessionRules, startSessionMatch, useVenues } from '@/lib/data'
+import {
+  setMatchPlace,
+  setSessionRules,
+  startSessionMatch,
+  coreSubject,
+  daySubject,
+  useNamedVenues,
+} from '@/lib/data'
 import { DayTableCard } from '../../-shared/day-table'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { FillPlace, type FillTarget } from '../../-shared/next-match/fill-place'
@@ -235,7 +242,7 @@ function NextMatchSetup({
   const [starting, setStarting] = useState(false)
   const [asked, setAsked] = useState<FillTarget>()
   const [step, setStep] = useState(false)
-  const venues = useVenues()
+  const venues = useNamedVenues([daySubject(session.id), coreSubject(session.groupId)])
   /* The default until said otherwise, which the server stamps: the common case costs nothing. */
   const { place, goals } = next
   const mayEditPlaces = day.can('session.manage')
@@ -370,7 +377,7 @@ function LiveDay({
 }) {
   const intl = useIntl()
   const { session, squad, bonds } = day
-  const venues = useVenues()
+  const venues = useNamedVenues([daySubject(session.id), coreSubject(session.groupId)])
   const teamPages = useTeamPages(session)
   /* One instance for the row, the card and the step: they show and change the same plan. */
   const matchUp = useLiveMatchUp(day)

@@ -1,16 +1,15 @@
 import { displayName, lineOf } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { Plus, Trophy } from 'lucide-react'
 import { Suspense } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Tooltip } from '@/components/ui/tooltip'
-import { cn } from '@/lib/cn'
-import { usePlayer, useViewer } from '@/lib/data'
+import { useOwnSubjects, usePlayer, useViewer } from '@/lib/data'
 import { BrandFooter } from '../-shared/brand'
-import { GroupList } from '../-shared/group-switcher'
+import { GroupList, useCreateOffers } from '../-shared/group-switcher'
 import { KeeperCard } from '../-shared/keeper-card'
 import { useMyGroups } from '../-shared/my-groups'
 import { Screen, Section } from '../-shared/screen'
@@ -22,6 +21,7 @@ import { Reviews } from './-index/reviews'
 import { Week } from './-index/week'
 import { PlayerAvatar } from '../-shared/player-avatar'
 import { Block } from '../-shared/screen-skeleton'
+import { DeviceButton } from '../-shared/queue/kept-day'
 import { UserSwitcher } from '../-shared/user-switcher'
 import { pageHead } from '@/lib/head'
 
@@ -30,6 +30,10 @@ export const Route = createFileRoute('/app/voce/')({
   component: YouScreen,
 })
 
+/* Under the list on a phone, each a whole target by the thumb. */
+const phoneCreateClass =
+  'flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-dashed border-border px-4 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action md:hidden'
+
 /* Title and the card of four figures. */
 const numbersSkeleton = <Block className="h-44" />
 
@@ -37,8 +41,9 @@ const numbersSkeleton = <Block className="h-44" />
 function YouScreen() {
   const intl = useIntl()
   const viewer = useViewer()
-  const player = usePlayer(viewer.playerId)
+  const player = usePlayer(viewer.playerId, useOwnSubjects())
   const mine = useMyGroups()
+  const offers = useCreateOffers(mine)
   const keeper = player !== undefined && lineOf(player.position) === 'goalkeeper'
   const [firstGroup, ...otherGroups] = mine.map((entry) => entry.group.id)
 
@@ -66,7 +71,12 @@ function YouScreen() {
         )
       }
       /* The rail has it beside Voce from tablets up; phones have no rail. */
-      actions={<UserSwitcher look="button" className="md:hidden" />}
+      actions={
+        <>
+          <DeviceButton />
+          <UserSwitcher look="button" className="md:hidden" />
+        </>
+      }
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
@@ -76,12 +86,32 @@ function YouScreen() {
           {mine.length === 0 ? (
             <EmptyState
               title={intl.formatMessage({ id: 'home.noGroup.title' })}
-              description={intl.formatMessage({ id: 'home.noGroup.description' })}
+              /* Making a group is by invitation for now: who may not is not offered it (C27.13). */
+              description={intl.formatMessage({
+                id: offers.newGroup
+                  ? 'home.noGroup.description'
+                  : 'home.noGroup.description.joinOnly',
+              })}
               action={
                 <div className="flex flex-wrap justify-center gap-2">
-                  <Link to="/app/grupo/novo" className={buttonClass()}>
-                    <FormattedMessage id="home.noGroup.action" />
-                  </Link>
+                  {offers.newGroup ? (
+                    <Link
+                      to="/app/grupo/novo"
+                      className={buttonClass()}
+                      data-testid="you-create-group"
+                    >
+                      <FormattedMessage id="home.noGroup.action" />
+                    </Link>
+                  ) : null}
+                  {offers.newChampionship ? (
+                    <Link
+                      to="/app/campeonatos/novo"
+                      className={buttonClass({ variant: 'secondary' })}
+                      data-testid="you-create-championship"
+                    >
+                      <FormattedMessage id="home.noGroup.championship" />
+                    </Link>
+                  ) : null}
                   <Link to="/app/descobrir" className={buttonClass({ variant: 'secondary' })}>
                     <FormattedMessage id="home.noGroup.discover" />
                   </Link>
@@ -94,27 +124,55 @@ function YouScreen() {
           {mine.length === 0 ? null : (
             <Section
               title={intl.formatMessage({ id: 'groups.title' })}
-              /* In the heading from tablets up; a phone has it under the list, by the thumb. */
+              /* In the heading from tablets up; a phone has them under the list, by the thumb. */
               action={
+                offers.newChampionship || offers.newGroup ? (
+                  <div className="flex gap-1 max-md:hidden">
+                    {offers.newChampionship ? (
+                      <Link
+                        to="/app/campeonatos/novo"
+                        data-testid="you-new-championship"
+                        className={buttonClass({ variant: 'ghost', size: 'sm' })}
+                      >
+                        <Trophy aria-hidden="true" className="size-4" />
+                        <FormattedMessage id="you.newChampionship" />
+                      </Link>
+                    ) : null}
+                    {offers.newGroup ? (
+                      <Link
+                        to="/app/grupo/novo"
+                        data-testid="you-new-group"
+                        className={buttonClass({ variant: 'ghost', size: 'sm' })}
+                      >
+                        <Plus aria-hidden="true" className="size-4" />
+                        <FormattedMessage id="you.newGroup" />
+                      </Link>
+                    ) : null}
+                  </div>
+                ) : undefined
+              }
+            >
+              <GroupList columns />
+              {offers.newChampionship ? (
+                <Link
+                  to="/app/campeonatos/novo"
+                  data-testid="you-new-championship-phone"
+                  className={phoneCreateClass}
+                >
+                  <Trophy aria-hidden="true" className="size-4" />
+                  <FormattedMessage id="you.newChampionship" />
+                </Link>
+              ) : null}
+              {offers.newGroup ? (
                 <Link
                   to="/app/grupo/novo"
-                  data-testid="you-new-group"
-                  className={cn(buttonClass({ variant: 'ghost', size: 'sm' }), 'max-md:hidden')}
+                  data-testid="you-new-group-phone"
+                  className={phoneCreateClass}
                 >
                   <Plus aria-hidden="true" className="size-4" />
                   <FormattedMessage id="you.newGroup" />
                 </Link>
-              }
-            >
-              <GroupList columns />
-              <Link
-                to="/app/grupo/novo"
-                data-testid="you-new-group-phone"
-                className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-dashed border-border px-4 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action md:hidden"
-              >
-                <Plus aria-hidden="true" className="size-4" />
-                <FormattedMessage id="you.newGroup" />
-              </Link>
+              ) : null}
             </Section>
           )}
         </div>

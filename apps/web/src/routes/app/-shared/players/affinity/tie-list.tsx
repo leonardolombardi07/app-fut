@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
-import { setTie, usePlayers } from '@/lib/data'
+import { coreSubject, setTie, usePlayers } from '@/lib/data'
 import { evidenceOf, TieLabel, TieToggle } from '../../affinity/tie-editor'
 import { PlayerAvatar } from '../../player-avatar'
 import { Faces } from '../../stats/faces'
@@ -143,7 +143,7 @@ function PairPart({
 }) {
   const { ref, start, end } = useVirtualList({ count: pairs.length, estimate: rowHeight })
   // Read once here: a row scrolled into view would otherwise mount a live query of its own.
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   if (pairs.length === 0) return null
   return (
     <section className="flex min-w-0 flex-col" data-testid="affinity-pairs">

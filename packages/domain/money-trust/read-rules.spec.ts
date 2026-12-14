@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CompetitionPoll,
   Group,
+  Poll,
+  bestOf,
+  bestOfServed,
+  competitionPollAsRead,
+  pollAsRead,
+  pollWinner,
+  tallyPoll,
+  tallyVotes,
   Instant,
+  LedgerEntry,
+  PaymentClaim,
+  caixaSeen,
+  hiredDayReads,
+  resourceNames,
   OpenCall,
   Person,
   Player,
@@ -69,6 +83,7 @@ function facts(scope: string | null, more: Partial<RowFacts> = {}): RowFacts {
     named: () => new Set(),
     shownPhotoOf: () => undefined,
     avatarOf: () => undefined,
+    caixa: () => ({ entries: new Set(), receipts: new Set() }),
     ...more,
   }
 }
@@ -92,8 +107,25 @@ describe('deny by default', () => {
 describe('rule 1: a group data is read only by its members', () => {
   it('lets the members of Quinta read its days, and nobody else', () => {
     expect(readers('sessions', { id: 's' }, quintaRow)).toEqual(['ana', 'bruno'])
-    expect(readers('ledger', { id: 'l' }, quintaRow)).toEqual(['ana', 'bruno'])
-    expect(readers('reviews', { id: 'r' }, quintaRow)).toEqual(['ana', 'bruno'])
+    const seenByAll = { caixa: () => ({ entries: new Set(['l']), receipts: new Set<string>() }) }
+    expect(readers('ledger', { id: 'l' }, facts(`g:${quinta}`, seenByAll))).toEqual([
+      'ana',
+      'bruno',
+    ])
+  })
+
+  it("sends a review's row to its author and who may see who reviewed whom, never to the rest (C27.6)", () => {
+    /* Bruno reviewed Duda: his row is his, and Ana's to answer for. */
+    expect(readers('reviews', { id: 'r', reviewerId: 'bruno' }, quintaRow)).toEqual([
+      'ana',
+      'bruno',
+    ])
+    /* Ana reviewed Bruno: Bruno reads only the summary, never that it was Ana. */
+    expect(readers('reviews', { id: 'r', reviewerId: 'ana' }, quintaRow)).toEqual(['ana'])
+  })
+
+  it('sends invite links to who hands them out, never to the rest of the group (C27.7)', () => {
+    expect(readers('invites', { id: 'ab12cd34' }, quintaRow)).toEqual(['ana'])
   })
 
   it('opens ties to who may see them (ties.view) and drafts to who may make them', () => {
@@ -368,6 +400,17 @@ describe('someone hired from outside: the day they play is theirs (rule 2, Keepe
     return facts(`g:${quinta}`, { session })
   }
 
+  it("opens a hired player exactly the day's own rows the subjects open him (C27.8)", () => {
+    const notHired = readerFrom({ actor: 'carlos', selves: carlosSelves, members, links })
+    for (const resource of resourceNames) {
+      const row = { id: 'r', context: { kind: 'session', sessionId: day } }
+      const gained =
+        seesRow(carlosOpened, resource, row, dayRow(day)) &&
+        !seesRow(notHired, resource, row, dayRow(day))
+      expect(gained, resource).toBe(hiredDayReads.has(resource))
+    }
+  })
+
   it('opens a keeper nothing by default, nor anyone a hire not yet accepted', () => {
     const accepted = [keeperCall('accepted')]
     expect(hiredDays({ selves: carlosSelves, calls: accepted, groups: [{ id: quinta }] })).toEqual(
@@ -519,5 +562,185 @@ describe('named queries: a call and a network card asked for by id', () => {
       'carlos',
       'edu',
     ])
+  })
+})
+
+describe("the caixa's rows and receipts (C27.4, C27.5)", () => {
+  const at = '2026-12-10T12:00:00.000Z'
+  function expense(id: string, paidBy: string, among: string[], attachments: string[]) {
+    return LedgerEntry.parse({
+      id,
+      groupId: quinta,
+      at,
+      recordedBy: 'ana',
+      attachments,
+      kind: 'expense',
+      category: 'referee',
+      amount: 6000,
+      paidBy,
+      date: '2026-12-10',
+      method: 'equal',
+      shares: among.map((party) => ({ party, amount: 6000 / among.length })),
+    })
+  }
+  /* Ana and Carlos split a referee, the pot not in it; the pot paid the court; Ana took one back. */
+  const ledger = [
+    expense('side', 'ana', ['ana', 'carlos~quinta'], ['side-receipt']),
+    expense('court', 'pot', ['pot'], ['court-receipt']),
+    LedgerEntry.parse({
+      id: 'undo',
+      groupId: quinta,
+      at,
+      recordedBy: 'ana',
+      kind: 'reversal',
+      reversesId: 'side',
+    }),
+  ]
+  const claims = [
+    PaymentClaim.parse({
+      id: 'claim',
+      groupId: quinta,
+      playerId: 'bruno',
+      amount: 5000,
+      attachments: ['pix'],
+      at,
+      state: 'pending',
+    }),
+  ]
+  function receipt(id: string, uploadedBy: string) {
+    return {
+      id,
+      groupId: quinta,
+      name: 'r.jpg',
+      contentType: 'image/jpeg',
+      size: 1,
+      uploadedBy,
+      at,
+    }
+  }
+  function sees(
+    who: Who,
+    resource: 'ledger' | 'attachments',
+    row: { id: string },
+    visibility = 'spending',
+  ) {
+    const settings = { recording: 'organizers' as const, visibility: visibility as 'spending' }
+    const seen = caixaSeen(as[who], () => settings, ledger, claims)
+    return seesRow(as[who], resource, row, facts(`g:${quinta}`, { caixa: () => seen }))
+  }
+
+  it('sends an expense between others, its reversal and its receipt to who is in it, never to who sees only the pot', () => {
+    expect(sees('ana', 'ledger', { id: 'side' })).toBe(true)
+    expect(sees('ana', 'ledger', { id: 'undo' })).toBe(true)
+    expect(sees('ana', 'attachments', receipt('side-receipt', 'ana'))).toBe(true)
+    expect(sees('bruno', 'ledger', { id: 'side' })).toBe(false)
+    expect(sees('bruno', 'ledger', { id: 'undo' })).toBe(false)
+    /* The file is downloaded only by who sees this row (`mayReadFile`): Bruno cannot fetch it. */
+    expect(sees('bruno', 'attachments', receipt('side-receipt', 'ana'))).toBe(false)
+    expect(sees('edu', 'attachments', receipt('side-receipt', 'ana'))).toBe(false)
+  })
+
+  it("sends a pot expense's receipt to everyone the expense reaches", () => {
+    expect(sees('bruno', 'ledger', { id: 'court' })).toBe(true)
+    expect(sees('bruno', 'attachments', receipt('court-receipt', 'ana'))).toBe(true)
+    expect(sees('bruno', 'attachments', receipt('court-receipt', 'ana'), 'own')).toBe(false)
+    expect(sees('bruno', 'attachments', receipt('side-receipt', 'ana'), 'everything')).toBe(true)
+    expect(sees('edu', 'attachments', receipt('court-receipt', 'ana'))).toBe(false)
+  })
+
+  it("sends a claim's receipt to the claimant and who manages the caixa, and a lone upload to its uploader", () => {
+    expect(sees('bruno', 'attachments', receipt('pix', 'bruno'))).toBe(true)
+    expect(sees('ana', 'attachments', receipt('pix', 'bruno'))).toBe(true)
+    /* Seeing everyone's entries is not reading another's claim. */
+    expect(sees('ana', 'attachments', receipt('pix', 'bruno'), 'own')).toBe(true)
+    expect(sees('bruno', 'attachments', receipt('loose', 'bruno'))).toBe(true)
+    expect(sees('ana', 'attachments', receipt('loose', 'bruno'))).toBe(false)
+  })
+})
+
+describe('a poll as each reader gets it (C27.9)', () => {
+  const at = '2026-12-09T22:00:00.000Z'
+  const goal = Poll.parse({
+    id: 'poll-goal',
+    sessionId: 'session-1',
+    kind: 'bestGoal',
+    status: 'open',
+    votes: [
+      { voterId: 'ana', choiceId: 'caio' },
+      { voterId: 'bruno', choiceId: 'caio' },
+      { voterId: 'caio', choiceId: 'ana' },
+    ],
+  })
+  const best = Poll.parse({
+    id: 'poll-best',
+    sessionId: 'session-1',
+    kind: 'bestPlayer',
+    status: 'closed',
+    ballots: [
+      { voterId: 'ana', voice: 'organizer', ranking: ['caio', 'bruno'], at },
+      { voterId: 'bruno', voice: 'player', ranking: ['caio'], at },
+      { voterId: 'caio', voice: 'player', ranking: ['bruno', 'ana'], at },
+    ],
+  })
+  const award = CompetitionPoll.parse({
+    id: 'poll-award',
+    competitionId: 'cup-1',
+    award: 'bestPlayer',
+    ballots: best.kind === 'bestPlayer' ? best.ballots : [],
+  })
+  function voters(poll: Poll): string[] {
+    return poll.kind === 'bestGoal'
+      ? poll.votes.map((vote) => vote.voterId)
+      : poll.ballots.map((ballot) => ballot.voterId)
+  }
+
+  it("sends each reader their own vote and everyone's count, never who voted for whom", () => {
+    for (const [reader, own] of [
+      ['ana', ['ana']],
+      ['bruno', ['bruno']],
+      ['dora', []],
+    ] as const) {
+      const selves = new Set<string>([reader])
+      const goalSeen = pollAsRead(selves, goal)
+      const bestSeen = pollAsRead(selves, best)
+      expect(voters(goalSeen), reader).toEqual(own)
+      expect(voters(bestSeen), reader).toEqual(own)
+      const awardSeen = competitionPollAsRead(selves, award)
+      expect(
+        awardSeen.ballots.map((ballot) => ballot.voterId),
+        reader,
+      ).toEqual(own)
+      /* The count is everyone's, whoever reads it. */
+      if (goal.kind === 'bestGoal' && goalSeen.kind === 'bestGoal') {
+        expect(goalSeen.result?.tally, reader).toEqual(tallyVotes(goal.votes))
+      }
+      if (best.kind === 'bestPlayer' && bestSeen.kind === 'bestPlayer') {
+        expect(bestSeen.result?.best, reader).toEqual(bestOf(best.ballots))
+        expect(awardSeen.result?.best, reader).toEqual(bestOf(best.ballots))
+      }
+    }
+  })
+
+  it("crowns and counts on the device what the server counted, not the reader's own pick", () => {
+    const seen = pollAsRead(new Set(['caio']), best)
+    /* Caio's own ballot puts Bruno first; everyone's puts Caio first. */
+    expect(pollWinner(seen)).toBe('caio')
+    expect(pollWinner(seen)).toBe(pollWinner(best))
+    const goalSeen = pollAsRead(new Set(['caio']), goal)
+    expect(goalSeen.kind === 'bestGoal' ? tallyPoll(goalSeen) : []).toEqual([
+      { choiceId: 'caio', votes: 2 },
+      { choiceId: 'ana', votes: 1 },
+    ])
+    expect(
+      bestOfServed(competitionPollAsRead(new Set(['caio']), award)).standings[0]?.playerId,
+    ).toBe('caio')
+  })
+
+  it('parses as a row, and an older reader without the count still parses it', () => {
+    const seen = pollAsRead(new Set(['ana']), best)
+    expect(Poll.parse(JSON.parse(JSON.stringify(seen)))).toEqual(seen)
+    const older: Record<string, unknown> = { ...seen }
+    delete older.result
+    expect(Poll.safeParse(older).success).toBe(true)
   })
 })

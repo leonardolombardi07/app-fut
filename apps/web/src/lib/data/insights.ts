@@ -1,27 +1,15 @@
 import {
-  balances,
   can,
-  computeRating,
-  computeRecords,
-  currentTallies,
-  lastDiffs,
-  lastOverallChanges,
-  overallOf,
-  peerOf,
-  peerScoresOf,
-  reliabilityOf,
   rosterOf,
-  showUpHistory,
   type Action,
   type Attendance,
+  type AttributeDiff,
   type Centavos,
   type GroupId,
   type Match,
   type MatchEvent,
   type MatchId,
-  type AttributeDiff,
   type OverallChange,
-  type Position,
   type PlayerId,
   type PlayerRecord,
   type Rating,
@@ -30,11 +18,11 @@ import {
   type SessionTally,
   type Standing,
 } from '@repo/domain'
-import { useMemo, useSyncExternalStore } from 'react'
-import { collections, type CollectionName } from './collections'
+import { useMemo } from 'react'
 import { usePickedGroupId } from './current-group'
-import { useReady } from './ready'
-import { useAttendances, useMemberships, useMembershipsOf } from './queries'
+import { useAttendances } from './day-rows'
+import { useMemberships, useMembershipsOf } from './queries'
+import { useOwnSubjects } from './viewer'
 
 /** Group events by match once, so projections do not rescan the whole log. */
 export function groupEventsByMatch(events: readonly MatchEvent[]): Map<MatchId, MatchEvent[]> {
@@ -71,238 +59,12 @@ export type GroupHistory = {
   finished: ReadonlySet<SessionId>
 }
 
-/** The resources the insights are derived from: a screen that shows them waits for these. */
-export const insightsReads = [
-  'sessions',
-  'tallies',
-  'players',
-  'matches',
-  'matchEvents',
-  'attendances',
-  'memberships',
-  'reviews',
-  'ledger',
-  'attributeChanges',
-] as const satisfies readonly CollectionName[]
-
-/** What the last derivation read, to tell which changes reach it. */
-type Scope = {
-  sessionIds: ReadonlySet<SessionId>
-  finished: ReadonlySet<SessionId>
-  matchIds: ReadonlySet<MatchId>
-  memberIds: ReadonlySet<PlayerId>
-}
-
-type Shared = {
-  /** `undefined` once a change reached what it was derived from. */
-  value: GroupInsights | undefined
-  scope: Scope
-  listeners: Set<() => void>
-  subscribe: (listener: () => void) => () => void
-  read: () => GroupInsights
-}
-
-const shared = new Map<GroupId, Shared>()
-
-function derive(groupId: GroupId): { value: GroupInsights; scope: Scope } {
-  const all = collections()
-  const sessions = all.sessions.toArray.filter((session) => session.groupId === groupId)
-  const sessionIds = new Set(sessions.map((session) => session.id))
-  const finished = new Set(
-    sessions.flatMap((session) => (session.status === 'finished' ? [session.id] : [])),
-  )
-  const players = new Map(all.players.toArray.map((player) => [player.id, player]))
-  /*
-   * Finished only: nothing here counts a match being played, and reading its
-   * log would recompute the whole history on every tap of the board.
-   */
-  const matches = all.matches.toArray.filter(
-    (match) =>
-      match.status === 'finished' &&
-      match.context.kind === 'session' &&
-      sessionIds.has(match.context.sessionId),
-  )
-  const matchIds = new Set(matches.map((match) => match.id))
-  const eventsByMatch = groupEventsByMatch(
-    all.matchEvents.toArray.filter((event) => matchIds.has(event.matchId)),
-  )
-  const tallies = currentTallies(
-    all.tallies.toArray.filter((tally) => sessionIds.has(tally.sessionId)),
-  )
-  /* For the same reason, presence taps of tonight are not in here. */
-  const attendances = all.attendances.toArray.filter((attendance) =>
-    finished.has(attendance.sessionId),
-  )
-  const memberships = all.memberships.toArray.filter((membership) => membership.groupId === groupId)
-  const reviews = all.reviews.toArray.filter((review) => review.groupId === groupId)
-  const ledger = all.ledger.toArray.filter((entry) => entry.groupId === groupId)
-  const attributeChanges = all.attributeChanges.toArray.filter(
-    (change) => change.groupId === groupId,
-  )
-
-  const records = computeRecords(matches, eventsByMatch, { tallies })
-  const memberIds = new Set(memberships.map((membership) => membership.playerId))
-  const ratings = new Map<PlayerId, Rating>()
-  const reliability = new Map<PlayerId, number>()
-  for (const membership of memberships) {
-    const record = records.get(membership.playerId)
-    ratings.set(
-      membership.playerId,
-      computeRating({
-        /* No position is read as an all-round outfield player, never as an assumed one. */
-        overall: overallOf(membership.attributes, players.get(membership.playerId)?.position),
-        peer: peerOf(
-          peerScoresOf(reviews.filter((review) => review.playerId === membership.playerId)),
-        ),
-        results: {
-          won: record?.won ?? 0,
-          drawn: record?.drawn ?? 0,
-          lost: record?.lost ?? 0,
-        },
-      }),
-    )
-    const rate = reliabilityOf(showUpHistory(membership.playerId, attendances, finished))
-    if (rate !== null) reliability.set(membership.playerId, rate)
-  }
-  /* Members only: the log outlives a membership, and a removed player is not news. */
-  function positionOfMember(playerId: PlayerId): Position | undefined {
-    return memberIds.has(playerId) ? players.get(playerId)?.position : undefined
-  }
-  return {
-    value: {
-      records,
-      ratings,
-      overallChanges: lastOverallChanges(attributeChanges, positionOfMember),
-      attributeDiffs: lastDiffs(attributeChanges, positionOfMember),
-      reliability,
-      balances: balances(ledger),
-      history: { matches, eventsByMatch, tallies, attendances, finished },
-    },
-    scope: { sessionIds, finished, matchIds, memberIds },
-  }
-}
-
-function reaches(groupId: GroupId, scope: Scope) {
-  return {
-    sessions: (row: { groupId: GroupId }) => row.groupId === groupId,
-    tallies: (row: { sessionId: SessionId }) => scope.sessionIds.has(row.sessionId),
-    players: (row: { id: PlayerId }) => scope.memberIds.has(row.id),
-    /* A match counts once it is finished: until then its status and clock change often. */
-    matches: (row: Match) =>
-      scope.matchIds.has(row.id) ||
-      (row.status === 'finished' &&
-        row.context.kind === 'session' &&
-        scope.sessionIds.has(row.context.sessionId)),
-    matchEvents: (row: { matchId: MatchId }) => scope.matchIds.has(row.matchId),
-    attendances: (row: { sessionId: SessionId }) => scope.finished.has(row.sessionId),
-    ofGroup: (row: { groupId: GroupId }) => row.groupId === groupId,
-  }
-}
-
-function anyReaches<Row>(
-  changes: readonly { value: Row; previousValue?: Row }[],
-  test: (row: Row) => boolean,
-): boolean {
-  return changes.some(
-    (change) =>
-      test(change.value) || (change.previousValue !== undefined && test(change.previousValue)),
-  )
-}
-
-/**
- * Kept for the page's life: a handful of groups at most. It listens to the
- * collections from the start, so no change is missed between a first render
- * and its subscription.
- */
-function sharedInsights(groupId: GroupId): Shared {
-  const known = shared.get(groupId)
-  if (known) return known
-  const first = derive(groupId)
-  const entry: Shared = {
-    value: first.value,
-    scope: first.scope,
-    listeners: new Set(),
-    subscribe(listener) {
-      entry.listeners.add(listener)
-      return function unsubscribe() {
-        entry.listeners.delete(listener)
-      }
-    },
-    read() {
-      if (entry.value) return entry.value
-      const next = derive(groupId)
-      entry.value = next.value
-      entry.scope = next.scope
-      return next.value
-    },
-  }
-  function changed(reached: boolean) {
-    if (!reached || entry.value === undefined) return
-    entry.value = undefined
-    for (const listener of entry.listeners) listener()
-  }
-  const all = collections()
-  /*
-   * Read from the collections themselves, not from live queries: the scope a
-   * change is judged by (the group's finished matches) depends on the rows,
-   * and one listener per collection serves every reader of the group.
-   */
-  all.sessions.subscribeChanges((changes) => {
-    changed(anyReaches(changes, reaches(groupId, entry.scope).sessions))
-  })
-  all.tallies.subscribeChanges((changes) => {
-    changed(anyReaches(changes, reaches(groupId, entry.scope).tallies))
-  })
-  all.players.subscribeChanges((changes) => {
-    changed(anyReaches(changes, reaches(groupId, entry.scope).players))
-  })
-  all.matches.subscribeChanges((changes) => {
-    changed(anyReaches(changes, reaches(groupId, entry.scope).matches))
-  })
-  all.matchEvents.subscribeChanges((changes) => {
-    changed(anyReaches(changes, reaches(groupId, entry.scope).matchEvents))
-  })
-  all.attendances.subscribeChanges((changes) => {
-    changed(anyReaches(changes, reaches(groupId, entry.scope).attendances))
-  })
-  all.memberships.subscribeChanges((changes) => {
-    changed(anyReaches(changes, reaches(groupId, entry.scope).ofGroup))
-  })
-  all.reviews.subscribeChanges((changes) => {
-    changed(anyReaches(changes, reaches(groupId, entry.scope).ofGroup))
-  })
-  all.ledger.subscribeChanges((changes) => {
-    changed(anyReaches(changes, reaches(groupId, entry.scope).ofGroup))
-  })
-  all.attributeChanges.subscribeChanges((changes) => {
-    changed(anyReaches(changes, reaches(groupId, entry.scope).ofGroup))
-  })
-  shared.set(groupId, entry)
-  return entry
-}
-
-/** Does nothing until what the insights are derived from has arrived. */
-export function primeGroupInsights(groupId: GroupId): void {
-  const all = collections()
-  if (insightsReads.every((name) => all[name].isReady())) sharedInsights(groupId).read()
-}
-
-/**
- * Computed once per change to the group's history, and shared by every
- * caller: a screen and the player opened beside it read the same object.
- */
-export function useGroupInsights(groupId: GroupId): GroupInsights {
-  useReady(...insightsReads)
-  const entry = sharedInsights(groupId)
-  return useSyncExternalStore(entry.subscribe, entry.read, entry.read)
-}
-
 /**
  * The group the app shows: the one picked in this browser when the viewer is
  * still in it; otherwise where they are admin, else their oldest group.
  */
 export function useHomeGroupId(playerId: PlayerId): GroupId | undefined {
-  const memberships = useMembershipsOf(playerId)
+  const memberships = useMembershipsOf(playerId, useOwnSubjects())
   const picked = usePickedGroupId()
   return useMemo(() => {
     const chosen = memberships.find((membership) => membership.groupId === picked)

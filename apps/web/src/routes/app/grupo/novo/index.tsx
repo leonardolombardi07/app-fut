@@ -1,12 +1,14 @@
 import { ClockTime, GroupName, UsualSlots, type CourtId, type VenueId } from '@repo/domain'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button } from '@/components/ui/button'
-import { createGroup, useVenues } from '@/lib/data'
+import { Button, buttonClass } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { createGroup, useMayFoundGroup, useVenuesById } from '@/lib/data'
 import { pageHead } from '@/lib/head'
 import { NewVenueSheet } from '../../-shared/places/new-venue-sheet'
 import { Screen } from '../../-shared/screen'
+import { Block } from '../../-shared/screen-skeleton'
 import { SteppedForm, useSteppedForm, type Step } from '../../-shared/stepped-form/stepped-form'
 import { blankDraft, dayAt, partSet, placed, type DayDraft, type GroupDraft } from './-index/draft'
 import { sendExtras } from './-index/send-extras'
@@ -43,12 +45,42 @@ type NewVenueFor = { day: DayDraft | undefined }
  */
 function NewGroupScreen() {
   const intl = useIntl()
+  const mayFound = useMayFoundGroup()
+  if (mayFound === true) return <NewGroupForm />
+  return (
+    <Screen
+      title={intl.formatMessage({ id: 'newGroup.title' })}
+      back={{ to: '/app/voce' }}
+      width="form"
+    >
+      {mayFound === undefined ? (
+        <Block className="h-40" />
+      ) : (
+        /* By invitation for now (C27.13): a bookmarked form would only lead to a refusal. */
+        <div data-testid="new-group-not-offered">
+          <EmptyState
+            title={intl.formatMessage({ id: 'newGroup.notOffered.title' })}
+            description={intl.formatMessage({ id: 'newGroup.notOffered.description' })}
+            action={
+              <Link to="/app/descobrir" className={buttonClass({ variant: 'secondary' })}>
+                <FormattedMessage id="home.noGroup.discover" />
+              </Link>
+            }
+          />
+        </div>
+      )}
+    </Screen>
+  )
+}
+
+function NewGroupForm() {
+  const intl = useIntl()
   const navigate = useNavigate()
-  const venues = useVenues()
   const form = useSteppedForm<StepId>('basico')
   const { go } = form
 
   const [draft, setDraft] = useState<GroupDraft>(blankDraft)
+  const venues = useVenuesById(draft.days.map((day) => day.venueId))
   const [showError, setShowError] = useState(false)
   const [sending, setSending] = useState(false)
   const [newVenueFor, setNewVenueFor] = useState<NewVenueFor>()

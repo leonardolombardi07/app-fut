@@ -26,6 +26,7 @@ import { navCards } from './nav-cards'
 import { network } from './network'
 import { nextMatch } from './next-match'
 import { rotation } from './rotation'
+import { notSent } from './not-sent'
 import { pelada } from './pelada'
 import { places } from './places'
 import { photo } from './photo'
@@ -49,6 +50,8 @@ import { steps } from './steps'
 import { teams } from './teams'
 import { teamPage } from './team-page'
 import { uploads } from './uploads'
+import { queue } from './queue'
+import { queueBar } from './queue-bar'
 import { uploadsBar } from './uploads-bar'
 import { venue } from './venue'
 
@@ -105,6 +108,9 @@ export const ptBR = {
   ...teamPage,
   ...uploads,
   ...uploadsBar,
+  ...queue,
+  ...queueBar,
+  ...notSent,
   ...venue,
   ...signIn,
 } as const

@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/sheet'
 import {
+  coreSubject,
   useNow,
   usePlayerReviewRows,
   usePlayerReviewsView,
@@ -515,7 +516,7 @@ function WhoSection({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const { summary } = usePlayerReviewRows(groupId, playerId)
   const aboutLabel = useAboutLabel(groupId, abouts)
   const rows = [...summary.current].sort((a, b) => b.at.localeCompare(a.at))

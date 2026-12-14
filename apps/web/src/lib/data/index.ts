@@ -12,6 +12,7 @@ export {
   type UploadProblem,
 } from './attachments'
 export { photoSrcSet, photoUrl } from './photos'
+export { useMayFoundGroup } from './founding'
 export * from './media'
 export {
   cancelUpload,
@@ -41,6 +42,7 @@ export * from './errors'
 export * from './insights'
 export * from './network'
 export * from './venue-agenda'
+export * from './venue-page'
 export * from './invite-view'
 export * from './keeper-job'
 export * from './career'
@@ -48,19 +50,34 @@ export * from './day-ledger'
 export * from './people'
 export * from './player-links'
 export * from './persona'
+export { useOwnSubjects, useViewer } from './viewer'
 export * from './queries'
+export * from './day-rows'
+export { coreSubject, cupSubject, daySubject, meSubject, subjectOfMatch } from './subjects/rows'
 export { useMatchTeams, useSideTeams, isLoan, type SideTeam } from './side-teams'
 export * from './venue-commands'
 export * from './place-commands'
 export * from './hiring-commands'
 export * from './competition-awards'
 export { useContacts } from './contact'
-export * from './ready'
-export { useHistoryPages } from './named-queries'
+export { useHistoryPages, useVenueDirectoryPages } from './named-queries'
+/* The seam for a copy of answers kept off the network (C22.7). */
+export {
+  onNamedAnswer,
+  seedHistoryPage,
+  seedHistorySlice,
+  seedNamedAnswer,
+  confirmKept,
+  type KeptConfirmed,
+  type Answered,
+  type AnswerTag,
+} from './named-queries'
+export { onSubjectLost, type SubjectLoss } from './subjects/store'
+export { useSubjectOpen } from './subject-open'
+export { intentProps, readAheadAround, type IntentProps } from './subjects/prefetch'
 export { resetMockData } from './backend'
 export { newId, now, useNow, useToday } from './clock'
 export { prototypeEnabled } from './prototype'
-export { useVisitorRowsLeaveWithPage } from './public-page'
 export {
   abandonGame,
   addGame,
@@ -74,6 +91,7 @@ export {
   editCompetitionTeams,
   issueRuling,
   markNoticesSeen,
+  newCompetitionId,
   planGames,
   recordWalkover,
   recordResult,
@@ -85,11 +103,21 @@ export {
 } from './competition-commands'
 export { useGroupDays, type GroupDays } from './group-days'
 export { useGroupForm, type GroupForm } from './group-form'
+export { useInGroup } from './in-group'
 export { useAskGroupStats, useGroupStats, type ServedStats } from './group-stats'
 export { useSeriesTable, type SeriesTable } from './series-table'
 export { useComingGames, type ComingGame } from './coming-games'
 export { useAskGroupFormAndBonds, useGroupBonds } from './group-bonds'
-export { useGroupMoney, useGroupMoneyUnwaited, useNamedQueryKept, type Kept } from './named-queries'
+export {
+  useAddressFree,
+  useChampionshipPage,
+  useLeague,
+  useGroupMoney,
+  useGroupMoneyUnwaited,
+  useNamedQueryKept,
+  useSessionLanding,
+  type Kept,
+} from './named-queries'
 export { usePlayerReviewRows, usePlayerReviewsView, useReviewOptions } from './reviews'
 export { useTrustProfile } from './trust'
 export {

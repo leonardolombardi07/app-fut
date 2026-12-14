@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { TextArea, TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
-import { registerPayment, usePlayers } from '@/lib/data'
+import { coreSubject, cupSubject, daySubject, registerPayment, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { AttachmentPicker } from './attachments'
 import { moneyText } from './model'
@@ -61,7 +61,11 @@ export function PaymentSheet({
   competitionId: CompetitionId | undefined
 }) {
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([
+    coreSubject(groupId),
+    ...(sessionId === undefined ? [] : [daySubject(sessionId)]),
+    ...(competitionId === undefined ? [] : [cupSubject(competitionId)]),
+  ])
   const formId = useId()
   const format = useFormat()
   const editing = target.replaces

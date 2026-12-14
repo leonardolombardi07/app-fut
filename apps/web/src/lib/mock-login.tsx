@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
 import {
+  coreSubject,
   photoUrl,
   setActingPlayer,
   setPersona,
@@ -90,7 +91,7 @@ export function MacacosLogin({ switching }: { switching?: Switch }) {
   const intl = useIntl()
   const viewer = useViewer()
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const today = useToday()
   const [query, setQuery] = useState('')
 

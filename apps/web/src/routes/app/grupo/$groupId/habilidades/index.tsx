@@ -9,6 +9,7 @@ import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Meter } from '@/components/ui/meter'
 import {
+  coreSubject,
   useGroup,
   useGroupForm,
   useMemberships,
@@ -72,7 +73,7 @@ function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId
   const group = useGroup(groupId)
   const insights = useGroupForm(groupId)
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const today = useToday()
   const deck = useMemo(() => deckOf(memberships, players, today), [memberships, players, today])
   const members = useMemo(

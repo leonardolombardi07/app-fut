@@ -1,6 +1,6 @@
 import { displayName, type GroupId, type PlayerHistoryDay, type PlayerId } from '@repo/domain'
 import { useIntl } from 'react-intl'
-import { usePlayer } from '@/lib/data'
+import { coreSubject, usePlayer } from '@/lib/data'
 import { SideView } from '../side-view'
 import { MatchHistory, type MatchFilter } from '../stats/match-history'
 import { type Period } from '../stats/period'
@@ -43,7 +43,7 @@ export function PlayerGamesSide({
   onClose: () => void
 }) {
   const intl = useIntl()
-  const player = usePlayer(playerId)
+  const player = usePlayer(playerId, [coreSubject(groupId)])
   return (
     <SideView
       {...(player === undefined ? {} : { kicker: displayName(player) })}

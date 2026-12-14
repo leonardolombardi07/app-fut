@@ -65,9 +65,25 @@ export function RailSkeleton() {
   )
 }
 
+/**
+ * The address the skeleton in the document was drawn for, while that document
+ * is still the server's: the offline worker answers every address under /app
+ * with one page, drawn for /app itself, and hydrating a day's skeleton against
+ * it is a mismatch React reports as an error on every open.
+ */
+export function skeletonDrawnFor(): string | undefined {
+  if (typeof document === 'undefined') return undefined
+  return (
+    document.querySelector('[data-skeleton-for]')?.getAttribute('data-skeleton-for') ?? undefined
+  )
+}
+
 export function AppSkeleton({ pathname, immersive }: { pathname: string; immersive: boolean }) {
   return (
-    <div className={cn('min-h-dvh w-full bg-surface md:h-dvh', !immersive && 'md:flex')}>
+    <div
+      className={cn('min-h-dvh w-full bg-surface md:h-dvh', !immersive && 'md:flex')}
+      data-skeleton-for={pathname}
+    >
       {immersive ? null : <RailSkeleton />}
       <div className="scroll-page min-w-0 flex-1" data-shell-scroller="">
         <SkeletonFor pathname={pathname} />

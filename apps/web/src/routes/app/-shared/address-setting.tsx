@@ -1,12 +1,12 @@
-import { normalSlug, slugProblem, Slug, type SlugProblem } from '@repo/domain'
+import { maxSlugLength, normalSlug, slugProblem, Slug, type SlugProblem } from '@repo/domain'
 import { Check, Copy, Info } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { FieldHelp, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
-import { useSlugsInUse } from '@/lib/data'
+import { useAddressFree } from '@/lib/data'
 import { absoluteUrl } from '@/lib/share'
 
 /*
@@ -28,8 +28,20 @@ function siteOrigin(): string {
   return window.location.host
 }
 
+/**
+ * An address made from a name, to offer before one is typed: "Copa do Aterro"
+ * is `copa-do-aterro`. Only its shape is promised; whether it is free is asked.
+ */
+export function slugFrom(name: string): string {
+  return typedSlug(name)
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-+/g, '-')
+    .slice(0, maxSlugLength)
+    .replace(/^-|-$/g, '')
+}
+
 /** What a person types, made into an address as they type: lowercase, spaces as hyphens. */
-function typedSlug(typed: string): string {
+export function typedSlug(typed: string): string {
   return normalSlug(typed)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -168,7 +180,54 @@ function CopyButton({ path }: { path: string }) {
   )
 }
 
-function problemText(problem: SlugProblem): `address.problem.${SlugProblem}` {
+/** How long typing must pause before the server is asked about an address. */
+const settleMs = 300
+
+/** The value once it has stayed the same for a moment; `undefined` at once. */
+function useSettled(value: string | undefined): string | undefined {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    if (value === undefined) return
+    const timer = setTimeout(() => {
+      setSettled(value)
+    }, settleMs)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [value])
+  return value === undefined ? undefined : settled
+}
+
+/**
+ * Whether a typed address may be `ownerId`'s: its shape is checked here, and
+ * whether another championship or pelada has it, by the server once typing
+ * pauses. `ready` is what saving would send: a valid address the server
+ * called free; when it could not be asked, saving asks, and is refused if it
+ * is taken. Empty: nothing is asked.
+ */
+export function useAddressCheck(
+  typed: string,
+  ownerId: string,
+): { problem: SlugProblem | undefined; ready: Slug | undefined; checking: boolean } {
+  const shapeProblem = typed === '' ? undefined : slugProblem(typed)
+  const asked = useSettled(typed !== '' && shapeProblem === undefined ? typed : undefined)
+  const free = useAddressFree(asked === undefined ? undefined : { address: asked, owner: ownerId })
+  const answered = free.current && asked === typed ? free.answer : undefined
+  const problem = shapeProblem ?? (answered?.free === false ? answered.problem : undefined)
+  const parsed = Slug.safeParse(typed)
+  const checked = answered?.free === true || (free.failed && asked === typed)
+  const ready =
+    typed !== '' && shapeProblem === undefined && checked && parsed.success
+      ? parsed.data
+      : undefined
+  return {
+    problem,
+    ready,
+    checking: typed !== '' && problem === undefined && ready === undefined,
+  }
+}
+
+export function problemText(problem: SlugProblem): `address.problem.${SlugProblem}` {
   return `address.problem.${problem}`
 }
 
@@ -188,14 +247,10 @@ function AddressSheet({
   onSave: (slug: Slug | null) => Promise<boolean>
 }) {
   const intl = useIntl()
-  const inUse = useSlugsInUse(ownerId)
   const [draft, setDraft] = useState(slug ?? '')
   const [saving, setSaving] = useState<'save' | 'remove' | undefined>(undefined)
-  const problem = draft === '' ? undefined : slugProblem(draft, inUse)
-  const parsed = Slug.safeParse(draft)
-  /* What saving would send: a valid address that is not the one it has. */
-  const ready =
-    draft !== (slug ?? '') && problem === undefined && parsed.success ? parsed.data : undefined
+  const changed = draft !== (slug ?? '')
+  const { problem, ready } = useAddressCheck(changed ? draft : '', ownerId)
   const prefix = absoluteUrl(prefixOf(kind))
 
   function run(next: Slug | null, which: 'save' | 'remove'): void {

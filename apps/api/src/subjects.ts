@@ -42,7 +42,8 @@ import {
   type TaggedQueryResponse,
   type WroteUncut,
 } from '@repo/mocks'
-import { note } from './context'
+import { describeError, note, writeLine } from './context'
+import { keepWorking } from './report'
 import { StoreUnavailable } from './store'
 import { database, text, whole, type Param, type Queryable } from './sql'
 import { directorySubject } from './typed-store'
@@ -542,6 +543,13 @@ function sqlSource(
 }
 
 /**
+ * An open call's accepted applicants' ids, as a JSON array: the expression
+ * `open_calls_by_accepted` indexes (migration `20261212183300_reader_calls_index`),
+ * so a reader's hired calls are found by key, not by reading every call.
+ */
+const acceptedApplicants = `jsonb_path_query_array(body, '$.applications[*] ? (@.status == "accepted").playerId')`
+
+/**
  * What a reader is made of, for one statement: their Players (linked to them
  * or with their id), their groups' Players, and the open calls that accepted
  * one of their selves, with those calls' groups (`hiredDays`).
@@ -551,9 +559,8 @@ const readerRows = `mine AS (
   theirs AS (SELECT body #>> '{groupId}' AS g FROM mine),
   selves AS (SELECT $1::text AS id UNION SELECT body #>> '{id}' FROM mine),
   hired AS (
-    SELECT body FROM open_calls WHERE NOT gone AND EXISTS (
-      SELECT 1 FROM jsonb_array_elements(body -> 'applications') AS answer
-      WHERE answer ->> 'status' = 'accepted' AND answer ->> 'playerId' IN (SELECT id FROM selves)))`
+    SELECT body FROM open_calls WHERE NOT gone
+      AND ${acceptedApplicants} ?| ARRAY(SELECT id FROM selves))`
 
 const readerParts = `SELECT 'mine' AS r, body FROM mine
   UNION ALL SELECT 'players', body FROM players
@@ -650,9 +657,17 @@ export async function movedBetween(
 
 /** The reader a poll and a token are cut for: their selves, groups and hired days, as `readerOf` gives them. */
 export async function listenerOf(actor: string): Promise<SubjectReader['rules']> {
+  return await listenerIn(database(), actor)
+}
+
+/** `listenerOf` in `db`: inside a write's transaction, under its locks. */
+export async function listenerIn(
+  db: Queryable,
+  actor: string,
+): Promise<SubjectReader['rules']> {
   /* One statement sees one moment: no transaction is needed around it. */
   const found = tagged(
-    await database().query(
+    await db.query(
       `WITH ${readerRows},
        meta AS (SELECT engine, ${tombstoneColumns} FROM store_meta WHERE id = 1)
        SELECT 'meta' AS r, to_jsonb(meta) AS body FROM meta
@@ -752,7 +767,7 @@ export async function readSubjects(
   request: SubjectsRequest,
   actor: string,
 ): Promise<{ answer: SubjectsAnswer; seq: number }> {
-  return await snapshot(async (tx, meta, hidden) => {
+  const read = await snapshot(async (tx, meta, hidden) => {
     const reader = await readerFrom(tx, actor, hidden, nowInstant())
     const answer = await answerSubjects(sqlSource(tx, meta, hidden), reader, request)
     note({
@@ -761,6 +776,33 @@ export async function readSubjects(
     })
     return { answer, seq: meta.seq }
   })
+  keepWorking(stampSubjectsRead())
+  return read
+}
+
+/** When this instance last stamped `subjects_read_at`, in milliseconds. */
+let stampedAt = 0
+const stampEvery = 10 * 60_000
+
+/*
+ * A page read by subject: `move --back` refuses within a day of the last one
+ * (`moveBack`), since such a page cannot read `store_rows`. At most once
+ * every ten minutes per instance, and not at all when another instance did,
+ * so the head row is barely touched; after the answer, never failing it.
+ */
+async function stampSubjectsRead(): Promise<void> {
+  const now = Date.now()
+  if (now - stampedAt < stampEvery) return
+  stampedAt = now
+  try {
+    await database().query(
+      `UPDATE store_meta SET subjects_read_at = now()
+       WHERE id = 1 AND (subjects_read_at IS NULL OR subjects_read_at < now() - interval '10 minutes')`,
+    )
+  } catch (error) {
+    stampedAt = 0
+    writeLine({ level: 'warn', event: 'subjects.stamp', error: describeError(error) })
+  }
 }
 
 /**
@@ -791,11 +833,11 @@ export async function readQuery(
   input: unknown,
   actor: string,
   ifNoneMatch: string | null,
-): Promise<TaggedQueryResponse> {
+): Promise<TaggedQueryResponse & { seq: number }> {
   return await snapshot(async (tx, meta, hidden) => {
     const at = nowInstant()
     const reader = await readerFrom(tx, actor, hidden, at)
-    return await answerQueryBySubject(
+    const answered = await answerQueryBySubject(
       sqlSource(tx, meta, hidden),
       reader,
       name,
@@ -803,6 +845,8 @@ export async function readQuery(
       ifNoneMatch,
       new Date(at),
     )
+    /* How far the store had got: the page's change cursor starts no later (`changeSeqHeader`). */
+    return { ...answered, seq: meta.seq }
   })
 }
 

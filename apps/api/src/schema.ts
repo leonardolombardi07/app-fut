@@ -73,6 +73,13 @@ export const storeMeta = pgTable(
      */
     scopesFloor: bigint('scopes_floor', { mode: 'number' }).notNull().default(0),
     scopesSeq: bigint('scopes_seq', { mode: 'number' }).notNull().default(0),
+    /*
+     * When a page last read by subject (`POST /subjects`), to within ten
+     * minutes: going back to `store_rows` is refused within a day of it,
+     * since such pages cannot read the rows engine, unless the web build
+     * that reads by subject was rolled back first (`move --back`).
+     */
+    subjectsReadAt: timestamp('subjects_read_at', { withTimezone: true }),
   },
   (table) => [
     check('store_meta_id_check', sql`${table.id} = 1`),

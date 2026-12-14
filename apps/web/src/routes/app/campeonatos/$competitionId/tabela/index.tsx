@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
 import { TextArea } from '@/components/ui/field'
-import { issueRuling } from '@/lib/data'
+import { issueRuling, useSeries, useSeriesCompetitions } from '@/lib/data'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
@@ -51,7 +51,8 @@ function Tables({
 }) {
   const intl = useIntl()
   const { view, competition } = championship
-  const zonesFor = useZonesFor(competition)
+  const season = useSeriesCompetitions(competition.series?.seriesId, competition.groupId)
+  const zonesFor = useZonesFor(competition, season, useSeries(competition.series?.seriesId))
   const phases = usePhases(championship)
   const shown = shownPhase(phases, 'table', stageId)
   const states = view.stages.filter(

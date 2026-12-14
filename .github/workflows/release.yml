@@ -250,6 +250,35 @@ jobs:
           done
           if [ -z "$found" ]; then echo "::error::No web build output (.vercel/output/static) to check."; exit 1; fi
 
+      # The web's way back after two hops. No web build before via reads this commit's API
+      # (production's asks for what hop 2 removes: "Não deu para carregar"), so via's own web
+      # app is built here, before anything is migrated, with the same production settings and
+      # the same check, and deployed unpromoted after the window is finished (below). It reads
+      # the lists, which this API serves; it has no offline worker, so a device that met this
+      # release's leaves it by itself (docs/operations.md, "The offline worker"). A failure
+      # here stops the release while production is untouched.
+      - name: Build via's web app (two hops)
+        if: env.TWO_HOPS == 'true'
+        env:
+          NITRO_PRESET: vercel
+        run: |
+          # What `vercel pull` wrote above, and nothing of this commit's build output.
+          mkdir -p "$VIA_DIR/.vercel"
+          cp .vercel/project.json "$VIA_DIR/.vercel/"
+          cp .vercel/.env.*.local "$VIA_DIR/.vercel/"
+          cd "$VIA_DIR"
+          npx --yes vercel@68.7.0 build --prod
+          found=""
+          for output in .vercel/output apps/web/.vercel/output; do
+            if [ -d "$output/static" ]; then
+              found="yes"
+              node "$GITHUB_WORKSPACE/scripts/prototype-left-out.mjs" "$output"
+              # The commit it says it is (`x-web-commit`, checked again once deployed).
+              if ! grep -rqs "${VIA::12}" "$output"; then echo "::error::via's web build does not carry via's commit ${VIA::12}."; exit 1; fi
+            fi
+          done
+          if [ -z "$found" ]; then echo "::error::No web build output for via (.vercel/output/static)."; exit 1; fi
+
       # --- The pull request's migration checks, again, against production -----
       # Nothing stops a push to `main` that skipped a pull request (GitHub's free
       # plan has no branch protection), so what ci.yml checks is checked here too,
@@ -421,12 +450,12 @@ jobs:
 
       # Deployments are counted (about 100 a day on the free plan). One the quota refuses after
       # a migration leaves production half released, so the room is asked before the first
-      # write: two deployments, three for two hops (via's API too).
+      # write: two deployments, four for two hops (via's API, and via's web app as the way back).
       - name: Room for this release's deployments today
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-        run: node apps/api/scripts/copy-deployments.mjs budget --need "$([ "$TWO_HOPS" = "true" ] && echo 3 || echo 2)" --reserve 0
+        run: node apps/api/scripts/copy-deployments.mjs budget --need "$([ "$TWO_HOPS" = "true" ] && echo 4 || echo 2)" --reserve 0
 
       # --- Two hops: the first, `via`: `via`, unpromoted, its row upgrades -----------
 
@@ -713,3 +742,34 @@ jobs:
         run: |
           node apps/api/scripts/release-window.mjs finish
           echo "::notice::Released through $VIA. Look at the app (docs/operations.md, \"Two hops in one release\")."
+
+      # Two hops: via's web app, deployed and never promoted, is the web's way back (the
+      # deployment before cannot read this API). Checked through its own forward against the
+      # API now promoted, and named in the summary. After `finish`, so it never holds the window
+      # closed; it does not fail the release (everything is promoted and the window finished),
+      # and without it the run warns that there is no web to roll back to.
+      - name: Deploy via's web app, without its address (the way back)
+        id: via-web
+        if: success() && env.TWO_HOPS == 'true'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --archive=tgz --prod --skip-domain --cwd "$VIA_DIR" --token="$VERCEL_TOKEN")
+          echo "deployed=$url" >> "$GITHUB_OUTPUT"
+          APP_URL="$url" node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA" --web-commit "$VIA"
+          APP_URL="$url" node apps/api/scripts/backend.mjs page --path / --marker "$PAGE_MARKER"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "The web's way back after this release: vercel promote $url (via's web app; never the deployment before, which cannot read this API)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: No way back for the web (two hops)
+        if: success() && env.TWO_HOPS == 'true' && steps.via-web.outputs.url == ''
+        env:
+          DEPLOYED: ${{ steps.via-web.outputs.deployed }}
+        run: |
+          echo "::warning::via's web app ${DEPLOYED:-was not deployed}${DEPLOYED:+ did not pass its checks}: no checked web deployment both loads and reads this API. Deploy and check via's web by hand before relying on a web rollback (docs/operations.md, \"Two hops in one release\")."
+          echo "No checked way back for the web: via's web app ${DEPLOYED:-was not deployed}${DEPLOYED:+ did not pass its checks}." >> "$GITHUB_STEP_SUMMARY"

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { FieldHelp, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import {
+  coreSubject,
   useGroupInvitations,
   usePeopleSearch,
   usePlayers,
@@ -150,7 +151,7 @@ export function FindExisting({
 /** The way back from an invitation is in sight. */
 function Waiting({ groupId }: { groupId: GroupId }) {
   const invitations = useGroupInvitations(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   if (invitations.length === 0) return null
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2" data-testid="person-waiting">

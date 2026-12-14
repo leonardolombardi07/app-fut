@@ -58,7 +58,11 @@ export const seedIds = {
   /** The Copa's own address, `/c/{it}`: having one is what publishes it. */
   competitionAddress: 'copa-aterro',
   knockout: 'mata-mata-do-aterro',
-  worldCup: 'mundialito-do-flamengo',
+  /**
+   * Its ids have production's shape (UUIDs, as the app mints them), so its
+   * game ids run past 100 characters like a real championship's (C27.20).
+   */
+  worldCup: '5b0e7c3a-8d41-4f6e-9a27-3c1d9e8f6b42',
   swiss: 'suico-do-aterro',
   doubleElimination: 'repescagem-do-aterro',
   /** A league of two divisions whose first season is over. */

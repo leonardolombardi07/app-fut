@@ -3,7 +3,7 @@ import { type SubjectKey } from '@repo/domain'
 import { Button } from '@/components/ui/button'
 import { subjectCollections, subjectResources } from '@/lib/data/subjects/collections'
 import { isLeading, onLeading } from '@/lib/data/subjects/leader'
-import { useSubject, useSubjectsReady } from '@/lib/data/subjects/ready'
+import { useSubject, useReady } from '@/lib/data/subjects/ready'
 import {
   askAgain,
   heldEpoch,
@@ -143,7 +143,7 @@ export function SubjectsProof() {
 }
 
 function Waiting({ subject }: { subject: SubjectKey }) {
-  useSubjectsReady(subject)
+  useReady(subject)
   return (
     <p className="text-sm" data-testid="subjects-arrived">
       {subject} arrived.

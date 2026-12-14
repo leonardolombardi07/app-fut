@@ -12,7 +12,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { FieldHelp } from '@/components/ui/field'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
-import { usePlayers } from '@/lib/data'
+import { daySubject, usePlayers } from '@/lib/data'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
@@ -38,9 +38,17 @@ function byPoints(a: DayPlayerRow, b: DayPlayerRow): number {
 }
 
 /** Who played what comes from the matches' sides, so a reforco's games are theirs. */
-function PlayersTable({ leaders, caption }: { leaders: DayLeaders; caption: string }) {
+function PlayersTable({
+  sessionId,
+  leaders,
+  caption,
+}: {
+  sessionId: SessionId
+  leaders: DayLeaders
+  caption: string
+}) {
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([daySubject(sessionId)])
   const rows = useMemo(
     () => leaders.rows.filter((row) => row.games > 0).sort(byPoints),
     [leaders.rows],
@@ -219,7 +227,7 @@ export function DayTableCard({
           ]}
         >
           <TabPanel value="players" className="pt-3">
-            <PlayersTable leaders={byPlayer} caption={title} />
+            <PlayersTable sessionId={sessionId} leaders={byPlayer} caption={title} />
           </TabPanel>
           <TabPanel value="teams" className="pt-3">
             {teams}

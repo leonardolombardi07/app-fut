@@ -1,11 +1,12 @@
-import { useSyncExternalStore } from 'react'
 import { returnSeconds } from '@repo/domain/wire'
 
 /*
  * A claim link's secret, kept in this browser while its person signs in
  * first: in `localStorage`, never in a cookie, so no request carries it. Kept
- * as long as the `return-to` cookie that brings them back, and forgotten
- * once used.
+ * as long as the `return-to` cookie that brings them back. The link in the
+ * address bar always wins: a kept secret is read only when the page opens
+ * with none, and it is forgotten once a link is in the address, used or
+ * refused (`claim.tsx`).
  */
 
 const key = 'claim-link'
@@ -31,7 +32,9 @@ export function forgetSecret(): void {
   }
 }
 
-function kept(): string {
+/** The secret kept while signing in, if it is still within its time. Empty on the server. */
+export function keptSecret(): string {
+  if (typeof window === 'undefined') return ''
   try {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(key) ?? 'null')
     if (typeof parsed !== 'object' || parsed === null) return ''
@@ -43,20 +46,4 @@ function kept(): string {
   } catch {
     return ''
   }
-}
-
-function secretOf(): string {
-  return window.location.hash.slice(1) || kept()
-}
-
-/* Read once per page load: neither source changes while the page is open. */
-function never(): () => void {
-  return function unsubscribe() {
-    /* Nothing was subscribed to. */
-  }
-}
-
-/** The secret in the address, or else the one kept while signing in. Empty on the server. */
-export function useClaimSecret(): string {
-  return useSyncExternalStore(never, secretOf, () => '')
 }

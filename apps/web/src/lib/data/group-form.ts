@@ -12,12 +12,13 @@ import {
   type Rating,
   type SessionId,
 } from '@repo/domain'
-import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
-import { collections } from './collections'
+import { useMatchEvents, useMatches } from './day-rows'
+import { useInGroup } from './in-group'
 import { useNamedQueries } from './named-queries'
-import { useMatchEvents, useMemberships, usePlayers, useSessions, useTallies } from './queries'
-import { useReady } from './ready'
+import { useMemberships, usePlayers, useGroupOpenSessions } from './queries'
+import { useTallies } from './day-rows'
+import { coreSubject, daySubject } from './subjects/rows'
 
 /**
  * How each player of a group stands: the served form of its finished days
@@ -37,13 +38,19 @@ export type GroupForm = {
 }
 
 const noIds: SessionId[] = []
+const noInputs: { groupId: GroupId }[] = []
 
+/**
+ * Empty for a reader outside the group (`useInGroup`): its form is not asked,
+ * and one day they were hired for is not counted either, which would read as
+ * the group's form. The screen says it is not shown to them.
+ */
 export function useGroupForm(groupId: GroupId): GroupForm {
-  useReady('sessions', 'matches', 'matchEvents', 'tallies', 'players', 'memberships')
-  const [served] = useNamedQueries('groupForm', [{ groupId }])
-  const sessions = useSessions(groupId)
+  const inGroup = useInGroup(groupId)
+  const [served] = useNamedQueries('groupForm', inGroup ? [{ groupId }] : noInputs)
+  const sessions = useGroupOpenSessions(groupId)
   const memberships = useMemberships(groupId)
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
 
   const servedRecords = useMemo(() => {
     const records = new Map<PlayerId, PlayerRecord>()
@@ -60,28 +67,29 @@ export function useGroupForm(groupId: GroupId): GroupForm {
 
   /* Only the days the answer has not counted: their tallies and finished games. */
   const open = useMemo(() => {
+    if (!inGroup) return noIds
     const counted = new Set<SessionId>()
     for (const record of servedRecords.values()) {
       for (const id of record.sessionIds) counted.add(id)
     }
     return sessions.flatMap((session) => (counted.has(session.id) ? [] : [session.id]))
-  }, [sessions, servedRecords])
+  }, [inGroup, sessions, servedRecords])
   const openTallies = useTallies(open.length === 0 ? noIds : open)
+  /* The days not counted, each from its own subject. */
+  const openDays = useMemo(() => open.map(daySubject), [open])
+  const dayMatches = useMatches(openDays)
   /* Finished only: a game being played changes on every tap of the board. */
-  const finished = useLiveQuery((q) =>
-    q.from({ row: collections().matches }).where(({ row }) => eq(row.status, 'finished')),
-  ).data
   const openMatches = useMemo(() => {
     const ids = new Set(open)
-    return finished.filter(
-      (match) => match.context.kind === 'session' && ids.has(match.context.sessionId),
+    return dayMatches.filter(
+      (match) =>
+        match.status === 'finished' &&
+        match.context.kind === 'session' &&
+        ids.has(match.context.sessionId),
     )
-  }, [finished, open])
-  const openMatchIds = useMemo<MatchId[]>(
-    () => openMatches.map((match) => match.id),
-    [openMatches],
-  )
-  const openEvents = useMatchEvents(openMatchIds)
+  }, [dayMatches, open])
+  const openMatchIds = useMemo<MatchId[]>(() => openMatches.map((match) => match.id), [openMatches])
+  const openEvents = useMatchEvents(openDays, openMatchIds)
 
   return useMemo(() => {
     const records = withOpenDays(servedRecords, {

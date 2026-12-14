@@ -9,7 +9,7 @@ import {
   type MatchId,
 } from '@repo/domain'
 import { useMemo } from 'react'
-import { groupEventsByMatch, useMatchEvents, useMatches } from '@/lib/data'
+import { cupSubject, groupEventsByMatch, useMatchEvents, useMatches } from '@/lib/data'
 
 const noEvents: readonly MatchEvent[] = []
 
@@ -46,7 +46,8 @@ export function useChampionshipReview(
 
 /** Reads only the games and their logs. */
 export function useHeaderReview(competition: Competition): LoggingReview {
-  const all = useMatches()
+  const cup = useMemo(() => [cupSubject(competition.id)], [competition.id])
+  const all = useMatches(cup)
   const matches = useMemo(
     () =>
       all.filter(
@@ -56,7 +57,7 @@ export function useHeaderReview(competition: Competition): LoggingReview {
     [all, competition.id],
   )
   const ids = useMemo(() => matches.map((match) => match.id), [matches])
-  const log = useMatchEvents(ids)
+  const log = useMatchEvents(cup, ids)
   const events = useMemo(() => groupEventsByMatch(log), [log])
   return useChampionshipReview(competition, matches, events)
 }

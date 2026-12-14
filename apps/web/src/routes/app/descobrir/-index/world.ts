@@ -25,11 +25,12 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  useOwnSubjects,
   useCallCompetitions,
   useCallSessions,
   useGroupsIn,
   useMembershipsOf,
-  useVenuesIn,
+  useVenuesById,
   type CallCompetition,
   type CallCompetitionTeam,
   type CallSession,
@@ -64,7 +65,7 @@ export function useWorld(calls: readonly OpenCall[]): World {
     ],
     [sessions, competitions],
   )
-  const venues = useVenuesIn(venueIds)
+  const venues = useVenuesById(venueIds)
   return useMemo(
     () => ({
       groups: new Map(groups.map((row) => [row.id, row])),
@@ -269,7 +270,7 @@ export type Viewer = {
 }
 
 export function useViewerStanding(playerId: PlayerId) {
-  const memberships = useMembershipsOf(playerId)
+  const memberships = useMembershipsOf(playerId, useOwnSubjects())
   return useMemo(() => {
     const roles = new Map(memberships.map((row) => [row.groupId, row.role]))
     function standingIn(groupId: GroupId): Standing {

@@ -17,10 +17,12 @@ import { SoccerBall } from '@/components/icons/soccer-ball'
 import { buttonClass } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import {
+  daySubject,
   groupEventsByMatch,
+  subjectOfMatch,
   useCompetition,
-  useMatchEvents,
   useMatches,
+  useMatchEvents,
   useVenue,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -255,8 +257,9 @@ function byPlayed(a: Match, b: Match): number {
 }
 
 function SessionMatches({ day, marked }: { day: DayStats; marked: MatchId | undefined }) {
-  const all = useMatches()
   const sessionId = day.occasion.kind === 'session' ? day.occasion.sessionId : undefined
+  const held = useMemo(() => (sessionId === undefined ? [] : [daySubject(sessionId)]), [sessionId])
+  const all = useMatches(held)
   const matches = useMemo(
     () =>
       all
@@ -270,7 +273,7 @@ function SessionMatches({ day, marked }: { day: DayStats; marked: MatchId | unde
     [all, sessionId],
   )
   const ids = useMemo(() => matches.map((match) => match.id), [matches])
-  const events = useMatchEvents(ids)
+  const events = useMatchEvents(held, ids)
   const byMatch = useMemo(() => groupEventsByMatch(events), [events])
   if (matches.length === 0) {
     return (
@@ -298,7 +301,8 @@ function SessionMatches({ day, marked }: { day: DayStats; marked: MatchId | unde
 /** The one championship game a record points at: the day's other games are on its page. */
 function OneMatch({ match }: { match: Match }) {
   const ids = useMemo(() => [match.id], [match.id])
-  const events = useMatchEvents(ids)
+  const held = useMemo(() => [subjectOfMatch(match)], [match])
+  const events = useMatchEvents(held, ids)
   return <MatchLine match={match} number={undefined} events={events} marked />
 }
 

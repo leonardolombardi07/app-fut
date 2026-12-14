@@ -1,7 +1,6 @@
 import { type QueryInput, type QueryResult } from '@repo/domain'
 import { useDeferredValue, useMemo } from 'react'
 import { useNamedQueries } from './named-queries'
-import { useReady } from './ready'
 
 export type CareerAnswer = QueryResult<'career'>
 
@@ -17,7 +16,6 @@ export function useCareerAnswer(input: QueryInput<'career'>): {
   answer: CareerAnswer
   pending: boolean
 } {
-  useReady('memberships')
   const asked = useDeferredValue(input)
   const inputs = useMemo(() => [asked], [asked])
   const [answer] = useNamedQueries('career', inputs)

@@ -11,10 +11,11 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import {
+  coreSubject,
   useGroupFactsPages,
   useGroupSeries,
   usePlayers,
-  useVenues,
+  useGroupVenues,
 } from '@/lib/data'
 import { AboutIcon } from '../../../-shared/destination-icons'
 import { Section } from '../../../-shared/screen'
@@ -57,8 +58,8 @@ export function Sessions({
   children?: ReactNode
 }) {
   const intl = useIntl()
-  const players = usePlayers()
-  const venues = useVenues()
+  const players = usePlayers([coreSubject(groupId)])
+  const venues = useGroupVenues(groupId)
   const factsPages = useGroupFactsPages(groupId)
   const facts = useSessionFacts(sessions, factsPages, ratings)
   const venueNames = useMemo(() => new Map(venues.map((venue) => [venue.id, venue.name])), [venues])
@@ -156,7 +157,7 @@ export function Competitions({
   canCreate: boolean
 }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useGroupVenues(groupId)
   const seriesList = useGroupSeries(groupId)
   const factsPages = useGroupFactsPages(groupId)
   const facts = useCompetitionFacts(competitions, factsPages)

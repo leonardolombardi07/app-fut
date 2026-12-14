@@ -11,10 +11,23 @@ import { useFragment } from './fragment'
  * link it finds therefore does not use it up. The button posts it to
  * `/api/account/verify`, which takes it from this page only (its origin is
  * checked), signs the browser in and says where to go: `/entrar/pronto`.
- * Nothing else spends a link: a GET of it is not answered.
+ * Nothing else spends a link: a GET of it is not answered. A newer link
+ * pasted into this tab starts the page over with its own secret.
  */
 export function Confirm() {
   const secret = useFragment()
+  /* Not read yet: nothing to say about the link until the address is read. */
+  if (secret === null) {
+    return (
+      <Frame title={<FormattedMessage id="signIn.confirm.title" />} testId="sign-in-confirm">
+        <div className="h-24 animate-pulse rounded-xl bg-surface" aria-hidden />
+      </Frame>
+    )
+  }
+  return <ConfirmFor key={secret} secret={secret} />
+}
+
+function ConfirmFor({ secret }: { secret: string }) {
   const [busy, setBusy] = useState(false)
   /** Why the last try failed: over the minute's budget (429), or anything else. */
   const [failed, setFailed] = useState<'limited' | 'other' | undefined>(undefined)

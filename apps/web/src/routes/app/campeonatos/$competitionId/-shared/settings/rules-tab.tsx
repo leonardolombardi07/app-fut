@@ -22,14 +22,16 @@ import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import {
   changeSettings,
+  coreSubject,
   createSeries,
+  cupSubject,
   issueRuling,
   newId,
-  useCompetitions,
+  useGroupCompetitions,
   useMemberships,
   useNow,
   usePlayers,
-  useSeriesList,
+  useSeries,
 } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
@@ -298,7 +300,12 @@ function LateEntryForm({
   const teamName = useTeamName()
   const intl = useIntl()
   const formId = useId()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(championship.competition.id),
+    ...(championship.competition.groupId === undefined
+      ? []
+      : [coreSubject(championship.competition.groupId)]),
+  ])
   const { competition } = championship
   const members = useMemberships(competition.groupId ?? GroupId.parse('none'))
   const rostered = new Set(competition.teams.flatMap(teamRoster))
@@ -492,9 +499,8 @@ function Referees({ championship, settings, save }: SectionProps) {
 function SeriesLink({ championship }: { championship: Championship }) {
   const intl = useIntl()
   const { competition } = championship
-  const seriesList = useSeriesList()
   const [creating, setCreating] = useState(false)
-  const series = seriesList.find((row) => row.id === competition.series?.seriesId)
+  const series = useSeries(competition.series?.seriesId)
   return (
     <Section title={intl.formatMessage({ id: 'rules.series' })}>
       <Card>
@@ -569,7 +575,7 @@ function CreateSeries({
   const formId = useId()
   const navigate = useNavigate()
   const { competition } = championship
-  const competitions = useCompetitions()
+  const competitions = useGroupCompetitions(competition.groupId)
   const others = competitions.filter(
     (row) =>
       row.id !== competition.id && row.groupId === competition.groupId && row.series === undefined,

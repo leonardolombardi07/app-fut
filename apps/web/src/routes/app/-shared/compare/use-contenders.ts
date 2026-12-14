@@ -1,7 +1,14 @@
 import { SessionId, displayName, type Attributes, type GroupId, type PlayerId } from '@repo/domain'
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
-import { useAttendances, useMemberships, usePlayers, type GroupForm } from '@/lib/data'
+import {
+  coreSubject,
+  daySubject,
+  useAttendances,
+  useMemberships,
+  usePlayers,
+  type GroupForm,
+} from '@/lib/data'
 import { shownScore } from '../skill/score-chip'
 import { type Contender } from './comparison'
 
@@ -19,7 +26,10 @@ export function useContenders(
   sessionId?: SessionId,
 ): ReadonlyMap<PlayerId, Candidate> {
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([
+    coreSubject(groupId),
+    ...(sessionId === undefined ? [] : [daySubject(sessionId)]),
+  ])
   const memberships = useMemberships(groupId)
   const attendances = useAttendances(sessionId ?? noSession)
 

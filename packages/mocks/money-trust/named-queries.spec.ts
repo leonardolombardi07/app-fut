@@ -148,10 +148,18 @@ describe('an open call asked for by id', () => {
         'startsAt',
         'status',
         'timeZone',
+        'venue',
         'venueId',
       ].filter((key) => key !== 'capacity' || limited),
     )
     const totals = typeof row === 'object' && row !== null ? row : {}
+    /* Where it is played, as the directory tells anyone signed in (piece 9): its name and neighbourhood alone. */
+    const venue: unknown = Reflect.get(totals, 'venue')
+    expect(Object.keys(typeof venue === 'object' && venue !== null ? venue : {}).sort()).toEqual([
+      'name',
+      'neighborhood',
+      'venueId',
+    ])
     expect(typeof Reflect.get(totals, 'groupDays')).toBe('number')
     expect(typeof Reflect.get(totals, 'groupHired')).toBe('number')
     /* The group's clock, so a page across groups shows the day as the group does (C25.16): no secret. */
@@ -240,6 +248,67 @@ describe("a venue's agenda", () => {
   })
 })
 
+describe("a venue's own page", () => {
+  /** What `venuePage` tells the asker, as plain values. */
+  function page(world: Harness, as: Person, venueId: string = ids.venue): Record<string, unknown> {
+    const response = world.query('venuePage', { venueId }, as)
+    if (!('body' in response) || !('result' in response.body)) return {}
+    const result: unknown = response.body.result
+    return typeof result === 'object' && result !== null ? { ...result } : {}
+  }
+
+  it('says who may edit the venue exactly as the command decides', () => {
+    const world = harness()
+    /* An unclaimed venue: the admins of the groups that play there, both groups here. */
+    for (const as of ['admin', 'otherAdmin'] as const) {
+      expect(page(world, as), as).toMatchObject({ editable: true, manages: false, club: null })
+    }
+    for (const as of ['member', 'guest', 'outsider'] as const) {
+      expect(page(world, as), as).toMatchObject({ editable: false, manages: false })
+    }
+    const edit = { venueId: ids.venue, name: 'Arena Nova', changeId: 'change-page-1' }
+    world.refused('editVenue', { ...edit, changeId: 'change-page-0' }, 'member', 'forbidden')
+    world.ok('editVenue', edit, 'admin')
+    /* The edit and who made it, told to anyone signed in: the directory is everyone's. */
+    const told = page(world, 'outsider')
+    expect(Reflect.get(told.venue ?? {}, 'name')).toBe('Arena Nova')
+    expect(JSON.stringify(told.changes)).toContain('change-page-1')
+  })
+
+  it('answers an unknown venue as no venue, and nobody signed out', () => {
+    const world = harness()
+    expect(page(world, 'admin', 'venue-none')).toMatchObject({
+      venue: null,
+      editable: false,
+      changes: [],
+      bookings: [],
+    })
+    expect(world.query('venuePage', { venueId: ids.venue }, null)).toMatchObject({ status: 401 })
+  })
+})
+
+describe('the directory by id', () => {
+  it('answers only the venues asked for, to anyone signed in', () => {
+    const world = harness()
+    world.ok(
+      'createVenue',
+      {
+        venueId: 'venue-2',
+        changeId: 'change-dir-1',
+        name: 'Outra',
+        neighborhood: 'Centro',
+        city: 'Rio de Janeiro',
+        courts: [{ id: 'court-2', name: 'Quadra', format: 'society' }],
+      },
+      'outsider',
+    )
+    const response = world.query('venueDirectory', { ids: ['venue-2'], limit: 1 }, 'member')
+    expect(response).toMatchObject({ status: 200 })
+    expect(JSON.stringify(response)).toContain('venue-2')
+    expect(JSON.stringify(response)).not.toContain(ids.venue)
+  })
+})
+
 describe("an invite's own place", () => {
   it('is told only for a player who is the asker', () => {
     const world = harness()
@@ -266,5 +335,153 @@ describe("an invite's own place", () => {
     const other = world.query('invite', input, 'outsider')
     expect(other).toMatchObject({ status: 200, body: { result: { state: 'open' } } })
     expect(JSON.stringify(other)).not.toContain('"you"')
+  })
+})
+
+describe('the venue directory', () => {
+  /* Two venues an outsider adds: the directory is everyone's, whoever added a venue. */
+  function withVenues(world: Harness): void {
+    const court = { id: 'court-a', name: 'Quadra A', format: 'society' }
+    world.ok(
+      'createVenue',
+      {
+        venueId: 'venue-pinned',
+        changeId: 'change-pinned',
+        name: 'Campo do Bairro',
+        neighborhood: 'Tijuca',
+        city: 'Rio de Janeiro',
+        courts: [court],
+        location: { lat: -22.92, lng: -43.23 },
+      },
+      'outsider',
+    )
+    world.ok(
+      'createVenue',
+      {
+        venueId: 'venue-plain',
+        changeId: 'change-plain',
+        name: 'Areninha',
+        neighborhood: 'Centro',
+        city: 'Niteroi',
+        courts: [court],
+      },
+      'outsider',
+    )
+  }
+
+  type Page = { body?: { result?: { venues?: { id: string }[] } } }
+
+  function venueIds(answer: unknown): string[] {
+    return ((answer as Page).body?.result?.venues ?? []).map((venue) => venue.id)
+  }
+
+  it('is refused to a visitor and the same to every reader signed in', () => {
+    const world = harness()
+    withVenues(world)
+    expect(world.query('venueDirectory', {}, null)).not.toMatchObject({ status: 200 })
+    const member = world.query('venueDirectory', {}, 'member')
+    expect(member).toMatchObject({ status: 200 })
+    expect(world.query('venueDirectory', {}, 'outsider')).toEqual(member)
+    expect(venueIds(member).sort()).toEqual([ids.venue, 'venue-pinned', 'venue-plain'].sort())
+  })
+
+  it('leaves a deleted venue out', () => {
+    const world = harness()
+    withVenues(world)
+    world.ok('deleteVenue', { venueId: 'venue-plain' }, 'outsider')
+    expect(venueIds(world.query('venueDirectory', {}, 'member'))).not.toContain('venue-plain')
+  })
+})
+
+describe('contacts', () => {
+  const groups = { channel: 'whatsapp', entry: { value: '5521911111111', audience: 'groups' } }
+  const nobody = { channel: 'phone', entry: { value: '5521922222222', audience: 'nobody' } }
+  const network = { channel: 'instagram', entry: { value: 'craque', audience: 'network' } }
+
+  /** The channels of `whose` that `as` is told, or null when the answer leaves them out. */
+  function channels(world: Harness, as: Person | null, whose: Person): string[] | null {
+    const response = world.query('contacts', { playerIds: [people[whose]] }, as)
+    const told: unknown =
+      'body' in response && 'result' in response.body ? response.body.result : undefined
+    const rows: unknown =
+      typeof told === 'object' && told !== null ? Reflect.get(told, 'contacts') : undefined
+    if (!Array.isArray(rows)) return null
+    const row: unknown = rows.find(
+      (each: unknown) =>
+        typeof each === 'object' &&
+        each !== null &&
+        Reflect.get(each, 'playerId') === people[whose],
+    )
+    if (typeof row !== 'object' || row === null) return null
+    const links: unknown = Reflect.get(row, 'links')
+    if (!Array.isArray(links)) return null
+    return links.map((link: unknown) =>
+      typeof link === 'object' && link !== null ? String(Reflect.get(link, 'channel')) : '',
+    )
+  }
+
+  it('is refused to a visitor', () => {
+    const world = harness()
+    world.ok('setContact', groups, 'member')
+    expect(world.query('contacts', { playerIds: [people.member] }, null)).not.toMatchObject({
+      status: 200,
+    })
+  })
+
+  it('tells each channel only to its audience, and never who it is for', () => {
+    const world = harness()
+    for (const channel of [groups, nobody, network]) world.ok('setContact', channel, 'member')
+    expect(channels(world, 'member', 'member')?.sort()).toEqual(['instagram', 'phone', 'whatsapp'])
+    expect(channels(world, 'admin', 'member')?.sort()).toEqual(['instagram', 'whatsapp'])
+    /* No group in common and no reason to read their card: not even what they show the network. */
+    expect(channels(world, 'outsider', 'member')).toBeNull()
+    expect(channels(world, 'otherAdmin', 'member')).toBeNull()
+    expect(
+      JSON.stringify(world.query('contacts', { playerIds: [people.member] }, 'admin')),
+    ).not.toContain('audience')
+  })
+
+  it('opens what a player shows the network to the organizers of a call they answered', () => {
+    const world = harness()
+    world.ok('setContact', groups, 'outsider')
+    world.ok('setContact', network, 'outsider')
+    world.ok('openCall', call, 'admin')
+    expect(channels(world, 'admin', 'outsider')).toBeNull()
+    world.ok('applyToCall', { callId: call.callId }, 'outsider')
+    expect(channels(world, 'admin', 'outsider')).toEqual(['instagram'])
+    /* A member who runs no calls is not given it. */
+    expect(channels(world, 'member', 'outsider')).toBeNull()
+  })
+
+  it('opens what a group is shown to a booked player and its organizers until the day ends', () => {
+    const world = harness()
+    world.ok('setContact', groups, 'outsider')
+    world.ok('setContact', groups, 'admin')
+    world.ok('openCall', call, 'admin')
+    world.ok('applyToCall', { callId: call.callId }, 'outsider')
+    expect(channels(world, 'admin', 'outsider')).toBeNull()
+    world.ok(
+      'decideApplication',
+      {
+        callId: call.callId,
+        playerId: people.outsider,
+        decision: 'accepted',
+        membershipId: 'm-call',
+        teamId: 't-call',
+        attendanceId: 'a-call',
+      },
+      'admin',
+    )
+    expect(channels(world, 'admin', 'outsider')).toEqual(['whatsapp'])
+    expect(channels(world, 'outsider', 'admin')).toEqual(['whatsapp'])
+    /* The pelada played and ended: the booking opens nothing any more. */
+    world.ok('startSession', { sessionId: ids.ahead }, 'admin')
+    world.ok(
+      'finishSession',
+      { sessionId: ids.ahead, pollId: 'poll', courtEntryId: 'court' },
+      'admin',
+    )
+    expect(channels(world, 'admin', 'outsider')).toBeNull()
+    expect(channels(world, 'outsider', 'admin')).toBeNull()
   })
 })

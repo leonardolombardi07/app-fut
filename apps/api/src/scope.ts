@@ -1,7 +1,10 @@
 import {
+  caixaSeen,
+  competitionPollAsRead,
   groupAsRead,
   personAsRead,
   playerAsRead,
+  pollAsRead,
   readsCardPhoto,
   resourceNames,
   seesRow,
@@ -11,6 +14,7 @@ import {
   type Reader,
   type ResourceName,
   type Row,
+  type CaixaSeen,
   type RowFacts,
 } from '@repo/domain'
 import { listedRows, readerOf, visibleRows, type Db } from '@repo/mocks'
@@ -90,6 +94,17 @@ function shownPhotoOfIn(db: Db, playerId: string, at: Instant): string | undefin
  */
 function factsFor(reader: Reader, db: Db, at: Instant) {
   let named: Set<string> | undefined
+  let caixa: CaixaSeen | undefined
+  /* Asked by a ledger row, a receipt or its file: the reader's groups' entries and claims, read once. */
+  function caixaOf(): CaixaSeen {
+    caixa ??= caixaSeen(
+      reader,
+      (groupId) => db.get('groups', groupId)?.ledger,
+      visibleRows(db, 'ledger'),
+      visibleRows(db, 'paymentClaims'),
+    )
+    return caixa
+  }
   function namedIds(): Set<string> {
     if (named !== undefined) return named
     const ids = new Set<string>([...reader.selves, ...reader.groups])
@@ -114,6 +129,7 @@ function factsFor(reader: Reader, db: Db, at: Instant) {
       named: namedIds,
       shownPhotoOf: (playerId) => shownPhotoOfIn(db, playerId, at),
       avatarOf: (groupId) => db.get('groups', groupId)?.avatar,
+      caixa: caixaOf,
     }
   }
   return factsOf
@@ -134,7 +150,8 @@ export function visibleTo<Name extends ResourceName>(
 /**
  * A list as the reader gets it (`GET /api/v1/{resource}`): the rows they may
  * see, and of those each person and group cut to what they may read of it
- * (`playerAsRead`, `personAsRead`, `groupAsRead`, `sessionAsRead`).
+ * (`playerAsRead`, `personAsRead`, `groupAsRead`, `sessionAsRead`), and each poll to
+ * the reader's own vote and the count (`pollAsRead`).
  */
 export function listAsRead(reader: Reader, db: Db, resource: ResourceName, at: Instant): unknown[] {
   if (resource === 'players') {
@@ -155,6 +172,16 @@ export function listAsRead(reader: Reader, db: Db, resource: ResourceName, at: I
   if (resource === 'sessions') {
     return visibleTo(reader, db, 'sessions', listedRows(db, 'sessions'), at).map((row) =>
       sessionAsRead(reader, row),
+    )
+  }
+  if (resource === 'polls') {
+    return visibleTo(reader, db, 'polls', listedRows(db, 'polls'), at).map((row) =>
+      pollAsRead(reader.selves, row),
+    )
+  }
+  if (resource === 'competitionPolls') {
+    return visibleTo(reader, db, 'competitionPolls', listedRows(db, 'competitionPolls'), at).map(
+      (row) => competitionPollAsRead(reader.selves, row),
     )
   }
   return visibleTo(reader, db, resource, listedRows(db, resource), at)

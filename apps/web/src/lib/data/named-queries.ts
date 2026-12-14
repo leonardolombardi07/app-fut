@@ -1,4 +1,6 @@
 import {
+  type Attachment,
+  type AttachmentId,
   type GroupId,
   type HistoryFilter,
   type HistoryResource,
@@ -8,6 +10,9 @@ import {
   type QueryResult,
   type ResourceName,
   type Row,
+  type SeriesId,
+  type Venue,
+  type VenueId,
 } from '@repo/domain'
 import {
   QueryClient,
@@ -17,7 +22,7 @@ import {
   replaceEqualDeep,
   skipToken,
   useInfiniteQuery,
-  usePrefetchQuery,
+  useQueries,
   useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
@@ -25,9 +30,12 @@ import {
 } from '@tanstack/react-query'
 import { use, useEffect, useMemo } from 'react'
 import { onHeard, type Heard } from './live'
-import { useViewer } from './persona'
+import { currentPlayerId } from './persona'
+import { useViewer } from './viewer'
 import { prototypeEnabled } from './prototype'
+import { startRealtime } from './signals'
 import { ApiRequestError, type AnswerReads, type HistoryPage } from '@repo/api-client'
+import type * as NamedQueryClient from './named-query-client'
 
 /*
  * Named queries asked by the screens, for what lies outside the reader's
@@ -114,6 +122,19 @@ const answeredFrom = {
   comingGames: ['competitions', 'matches', 'players'],
   /* What moves money or decides who may see it: the caixa's settings live on the group. */
   groupMoney: ['ledger', 'paymentClaims', 'pools', 'players', 'groups', 'people'],
+  /*
+   * A channel or its audience changed, a membership (a Player row), or a
+   * booking that opens a contact while its pelada is scheduled or live.
+   */
+  contacts: ['players', 'people', 'attendances', 'sessions', 'openCalls', 'availabilities'],
+  /* A venue renamed, moved or added shows at the next ask. */
+  venueDirectory: ['venues'],
+  /* A venue's own page: its edits, club, photos and bookings, asked again after each of these. */
+  /* A day put, moved, renamed or finished; who is a member, a Player row. */
+  dayLabels: ['sessions', 'players'],
+  /* A file uploaded or named, an entry or claim seen or not (the caixa's settings, a member's role). */
+  receipts: ['attachments', 'ledger', 'paymentClaims', 'groups', 'players'],
+  venuePage: ['venues', 'venueChanges', 'clubs', 'venueMedia', 'bookings'],
   venueAgenda: [
     'sessions',
     'competitions',
@@ -150,6 +171,11 @@ const answeredFrom = {
    * games' events, as for `groupFacts`: no table here moves while a game is
    * played.
    */
+  seriesCompetitions: ['series', 'competitions'],
+  /* Where a pelada's address leads: its addresses, and who is in its group (the players). */
+  sessionAt: ['sessions', 'groups', 'players'],
+  /* Taken by another championship or pelada, now or before. */
+  addressFree: ['competitions', 'sessions'],
   seriesTable: ['series', 'competitions', 'matches', 'rulings'],
   /* The offer itself, and what moves the offered Player's days and balance. */
   linkOffer: ['groupInvitations', 'players', 'groups', 'ledger', 'sessions', 'competitions'],
@@ -235,18 +261,34 @@ function tagsOf(data: unknown): Tag[] {
  * socket open, its own signals are not heard back, and a tagged answer
  * still current costs only a `304`.
  */
-export function askAgain(changed: readonly ResourceName[], bySubject = false): void {
+export function askAgain(told: readonly ResourceName[], bySubject = false): Promise<void> {
+  const changed = withReceipts(told)
+  const asked: Promise<void>[] = []
   for (const [name, from] of Object.entries(answeredFrom)) {
     if (from.some((resource) => changed.includes(resource))) {
-      void namedQueryClient.invalidateQueries({
-        queryKey: ['named', name],
-        predicate: (query) => !bySubject || tagsOf(query.state.data).length === 0,
-      })
+      asked.push(
+        namedQueryClient.invalidateQueries({
+          queryKey: ['named', name],
+          predicate: (query) => !bySubject || tagsOf(query.state.data).length === 0,
+        }),
+      )
     }
   }
   for (const resource of changed) {
-    void namedQueryClient.invalidateQueries({ queryKey: ['history', resource] })
+    asked.push(namedQueryClient.invalidateQueries({ queryKey: ['history', resource] }))
   }
+  /* Resolves once the lists on screen have their new answer: a failed one is reported where it is read. */
+  return Promise.allSettled(asked).then(() => undefined)
+}
+
+/**
+ * A receipt is read where an entry or claim that names it is (C27.5): it was
+ * written before them, and nobody but its uploader read it then. A new entry
+ * or claim brings the receipts it names, so the receipts are asked again too.
+ */
+function withReceipts(names: readonly ResourceName[]): readonly ResourceName[] {
+  const named = names.includes('ledger') || names.includes('paymentClaims')
+  return named && !names.includes('attachments') ? [...names, 'attachments'] : names
 }
 
 /** Answers are kept per person: in the prototype the persona changes without a reload. */
@@ -305,6 +347,91 @@ import.meta.hot?.dispose(() => {
   namedQueryClient.unmount()
 })
 
+/*
+ * The seam for a copy kept off the network (C22.7, the match day offline):
+ * what answers here is told as it lands, and a kept copy is put back before
+ * the first ask, as if it had just been answered. The copy's keeping, its
+ * storage and its account are the keeper's; this module only hands answers
+ * over and takes them back. A tag comes with each, so the first ask online
+ * may come back `304`.
+ */
+
+/** What a named answer or a history page was read from, and its `ETag`. */
+export type AnswerTag = Tag
+
+/**
+ * An answer as it landed: a named query's (`['named', name, viewer, input]`),
+ * a history list's first page (`['history', ...]`), or a narrowed history read
+ * whole (`useHistorySlice`, `['history', ..., { whole }]`: its rows, from
+ * several pages, so with no one tag).
+ */
+export type Answered =
+  | { kind: 'named'; queryKey: readonly unknown[]; data: unknown; tag: AnswerTag | undefined }
+  | { kind: 'history'; queryKey: readonly unknown[]; page: unknown; tag: AnswerTag | undefined }
+  | { kind: 'slice'; queryKey: readonly unknown[]; rows: readonly unknown[] }
+
+/** Told each time an answer lands from the server; never for one put back by `seedNamedAnswer`. */
+export function onNamedAnswer(listener: (answered: Answered) => void): () => void {
+  return namedQueryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success' || event.action.manual === true)
+      return
+    /* The cache's events carry any query: its key and data are read as unknown. */
+    const key: unknown = event.query.queryKey
+    const data: unknown = event.query.state.data
+    if (!Array.isArray(key)) return
+    const queryKey: readonly unknown[] = key
+    if (typeof data !== 'object' || data === null) return
+    if (queryKey[0] === 'named') {
+      listener({ kind: 'named', queryKey, data, tag: tags.get(data) })
+      return
+    }
+    if (queryKey[0] !== 'history') return
+    if (Array.isArray(data)) {
+      const rows: unknown[] = data
+      listener({ kind: 'slice', queryKey, rows })
+      return
+    }
+    if (!('pages' in data) || !Array.isArray(data.pages)) return
+    const pages: unknown[] = data.pages
+    const [page] = pages
+    if (typeof page !== 'object' || page === null) return
+    listener({ kind: 'history', queryKey, page, tag: tags.get(page) })
+  })
+}
+
+/**
+ * Put a kept named answer back under its key, unless one is already here (an
+ * answer from the server is never replaced by a copy). Marked stale, so a
+ * screen shows it at once and asks again when it can.
+ */
+export function seedNamedAnswer(
+  queryKey: readonly unknown[],
+  data: object,
+  tag: AnswerTag | undefined,
+): void {
+  if (queryKey[0] !== 'named' || namedQueryClient.getQueryData(queryKey) !== undefined) return
+  if (tag !== undefined) tags.set(data, tag)
+  namedQueryClient.setQueryData(queryKey, data, { updatedAt: 0 })
+}
+
+/** The same for a history list: its first page, from which more is read online. */
+export function seedHistoryPage(
+  queryKey: readonly unknown[],
+  page: object,
+  tag: AnswerTag | undefined,
+): void {
+  if (queryKey[0] !== 'history' || namedQueryClient.getQueryData(queryKey) !== undefined) return
+  if (tag !== undefined) tags.set(page, tag)
+  const data: InfiniteData<unknown, string | null> = { pages: [page], pageParams: [firstPage] }
+  namedQueryClient.setQueryData(queryKey, data, { updatedAt: 0 })
+}
+
+/** The same for a narrowed history read whole: its rows, never over ones already here. */
+export function seedHistorySlice(queryKey: readonly unknown[], rows: readonly unknown[]): void {
+  if (queryKey[0] !== 'history' || namedQueryClient.getQueryData(queryKey) !== undefined) return
+  namedQueryClient.setQueryData(queryKey, [...rows], { updatedAt: 0 })
+}
+
 /** Where an answer is kept: a query's one answer, or one page of a paged query, by its cursor. */
 type KeptAt = { queryKey: readonly unknown[]; page?: string | null }
 
@@ -329,6 +456,12 @@ async function ask<Name extends ScreenQuery>(
   input: QueryInput<Name>,
   at?: KeptAt,
 ): Promise<QueryResult<Name>> {
+  /*
+   * A tagged answer is asked again only when a move is heard (`onHeard`), so
+   * something must be listening before the first answer: a page that reads
+   * named answers alone (`/c`) holds no subject that would start it.
+   */
+  startRealtime()
   const since = movesHeard
   const held = at === undefined ? undefined : heldAt(name, at)
   /* Every query here answers an object, which a tag is kept by. */
@@ -371,11 +504,22 @@ function askAgainIfMoved(at: KeptAt | undefined, since: number, tag: Tag): void 
 /**
  * Start asking now, without waiting: called before a read that suspends, so
  * the answers a screen needs travel together instead of one after another.
+ * No input asks nothing: a reader who is not sent the answer is not made to
+ * ask for it.
  */
-export function useAskAhead<Name extends ScreenQuery>(name: Name, input: QueryInput<Name>): void {
+export function useAskAhead<Name extends ScreenQuery>(
+  name: Name,
+  input: QueryInput<Name> | undefined,
+): void {
   const viewer = useViewer().playerId
+  /* What `usePrefetchQuery` does, which cannot be told to skip: in render, so it starts before the first read suspends. */
+  if (input === undefined) return
   const queryKey = keyOf(name, viewer, input)
-  usePrefetchQuery({ queryKey, queryFn: () => ask(name, input, { queryKey }) }, namedQueryClient)
+  if (namedQueryClient.getQueryState(queryKey) !== undefined) return
+  /* A failure is the read's to report when it asks: here it is only let go. */
+  namedQueryClient
+    .query({ queryKey, queryFn: () => ask(name, input, { queryKey }) })
+    .catch(() => undefined)
 }
 
 /**
@@ -424,25 +568,147 @@ export function useNamedQueryUnwaited<Name extends ScreenQuery>(
 
 /**
  * The same query asked once per input, all at once, waiting for every answer
- * as a list read waits for its rows (`useReady`): for an input that has to be
+ * as a subject read waits for its rows (`useReady`): for an input that has to be
  * split to fit a query's limits. No inputs, no question.
  */
 export function useNamedQueries<Name extends ScreenQuery>(
   name: Name,
   inputs: readonly QueryInput<Name>[],
+  /** An answer the device can already give, so the read waits for nothing; asked again once stale. */
+  known?: (input: QueryInput<Name>) => QueryResult<Name> | undefined,
 ): QueryResult<Name>[] {
   const viewer = useViewer().playerId
   return useSuspenseQueries(
     {
       queries: inputs.map((input) => {
         const queryKey = keyOf(name, viewer, input)
-        return { queryKey, queryFn: () => ask(name, input, { queryKey }) }
+        return {
+          queryKey,
+          queryFn: () => ask(name, input, { queryKey }),
+          ...(known === undefined
+            ? {}
+            : { initialData: () => known(input), initialDataUpdatedAt: 0 }),
+        }
       }),
       /* Kept the same while the answers are: what is built from them is not built again. */
       combine: (results) => results.map((result) => result.data),
     },
     namedQueryClient,
   )
+}
+
+/**
+ * The same query asked once per input without waiting: an answer is
+ * `undefined` until it comes (or while it cannot), and what is drawn from it
+ * fills in then. For what a list shows beside rows it already has.
+ */
+export function useNamedQueriesSoon<Name extends ScreenQuery>(
+  name: Name,
+  inputs: readonly QueryInput<Name>[],
+  known?: (input: QueryInput<Name>) => QueryResult<Name> | undefined,
+): (QueryResult<Name> | undefined)[] {
+  const viewer = useViewer().playerId
+  return useQueries(
+    {
+      queries: inputs.map((input) => {
+        const queryKey = keyOf(name, viewer, input)
+        return {
+          queryKey,
+          queryFn: () => ask(name, input, { queryKey }),
+          ...(known === undefined
+            ? {}
+            : { initialData: () => known(input), initialDataUpdatedAt: 0 }),
+        }
+      }),
+      combine: (results) => results.map((result) => result.data),
+    },
+    namedQueryClient,
+  )
+}
+
+type DayLabelsAnswer = QueryResult<'dayLabels'>
+
+/** Every day of a group the `dayLabels` answers this device keeps have named, by id. */
+export function seenDayLabels(groupId: GroupId): Map<string, DayLabelsAnswer['days'][number]> {
+  const seen = new Map<string, DayLabelsAnswer['days'][number]>()
+  for (const [, data] of namedQueryClient.getQueriesData<DayLabelsAnswer>({
+    queryKey: ['named', 'dayLabels'],
+  })) {
+    if (data?.groupId !== groupId) continue
+    for (const day of data.days) seen.set(day.id, day)
+  }
+  return seen
+}
+
+/** Every receipt of a group the `receipts` answers this device keeps have brought, by id. */
+export function seenReceipts(groupId: GroupId): Map<string, Attachment> {
+  const seen = new Map<string, Attachment>()
+  for (const [, data] of namedQueryClient.getQueriesData<QueryResult<'receipts'>>({
+    queryKey: ['named', 'receipts'],
+  })) {
+    if (data?.groupId !== groupId) continue
+    for (const file of data.receipts) seen.set(file.id, file)
+  }
+  return seen
+}
+
+/**
+ * Asks for these receipts and keeps the answer (`seenReceipts`): a file just
+ * uploaded is then known where it is picked, so the files picked before it
+ * show on, with no wait. Never throws: the read that shows it asks again.
+ */
+export async function learnReceipts(groupId: GroupId, ids: readonly AttachmentId[]): Promise<void> {
+  const input = { groupId, ids: [...ids] }
+  const queryKey = keyOf('receipts', currentPlayerId(), input)
+  try {
+    await namedQueryClient.query({
+      queryKey,
+      queryFn: () => ask('receipts', input, { queryKey }),
+    })
+  } catch {
+    /* The read that shows it asks again and reports. */
+  }
+}
+
+type DirectoryAnswer = QueryResult<'venueDirectory'>
+
+/**
+ * Every venue the answers this device keeps have brought (the directory's
+ * pages, venues' own pages): a venue just seen in a list is known at once
+ * wherever it is looked up by id. Whoever asked: the directory is everyone's.
+ */
+export function seenVenues(): Map<string, Venue> {
+  const seen = new Map<string, Venue>()
+  for (const [, data] of namedQueryClient.getQueriesData<
+    DirectoryAnswer | InfiniteData<DirectoryAnswer, string | null>
+  >({ queryKey: ['named', 'venueDirectory'] })) {
+    const pages = data === undefined ? [] : 'pages' in data ? data.pages : [data]
+    for (const page of pages) for (const venue of page.venues) seen.set(venue.id, venue)
+  }
+  for (const [, data] of namedQueryClient.getQueriesData<QueryResult<'venuePage'>>({
+    queryKey: ['named', 'venuePage'],
+  })) {
+    if (data?.venue) seen.set(data.venue.id, data.venue)
+  }
+  return seen
+}
+
+/**
+ * Asks the directory for these venues and keeps the answer (`seenVenues`): a
+ * venue just put in is then known wherever it is looked up by id, with no
+ * wait. Never throws: on a failure the read that needs it asks again.
+ */
+export async function learnVenues(venueIds: readonly VenueId[]): Promise<void> {
+  const input = { ids: [...venueIds], limit: venueIds.length }
+  const queryKey = keyOf('venueDirectory', currentPlayerId(), input)
+  try {
+    await namedQueryClient.query({
+      queryKey,
+      queryFn: () => ask('venueDirectory', input, { queryKey }),
+    })
+  } catch {
+    /* The read that looks it up asks again and reports. */
+  }
 }
 
 /** The first answer of each key, settled either way: what a read that must not throw waits for. */
@@ -513,6 +779,68 @@ export function useNamedQueryKept<Name extends ScreenQuery>(
 }
 
 /**
+ * A league's page (`seriesCompetitions`): the league and its championships.
+ * Waits for it; a refusal (no such league this reader may see) throws to the
+ * page's boundary.
+ */
+export function useLeague(seriesId: SeriesId): QueryResult<'seriesCompetitions'> {
+  const inputs = useMemo(() => [{ seriesId }], [seriesId])
+  const [league] = useNamedQueries('seriesCompetitions', inputs)
+  if (league === undefined) throw new Error('seriesCompetitions: no answer')
+  return league
+}
+
+/**
+ * A championship's public page (`championshipPage`), the same answer for
+ * everyone. Waits for it; a refusal (no such championship a visitor may see)
+ * throws to the page's boundary, as any failure does.
+ */
+export function useChampionshipPage(address: string): QueryResult<'championshipPage'> {
+  const inputs = useMemo(() => [{ address }], [address])
+  const [page] = useNamedQueries('championshipPage', inputs)
+  if (page === undefined) throw new Error('championshipPage: no answer')
+  return page
+}
+
+/** Where a pelada's address leads this reader (`sessionAt`). Waits for its answer. */
+export function useSessionLanding(address: string): QueryResult<'sessionAt'> | undefined {
+  const inputs = useMemo(() => [{ address }], [address])
+  const [landing] = useNamedQueries('sessionAt', inputs)
+  return landing
+}
+
+/**
+ * Whether an address being typed may be the owner's (`addressFree`): never
+ * suspends, `undefined` while nothing is asked (`input` undefined) or before
+ * the first answer; the last answer stands while the next is asked.
+ */
+export function useAddressFree(input: QueryInput<'addressFree'> | undefined): {
+  answer: QueryResult<'addressFree'> | undefined
+  current: boolean
+  failed: boolean
+} {
+  const viewer = useViewer().playerId
+  const queryKey = keyOf('addressFree', viewer, input ?? null)
+  const query = useQuery(
+    {
+      queryKey,
+      queryFn: input === undefined ? skipToken : () => ask('addressFree', input, { queryKey }),
+      placeholderData: keepPreviousData,
+      /* Taken a moment ago is no promise: asked again whenever it is shown anew. */
+      staleTime: 0,
+    },
+    namedQueryClient,
+  )
+  /* `current`: the answer is this input's, not the one standing in for it. */
+  return {
+    answer: input === undefined ? undefined : query.data,
+    current: query.data !== undefined && !query.isPlaceholderData,
+    /* This input could not be asked: saving still checks it. */
+    failed: input !== undefined && query.isError,
+  }
+}
+
+/**
  * A group's money in one view (`groupMoney`). Another view of the same group
  * stands in while the new one is asked; another group's never does.
  */
@@ -561,7 +889,7 @@ export function useGroupMoneyUnwaited(
 }
 
 /** A query answered page by page: it takes a `cursor` and answers the next one. */
-type PagedQuery = 'discoverFeed' | 'freePlayers'
+type PagedQuery = 'discoverFeed' | 'freePlayers' | 'venueDirectory'
 
 /** The first page is asked for without a cursor. */
 const firstPage: string | null = null
@@ -592,6 +920,17 @@ export function useNamedQueryPages(
 ) {
   return usePages(name, input, (cursor, at) =>
     ask(name, cursor === null ? input : { ...input, cursor }, at),
+  )
+}
+
+/**
+ * `useNamedQueryPages` for the venue directory (`venueDirectory`): a place to
+ * choose, by its words or nearest first; the venues a group already uses
+ * come with its subjects instead.
+ */
+export function useVenueDirectoryPages(input: Omit<QueryInput<'venueDirectory'>, 'cursor'>) {
+  return usePages('venueDirectory', input, (cursor, at) =>
+    ask('venueDirectory', cursor === null ? input : { ...input, cursor }, at),
   )
 }
 
@@ -682,8 +1021,10 @@ export function useGroupFactsPages(groupId: GroupId) {
   }, [stale, queryKey])
   const { pages } = query.data
   const days = useMemo(() => pages.flatMap((page) => page.days), [pages])
+  const venues = useMemo(() => venuesOfPages(pages), [pages])
   return {
     days,
+    venues,
     championships: pages[0]?.championships ?? [],
     hasMore: query.hasNextPage,
     loading: query.isFetchingNextPage,
@@ -696,6 +1037,13 @@ export function useGroupFactsPages(groupId: GroupId) {
 
 export type GroupFactsPages = ReturnType<typeof useGroupFactsPages>
 
+/** Each venue the pages name, once. */
+function venuesOfPages(pages: readonly QueryResult<'groupFacts'>[]): Venue[] {
+  const byId = new Map<Venue['id'], Venue>()
+  for (const page of pages) for (const venue of page.venues) byId.set(venue.id, venue)
+  return [...byId.values()]
+}
+
 /** The pages read so far, for a read that must not take its page down. */
 export type GroupFactsKept =
   | { status: 'waiting' }
@@ -704,6 +1052,7 @@ export type GroupFactsKept =
   | {
       status: 'ready'
       days: GroupFactsPages['days']
+      venues: GroupFactsPages['venues']
       championships: GroupFactsPages['championships']
       hasMore: boolean
     }
@@ -714,21 +1063,25 @@ export type GroupFactsKept =
  * (`waiting`) for the first page, keeps what it read, and after a failure
  * asks again now and then.
  */
-export function useGroupFactsKept(groupId: GroupId): GroupFactsKept {
+export function useGroupFactsKept(groupId: GroupId, asked = true): GroupFactsKept {
   const viewer = useViewer().playerId
   const query = useInfiniteQuery(
     {
       ...factsPages(viewer, groupId),
+      /* Not asked: it stays `waiting`, and the caller draws what it holds. */
+      enabled: asked,
       refetchInterval: (state) => (state.state.data === undefined ? 30_000 : false),
     },
     namedQueryClient,
   )
   const pages = query.data?.pages
   const days = useMemo(() => pages?.flatMap((page) => page.days) ?? [], [pages])
+  const venues = useMemo(() => venuesOfPages(pages ?? []), [pages])
   if (pages === undefined) return query.isError ? { status: 'failed' } : { status: 'waiting' }
   return {
     status: 'ready',
     days,
+    venues,
     championships: pages[0]?.championships ?? [],
     hasMore: query.hasNextPage,
   }
@@ -877,4 +1230,134 @@ export function askHistorySliceAhead(
   namedQueryClient
     .query(historySlice(resource, viewer, groupId, filter, asked))
     .catch(() => undefined)
+}
+
+/* ------------------------- Confirming a kept answer ------------------------ */
+
+/** What asking a kept answer again found (`confirmKept`). */
+export type KeptConfirmed = 'answered' | 'refused' | 'unreachable'
+
+/**
+ * Ask the server again for the answer kept under this key (a named answer,
+ * a history list's first page, or a narrowed history read whole), offering
+ * the `ETag` of a tagged copy held: for what keeps answers on the device
+ * (C22.7), so one a reader may no longer have leaves it. `answered`: a 200 or
+ * a 304, landed as any answer does (`onNamedAnswer`). `refused`: the server
+ * says this reader may not have it (not found, forbidden); the copy leaves
+ * the cache, so no screen shows it. `unreachable`: anything else (offline,
+ * a server failure, a key that is not one of these); nothing changes. A
+ * paged answer is confirmed by its first page and kept as it is when
+ * answered. Never throws, shows nothing and reports nothing: the caller
+ * decides.
+ */
+export async function confirmKept(queryKey: readonly unknown[]): Promise<KeptConfirmed> {
+  try {
+    const client = await import('./named-query-client')
+    const asked = askedFor(queryKey, client)
+    if (asked === undefined) return 'unreachable'
+    await asked()
+    return 'answered'
+  } catch (error) {
+    if (!refusedToReader(error)) return 'unreachable'
+    namedQueryClient.removeQueries({ queryKey, exact: true })
+    return 'refused'
+  }
+}
+
+/** Not this reader's: a validation or a server failure is not a refusal. */
+function refusedToReader(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError && (error.code === 'notFound' || error.code === 'forbidden')
+  )
+}
+
+type QueryClientModule = typeof NamedQueryClient
+
+function isScreenQuery(name: string): name is ScreenQuery {
+  return Object.hasOwn(answeredFrom, name)
+}
+
+/** The question a kept key stands for, asked once with no retry; nothing for a key of no known shape. */
+function askedFor(
+  queryKey: readonly unknown[],
+  client: QueryClientModule,
+): (() => Promise<unknown>) | undefined {
+  const [kind, name] = queryKey
+  if (kind === 'named') {
+    const pagedKey = queryKey.length === 5 && queryKey[4] === 'pages'
+    if (queryKey.length !== 4 && !pagedKey) return undefined
+    if (typeof name !== 'string' || !isScreenQuery(name)) return undefined
+    return askNamedAgain(name, queryKey[3], queryKey, client)
+  }
+  if (kind !== 'history') return undefined
+  const history = client.historyKeyOf(queryKey)
+  if (history === undefined) return undefined
+  const { resource, groupId, filter, whole } = history
+  /* A slice not asked holds nothing for anyone: there is nothing to confirm. */
+  if (whole === false) return () => Promise.resolve()
+  if (whole === true) {
+    return () =>
+      namedQueryClient.query({
+        queryKey,
+        queryFn: () => everyPage(resource, groupId, filter),
+        staleTime: 0,
+        retry: false,
+      })
+  }
+  return () =>
+    namedQueryClient.infiniteQuery({
+      queryKey,
+      queryFn: ({ pageParam }: { pageParam: string | null }) =>
+        historyPage(resource, groupId, pageParam, filter),
+      initialPageParam: firstPage,
+      getNextPageParam: (last: HistoryPage<HistoryResource>) => last.next,
+      staleTime: 0,
+      retry: false,
+    })
+}
+
+function askNamedAgain(
+  name: ScreenQuery,
+  input: unknown,
+  queryKey: readonly unknown[],
+  client: QueryClientModule,
+): (() => Promise<unknown>) | undefined {
+  if (!client.inputFits(name, input)) return undefined
+  /*
+   * A paged answer (its pages kept under one key) is confirmed by its first
+   * page, asked beside the cache: a single answer must not replace its pages.
+   * An answer leaves the copy as it is (a screen asks the rest when shown),
+   * so it does not land through `onNamedAnswer`.
+   */
+  if (pagedAt(queryKey)) return () => ask(name, input)
+  return () =>
+    namedQueryClient.query({
+      queryKey,
+      queryFn: () => ask(name, input, { queryKey }),
+      staleTime: 0,
+      retry: false,
+    })
+}
+
+/** Whether a named key holds pages: `groupFacts`' (`'pages'` after its input) or `usePages`' lists. */
+function pagedAt(queryKey: readonly unknown[]): boolean {
+  if (queryKey.length === 5) return true
+  const held: unknown = namedQueryClient.getQueryData(queryKey)
+  return typeof held === 'object' && held !== null && 'pages' in held
+}
+
+/** Every page of a narrowed history; unlike `historySlice`, a refusal is told, not read as nothing. */
+async function everyPage(
+  resource: HistoryResource,
+  groupId: GroupId,
+  filter: HistoryFilter,
+): Promise<unknown[]> {
+  const rows: unknown[] = []
+  let before: string | null = firstPage
+  do {
+    const page: HistoryPage<HistoryResource> = await historyPage(resource, groupId, before, filter)
+    rows.push(...page.rows)
+    before = page.next
+  } while (before !== null)
+  return rows
 }

@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { CalendarClock, MapPin, Users } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { useGroup, useMemberships, useVenues } from '@/lib/data'
+import { useGroup, useMemberships, useGroupVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
@@ -25,7 +25,7 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
   const intl = useIntl()
   const format = useFormat()
   const group = useGroup(groupId)
-  const venues = useVenues()
+  const venues = useGroupVenues(groupId)
   const memberships = useMemberships(groupId)
   const ordered = useOrderedSessions(groupId)
   const members = useMemo(

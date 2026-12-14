@@ -1,4 +1,4 @@
-import { type Player, type PlayerId } from '@repo/domain'
+import { type Player, type PlayerId, type SubjectKey } from '@repo/domain'
 import { Search, Table2, Trophy, X } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -122,17 +122,19 @@ function Lines({
 /** The filter finds the groups and rivalries a player is in, so "my best partners" is a name away. */
 function Ranking({
   board,
+  subjects,
   viewerId,
   mine = false,
   focusName,
 }: {
   board: Board
+  subjects: readonly SubjectKey[]
   viewerId: PlayerId
   mine?: boolean
   focusName: string | undefined
 }) {
   /* Read here, not passed in: there is one panel at a time, so one live query. */
-  const players = usePlayers()
+  const players = usePlayers(subjects)
   const intl = useIntl()
   const searchId = useId()
   const [query, setQuery] = useState('')
@@ -221,6 +223,7 @@ function Ranking({
 
 export function RankingPanel({
   board,
+  subjects,
   viewerId,
   periodLabel,
   onClose,
@@ -229,6 +232,8 @@ export function RankingPanel({
   focusName,
 }: {
   board: Board
+  /** Where the board's players are read from: the place it is about (`PlayersPlace`). */
+  subjects: readonly SubjectKey[]
   /** Whose lines are marked: the viewer's, or the player the Voce tab shows. */
   viewerId: PlayerId
   /** That player's name when it is not the viewer, so the filter says whose lines it keeps. */
@@ -262,6 +267,7 @@ export function RankingPanel({
         <Ranking
           key={`${board.id}:${String(mine)}`}
           board={board}
+          subjects={subjects}
           viewerId={viewerId}
           mine={mine}
           focusName={focusName}

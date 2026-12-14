@@ -15,14 +15,15 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
+  coreSubject,
   now,
   useGroup,
   useGroupFactsPages,
   useGroupForm,
   usePlayers,
-  useSessions,
+  useGroupOpenSessions,
   useStanding,
-  useVenues,
+  useGroupVenues,
   useViewer,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -86,12 +87,20 @@ function Sessions({ groupId }: { groupId: GroupId }) {
   const viewer = useViewer()
   const group = useGroup(groupId)
   const { can } = useStanding(groupId, viewer.playerId)
-  const sessions = useSessions(groupId)
   const { ratings } = useGroupForm(groupId)
   const factsPages = useGroupFactsPages(groupId)
+  /* The days still open, from the core; the finished ones as their pages come. */
+  const open = useGroupOpenSessions(groupId)
+  const sessions = useMemo(() => {
+    const ids = new Set(open.map((session) => session.id))
+    return [
+      ...open,
+      ...factsPages.days.flatMap(({ session }) => (ids.has(session.id) ? [] : [session])),
+    ]
+  }, [open, factsPages.days])
   const facts = useSessionFacts(sessions, factsPages, ratings)
-  const players = usePlayers()
-  const venues = useVenues()
+  const players = usePlayers([coreSubject(groupId)])
+  const venues = useGroupVenues(groupId)
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const filters = filtersOf(search)

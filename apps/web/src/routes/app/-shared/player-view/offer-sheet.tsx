@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import {
+  coreSubject,
   offerPlayer,
   useGroupInvitations,
   usePeopleSearch,
@@ -80,7 +81,7 @@ function OfferBody({
   const waiting = useGroupInvitations(groupId).filter(
     (invitation) => invitation.linkPlayerId === player.id,
   )
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const [sending, setSending] = useState<string>()
 
   async function send(person: FoundPerson): Promise<void> {

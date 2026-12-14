@@ -48,10 +48,15 @@ export type Draft = {
   dates: DatesDraft
   /** What only a copy carries: kept as the source had it. */
   copied: { source: Competition; discipline: Discipline; timeZone: string } | undefined
+  /** A championship of no group only: its address as typed. Absent: made from the name. */
+  address: string | undefined
 }
 
-/** The least that is said about a championship: a name, how many teams, a format, when, how long a game is. */
-export type Missing = 'name' | 'teams' | 'format' | 'dates' | 'minutes'
+/**
+ * The least that is said about a championship: a name, how many teams, a
+ * format, when, how long a game is; and for one of no group, its address.
+ */
+export type Missing = 'name' | 'teams' | 'format' | 'dates' | 'minutes' | 'address'
 
 export const fewestTeams = 3
 
@@ -62,7 +67,8 @@ function placesOf(main: { venueId: VenueId } | undefined): VenueUse[] {
   return main === undefined ? [] : [{ venueId: main.venueId, courtIds: [] }]
 }
 
-export function blankDraft(group: Group): Draft {
+/** No group: no usual place to start from. */
+export function blankDraft(group: Group | undefined): Draft {
   return {
     // No name is made up.
     name: '',
@@ -75,9 +81,10 @@ export function blankDraft(group: Group): Draft {
     playCourt: undefined,
     matchMinutes: undefined,
     restMinutes: 0,
-    places: placesOf(mainSlot(group)),
+    places: placesOf(group === undefined ? undefined : mainSlot(group)),
     dates: blankDates,
     copied: undefined,
+    address: undefined,
   }
 }
 
@@ -154,6 +161,7 @@ export function draftFrom(
     places,
     dates: current.dates,
     copied: { source, discipline: source.discipline, timeZone: source.timeZone },
+    address: current.address,
   }
 }
 

@@ -11,15 +11,16 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
+  daySubject,
   groupEventsByMatch,
   now,
   useAttendancesOfSessions,
   useGroupFactsKept,
-  useMatchEvents,
   useMatches,
+  useMatchEvents,
   useRecentSource,
   useTallies,
-  useVenues,
+  useGroupVenues,
 } from '@/lib/data'
 
 type Served = QueryResult<'groupFacts'>
@@ -151,7 +152,7 @@ export type Recent =
       served: ServedFacts | undefined
     }
 
-/** Every pelada in the order of the home and the rail, without their facts (`about-menu`). */
+/** The open peladas in the order of the home and the rail, without their facts (`about-menu`). */
 export function useOrderedSessions(groupId: GroupId): readonly RecentSession[] | undefined {
   const source = useRecentSource(groupId)
   return useMemo(
@@ -166,7 +167,13 @@ export function useRecent(groupId: GroupId): Recent {
   return useMemo((): Recent => {
     if (!source.ready || facts.status === 'waiting') return { status: 'loading' }
     const at = Date.parse(now())
-    const ordered = recentSessions(source.sessions, at)
+    /* The open days from the core, then the played ones the served facts brought, each once. */
+    const open = new Set(source.sessions.map((session) => session.id))
+    const played = facts.status === 'failed' ? [] : facts.days.map((day) => day.session)
+    const ordered = recentSessions(
+      [...source.sessions, ...played.filter((session) => !open.has(session.id))],
+      at,
+    )
     const served: ServedFacts | undefined =
       facts.status === 'failed'
         ? undefined
@@ -220,10 +227,11 @@ export function keyOf(item: RecentItem): string {
  * since it was asked) are counted here, narrowly. Never one query per row.
  */
 export function useFacts(
+  groupId: GroupId,
   items: readonly RecentItem[],
   served: ServedFacts | undefined,
 ): ReadonlyMap<string, Facts> {
-  const venues = useVenues()
+  const venues = useGroupVenues(groupId)
   const here = useMemo(
     () =>
       items.flatMap((item) =>
@@ -233,7 +241,8 @@ export function useFacts(
       ),
     [items, served],
   )
-  const allMatches = useMatches()
+  const days = useMemo(() => here.map(daySubject), [here])
+  const allMatches = useMatches(days)
   const shownMatches = useMemo(() => {
     const sessions = new Set<string>(here)
     return allMatches.filter(
@@ -243,7 +252,7 @@ export function useFacts(
   const matchIds = useMemo(() => shownMatches.map((match) => match.id), [shownMatches])
   const answers = useAttendancesOfSessions(here)
   const tallies = useTallies(here)
-  const events = useMatchEvents(matchIds)
+  const events = useMatchEvents(days, matchIds)
   return useMemo(() => {
     const eventsByMatch = groupEventsByMatch(events)
     const current = currentTallies(tallies)

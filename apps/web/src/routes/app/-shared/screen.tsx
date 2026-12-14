@@ -6,7 +6,7 @@ import { FormattedMessage } from 'react-intl'
 import { Button, type ButtonVariant } from '@/components/ui/button'
 import { FieldHelp } from '@/components/ui/field'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useMembershipsOf, usePlayer, useViewer } from '@/lib/data'
+import { useOwnSubjects, useMembershipsOf, usePlayer, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { ScrollTop } from './scroll-top'
 import { BackLink } from './back-link'
@@ -168,8 +168,8 @@ const kickerClass = 'truncate text-xs font-semibold tracking-wide text-text-mute
  */
 function Switch({ groupId, above }: { groupId: GroupId; above: string }) {
   const viewer = useViewer()
-  const player = usePlayer(viewer.playerId)
-  const memberships = useMembershipsOf(viewer.playerId)
+  const player = usePlayer(viewer.playerId, useOwnSubjects())
+  const memberships = useMembershipsOf(viewer.playerId, useOwnSubjects())
   const [open, setOpen] = useState(false)
   const switches = memberships.some((membership) => membership.groupId === groupId)
   if (!switches) {

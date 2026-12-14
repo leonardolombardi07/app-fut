@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CompetitionId, idMax, MatchId, PlayerId, PoolId, SessionId } from './ids'
 import { type ResourceName, type Row } from './contract'
 import { isPublished } from './public-view'
 import { calendarDay } from './schedule'
@@ -466,7 +467,7 @@ export const directoryResources = ['venues', 'venueChanges', 'clubs', 'venueMedi
  * The resources a subject's answer may carry beside it, as rows its rows
  * name (section 3, "rows a subject only names").
  */
-export const namedResources = ['players', 'people', 'photos', 'venues'] as const
+export const namedResources = ['players', 'people', 'photos', 'venues', 'groups', 'series'] as const
 export type NamedResource = (typeof namedResources)[number]
 
 /** Every string a row holds, at any depth: the ids it may name. */
@@ -631,6 +632,31 @@ export const historyRangeKeys = ['from', 'to', 'zone'] as const
 export type HistoryRangeKey = (typeof historyRangeKeys)[number]
 export const historyDayZone = 'America/Sao_Paulo'
 
+const rangeKeySet: ReadonlySet<string> = new Set(historyRangeKeys)
+
+function isRangeKey(key: HistoryFilterKey | HistoryRangeKey): key is HistoryRangeKey {
+  return rangeKeySet.has(key)
+}
+
+/**
+ * What each filter's value is: the id it names, as long as an id can be
+ * (`idMax`), never a round number below it: a championship game's id runs
+ * past 100 characters with UUIDs (C27.20). A category is a word of the
+ * ledger's; a day and a zone are checked on their own below.
+ */
+const boundedId = z.string().min(1).max(idMax)
+const historyFilterValues: Readonly<Record<HistoryFilterKey, z.ZodType<string>>> = {
+  player: boundedId.pipe(PlayerId),
+  session: boundedId.pipe(SessionId),
+  competition: boundedId.pipe(CompetitionId),
+  match: boundedId.pipe(MatchId),
+  reviewer: boundedId.pipe(PlayerId),
+  pool: boundedId.pipe(PoolId),
+  category: boundedId,
+}
+/** A day ("YYYY-MM-DD") or a zone name: never near an id's length. */
+const historyRangeValueMax = 64
+
 /** Every key given must match (and); a key with several fields matches on any of them (or). */
 export type HistoryFilter = Partial<Record<HistoryFilterKey | HistoryRangeKey, string>>
 
@@ -721,7 +747,12 @@ export function historyFilterOf(
     const values = query.getAll(key)
     if (values.length === 0) continue
     const [value] = values
-    if (values.length > 1 || value === undefined || value === '' || value.length > 100)
+    if (values.length > 1 || value === undefined || value === '') return undefined
+    if (
+      isRangeKey(key)
+        ? value.length > historyRangeValueMax
+        : !historyFilterValues[key].safeParse(value).success
+    )
       return undefined
     filter[key] = value
   }

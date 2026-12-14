@@ -46,6 +46,7 @@ const areas = {
   teams: '/app/pelada/$sessionId/times',
   stats: '/app/pelada/$sessionId/estatisticas',
   ledger: '/app/pelada/$sessionId/caixa',
+  players: '/app/pelada/$sessionId/jogadores',
 } as const
 
 export function AreaLink({

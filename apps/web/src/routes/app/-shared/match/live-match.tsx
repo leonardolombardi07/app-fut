@@ -252,7 +252,8 @@ export function LiveMatch({
     buzz(40)
     setNotice('')
     void recordGoal({ matchId: match.id, teamId: team.id }).then((eventId) => {
-      setPending({ step: 'scorer', eventId, team })
+      /* Not recorded (already reported): there is no goal to name a scorer for. */
+      if (eventId !== undefined) setPending({ step: 'scorer', eventId, team })
     })
   }
 

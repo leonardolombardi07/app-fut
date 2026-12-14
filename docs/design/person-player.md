@@ -24,7 +24,7 @@ Read from `packages/domain`, `packages/mocks` and `apps/api`, not guessed.
 | The career | Groups left come from the archive (`careerOutside`), groups now from memberships; a person reads only their own | `queries.ts`, `career-outside.ts` |
 | The network card | Counted from attendances, vouches and the global row (position, foot, account, contact) | `network.ts` |
 | Read scoping | `scope.ts` computes the reader's groups from memberships of the actor; a person is visible to teammates and to whoever sees a row naming them | `apps/api/src/scope.ts` |
-| A championship with no group | Can be created by anyone signed in, but its games cannot be operated (the handlers refuse a competition with no organizer; roadmap, "Backend, no date") | `backend.ts`, `createCompetition` |
+| A championship with no group | Since C27.2 (decision 5): created with `newGroup` and an address, it gets a group made for it, with the creator as its organizer, and is published from the start. One with neither a group nor `newGroup` is refused. Rows from before, of no group, are still operated by nobody | `backend.ts`, `createCompetition`, `foundGroup` |
 
 Every append-only row names people by today's global player id: match events and lineups, tallies, attendances, ledger parties, reviews (subject and author), attribute changes (with the membership id too), ballots, ties, vouches, rulings, the championship log. So do rows outside any group: availabilities, call applications, club managers, who added a venue, who asked for a booking, venue changes.
 
@@ -70,7 +70,7 @@ A **vouch** is none of these: it is a statement a member makes for the network, 
 Two rules make the levels safe:
 
 - **A Player always holds a name of its own.** When it is made for a Person, it starts with the Person's names as they were then. While linked, the Person's current name shows; after an unlink or an account deletion, the group's recorded name shows again. No other trait of who someone is is copied into a Player: after an unlink, a Player that never had a photo of its own shows initials.
-- **Reading a trait goes through one function** (the shown value: the Player's override, else the linked Person's value, else the Player's own record). Every screen, the balancer and the seating rule read the shown value. Cross-group reads (the network card, Descobrir, search) read the Person alone, never a group's override.
+- **Reading a trait goes through one function** (the shown value: the Player's override, else the linked Person's value, else the Player's own record). Every screen, the balancer and the seating rule read the shown value (`shownPlayer` in `@repo/domain`): the server's lists and named queries make it from the store; a subject carries Players as stored with their People beside them, and the web makes it from the two (`useShown`), so a renamed Person reaches every Player of theirs (C27.17). Cross-group reads (the network card, Descobrir, search) read the Person alone, never a group's override.
 
 The list of today's fields sorted into the three kinds is Appendix A.
 

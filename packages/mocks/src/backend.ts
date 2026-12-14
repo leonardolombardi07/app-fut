@@ -7,8 +7,10 @@ import {
   knownToFeed,
   publicChannelAt,
   readerChannels,
-  goalTargetOf,
-  rotationRulesOf,
+  sessionMatchOf,
+  sessionMatchStarted,
+  teamsAfterMix,
+  type DayToStart,
   readdressed,
   slugProblem,
   slugsInUseOf,
@@ -153,10 +155,10 @@ import {
   mayResetGame,
   resetTargets,
   sideOf,
-  sessionTeamOrdinal,
   competitionTeamOrdinal,
   sideAtKickOff,
   askedReinforcements,
+  datedAtStart,
   matchTimesOf,
   reinforcementsOf,
   sameNextPlan,
@@ -177,7 +179,6 @@ import {
   startersOf,
   tieKey,
   hiredDays,
-  withoutPlayers,
   availabilityDays,
   availabilityOpen,
   DayPeriod,
@@ -188,7 +189,8 @@ import {
   agreedPrice,
   type Attendance,
   type AttendanceId,
-  type Centavos,
+  Centavos,
+  GroupName,
   type Membership,
   type MembershipId,
   type OpenCall,
@@ -1219,81 +1221,29 @@ function newSessionMatch(
       }
     }
   }
-  const place = input.place ?? matchPlaceAt(session.venueId, session.courtId)
-  if (input.place !== undefined) checkInPlaces(ctx, sessionPlaces(session), place)
-  /* A team new to the board joins it after the others, as `teamsFollow` puts it there. */
-  const rows = ctx.db.rows('teams').filter((row) => row.sessionId === session.id)
-  const last = Math.max(-1, ...rows.map((row) => row.order))
-  const board = [
-    ...rows,
-    ...[home, away]
-      .filter((team) => !rows.some((row) => row.id === team.id))
-      .map((team, index) => ({ id: team.id, order: last + 1 + index })),
-  ]
-  return {
-    id: input.matchId,
-    context: {
-      kind: 'session',
-      sessionId: session.id,
-      place,
-      sides: {
-        home: sideOf(home, sessionTeamOrdinal(board, home.id)),
-        away: sideOf(away, sessionTeamOrdinal(board, away.id)),
-      },
-    },
-    homeTeamId: home.id,
-    awayTeamId: away.id,
-  }
+  if (input.place !== undefined) checkInPlaces(ctx, sessionPlaces(session), input.place)
+  return sessionMatchOf(input, {
+    session,
+    teams: ctx.db.rows('teams').filter((row) => row.sessionId === session.id),
+  })
 }
 
-/**
- * The number of goals the session's next match is played to by its rules:
- * the first match's own when no match of the day was played yet (one thrown
- * away does not count).
- */
-function dayGoalTarget(ctx: Context, session: Session): number | undefined {
-  const group = ctx.db.get('groups', session.groupId)
-  const first = !ctx.db
-    .rows('matches')
-    .some(
-      (row) =>
-        row.status !== 'discarded' &&
-        row.context.kind === 'session' &&
-        row.context.sessionId === session.id,
-    )
-  return goalTargetOf(rotationRulesOf(session, group), first)
+/** The rows of a day that a start reads (`sessionMatchStarted`). */
+function dayToStart(ctx: Context, session: Session): DayToStart {
+  return {
+    session,
+    group: ctx.db.get('groups', session.groupId),
+    teams: ctx.db.rows('teams').filter((team) => team.sessionId === session.id),
+    matches: ctx.db
+      .rows('matches')
+      .filter((row) => row.context.kind === 'session' && row.context.sessionId === session.id),
+  }
 }
 
 /** After a mix the session's teams follow the lineups; whoever joined leaves their old team. */
 function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: TeamSheet): void {
-  const moved = new Set([...squadOf(home.lineup), ...squadOf(away.lineup)])
-  for (const team of ctx.db.rows('teams')) {
-    if (team.sessionId !== session.id || team.id === home.id || team.id === away.id) continue
-    if (!squadOf(team.lineup).some((id) => moved.has(id))) continue
-    ctx.db.put('teams', { ...team, lineup: withoutPlayers(team.lineup, moved) })
-  }
-  for (const team of [home, away]) {
-    const row = ctx.db.get('teams', team.id)
-    const others = ctx.db.rows('teams').filter((other) => other.sessionId === session.id)
-    /* A team keeps its own colours: a match's own (other shirts in a clash) never follow it back. */
-    const colours = row ? row.colours : team.colours
-    const avatar = row ? row.avatar : team.avatar
-    ctx.db.put('teams', {
-      id: team.id,
-      ...(team.name === undefined ? {} : { name: team.name }),
-      ...(colours === undefined ? {} : { colours }),
-      ...(avatar === undefined ? {} : { avatar }),
-      /* A match plays the lineup in use; the formations kept beside it stay the team's. */
-      ...(row?.formations === undefined ? {} : { formations: row.formations }),
-      lineup: team.lineup,
-      /* Reforcos the team carried stay marked while they stay in it. */
-      ...(reinforcementsOf(team).length === 0 ? {} : { reinforcements: reinforcementsOf(team) }),
-      sessionId: session.id,
-      /* A mix keeps the column where it was. */
-      order: row?.order ?? Math.max(-1, ...others.map((other) => other.order)) + 1,
-      cardOrder: row?.cardOrder ?? [],
-    })
-  }
+  const board = ctx.db.rows('teams').filter((team) => team.sessionId === session.id)
+  for (const team of teamsAfterMix(board, home, away, session.id)) ctx.db.put('teams', team)
 }
 
 /** One match at a time per session. */
@@ -2356,36 +2306,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   createGroup(ctx, input) {
-    const { membershipId, playerId, groupId, icon, colour, ...group } = input
-    if (ctx.db.get('groups', groupId)) refuse('conflict', 'This group id is taken')
-    const person = personOf(ctx.db, signedIn(ctx))
-    if (person === undefined) refuse('forbidden', 'This needs a person')
-    const founder = playerIdFor(membershipId, playerId)
-    refuseTakenIds(ctx, { membershipId, playerId: founder })
-    ctx.db.put('groups', {
-      ...group,
-      ...(icon === undefined ? {} : { icon }),
-      ...(colour === undefined ? {} : { colour }),
-      id: groupId,
-      entryPolicy: { kind: 'open' },
-      ledger: defaultLedgerSettings,
-      timeZone: defaultTimeZone,
-      createdAt: ctx.now,
-    })
-    const membership: Membership = {
-      id: membershipId,
-      groupId,
-      playerId: founder,
-      role: 'admin',
-      /* Organizing is not paying monthly: how the creator pays is theirs to mark. */
-      billing: storedBilling('unset'),
-      attributes: {},
-      joinedAt: ctx.now,
-    }
-    ctx.db.put(
-      'players',
-      newMemberPlayer({ id: founder, groupId, membership, person, at: ctx.now }),
-    )
+    foundGroup(ctx, input)
   },
 
   addPlayers(ctx, input) {
@@ -3592,7 +3513,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
     if (session.status === 'finished') refuse('conflict', 'This session is over')
-    const match = newSessionMatch(ctx, session, input)
+    newSessionMatch(ctx, session, input)
     const running = ctx.db
       .rows('matches')
       .some(
@@ -3602,15 +3523,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           row.context.sessionId === session.id,
       )
     if (running) refuse('conflict', 'A match is already being played')
-    const goalLimit =
-      input.goalLimit === undefined ? dayGoalTarget(ctx, session) : (input.goalLimit ?? undefined)
-    const context =
-      match.context.kind === 'session' && goalLimit !== undefined
-        ? { ...match.context, goalLimit }
-        : match.context
-    ctx.db.put('matches', { ...match, context, status: 'live', startedAt: input.at })
-    if (session.status === 'scheduled') ctx.db.put('sessions', { ...session, status: 'live' })
-    if (input.keepAsTeams) teamsFollow(ctx, session, input.home, input.away)
+    /* The rows are the device's own at the tap (`sessionMatchStarted`): a start made offline shows as stored. */
+    const written = sessionMatchStarted(input, dayToStart(ctx, session))
+    ctx.db.put('matches', written.match)
+    if (written.session) ctx.db.put('sessions', written.session)
+    for (const team of written.teams) ctx.db.put('teams', team)
     /* The plan described this match: it never applies twice. */
     ctx.db.remove('nextMatches', session.id)
   },
@@ -3880,6 +3797,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (after.scheduledEndAt !== null) next.scheduledEndAt = after.scheduledEndAt
     if (after.startedAt !== null) next.startedAt = after.startedAt
     if (after.endedAt !== null) next.endedAt = after.endedAt
+    /* A championship game dated by its start (`startMatch`) keeps that date on the corrected start. */
+    if (datedAtStart(match) && after.startedAt !== null) next.scheduledAt = after.startedAt
     ctx.db.put('matches', next)
   },
 
@@ -4052,11 +3971,19 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       if (!gameReadiness(competition, match).ready) {
         refuse('conflict', 'Both teams of this game need people before it starts')
       }
+      /*
+       * A game started with no date, or postponed, takes its start as its date, so lists and
+       * the schedule show it on the day it was played. The championship's dates are not
+       * checked: they bound planning, and a start is a fact that is never refused.
+       */
+      const context = { ...match.context, sides: sidesOf(competition, match) }
+      delete context.postponed
       ctx.db.put('matches', {
         ...match,
-        context: { ...match.context, sides: sidesOf(competition, match) },
+        context,
         status: 'live',
         startedAt: input.at,
+        scheduledAt: match.scheduledAt ?? input.at,
       })
       return
     }
@@ -4075,6 +4002,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (match.status === 'scheduled') {
       refuse('conflict', 'This match has not started: start it, or record its result')
     }
+    /* An end sent from a device that was offline must not bring back a game thrown away meanwhile. */
+    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
     ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
   },
 
@@ -5043,18 +4972,43 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   createCompetition(ctx, input) {
-    if (input.groupId === undefined) signedIn(ctx)
-    else allow(ctx, input.groupId, 'competition.manage')
+    const { newGroup } = input
+    /*
+     * Every championship belongs to a group (person-player.md, section 10,
+     * decision 5): one of no group the creator had gets a group made for it,
+     * published from the start by its address. Rows from before stay as they
+     * were: of no group, published, and operated by nobody.
+     */
+    if (input.groupId !== undefined) {
+      if (newGroup !== undefined) refuse('invalid', 'A group, or a new one: not both')
+      allow(ctx, input.groupId, 'competition.manage')
+    } else {
+      if (newGroup === undefined) refuse('invalid', 'A championship belongs to a group')
+      if (input.address === undefined) refuse('invalid', 'An open championship needs its address')
+      signedIn(ctx)
+    }
+    const groupId = input.groupId ?? newGroup?.groupId
+    if (groupId === undefined) return refuse('invalid', 'A championship belongs to a group')
+    const groupName =
+      newGroup === undefined ? undefined : (newGroup.name ?? input.name.slice(0, 40).trim())
+    if (groupName !== undefined && !GroupName.safeParse(groupName).success) {
+      refuse('invalid', 'Name the new group')
+    }
     if (input.players !== undefined && input.players.length > 0) {
+      /* A new group has its founder alone. */
       const members = new Set(
-        membershipsOf(ctx.db)
-          .filter((row) => row.groupId === input.groupId)
-          .map((row) => row.playerId),
+        newGroup === undefined
+          ? membershipsOf(ctx.db)
+              .filter((row) => row.groupId === input.groupId)
+              .map((row) => row.playerId)
+          : [playerIdFor(newGroup.membershipId, newGroup.playerId)],
       )
       if (input.players.some((id) => !members.has(id))) {
         refuse('invalid', 'Not a player of this group')
       }
     }
+    const address =
+      input.address === undefined ? undefined : checkedSlug(ctx, input.address, input.competitionId)
     if (ctx.db.get('competitions', input.competitionId)) {
       refuse('conflict', 'This competition id is taken')
     }
@@ -5072,10 +5026,26 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       main: input.venueId === undefined ? undefined : { venueId: input.venueId },
       uses: input.places ?? [],
     })
+    const timeZone =
+      input.timeZone ??
+      (newGroup === undefined ? groupTimeZone(ctx.db.get('groups', groupId)) : undefined)
+    if (newGroup !== undefined && groupName !== undefined) {
+      foundGroup(ctx, {
+        groupId,
+        membershipId: newGroup.membershipId,
+        ...(newGroup.playerId === undefined ? {} : { playerId: newGroup.playerId }),
+        name: groupName,
+        /* Its fees are its organizer's to set, as any group's. */
+        dropInFee: Centavos.parse(0),
+        monthlyFee: Centavos.parse(0),
+        ...(timeZone === undefined ? {} : { timeZone }),
+      })
+    }
     ctx.db.put('competitions', {
       id: input.competitionId,
       name: input.name,
-      ...(input.groupId === undefined ? {} : { groupId: input.groupId }),
+      groupId,
+      ...(address === undefined ? {} : { slug: address }),
       ...(input.venueId === undefined ? {} : { venueId: input.venueId }),
       ...(uses.length === 0 ? {} : { places: uses }),
       ...(input.preset === undefined ? {} : { preset: input.preset }),
@@ -5097,11 +5067,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       matchMinutes: input.matchMinutes ?? defaultSettings.matchMinutes,
       restMinutes: input.restMinutes ?? defaultSettings.restMinutes,
       /* A group's championship keeps the group's clock unless it says otherwise. */
-      timeZone:
-        input.timeZone ??
-        (input.groupId === undefined
-          ? defaultSettings.timeZone
-          : groupTimeZone(ctx.db.get('groups', input.groupId))),
+      timeZone: timeZone ?? defaultSettings.timeZone,
       discipline: input.discipline ?? defaultSettings.discipline,
       players: [...new Set(input.players ?? [])],
     })
@@ -6079,6 +6045,46 @@ function withAddresses<Row extends Competition | Session>(row: Row, slug: string
   if (after.slug !== undefined) next.slug = after.slug
   if (after.formerSlugs.length > 0) next.formerSlugs = after.formerSlugs
   return next
+}
+
+/**
+ * A new group with the signed-in person as its organizer: `createGroup`, and
+ * the group a championship of no group gets (`createCompetition`'s `newGroup`).
+ */
+function foundGroup(
+  ctx: Context,
+  input: Omit<CommandData<'createGroup'>, 'slots'> & {
+    slots?: CommandData<'createGroup'>['slots']
+    timeZone?: string
+  },
+): void {
+  const { membershipId, playerId, groupId, icon, colour, timeZone, ...group } = input
+  if (ctx.db.get('groups', groupId)) refuse('conflict', 'This group id is taken')
+  const person = personOf(ctx.db, signedIn(ctx))
+  if (person === undefined) refuse('forbidden', 'This needs a person')
+  const founder = playerIdFor(membershipId, playerId)
+  refuseTakenIds(ctx, { membershipId, playerId: founder })
+  ctx.db.put('groups', {
+    ...group,
+    ...(icon === undefined ? {} : { icon }),
+    ...(colour === undefined ? {} : { colour }),
+    id: groupId,
+    entryPolicy: { kind: 'open' },
+    ledger: defaultLedgerSettings,
+    timeZone: timeZone ?? defaultTimeZone,
+    createdAt: ctx.now,
+  })
+  const membership: Membership = {
+    id: membershipId,
+    groupId,
+    playerId: founder,
+    role: 'admin',
+    /* Organizing is not paying monthly: how the creator pays is theirs to mark. */
+    billing: storedBilling('unset'),
+    attributes: {},
+    joinedAt: ctx.now,
+  }
+  ctx.db.put('players', newMemberPlayer({ id: founder, groupId, membership, person, at: ctx.now }))
 }
 
 /** A competition this person organizes. */

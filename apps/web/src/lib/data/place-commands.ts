@@ -11,7 +11,7 @@ import {
   type VenueId,
   type VenueUse,
 } from '@repo/domain'
-import { collections } from './collections'
+import { rowNow, rowsNow } from './subjects/rows'
 import { reportStale, send } from './send'
 
 /*
@@ -27,7 +27,7 @@ export type SessionPlaceSet = { main: MatchPlace; uses: VenueUse[] }
 export type CompetitionPlaceSet = { main: VenueId | null; uses: VenueUse[] }
 
 function sessionPlaceSet(sessionId: SessionId): SessionPlaceSet | undefined {
-  const session = collections().sessions.get(sessionId)
+  const session = rowNow('sessions', sessionId)
   if (!session) return undefined
   return {
     main: matchPlaceAt(session.venueId, session.courtId),
@@ -52,7 +52,7 @@ export function setSessionPlaces(input: {
 }
 
 function competitionPlaceSet(competitionId: CompetitionId): CompetitionPlaceSet | undefined {
-  const competition = collections().competitions.get(competitionId)
+  const competition = rowNow('competitions', competitionId)
   if (!competition) return undefined
   return {
     main: competition.venueId ?? null,
@@ -81,12 +81,10 @@ export function setCompetitionPlaces(input: {
 
 export function setMatchPlace(input: { matchId: string; place: MatchPlace }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
-  const match = collections().matches.get(matchId)
+  const match = rowNow('matches', matchId)
   const session =
-    match?.context.kind === 'session'
-      ? collections().sessions.get(match.context.sessionId)
-      : undefined
-  const before = match && session && placeOfMatch(match, session, collections().venues.toArray)
+    match?.context.kind === 'session' ? rowNow('sessions', match.context.sessionId) : undefined
+  const before = match && session && placeOfMatch(match, session, rowsNow('venues'))
   if (before === undefined) return Promise.resolve(reportStale())
   return send('setMatchPlace', { matchId, before, after: input.place })
 }

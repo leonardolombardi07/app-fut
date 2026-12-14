@@ -14,9 +14,10 @@ import {
   type TeamDraft,
 } from '@repo/domain'
 import { newId, now } from './clock'
-import { collections } from './collections'
 import { currentPlayerIdIn } from './persona'
-import { reportStale, sendOptimistic } from './send'
+import { reportStale } from './send'
+import { puts, removes, sendWaiting } from './send-waiting'
+import { rowNow, rowsNow } from './subjects/rows'
 import { boardTeam } from './team-commands'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
@@ -26,7 +27,7 @@ import { showRemoved, type RemovedLabel } from './toast-store'
  */
 
 function draftOf(draftId: TeamDraftId): TeamDraft | undefined {
-  return collections().teamDrafts.get(draftId)
+  return rowNow('teamDrafts', draftId)
 }
 
 /**
@@ -34,11 +35,10 @@ function draftOf(draftId: TeamDraftId): TeamDraft | undefined {
  * it, or with `undefined` when the day already keeps as many as it may.
  */
 function groupOfDraft(context: TeamDraftContext): string | null {
-  const { sessions, competitions } = collections()
   const group =
     context.kind === 'session'
-      ? sessions.get(context.sessionId)?.groupId
-      : competitions.get(context.competitionId)?.groupId
+      ? rowNow('sessions', context.sessionId)?.groupId
+      : rowNow('competitions', context.competitionId)?.groupId
   return group ?? null
 }
 
@@ -48,8 +48,7 @@ export function createTeamDraft(input: {
   name?: string
 }): TeamDraftId | undefined {
   const context = TeamDraftContext.parse(input.context)
-  const { teamDrafts } = collections()
-  const others = teamDrafts.toArray.filter((draft) => sameDraftContext(draft.context, context))
+  const others = rowsNow('teamDrafts').filter((draft) => sameDraftContext(draft.context, context))
   if (others.length >= maxTeamDrafts) return undefined
   const name = TeamDraftName.safeParse(input.name)
   const draft: TeamDraft = {
@@ -73,18 +72,16 @@ export function createTeamDraft(input: {
     teams: draft.teams,
     at: draft.createdAt,
   }
-  function insert() {
-    return teamDrafts.utils.writeInsert(draft)
+  const rows = puts('teamDrafts', draft)
+  if (context.kind === 'session') {
+    sendWaiting('createTeamDraft', { ...body, sessionId: context.sessionId }, rows)
+  } else {
+    sendWaiting(
+      'createCompetitionTeamDraft',
+      { ...body, competitionId: context.competitionId },
+      rows,
+    )
   }
-  void (
-    context.kind === 'session'
-      ? sendOptimistic('createTeamDraft', { ...body, sessionId: context.sessionId }, insert)
-      : sendOptimistic(
-          'createCompetitionTeamDraft',
-          { ...body, competitionId: context.competitionId },
-          insert,
-        )
-  ).saved
   return draft.id
 }
 
@@ -93,8 +90,10 @@ function applyDraftChanges(draftId: TeamDraftId, changes: readonly TeamChange[])
   const teams = draft && draftTeamsAfter(draft.teams, changes)
   /* Deleted meanwhile, or no longer what the person saw: nothing is sent. */
   if (draft === undefined || teams === undefined) return Promise.resolve(reportStale())
-  return sendOptimistic('changeTeamDraft', { draftId, changes: [...changes] }, () =>
-    collections().teamDrafts.utils.writeUpsert({ ...draft, teams }),
+  return sendWaiting(
+    'changeTeamDraft',
+    { draftId, changes: [...changes] },
+    puts('teamDrafts', { ...draft, teams }),
   ).saved
 }
 
@@ -128,8 +127,10 @@ export function renameTeamDraft(input: { draftId: string; name: string }): Promi
   const parsed = TeamDraftName.safeParse(input.name)
   const name = parsed.success ? parsed.data : null
   if ((draft.name ?? null) === name) return Promise.resolve(true)
-  return sendOptimistic('renameTeamDraft', { draftId: draft.id, name }, () =>
-    collections().teamDrafts.utils.writeUpsert(namedDraft(draft, name)),
+  return sendWaiting(
+    'renameTeamDraft',
+    { draftId: draft.id, name },
+    puts('teamDrafts', namedDraft(draft, name)),
   ).saved
 }
 
@@ -140,18 +141,16 @@ export function removeTeamDraft(input: {
 }): Promise<boolean> {
   const draft = draftOf(TeamDraftId.parse(input.draftId))
   if (draft === undefined) return Promise.resolve(true)
-  const { teamDrafts } = collections()
-  const saved = sendOptimistic('removeTeamDraft', { draftId: draft.id }, () =>
-    teamDrafts.utils.writeDelete(draft.id),
+  const saved = sendWaiting(
+    'removeTeamDraft',
+    { draftId: draft.id },
+    removes('teamDrafts', draft.id),
   ).saved
   void saved.then((applied) => {
     if (!applied) return
     showRemoved(
       input.removed,
-      () =>
-        sendOptimistic('restoreTeamDraft', { draftId: draft.id }, () => {
-          if (!teamDrafts.has(draft.id)) void teamDrafts.utils.writeInsert(draft)
-        }).saved,
+      () => sendWaiting('restoreTeamDraft', { draftId: draft.id }, puts('teamDrafts', draft)).saved,
     )
   })
   return saved

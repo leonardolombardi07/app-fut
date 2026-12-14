@@ -1,7 +1,7 @@
 import { displayName, type Bonds, type GroupId, type PlayerId } from '@repo/domain'
 import { useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
-import { useGroupBonds, usePlayers } from '@/lib/data'
+import { coreSubject, useGroupBonds, usePlayers } from '@/lib/data'
 import { TieEditor } from './tie-editor'
 
 /** `group`: the group's bonds are asked for only while the sheet is open. */
@@ -22,7 +22,7 @@ export function TiesSheet({
   onClose: () => void
 }) {
   const intl = useIntl()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const player = playerId === undefined ? undefined : players.get(playerId)
   return (
     <Sheet

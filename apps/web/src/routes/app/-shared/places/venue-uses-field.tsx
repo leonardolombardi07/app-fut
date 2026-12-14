@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FieldHelp } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
-import { useVenues } from '@/lib/data'
+import { useVenuesById } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { PlacePickerSheet } from './place-picker'
 import { VenuePreviewButton } from './venue-preview-sheet'
@@ -47,7 +47,8 @@ export function VenueUsesField({
   error,
   testId,
 }: {
-  groupId: GroupId
+  /** Absent: no group's places to offer first (a championship of no group). */
+  groupId: GroupId | undefined
   /** The main place first. */
   value: readonly VenueUse[]
   onChange: (next: VenueUse[]) => void
@@ -60,7 +61,7 @@ export function VenueUsesField({
 }) {
   const intl = useIntl()
   const labelId = useId()
-  const venues = useVenues()
+  const venues = useVenuesById(value.map((use) => use.venueId))
   const [editing, setEditing] = useState<Editing>({ kind: 'closed' })
   const listed = value.flatMap((use) => {
     const venue = venues.find((row) => row.id === use.venueId)

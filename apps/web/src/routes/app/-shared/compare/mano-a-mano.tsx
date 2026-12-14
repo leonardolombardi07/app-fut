@@ -3,8 +3,10 @@ import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import {
-  useGroupBonds,
+  coreSubject,
+  daySubject,
   useGroup,
+  useGroupBonds,
   usePlayers,
   useStanding,
   useViewer,
@@ -123,7 +125,10 @@ export function ManoAMano({
   const viewer = useViewer()
   const { standing, can } = useStanding(groupId, viewer.playerId)
   const group = useGroup(groupId)
-  const players = usePlayers()
+  const players = usePlayers([
+    coreSubject(groupId),
+    ...(sessionId === undefined ? [] : [daySubject(sessionId)]),
+  ])
   const contenders = useContenders(groupId, insights, sessionId)
   const seesTies = can('ties.view')
   const bonds = useGroupBonds(groupId, seesTies)

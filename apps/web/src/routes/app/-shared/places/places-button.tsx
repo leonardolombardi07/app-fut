@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { lazySheet } from '@/components/ui/sheet'
-import { useVenues } from '@/lib/data'
+import { coreSubject, cupSubject, daySubject, useNamedVenues } from '@/lib/data'
 import { type PlacesTarget } from './places-sheet'
 
 const editor = lazySheet(() => import('./places-sheet').then((module) => module.PlacesSheet))
@@ -22,7 +22,16 @@ export function PlacesButton({
   open?: { onOpen: () => void; onIntent: () => void }
 }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useNamedVenues(
+    target.kind === 'session'
+      ? [daySubject(target.session.id), coreSubject(target.session.groupId)]
+      : [
+          cupSubject(target.competition.id),
+          ...(target.competition.groupId === undefined
+            ? []
+            : [coreSubject(target.competition.groupId)]),
+        ],
+  )
   const [open, setOpen] = useState(false)
   const places =
     target.kind === 'session'

@@ -6,9 +6,11 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem, MenuLink, MenuSeparator } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
-import { useRoster, useVenues } from '@/lib/data'
+import { useRoster, coreSubject, daySubject, useNamedVenues } from '@/lib/data'
 import { foldedTools } from '../../../-shared/hub-fold'
 import { useOpenSide } from '../../../-shared/player-peek'
+import { KeptDayItem } from '../../../-shared/queue/kept-day'
+import { Queue } from '../../../-shared/queue/queue-lazy'
 import { type Squad } from '../../../-shared/use-squad'
 import { useOpenParticipants } from './presence/participants-side'
 import { openReview } from './review/session-review'
@@ -16,7 +18,14 @@ import { useHeaderReview, useReviewable } from './review/use-session-review'
 import { LevelCard, useLevel, useLevelTitle } from '../../../-shared/hub-level'
 
 /** The header's tools that may fold, by their `data-fold` (`foldAttribute`). */
-export const sessionTools = ['settings', 'review', 'participants', 'places', 'level'] as const
+export const sessionTools = [
+  'settings',
+  'review',
+  'participants',
+  'places',
+  'level',
+  'kept',
+] as const
 export type SessionTool = (typeof sessionTools)[number]
 
 /**
@@ -52,6 +61,7 @@ export function MoreTools({
   const intl = useIntl()
   const levelTitle = useLevelTitle('session')
   const [levelOpen, setLevelOpen] = useState(false)
+  const [keptOpen, setKeptOpen] = useState(false)
   const [folded, setFolded] = useState<ReadonlySet<SessionTool>>(new Set(sessionTools))
   return (
     <>
@@ -96,6 +106,14 @@ export function MoreTools({
             }}
           />
         ) : null}
+        {folded.has('kept') ? (
+          <KeptDayItem
+            sessionId={session.id}
+            onOpen={() => {
+              setKeptOpen(true)
+            }}
+          />
+        ) : null}
         {member ? (
           <>
             <MenuSeparator />
@@ -109,6 +127,7 @@ export function MoreTools({
           </>
         ) : null}
       </Menu>
+      <Queue.Sheet open={keptOpen} onOpenChange={setKeptOpen} />
       {squad !== undefined && member ? (
         <Sheet
           open={levelOpen}
@@ -164,7 +183,7 @@ function ParticipantsItem({ session }: { session: Session }) {
 
 function PlacesItem({ session, onPlaces }: { session: Session; onPlaces: () => void }) {
   const intl = useIntl()
-  const venues = useVenues()
+  const venues = useNamedVenues([daySubject(session.id), coreSubject(session.groupId)])
   const listed = placeCourts(venues, sessionPlaces(session))
   const courts = listed.reduce((sum, row) => sum + row.courts.length, 0)
   return (

@@ -5,7 +5,14 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { now, useCallSessions, useMembershipsOf, useMyCalls, useNetworkCards } from '@/lib/data'
+import {
+  useOwnSubjects,
+  now,
+  useCallSessions,
+  useMembershipsOf,
+  useMyCalls,
+  useNetworkCards,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { ItemClock } from './item-clock'
@@ -19,7 +26,7 @@ export function KeeperCard({ playerId }: { playerId: PlayerId }) {
   const { calls } = useMyCalls()
   /* Their peladas are read by query too. */
   const byId = useCallSessions(calls)
-  const memberships = useMembershipsOf(playerId)
+  const memberships = useMembershipsOf(playerId, useOwnSubjects())
   const ids = useMemo(() => [playerId], [playerId])
   /* A minor has no network card: never offered work outside their groups. */
   const minor = useNetworkCards(ids).get(playerId) === undefined

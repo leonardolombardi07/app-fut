@@ -1,4 +1,4 @@
-import { PlayerId, presetFor, teamChanges, type StageNames } from '@repo/domain'
+import { PlayerId, presetFor, teamChanges, tooOldToSend, type StageNames } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { harness, ids, people, type Harness } from './fixture'
 
@@ -111,6 +111,25 @@ describe('a championship result', () => {
     const before = world.snapshot()
     world.ok('finishMatch', { matchId: game.id, at }, 'admin')
     expect(world.snapshot()).toBe(before)
+  })
+
+  it('counts a goal once when a device sends it again after its outbox stopped (30 days)', () => {
+    /*
+     * The outbox stops sending a tap a month old; the person may send it
+     * again, as a new command with the same input. Had the first try landed
+     * with its answer lost, the goal must not count twice: its old id is
+     * remembered for ever, and its event id is taken.
+     */
+    const { world, game } = league()
+    world.ok('startMatch', { matchId: game.id, at }, 'admin')
+    const madeAt = world.now().getTime()
+    world.ok('recordGoal', goal(game, 'e-kept'), 'admin', 'goal-from-the-device')
+    const scored = world.snapshot()
+    world.at('2027-01-11T23:30:00.000Z')
+    expect(tooOldToSend(madeAt, world.now().getTime())).toBe(true)
+    world.ok('recordGoal', goal(game, 'e-kept'), 'admin', 'goal-from-the-device')
+    expect(world.snapshot()).toBe(scored)
+    world.refused('recordGoal', goal(game, 'e-kept'), 'admin', 'conflict')
   })
 
   it('stays quiet when two organizers start the same game, and when a start is sent again', () => {

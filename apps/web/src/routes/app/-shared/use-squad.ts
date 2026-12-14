@@ -11,7 +11,7 @@ import {
   type SkillScore,
 } from '@repo/domain'
 import { useMemo } from 'react'
-import { useMemberships, usePlayers, type GroupForm } from '@/lib/data'
+import { coreSubject, daySubject, useMemberships, usePlayers, type GroupForm } from '@/lib/data'
 import { shownScore } from './skill/score-chip'
 
 export type SquadPlayer = BalancerPlayer & {
@@ -39,7 +39,7 @@ export function useSquad(
   roster: Roster,
   insights: Pick<GroupForm, 'ratings'>,
 ): Squad {
-  const players = usePlayers()
+  const players = usePlayers([daySubject(session.id), coreSubject(session.groupId)])
   const memberships = useMemberships(session.groupId)
   return useMemo(() => {
     const attributes = new Map(memberships.map((row) => [row.playerId, row.attributes]))
@@ -73,7 +73,7 @@ export function nameOf(squad: Squad, playerId: PlayerId): string {
 
 /** The pool a championship's teams are made from: every member available. */
 export function useGroupSquad(groupId: GroupId, insights: Pick<GroupForm, 'ratings'>): Squad {
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   return useMemo(() => {
     const attributes = new Map(memberships.map((row) => [row.playerId, row.attributes]))

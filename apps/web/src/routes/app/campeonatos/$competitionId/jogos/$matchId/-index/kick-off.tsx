@@ -27,8 +27,8 @@ type GameDeciders = ReturnType<typeof gameDeciders>
  * The page's main action once the game has a date (`main`); a plain secondary
  * one while it has none, as organizers may play ahead of the schedule. Then it
  * asks first: a game started by mistake cannot be put back, and from then on
- * it counts by its start. No date is written for it, as one outside the
- * championship's dates would be refused and block the start.
+ * its start becomes its date (`startMatch`), inside the championship's dates
+ * or not.
  */
 export function StartButton({ match, main }: { match: Match; main: boolean }) {
   const intl = useIntl()

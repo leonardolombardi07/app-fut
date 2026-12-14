@@ -23,6 +23,20 @@ export function reloadForNewBuild(): boolean {
     /* No storage (private mode): reloading could loop, so do not. */
     return false
   }
+  /*
+   * Under the offline worker a reload is answered from the device with the
+   * same release: the newer one is fetched first (docs/design/offline-day.md).
+   * That code is part of what the worker keeps, so it loads without the server.
+   */
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller !== null) {
+    void import('./offline/take-release').then(
+      (module) => module.takeReleaseThenReload(),
+      () => {
+        window.location.reload()
+      },
+    )
+    return true
+  }
   window.location.reload()
   return true
 }

@@ -16,7 +16,14 @@ import { Suspense, useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { FieldHelp } from '@/components/ui/field'
-import { useGroup, useGroupMoney, useStanding, useViewer } from '@/lib/data'
+import {
+  useGroup,
+  useGroupMoney,
+  useSeriesCompetitions,
+  useSeries,
+  useStanding,
+  useViewer,
+} from '@/lib/data'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
@@ -198,7 +205,8 @@ export function StandingCard({
 }) {
   const intl = useIntl()
   const { competition, view, teams } = championship
-  const zonesFor = useZonesFor(competition)
+  const season = useSeriesCompetitions(competition.series?.seriesId, competition.groupId)
+  const zonesFor = useZonesFor(competition, season, useSeries(competition.series?.seriesId))
   const phase = currentPhase(phases)
   const state = phase === undefined ? undefined : view.stages[phase.index]
   const title = intl.formatMessage({ id: 'championship.standing.title' })

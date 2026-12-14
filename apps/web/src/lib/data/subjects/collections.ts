@@ -34,12 +34,21 @@ export const Marker = z.object({
 })
 export type Marker = z.infer<typeof Marker>
 
+/**
+ * What the device kept of a subject answered missing: not there, or not this
+ * reader's (never told apart), on that epoch. Kept so a screen that waits for
+ * it opens with no connection as it does online; asked again when opened.
+ */
+export const MissingMark = z.object({ missing: z.literal(true), epoch: z.string() })
+export type MissingMark = z.infer<typeof MissingMark>
+
 const RowSubjects = z.object({ subjects: z.array(z.string()) })
 
 /** What one collection kept, read once when the device opens. */
 export type Kept = {
   rows: { key: string; subjects: string[] }[]
   markers: { subject: string; marker: Marker }[]
+  missing: { subject: string; mark: MissingMark }[]
 }
 
 /**
@@ -60,11 +69,18 @@ export type Feed = {
   /** Who holds a row that stays as it is. */
   relabel: (key: string, subjects: readonly string[]) => void
   remove: (key: string) => void
-  /** Set or clear a subject's marker, in this commit. */
-  mark: (subject: string, marker: Marker | undefined) => void
-  commit: () => void
+  /** Set or clear a subject's marker, or mark it missing, in this commit. */
+  mark: (subject: string, marker: Marker | MissingMark | undefined) => void
+  /** `true` when the rows written are visible, else a promise that resolves when they are; never rejects. */
+  commit: () => true | Promise<void>
   /** What the device kept here (nothing in memory). */
   kept: () => Kept
+  /**
+   * The subject's marker as this tab's copy of the collection has it: a
+   * follower tab receives it in the same commit as the rows it marks, so it
+   * says those rows are here. `undefined` in memory, or when there is none.
+   */
+  marker: (subject: string) => Marker | undefined
 }
 
 /**
@@ -182,22 +198,30 @@ function createSubjectCollection<Name extends ResourceName>(
     commit() {
       parsed.clear()
       /* Applied in order whatever the receipt says; with no abort signal it never rejects. */
-      void live().commit()
+      return live().commit()
+    },
+    marker(subject) {
+      const parsed = Marker.safeParse(controls?.metadata?.collection.get(`v:${subject}`))
+      return parsed.success ? parsed.data : undefined
     },
     kept() {
       const metadata = live().metadata
-      if (device.kind !== 'kept' || metadata === undefined) return { rows: [], markers: [] }
+      if (device.kind !== 'kept' || metadata === undefined)
+        return { rows: [], markers: [], missing: [] }
       const rows: Kept['rows'] = []
       for (const key of collection.keys()) {
         const held = RowSubjects.safeParse(metadata.row.get(key))
         rows.push({ key, subjects: held.success ? held.data.subjects : [] })
       }
       const markers: Kept['markers'] = []
+      const missing: Kept['missing'] = []
       for (const { key, value } of metadata.collection.list('v:')) {
         const marker = Marker.safeParse(value)
         if (marker.success) markers.push({ subject: key.slice(2), marker: marker.data })
+        const mark = MissingMark.safeParse(value)
+        if (mark.success) missing.push({ subject: key.slice(2), mark: mark.data })
       }
-      return { rows, markers }
+      return { rows, markers, missing }
     },
   }
   const layer: Layer = {

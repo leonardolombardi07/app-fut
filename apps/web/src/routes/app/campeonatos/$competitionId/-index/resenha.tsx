@@ -2,7 +2,7 @@ import {
   awardVote,
   awardVoteDays,
   awardVoting,
-  bestOf,
+  bestOfServed,
   bestOfWinner,
   competitionAwards,
   displayName,
@@ -19,6 +19,8 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { StageCard } from '@/components/ui/card'
 import {
   closeCompetitionVote,
+  coreSubject,
+  cupSubject,
   submitCompetitionBallot,
   useCompetitionPolls,
   useNow,
@@ -91,7 +93,12 @@ export function Resenha({
   const intl = useIntl()
   const teamName = useTeamName()
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = usePlayers([
+    cupSubject(championship.competition.id),
+    ...(championship.competition.groupId === undefined
+      ? []
+      : [coreSubject(championship.competition.groupId)]),
+  ])
   const { competition, matches, events, view, teams, scorers } = championship
   const polls = useCompetitionPolls(competition.id)
   const now = useNow()
@@ -114,7 +121,7 @@ export function Resenha({
       competitionAwards.map((award) => ({
         award,
         winner: bestOfWinner(
-          bestOf(polls.find((row) => row.award === award)?.ballots ?? []).standings,
+          bestOfServed(polls.find((row) => row.award === award) ?? { ballots: [] }).standings,
         ),
       })),
     [polls],

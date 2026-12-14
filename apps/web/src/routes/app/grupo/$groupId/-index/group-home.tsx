@@ -18,17 +18,18 @@ import { useIdlePrefetch } from '@/lib/prefetch'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import {
+  coreSubject,
+  useAttendancesOfSessions,
   useGroup,
   useGroupForm,
   useGroupMoneyUnwaited,
   useMemberships,
   usePlayers,
   usePollsOfSessions,
-  useAttendancesOfSessions,
   useRoster,
   useStanding,
   useToday,
-  useVenues,
+  useGroupVenues,
 } from '@/lib/data'
 import { PlayerRow } from '../../../-shared/player-row'
 import { Screen, Section } from '../../../-shared/screen'
@@ -107,6 +108,7 @@ const abilitiesSkeleton = <Block className="h-80" />
 
 /* Title and the card of four figures. */
 const myNumbersSkeleton = <Block className="h-44" />
+const recapSkeleton = <Block className="h-64" />
 
 const recentSkeleton = (
   <div className="@container/pair">
@@ -134,7 +136,7 @@ function NextSession({
   const { session } = item
   const group = useGroup(session.groupId)
   const roster = useRoster(session.id, session.capacity)
-  const venues = useVenues()
+  const venues = useGroupVenues(session.groupId)
   if (!group) return null
   return (
     <Card className="flex flex-col gap-4" data-testid="next-session">
@@ -192,7 +194,7 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
 function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const intl = useIntl()
   const groupId = group.id
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const memberships = useMemberships(groupId)
   const form = useGroupForm(groupId)
   /* The to-dos' money comes when it comes: the home never waits for it. */
@@ -248,7 +250,11 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     }
   }, [source])
   const leadItems = useMemo(() => (lead === undefined ? [] : [lead]), [lead])
-  const leadFacts = useFacts(leadItems, source.status === 'ready' ? source.served : undefined)
+  const leadFacts = useFacts(
+    groupId,
+    leadItems,
+    source.status === 'ready' ? source.served : undefined,
+  )
 
   /* The pelada the home leads with is the likeliest press: its screen is fetched once this one is drawn. */
   const router = useRouter()
@@ -420,10 +426,13 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
               </Suspense>
             </div>
             <div className="order-8 @3xl/screen:order-none">
-              {last ? (
+              {/* Not there yet is not "none played": the empty block waits for the answer. */}
+              {source.status === 'loading' ? (
+                recapSkeleton
+              ) : last ? (
                 <RecapCard
                   session={last}
-                  day={source.status === 'ready' ? source.served?.days.get(last.id) : undefined}
+                  day={source.served?.days.get(last.id)}
                   players={players}
                 />
               ) : (

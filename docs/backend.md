@@ -426,7 +426,9 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
 - **Idempotency in the database**: `processed_commands` has the command id as its key, and a
   unique index on `store_commands.command_id` (built `CONCURRENTLY`, rule 6). Two instances that
   both think a command id is new: one stores, the other's insert fails, runs again, sees it
-  applied and answers 204 without a second effect.
+  applied and answers 204 without a second effect. A command id is remembered for ever (owner
+  decision 4 of 2026-12-13): the table is never pruned, so no instance holds it in memory; each
+  write reads its own ids by key (`lookUpApplied` in `typed-store.ts`), one indexed statement.
 - Within one instance, the cache is guarded only while it catches up and while a handler runs
   (synchronous), not while waiting for locks or writing, so one instance runs writes to two
   groups at once. Catching up applies a row only if its `version` is newer than the one held.
@@ -519,8 +521,10 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
 
 ### Reading by subject (stage B, C22.3)
 
-The reads the web app moves to in stages D and E (`docs/design/data-loading.md`, sections 3, 4
-and 14), built and answering, used by no screen yet.
+What every screen of the web app reads since the switch (stage D2, piece 9, 2026-12-13;
+`docs/design/data-loading.md`, sections 3, 4 and 14): a subject, a page of history or a named
+query. No screen reads a whole list (`GET /api/v1/{resource}` still answers, for a tab of the
+previous build).
 
 - **From Postgres, never from the instance's copy.** `POST /api/v1/subjects`, a page of history
   (`GET /api/v1/{resource}?subject=history:<group>`) and the cut of a command batch's `wrote`
@@ -562,6 +566,14 @@ and 14), built and answering, used by no screen yet.
   `groupAsRead`), from the same facts the lists use; a subject's own gates (who opens it, which
   of its resources a role reads, the caixa's visibility) come on top. The API's half is only the queries,
   which follow the placement rules of `@repo/domain` `subjects.ts`.
+- **What a subject's rows name travels beside it** (`named`, `namedResources` in `@repo/domain`
+  `subjects.ts`): the players, people, photos and venues, the groups and the leagues its rows
+  name and the answer does not already hold, fetched by key (`byKeys`) and cut like any row:
+  a group reads as its face (`groupAsRead`) outside it, a league travels whole (it is its group's,
+  which the reader is in, or open to everyone signed in). So a championship's page names its
+  league and a guest's day names its group with no list of every league or group.
+  `seriesCompetitions` answers the league itself beside its championships, to its group's members
+  in any role, and a league of no group to anyone signed in; anyone else is refused `notFound`.
 - **Every typed write keeps the versions** in its own transaction, after it takes the head:
   `subject_heads` (each subject's version) and `subject_changes` (what each write did to each
   subject, for "since"), worked out from the rows written, never from the command's name. Venues
@@ -637,6 +649,16 @@ nothing and its pages keep polling.
   `/api/signals` (public keys only, cached five minutes); the issuer is `AUTH_URL` +
   `/api/signals`. No vendor key ever signs a token, so the vendor can be swapped. A key is
   rotated by setting the old public JWK as `SIGNALS_KEY_PREVIOUS` for a day.
+- **A known limit, accepted by the owner (2026-12-13): a token outlives a removal by up to 15
+  minutes.** The vendor checks a token when a subscription opens and never closes one that is
+  open, so someone removed from a group keeps hearing that group's channel until the token they
+  held expires. What they hear is only which of the group's subjects moved, at what version and
+  from which page: never a row (rows come only through the API, which reads the reader's
+  standing on every request). The app's own client asks for a new token as soon as its own
+  subject moves (a removal moves it), so it stops at once; only a client changed on purpose
+  keeps listening. The poll works the reader's channels out on every request and stops at once.
+  Closing it would take shorter tokens (more renewals, more of the vendor's connections) or a
+  revocation the vendor does not offer; neither is worth it for what the channel carries.
 - **The poll tells the same** (C22.6): `GET /api/v1/changes?since=` answers, beside the
   resource names, `moved`: each subject and head whose version moved after `since` up to the
   `seq` it answers, at its version now, cut by the reader's channels (`readerChannels`,
@@ -961,9 +983,17 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
   `__Secure-` prefix on https. Origin is checked on every write to `/api/auth` and
   `/api/account`; `/sair` refuses a cross-site request and clears the cookies even when the
   server's sign-out fails.
+- **A read answered 401 sends to sign-in** (`apiFetch`): any read, a list, a page or a file (`GET`), a subject or a named query (a `POST` that writes nothing), on any path, means the session is gone or there never was one, so the web sends the person to `/entrar` and back to the page once signed in (an open championship's page reloads as a visitor instead). A write's 401 never leaves the page: the outbox keeps it, a form says so. With no connection there is no answer, so a held day stays on screen. Until C27.17 only a `GET` did, and the invite link, read by named query, showed the error screen to a newcomer.
 - **Return after sign-in**: `return-to` (15 minutes) takes a path on this site only, at most 512
   characters, never `/api`, `/sair` or a sign-in page (a claim link excepted). A claim link's
   secret never goes in a cookie: it waits in `localStorage` for the same quarter of an hour.
+  The link in the address bar always wins (C27.19): the claim page follows the fragment as it
+  changes (a link pasted into a tab already on it loads nothing), reads the kept secret only
+  when it opens with none, and forgets it once a link is in the address, used or refused. A page
+  that gets no secret at all says the address lost the end of the link; what the server refuses
+  (used, expired, never made) stays one sentence, and nothing is said before the address is read.
+  An emailed link tapped again once spent, by someone signed in, lands on `/entrar` saying the
+  link was used and that they are still signed in; the app is the way on.
 - **Age** is asked at sign-up (the owner, 2026-12-08), as a whole birth date, and kept at any
   age: age is ignored (C24.2, 2026-12-10), so nobody is refused and nobody is treated as a
   minor. The date records an age band (`ageBand: 'teen'` under 18, `signUpAgeOf`), a record
@@ -1485,6 +1515,7 @@ its own app (built before 7).
 | `MIGRATE_REDACT` | migrator | `1` leaves a failure's text out of its lines and keeps the SQLSTATE: set by the rehearsal. |
 | `SHAPE_BASE` | `pnpm db:check` | The git ref whose `rowShape` this checkout is compared with. Unset = `origin/main`. `unknown` fails the check: the release job passes it when production's commit could not be learned. |
 | `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to: the API's address, or the web app's, which passes `/api` on. |
+| `WEB_URL` | operator's scripts | The web app's origin, for the claim links `backend.mjs` prints when the API does not name it (an API before C27.19); the same as `--web`. An API that names it (`AUTH_URL`) is believed over it. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | operator's scripts | Lets them reach a deployment behind Vercel's protection (a preview, a release not yet promoted). |
 | `VITE_SITE_URL` | web build | The site's origin, for absolute links in previews. |
 | `VITE_SHOW_NOTIFICATIONS`, `VITE_SHOW_IDENTITY`, `VITE_SHOW_BOOKINGS` | web build | Unfinished areas (C23.7, `apps/web/src/lib/unfinished.ts`): the profile's notification switches and the caixa's reminder; identity verification; court bookings and a venue's agenda. `1` = shown, `0` = hidden, unset = shown in the prototype and hidden with `VITE_PROTOTYPE=0`. Hidden, an area is absent for every group and its screens answer not-found. Shown on the real API, only the screens come back: nothing sends notifications, checks documents or takes a payment. `pnpm local` passes on whatever the shell has set. |
@@ -1640,6 +1671,13 @@ node scripts/backend.mjs export --out backup.ndjson
 ```
 
 A claim link (`/entrar/vincular#...`, single use, 7 days) asks whoever opens it to sign in, then
-makes their account that player. `.data/` (in `apps/api`) is ignored by git; deleting the
+makes their account that player. It is printed whole, on the web app's address: the API answers
+its path (`signIn`) and the link on its `AUTH_URL` (`claimLink`), the one origin its sign-in
+accepts, which a script talking to the API's own address cannot know. An API from before C27.19
+answers only the path: the script then takes the web app's address from `--web <origin>` or
+`WEB_URL`, or uses `APP_URL` when that is the web app's (its answers carry `x-web-commit`), and
+otherwise prints no link at all rather than one on the API's address: `link` fails, `person` and
+`seed` keep what they wrote, and each names the command that makes the link. So does an API nobody
+signs in to (no `AUTH_SECRET`, as the preview seed's). `.data/` (in `apps/api`) is ignored by git; deleting the
 folder starts over. Stop both servers when done. After changing `schema.ts`: `pnpm db:generate`
 (from the root), read the SQL it wrote, `pnpm db:migrate`.

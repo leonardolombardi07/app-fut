@@ -159,7 +159,7 @@ export function Numbers({
   const listView = useView(listViewOf(askedView), container)
   const view: View | undefined = askedView === 'lideres' ? 'lideres' : listView
   const viewer = useViewer()
-  const players = usePlayers()
+  const players = usePlayers(place.subjects)
   const format = useFormat()
   const headingEnd = useRef<HTMLDivElement>(null)
   const condense = useScrolledPast(headingEnd)
@@ -522,6 +522,7 @@ export function Numbers({
         <RankingPanel
           key={openBoard.id}
           board={openBoard}
+          subjects={place.subjects}
           viewerId={focus?.id ?? viewer.playerId}
           focusName={focus?.name}
           periodLabel={listsLabel}

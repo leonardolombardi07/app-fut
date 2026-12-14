@@ -78,6 +78,27 @@ own build (73e808bf, `backend.mjs export`) after these test writes through produ
 Each early upgrade therefore has rows to change. The import is followed by `move` and `verify` to
 the typed engine (`-Engine`, finding 9).
 
+Then two championships, made through production's API (73e808bf) with the ids the app mints (C27.20). Before them no id in the fixture ran past 100 characters, so no rehearsal met a real championship game:
+
+- "Copa do Dono", a league of four in Quinta with rosters: one game finished with goals, one in play, one won by walkover, three not started. Its game ids are 115 characters long.
+- "Mata-mata do Dono", a knockout of four: two semifinals, not started.
+
+`scripts/rehearse/championship-shape.mjs` makes them, with fixed ids, command ids and times. To make them again:
+
+1. Run production's migrations on an empty PGlite folder.
+2. Start production's API on it (a build with no mail writes the sign-in link to its log).
+3. `backend.mjs import` the fixture as it was, then `backend.mjs export` (before).
+4. Run the script, then `backend.mjs export` (after).
+5. Keep the fixture's lines and append what the second export gained (43 lines: 11 commands, the competitions, their games, events and log, `_processed`). Set the meta line's `seq` to the new one (16).
+
+No account, session or link is added.
+
+`-Candidate <sha>` runs the two hops `release.yml` takes instead of the chain: `prod`, then `via` (`dedc8211`, every migration and upgrade at once), then `release` at `<sha>`. Both take the probe. The first hop takes `release.yml`'s row-shape check (`shape-check.mjs --at <via> --two-hops`, from this checkout) instead of `db:check`, and no rollback check: production's build cannot read what via writes, which is why the store is closed meanwhile. `release` also takes `GamePages` (`scripts/rehearse/game-pages.mjs`): it reads every game of the fixture's championships with app-minted ids, as the organizer and as a member who joins Quinta by its open invite. It reads the `cup:` subject (games and events), the game's media and reviews by its id, and the championship's media by its id, and the reader's own reviews (`reviewer=`), as the review card does. A championship with a game played must show events. Any refusal fails the step, and so does reaching no game id longer than 100 characters. `via` is not asked: it has the same 100-character cap, but it serves only the closed window, under production's web, which asks no history by game.
+
+```powershell
+.\scripts\rehearse.ps1 -Candidate <sha> -Data "$env:TEMP\app-fut-hops"
+```
+
 ## What each release showed
 
 - **prod.** The fixture imports at shape 1 with:

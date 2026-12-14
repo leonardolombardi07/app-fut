@@ -1,10 +1,12 @@
 import { ApiRequestError } from '@repo/api-client'
 import {
   ApiError,
+  commands,
   type BatchOutcome,
   type CommandInput,
   type CommandName,
   type Wrote,
+  isHistoryResource,
 } from '@repo/domain'
 import { createTransaction } from '@tanstack/react-db'
 import { reportCaught } from '@/lib/telemetry'
@@ -15,9 +17,27 @@ import { currentPlayerId } from '../persona'
 import { showNotSaved } from '../toast-store'
 import { layerOf } from './collections'
 import { countPendingWith, countRefused } from './counters'
-import { isLeading, onLeading } from './leader'
-import { forget, keep, waitingFor, waitingOne, type Mutation, type Waiting } from './outbox-storage'
-import { applyWrote, askHeldAgain, isRereading, onStore, whenStoreOpen } from './store'
+import { isLeading, onLeading, openTabs, tabId } from './leader'
+import {
+  forget,
+  isNotSent,
+  keep,
+  markNotSent,
+  markRefused,
+  replaceNotSent,
+  waitingFor,
+  waitingOne,
+  type Mutation,
+  type Waiting,
+} from './outbox-storage'
+import {
+  applyWrote,
+  askHeldAgain,
+  isRereading,
+  onStore,
+  whenStoreOpen,
+  whenWroteHere,
+} from './store'
 
 /*
  * The outbox (docs/design/data-loading.md sections 6 and 17, D2 piece 5).
@@ -33,6 +53,9 @@ import { applyWrote, askHeldAgain, isRereading, onStore, whenStoreOpen } from '.
  *   with what it wrote (H4), which each tab applies to the subjects it holds.
  * - A refusal undoes that command alone, reads the held subjects again and
  *   says in one toast how many actions were not saved.
+ * - A command older than thirty days is not sent (`tooOldToSend`, owner
+ *   2026-12-12): undone like a refusal, kept, and listed as not sent, for the
+ *   person to send again as a new command or to discard.
  *
  * Our own rather than `@tanstack/offline-transactions`: that package sends one
  * command per call and keeps nothing in a tab that does not lead, so H1 and H3
@@ -57,12 +80,16 @@ export const optimisticCommands = [
   'changeTeams',
   'planNextMatch',
   'createTeamDraft',
+  'createCompetitionTeamDraft',
   'changeTeamDraft',
   'renameTeamDraft',
   'removeTeamDraft',
   'restoreTeamDraft',
   'setAttributes',
   'setPlaystyles',
+  /* A pelada's game only: a championship's start (`startMatch`) and end stay confirmed. */
+  'startSessionMatch',
+  'finishMatch',
 ] as const satisfies readonly CommandName[]
 export type OptimisticCommand = (typeof optimisticCommands)[number]
 
@@ -78,8 +105,12 @@ export { type Mutation } from './outbox-storage'
 type Settled =
   | { kind: 'applied'; wrote: Wrote[] }
   | { kind: 'refused'; code: string; message: string; status: number }
+  /* Refused and kept to be read, listed with those not sent ("Kept refusals" below). */
+  | { kind: 'kept'; code: string; message: string; status: number }
   /* The account changed: kept for when it signs in again, gone from this screen. */
   | { kind: 'setAside' }
+  /* Too old to send: kept and listed as not sent, gone from the screen's rows. */
+  | { kind: 'notSent' }
 
 type Shown = {
   waiting: Waiting
@@ -89,6 +120,12 @@ type Shown = {
 /** Every waiting command this tab shows, by command id, in the order they were made. */
 const shown = new Map<string, Shown>()
 let shownAccount: string | undefined
+/**
+ * The account's commands that are no longer sent, by command id. Apart from
+ * `shown`: nothing waits on them (a confirmed command waits for `shown` to
+ * empty), and they lay nothing over the rows.
+ */
+const notSent = new Map<string, Waiting>()
 
 const listeners = new Set<() => void>()
 let revision = 0
@@ -107,6 +144,11 @@ export function outboxRevision(): number {
 
 export function waitingShown(): readonly Waiting[] {
   return [...shown.values()].map((entry) => entry.waiting)
+}
+
+/** What this tab lists as not sent, oldest first. */
+export function notSentShown(): readonly Waiting[] {
+  return [...notSent.values()].sort((a, b) => a.madeAt - b.madeAt)
 }
 
 function changed(): void {
@@ -164,6 +206,9 @@ function layOver(waiting: Waiting, settledHere: Promise<Settled>): void {
     mutationFn: async () => {
       const settled = await settledHere
       if (settled.kind !== 'applied') throw new ApiRequestError('conflict', 'Not saved')
+      /* Until its rows are confirmed here, or the layer would lift onto the rows before it. */
+      await whenWroteHere(settled.wrote)
+      await whenAskedAfter(waiting.commandId)
     },
   })
   try {
@@ -173,9 +218,13 @@ function layOver(waiting: Waiting, settledHere: Promise<Settled>): void {
   } catch (error) {
     /* A row this build cannot show: the command still waits and is sent. */
     reportCaught(error)
+    void settledHere.then(() => askedAfter.delete(waiting.commandId))
     return
   }
-  if (transaction.mutations.length === 0) return
+  if (transaction.mutations.length === 0) {
+    void settledHere.then(() => askedAfter.delete(waiting.commandId))
+    return
+  }
   /* Its failure is the refusal, already counted by the leader; nothing to report here. */
   transaction.commit().catch(() => undefined)
 }
@@ -194,8 +243,97 @@ function settle(commandId: string, settled: Settled): void {
   if (settled.kind === 'applied') {
     if (settled.wrote.length > 0) applyWrote(settled.wrote)
     else askHeldAgain()
-  } else if (settled.kind === 'refused') askHeldAgain()
+    const waiting = shown.get(commandId)?.waiting
+    if (waiting !== undefined) {
+      const asked = askNamedAgain(waiting.name)
+      /*
+       * Only rows in a history kind wait for the lists: those are read by
+       * query, not held. A board tap's rows are all in held subjects, so its
+       * layer lifts as soon as they are here, never on a list's answer.
+       */
+      if (waiting.rows.some((row) => isHistoryResource(row.resource))) {
+        askedAfter.set(commandId, asked)
+      }
+    }
+  } else if (settled.kind === 'refused' || settled.kind === 'kept') {
+    askHeldAgain()
+    /* Said where it was tapped (section 6): the person is looking at this tab. */
+    if (shown.get(commandId)?.waiting.tab === tabId) notSavedHere(1, settled.kind === 'kept')
+  }
+  if (settled.kind === 'notSent') listNotSent(commandId)
+  else if (settled.kind === 'kept') {
+    listNotSent(commandId, { code: settled.code, message: settled.message })
+  } else if (notSent.delete(commandId)) changed()
   shown.get(commandId)?.settle(settled)
+}
+
+/* Refusals told in one turn are said in one toast; `listed` of them are kept to be read. */
+let notSavedCount = 0
+let listedCount = 0
+
+function notSavedHere(count: number, listed: boolean): void {
+  if (count === 0) return
+  const first = notSavedCount === 0
+  notSavedCount += count
+  if (listed) listedCount += count
+  if (!first) return
+  queueMicrotask(() => {
+    const said = notSavedCount
+    const kept = listedCount
+    notSavedCount = 0
+    listedCount = 0
+    showNotSaved(said, kept)
+  })
+}
+
+/**
+ * The named queries answered from what an applied command touches: the
+ * account's own writes are not heard back on the socket, so each tab asks
+ * them itself, as a confirmed command does (`send.ts`). A tagged answer still
+ * current costs a `304`. Dynamic: the named queries reach the store.
+ */
+function askNamedAgain(name: string): Promise<void> {
+  if (!isCommandName(name)) return Promise.resolve()
+  const { touches } = commands[name]
+  return import('../named-queries').then(({ askAgain }) => askAgain(touches), reportCaught)
+}
+
+/**
+ * What each applied command asked again, which its layer waits for: a list
+ * read by query (a group's history) has the row before the layer lifts, so
+ * it never blinks out. Bounded: a list that does not answer lets it go.
+ */
+const askedAfter = new Map<string, Promise<void>>()
+const askedWaitAtMostMs = 10_000
+
+function whenAskedAfter(commandId: string): Promise<void> {
+  const asked = askedAfter.get(commandId)
+  askedAfter.delete(commandId)
+  if (asked === undefined) return Promise.resolve()
+  return Promise.race([
+    asked,
+    new Promise<void>((resolve) => setTimeout(resolve, askedWaitAtMostMs)),
+  ])
+}
+
+/** A kept command's name is a string: one of another build may be gone from this contract. */
+function isCommandName(name: string): name is CommandName {
+  return Object.hasOwn(commands, name)
+}
+
+/** List a command as not sent, or as refused and kept: from what this tab shows, else from storage. */
+function listNotSent(commandId: string, refused?: Waiting['refused']): void {
+  const waiting = shown.get(commandId)?.waiting
+  if (waiting !== undefined) {
+    notSent.set(commandId, refused === undefined ? waiting : { ...waiting, refused })
+    changed()
+    return
+  }
+  void waitingOne(commandId).then((kept) => {
+    if (kept === undefined || kept.account !== shownAccount) return
+    notSent.set(commandId, refused === undefined ? kept : { ...kept, refused })
+    changed()
+  }, reportCaught)
 }
 
 /* ------------------------------ Between tabs ------------------------------ */
@@ -203,6 +341,8 @@ function settle(commandId: string, settled: Settled): void {
 type Told =
   | { kind: 'added'; account: string; commandId: string }
   | { kind: 'settled'; account: string; commandId: string; settled: Settled }
+  /* A command not sent was sent again or discarded: no longer listed. */
+  | { kind: 'gone'; account: string; commandId: string }
 
 let channel: BroadcastChannel | undefined
 
@@ -216,8 +356,12 @@ function heard(told: Told): void {
     settle(told.commandId, told.settled)
     return
   }
+  if (told.kind === 'gone') {
+    if (notSent.delete(told.commandId)) changed()
+    return
+  }
   void waitingOne(told.commandId).then((waiting) => {
-    if (waiting !== undefined && waiting.account === shownAccount) show(waiting)
+    if (waiting !== undefined && waiting.account === shownAccount) place(waiting, Date.now())
     if (isLeading()) void drain()
   })
 }
@@ -263,15 +407,32 @@ export async function restore(): Promise<void> {
   if (account !== shownAccount) {
     for (const entry of shown.values()) entry.settle({ kind: 'setAside' })
     shown.clear()
+    notSent.clear()
     shownAccount = account
   }
   try {
-    for (const waiting of await waitingFor(account)) show(waiting)
+    const now = Date.now()
+    for (const waiting of await waitingFor(account)) place(waiting, now)
   } catch (error) {
     reportCaught(error)
   }
   changed()
   void drain()
+}
+
+/**
+ * A kept command goes over the rows, or, too old to send, in the list of
+ * those not sent: a device opened after a month away shows no month-old tap
+ * as if it were about to land.
+ */
+function place(waiting: Waiting, now: number): void {
+  if (!isNotSent(waiting, now)) {
+    show(waiting)
+    return
+  }
+  if (shown.has(waiting.commandId)) return
+  notSent.set(waiting.commandId, waiting)
+  changed()
 }
 
 /**
@@ -305,8 +466,83 @@ export async function forgetAccount(account: string): Promise<void> {
   if (account === shownAccount) {
     for (const entry of shown.values()) entry.settle({ kind: 'setAside' })
     shown.clear()
+    notSent.clear()
     changed()
   }
+}
+
+/* ------------------------------- Not sent --------------------------------- */
+
+/**
+ * The leader stops sending commands too old to send: marked in storage (the
+ * stop stays), undone on every tab, listed as not sent. Marked or not, the
+ * batch below leaves them out by the same rule.
+ */
+async function stopSending(account: string, old: readonly Waiting[], now: number): Promise<void> {
+  if (old.length === 0) return
+  await markNotSent(
+    old.map((waiting) => waiting.commandId),
+    now,
+  ).catch(reportCaught)
+  const settled: Settled = { kind: 'notSent' }
+  for (const waiting of old) {
+    countRefused('notSent')
+    tell({ kind: 'settled', account, commandId: waiting.commandId, settled })
+    settle(waiting.commandId, settled)
+  }
+}
+
+/**
+ * Send a command that was not sent, as a new command: a new id and the same
+ * input, made now. Its caller-made ids stay, so had the first try landed
+ * unanswered the API refuses this one instead of applying it twice. It lays
+ * no rows over the screen: the month-old rows it was made with would hide
+ * what changed since; what it writes comes back with its answer. Resolves to
+ * whether it is now waiting to be sent (false when another tab took it first).
+ */
+export async function sendAgain(commandId: string): Promise<boolean> {
+  const old = notSent.get(commandId)
+  if (old === undefined) return false
+  const fresh: Waiting = {
+    commandId: newCommandId(),
+    account: old.account,
+    name: old.name,
+    input: old.input,
+    rows: [],
+    madeAt: Date.now(),
+  }
+  let replaced: boolean
+  try {
+    replaced = await replaceNotSent(commandId, fresh)
+  } catch (error) {
+    reportFailure(error)
+    return false
+  }
+  notSent.delete(commandId)
+  tell({ kind: 'gone', account: old.account, commandId })
+  if (!replaced) {
+    changed()
+    return false
+  }
+  show(fresh)
+  tell({ kind: 'added', account: fresh.account, commandId: fresh.commandId })
+  if (isLeading()) void drain()
+  return true
+}
+
+/** Let a command that was not sent go: forgotten on this device, never sent. */
+export async function discardNotSent(commandId: string): Promise<void> {
+  const old = notSent.get(commandId)
+  if (old === undefined) return
+  try {
+    await forget([commandId])
+  } catch (error) {
+    reportFailure(error)
+    return
+  }
+  notSent.delete(commandId)
+  tell({ kind: 'gone', account: old.account, commandId })
+  changed()
 }
 
 /* -------------------------------- Making ---------------------------------- */
@@ -331,6 +567,7 @@ export function enqueue<Name extends OptimisticCommand>(
     input,
     rows: [...rows],
     madeAt: Date.now(),
+    tab: tabId,
   }
   show(waiting)
   const saved = new Promise<boolean>((resolve) => {
@@ -351,8 +588,8 @@ export function enqueue<Name extends OptimisticCommand>(
       if (isLeading()) void drain()
     },
     (error: unknown) => {
-      /* Not kept, so never sent: undone at once, as a refusal would be. */
-      reportFailure(error)
+      /* Not kept, so never sent: undone at once and said as a refusal would be. */
+      reportCaught(error)
       shown.get(waiting.commandId)?.settle({
         kind: 'refused',
         code: 'unknown',
@@ -372,6 +609,28 @@ let pausedForEpoch = false
 let failures = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 
+/*
+ * One sender at a time on this browser, of any build: the leaders of two
+ * builds (each leads its own generation of tabs, `leader.ts`) share the
+ * outbox. Each reads the batch under the lock, so one never sends what the
+ * other just sent and forgot; a command sent twice anyway is applied once.
+ */
+const sendLock = 'outbox-send'
+
+/** Read and send one batch; false when there was nothing to send or it did not go. */
+async function sendOneBatch(account: string): Promise<boolean> {
+  async function send(): Promise<boolean> {
+    const now = Date.now()
+    const batch = (await waitingFor(account))
+      .filter((waiting) => !isNotSent(waiting, now))
+      .slice(0, batchAtMost)
+    if (batch.length === 0) return false
+    return await sendBatch(account, batch)
+  }
+  if (!('locks' in navigator)) return await send()
+  return await navigator.locks.request(sendLock, send)
+}
+
 /** The leader sends what the signed-in account has waiting, in requests of up to 100. */
 async function drain(): Promise<void> {
   if (draining) {
@@ -381,18 +640,25 @@ async function drain(): Promise<void> {
   draining = true
   try {
     for (;;) {
-      if (!isLeading() || !navigator.onLine) return
-      /* A device that holds another epoch reads it first; the commands carry their ids, so they wait safely. */
-      pausedForEpoch = isRereading()
-      if (pausedForEpoch) return
+      if (!isLeading()) return
       const account = currentPlayerId()
       if (account !== shownAccount) {
         await restore()
         continue
       }
-      const batch = (await waitingFor(account)).slice(0, batchAtMost)
-      if (batch.length === 0) return
-      if (!(await sendBatch(account, batch))) return
+      const kept = await waitingFor(account)
+      const now = Date.now()
+      /* Before anything else, offline too: a month-old tap is listed as not sent at once. */
+      await stopSending(
+        account,
+        kept.filter((waiting) => waiting.notSentAt === undefined && isNotSent(waiting, now)),
+        now,
+      )
+      if (!navigator.onLine) return
+      /* A device that holds another epoch reads it first; the commands carry their ids, so they wait safely. */
+      pausedForEpoch = isRereading()
+      if (pausedForEpoch) return
+      if (!(await sendOneBatch(account))) return
     }
   } finally {
     draining = false
@@ -456,28 +722,49 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
     return false
   }
   failures = 0
-  await forget(outcomes.map((outcome) => outcome.commandId)).catch(reportCaught)
+  const kept = outcomes.some((outcome) => outcome.outcome === 'refused')
+    ? keptRefusals(batch, outcomes, await refusedStartsOf(account))
+    : new Set<string>()
+  const answered = outcomes.filter((outcome) => !kept.has(outcome.commandId))
+  await forget(answered.map((outcome) => outcome.commandId)).catch(reportCaught)
+  await markRefused(
+    outcomes.flatMap((outcome) =>
+      outcome.outcome === 'refused' && kept.has(outcome.commandId)
+        ? [{ commandId: outcome.commandId, ...outcome.error }]
+        : [],
+    ),
+    Date.now(),
+  ).catch(reportCaught)
   let refused = 0
+  /* Refused taps whose tab is gone (closed, reloaded, or an older record): the leader says them. */
+  const orphans: { tab: string; listed: boolean }[] = []
   const reasons = new Set<string>()
   for (const outcome of outcomes) {
     const settled: Settled =
       outcome.outcome === 'applied'
         ? { kind: 'applied', wrote: outcome.wrote }
         : {
-            kind: 'refused',
+            kind: kept.has(outcome.commandId) ? 'kept' : 'refused',
             code: outcome.error.code,
             message: outcome.error.message,
             status: outcome.status,
           }
-    if (settled.kind === 'refused') {
+    if (settled.kind === 'refused' || settled.kind === 'kept') {
       countRefused(settled.code)
       refused += 1
+      const tab = batch.find((waiting) => waiting.commandId === outcome.commandId)?.tab
+      if (tab !== tabId) orphans.push({ tab: tab ?? '', listed: settled.kind === 'kept' })
       reasons.add(`${settled.code}: ${settled.message}`)
     }
     tell({ kind: 'settled', account, commandId: outcome.commandId, settled })
     settle(outcome.commandId, settled)
   }
-  if (refused > 0) showNotSaved(refused)
+  if (orphans.length > 0) {
+    const open = await openTabs()
+    const gone = orphans.filter((orphan) => open?.has(orphan.tab) !== true)
+    notSavedHere(gone.filter((orphan) => !orphan.listed).length, false)
+    notSavedHere(gone.filter((orphan) => orphan.listed).length, true)
+  }
   logSend({
     at: Date.now(),
     commands: batch.length,
@@ -488,6 +775,69 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
   })
   /* An answer that left some out (a store failure mid-batch): those go again. */
   return outcomes.length === batch.length
+}
+
+/* ----------------------------- Kept refusals ------------------------------ */
+
+/*
+ * A game started with no connection (`startSessionMatch`) may be refused
+ * when the connection returns: someone else's game was on, or the day was
+ * closed. Then everything logged in it is refused too (its game does not
+ * exist), and its end. None of it vanishes in silence: the start, what
+ * depended on it, and a refused end of a game are kept on the device, off
+ * the screen (which shows the truth read again) and never sent again, and
+ * listed beside the actions not sent for the person to read and let go
+ * (`not-sent-actions.tsx`). Any other refusal is undone and said, as before.
+ */
+
+/**
+ * The games whose start was refused, kept on the device (`markRefused`): what
+ * was logged in them is known as theirs in a later batch, by another leader
+ * or after the browser was closed between the two.
+ */
+async function refusedStartsOf(account: string): Promise<Set<string>> {
+  const starts = new Set<string>()
+  try {
+    for (const waiting of await waitingFor(account)) {
+      const matchId = matchIdOf(waiting.input)
+      if (waiting.name === 'startSessionMatch' && waiting.refused !== undefined && matchId) {
+        starts.add(matchId)
+      }
+    }
+  } catch (error) {
+    reportCaught(error)
+  }
+  return starts
+}
+
+function matchIdOf(input: unknown): string | undefined {
+  if (typeof input !== 'object' || input === null || !('matchId' in input)) return undefined
+  return typeof input.matchId === 'string' ? input.matchId : undefined
+}
+
+/** The refusals of a batch that are kept, by command id, in the order the commands were made. */
+function keptRefusals(
+  batch: readonly Waiting[],
+  outcomes: readonly BatchOutcome[],
+  refusedStarts: Set<string>,
+): Set<string> {
+  const kept = new Set<string>()
+  for (const outcome of outcomes) {
+    if (outcome.outcome !== 'refused') continue
+    const waiting = batch.find((one) => one.commandId === outcome.commandId)
+    if (waiting === undefined) continue
+    const matchId = matchIdOf(waiting.input)
+    if (waiting.name === 'startSessionMatch') {
+      if (matchId !== undefined) refusedStarts.add(matchId)
+      kept.add(waiting.commandId)
+    } else if (
+      waiting.name === 'finishMatch' ||
+      (matchId !== undefined && refusedStarts.has(matchId))
+    ) {
+      kept.add(waiting.commandId)
+    }
+  }
+  return kept
 }
 
 /* ---------------------------- Confirmed first ----------------------------- */
@@ -600,7 +950,8 @@ export async function sendConfirmed<Name extends CommandName>(
   }
 }
 
-function refusalError(outcome: BatchOutcome & { outcome: 'refused' }): ApiRequestError {
+/** A refused outcome as the error a single command's refusal throws. */
+export function refusalError(outcome: BatchOutcome & { outcome: 'refused' }): ApiRequestError {
   const code = ApiError.shape.error.shape.code.safeParse(outcome.error.code)
   return new ApiRequestError(
     code.success ? code.data : 'invalid',

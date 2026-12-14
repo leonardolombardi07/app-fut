@@ -1,29 +1,37 @@
 import {
   estimate,
   givenName,
+  playOn,
   playsInUse,
   presetFor,
   type Competition,
   type Group,
   type GroupId,
+  type Play,
+  type PlayerId,
+  type Venue,
+  type VenueId,
 } from '@repo/domain'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useNavigate, type LinkProps } from '@tanstack/react-router'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { useStageNames } from '@/lib/competition/stage-names'
 import {
   createChampionship,
+  newCompetitionId,
   useGroup,
   useGroupCompetitions,
   useGroupPlay,
-  useHomeGroupId,
+  useMayFoundGroup,
   useMemberships,
   useStanding,
-  useVenues,
+  useGroupVenues,
+  useVenuesById,
   useViewer,
 } from '@/lib/data'
 import { pageHead } from '@/lib/head'
+import { slugFrom, useAddressCheck } from '../../-shared/address-setting'
 import { NotFound } from '../../-shared/not-found'
 import { Screen } from '../../-shared/screen'
 import { SteppedForm, useSteppedForm, type Step } from '../../-shared/stepped-form/stepped-form'
@@ -40,18 +48,21 @@ import {
   type Draft,
   type Missing,
 } from './-index/draft'
+import { AddressField } from './-index/address-field'
 import { FormatStep } from './-index/format-step'
-import { NewChampionshipSearch } from './-index/search'
+import { NewChampionshipSearch, noGroup } from './-index/search'
 import {
   BasicsStep,
   PlayersStep,
   RulesStep,
   WhenStep,
+  openStepIds,
   stepById,
   stepIds,
   type StepId,
 } from './-index/steps'
 import { Summary } from './-index/summary'
+import { NotOffered, Waiting, WhichGroup, useOrganized } from './-index/which-group'
 
 export const Route = createFileRoute('/app/campeonatos/novo/')({
   validateSearch: NewChampionshipSearch,
@@ -66,17 +77,26 @@ const stepOf: Record<Missing, StepId> = {
   format: 'formato',
   dates: 'quando',
   minutes: 'regras',
+  address: 'basico',
 }
 
 /** How many past championships "Começar de" offers. */
 const sourcesShown = 4
 
+const noVenueIds: VenueId[] = []
+const noSources: Competition[] = []
+const playAnywhere = playOn(undefined)
+
+/** Keyed by whose it is: nothing picked for one group is carried into another, or into none. */
 function NewChampionshipScreen() {
   const { grupo } = Route.useSearch()
-  const viewer = useViewer()
-  const home = useHomeGroupId(viewer.playerId)
-  const groupId = grupo ?? home
-  return groupId === undefined ? <NotFound /> : <Organizers groupId={groupId} />
+  return grupo === undefined ? (
+    <WhichGroup />
+  ) : grupo === noGroup ? (
+    <OpenChampionship key={noGroup} />
+  ) : (
+    <Organizers key={grupo} groupId={grupo} />
+  )
 }
 
 /* A group's championships are created by whoever may manage them there. */
@@ -87,37 +107,97 @@ function Organizers({ groupId }: { groupId: GroupId }) {
   return group === undefined || !can('competition.manage') ? (
     <NotFound />
   ) : (
-    <NewChampionship group={group} />
+    <GroupChampionship group={group} />
   )
+}
+
+/** What a group brings to its championship: its places, its usual court, its people, its past ones. */
+type Home = {
+  group: Group
+  venues: Venue[]
+  usual: Play
+  members: ReadonlySet<PlayerId>
+  competitions: Competition[]
+}
+
+function GroupChampionship({ group }: { group: Group }) {
+  const venues = useGroupVenues(group.id)
+  const usual = useGroupPlay(group.id)
+  const memberships = useMemberships(group.id)
+  const competitions = useGroupCompetitions(group.id)
+  const members = useMemo(() => new Set(memberships.map((row) => row.playerId)), [memberships])
+  return (
+    <NewChampionship
+      home={{ group, venues, usual, members, competitions }}
+      back={{ to: '/app/grupo/$groupId/campeonatos', params: { groupId: group.id } }}
+    />
+  )
+}
+
+/**
+ * A championship of no group (C27.2): a group is made for it with its
+ * creator as organizer, so only someone who may make a group gets the form.
+ * Back leads to the question when there was one.
+ */
+function OpenChampionship() {
+  const mayFound = useMayFoundGroup()
+  const asked = useOrganized().length > 0
+  if (mayFound === undefined) return <Waiting />
+  if (!mayFound) return <NotOffered />
+  return (
+    <NewChampionship
+      home={undefined}
+      back={asked ? { to: '/app/campeonatos/novo' } : { to: '/app/voce' }}
+    />
+  )
+}
+
+/** The new group's name, from the championship's: one space between words, within a group name's length. */
+function groupNameOf(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').slice(0, 40).trim()
 }
 
 /**
  * One draft, one validation, one call: a name and a few teams, a format,
  * when it is played and how long a game is are enough, and "Criar
- * campeonato" works from any step once they are given. A form that creates
- * something, so it submits (no live edits until the championship exists).
+ * campeonato" works from any step once they are given; one of no group also
+ * needs its address. A form that creates something, so it submits (no live
+ * edits until the championship exists).
  */
-function NewChampionship({ group }: { group: Group }) {
+function NewChampionship({
+  home,
+  back,
+}: {
+  /** Absent: a championship of no group. */
+  home: Home | undefined
+  back: Pick<LinkProps, 'to' | 'params'>
+}) {
   const intl = useIntl()
   const navigate = useNavigate()
   const names = useStageNames()
-  const venues = useVenues()
-  const usual = useGroupPlay(group.id)
-  const memberships = useMemberships(group.id)
-  const competitions = useGroupCompetitions(group.id)
   const form = useSteppedForm<StepId>('basico')
   const { go } = form
+  const group = home?.group
+  /* Made now: whether an address is free is asked for this championship. */
+  const [competitionId] = useState(newCompetitionId)
 
   const [draft, setDraft] = useState<Draft>(() => blankDraft(group))
   const [showError, setShowError] = useState(false)
   const [sending, setSending] = useState(false)
+  /* No group: the places are the ones picked, found by search. */
+  const placed = useVenuesById(
+    home === undefined ? draft.places.map((use) => use.venueId) : noVenueIds,
+  )
+  const venues = home?.venues ?? placed
+  const usual = home?.usual ?? playAnywhere
+  const competitions = home?.competitions ?? noSources
+  const address = home === undefined ? (draft.address ?? slugFrom(draft.name)) : ''
+  const addressCheck = useAddressCheck(address, competitionId)
 
   /* What a new one can start from: the latest first, by when they start. */
   const sources = useMemo(
     () =>
-      [...competitions]
-        .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
-        .slice(0, sourcesShown),
+      [...competitions].sort((a, b) => b.startsAt.localeCompare(a.startsAt)).slice(0, sourcesShown),
     [competitions],
   )
 
@@ -126,12 +206,12 @@ function NewChampionship({ group }: { group: Group }) {
   }
 
   function startFrom(source: Competition | undefined): void {
-    const members = new Set(memberships.map((row) => row.playerId))
+    if (home === undefined) return
     /* Whoever was picked stays picked, whichever start is chosen. */
     setDraft((current) =>
       source === undefined
-        ? freshFrom(group, current)
-        : draftFrom(source, current, names, members, venues),
+        ? freshFrom(home.group, current)
+        : draftFrom(source, current, names, home.members, venues),
     )
   }
 
@@ -186,26 +266,40 @@ function NewChampionship({ group }: { group: Group }) {
   if (!usable && !checking) missing.push('format')
   if (dates === undefined) missing.push('dates')
   if (draft.matchMinutes === undefined) missing.push('minutes')
+  /* While an address is being asked about it is neither fine nor missing, as a format. */
+  if (home === undefined && addressCheck.ready === undefined && !addressCheck.checking) {
+    missing.push('address')
+  }
+  const addressReady = home === undefined ? addressCheck.ready : undefined
 
   async function create(): Promise<void> {
     const [first] = missing
+    /* Whose it is: its group, or a group made for it with the address it is published at. */
+    const owner =
+      home !== undefined
+        ? { groupId: home.group.id, players: draft.players }
+        : addressReady === undefined
+          ? undefined
+          : { newGroup: { name: groupNameOf(draft.name) }, address: addressReady }
     if (
       first !== undefined ||
       !usable ||
       dates === undefined ||
-      draft.matchMinutes === undefined
+      draft.matchMinutes === undefined ||
+      owner === undefined
     ) {
       setShowError(true)
-      go(first === undefined ? 'formato' : stepOf[first])
+      go(first === undefined ? (usable ? 'basico' : 'formato') : stepOf[first])
       return
     }
     const [main] = draft.places
     setSending(true)
     form.setSummaryOpen(false)
-    const competitionId = await createChampionship({
+    const created = await createChampionship({
+      competitionId,
       name: draft.name.trim(),
       ...pickedFacts(play),
-      groupId: group.id,
+      ...owner,
       ...(main === undefined
         ? {}
         : {
@@ -230,9 +324,8 @@ function NewChampionship({ group }: { group: Group }) {
           ...(team.colours === undefined ? {} : { colours: team.colours }),
         }
       }),
-      players: draft.players,
     })
-    if (competitionId === undefined) {
+    if (created === undefined) {
       setSending(false)
       return
     }
@@ -241,8 +334,28 @@ function NewChampionship({ group }: { group: Group }) {
 
   const stepProps = { draft, change, showError }
   const bodies: Record<StepId, ReactNode> = {
-    basico: <BasicsStep {...stepProps} sources={sources} onStartFrom={startFrom} />,
-    participantes: <PlayersStep {...stepProps} groupId={group.id} />,
+    basico: (
+      <BasicsStep
+        {...stepProps}
+        sources={sources}
+        onStartFrom={startFrom}
+        address={
+          home === undefined ? (
+            <AddressField
+              value={address}
+              problem={addressCheck.problem}
+              checking={addressCheck.checking}
+              showError={showError}
+              onChange={(typed) => {
+                change({ address: typed })
+              }}
+            />
+          ) : undefined
+        }
+      />
+    ),
+    participantes:
+      home === undefined ? null : <PlayersStep {...stepProps} groupId={home.group.id} />,
     formato: (
       <FormatStep
         draft={draft}
@@ -256,14 +369,16 @@ function NewChampionship({ group }: { group: Group }) {
         handBuilt={handBuilt}
       />
     ),
-    quando: <WhenStep {...stepProps} groupId={group.id} datesOk={dates !== undefined} />,
+    quando: <WhenStep {...stepProps} groupId={group?.id} datesOk={dates !== undefined} />,
     regras: <RulesStep {...stepProps} play={play} venues={venues} />,
   }
 
   function stateOf(id: StepId): Step<StepId>['state'] {
     switch (id) {
       case 'basico':
-        return missing.includes('name') || missing.includes('teams') ? 'required' : 'ready'
+        return missing.includes('name') || missing.includes('teams') || missing.includes('address')
+          ? 'required'
+          : 'ready'
       case 'participantes':
         /* "Pronto", not the frame's "Personalizado": that word is a format's name here. */
         return draft.players.length > 0 ? 'ready' : 'default'
@@ -276,7 +391,7 @@ function NewChampionship({ group }: { group: Group }) {
     }
   }
 
-  const steps: Step<StepId>[] = stepIds.map((id) => ({
+  const steps: Step<StepId>[] = (home === undefined ? openStepIds : stepIds).map((id) => ({
     id,
     label: intl.formatMessage({ id: stepById[id].label }),
     icon: stepById[id].icon,
@@ -294,7 +409,7 @@ function NewChampionship({ group }: { group: Group }) {
     <Screen
       group={group}
       title={intl.formatMessage({ id: 'competitions.create.title' })}
-      back={{ to: '/app/grupo/$groupId/campeonatos', params: { groupId: group.id } }}
+      back={back}
     >
       <SteppedForm
         form={form}
@@ -333,7 +448,8 @@ function NewChampionship({ group }: { group: Group }) {
               stages={usable || checking ? stages : undefined}
               estimate={usable ? estimate(stages, teamCount) : undefined}
               teams={teamCount}
-              players={draft.players.length}
+              players={home === undefined ? undefined : draft.players.length}
+              address={home === undefined ? address : undefined}
               places={draft.places}
               venues={venues}
               play={play}

@@ -2,7 +2,7 @@ import { type GroupId, type OverallChange, type Player, type PlayerId } from '@r
 import { Link } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { now, usePlayers } from '@/lib/data'
+import { coreSubject, now, usePlayers } from '@/lib/data'
 import { PlayerRow } from '../../../-shared/player-row'
 import { EmptyBlock } from './empty-block'
 import { Section } from '../../../-shared/screen'
@@ -40,7 +40,7 @@ export function RatingMoves({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const players = usePlayers()
+  const players = usePlayers([coreSubject(groupId)])
   const moves = useMemo(() => {
     const since = new Date(Date.parse(now()) - recentMs).toISOString()
     return picked(

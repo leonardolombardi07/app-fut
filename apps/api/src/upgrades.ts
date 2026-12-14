@@ -3,6 +3,7 @@ import {
   sessionTimesOf,
   storedPlayerProblem,
   timingOfTimes,
+  type Match,
   type Poll,
   type ResourceName,
   type Session,
@@ -188,7 +189,37 @@ export const upgrades: readonly Upgrade[] = [
     name: '20261212_person_player_settled',
     run: shapeOfP3d,
   },
+  {
+    /*
+     * C27.1: from this release `startMatch` gives a championship game started
+     * with no date, or postponed, its start as its date. A game started before
+     * it, live or finished, gets the same: its start as its date when it has
+     * none, and no postponement. A game not started, or with no recorded
+     * start (a W.O.), stays as it is, and so does a discarded one, counted
+     * nowhere. A second run finds none left.
+     */
+    name: '20261213_started_game_dated',
+    run(db) {
+      for (const row of db.rows('matches')) {
+        const next = datedByStart(row)
+        if (next !== undefined) db.put('matches', next)
+      }
+      return ['matches']
+    },
+  },
 ]
+
+/** A started championship game as `startMatch` now leaves it, or `undefined` when it already is. */
+function datedByStart(match: Match): Match | undefined {
+  if (match.context.kind !== 'competition') return undefined
+  if (match.status !== 'live' && match.status !== 'finished') return undefined
+  if (match.startedAt === undefined) return undefined
+  const postponed = match.context.postponed !== undefined
+  if (match.scheduledAt !== undefined && !postponed) return undefined
+  const context = { ...match.context }
+  delete context.postponed
+  return { ...match, context, scheduledAt: match.scheduledAt ?? match.startedAt }
+}
 
 /**
  * What an entry whose rows or field went with P3d does (docs/design/person-player.md,
