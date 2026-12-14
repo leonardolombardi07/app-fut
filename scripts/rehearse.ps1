@@ -11,6 +11,9 @@
     .\scripts\rehearse.ps1 -Serve              after the last release run, leave API and web running
     .\scripts\rehearse.ps1 -Stop               stop what -Serve or -Show left running
     .\scripts\rehearse.ps1 -Show r09           serve release 9 again on a copy of what it left
+    .\scripts\rehearse.ps1 -Candidate <sha>    the two hops a release takes from production now:
+                                               prod, then via (dedc8211), then <sha>, where the
+                                               pages people open are asked too (-Data elsewhere)
 
   The steps are the table below; each names a commit of this repository, which is checked out in
   a worktree of its own (-Steps), never in this one. What each step printed is in
@@ -57,7 +60,9 @@ param(
   [switch]$Copy,
   [string]$Branch = '',
   [string]$Endpoint = '',
-  [string]$Expect = ''
+  [string]$Expect = '',
+  # The two hops instead of the plan's chain: production, via, then this commit (release.yml).
+  [string]$Candidate = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -79,12 +84,14 @@ foreach ($value in @($env:DATABASE_URL, $env:DATABASE_URL_UNPOOLED, $env:PGHOST)
 $root = Split-Path -Parent $PSScriptRoot
 $report = Join-Path $PSScriptRoot 'rehearse\report.mjs'
 $probe = Join-Path $PSScriptRoot 'rehearse\probe.mjs'
+$gamePages = Join-Path $PSScriptRoot 'rehearse\game-pages.mjs'
 <#
   What production's shape looks like, as production's own build exported it: the sample data, an
   organizer who signed in and claimed their profile (organizer@rehearsal.test, a made-up address),
   a member removed, and a pelada started and finished (its old start and end times, its open poll),
   so every early row upgrade has something to change. Made with -Seed and the app, then
-  `backend.mjs export`; no token is in it.
+  `backend.mjs export`; no token is in it. Then two championships made through production's API
+  with the ids the app mints (rehearse\championship-shape.mjs says how; C27.20).
 #>
 $fixture = Join-Path $PSScriptRoot 'rehearse\production-shape.ndjson'
 $productionFile = Join-Path $PSScriptRoot 'rehearse\production.json'
@@ -133,6 +140,21 @@ $releases = @(
   @{ Id = 'links'; Commit = 'ea3efb2a'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'playerLinks', 'productionP3d') },
   @{ Id = 'r21'; Commit = 'ff00e564'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'p3eAfter', 'productionP3e') }
 )
+<#
+  -Candidate: the two hops release.yml takes, production to via and via to the release, each with
+  every migration and row upgrade at once. TwoHops: the first hop's row-shape check is release.yml's
+  (from this checkout, one clause waived), not db:check. GamePages: what a championship game's page asks, as
+  the organizer and as a member, for the fixture's championships (scripts/rehearse/game-pages.mjs).
+  Via is not asked: it serves only the closed window, under production's web, which asks no
+  history by game.
+#>
+if ($Candidate) {
+  $releases = @(
+    $releases[0],
+    @{ Id = 'via'; Commit = 'dedc8211'; TwoHops = $true; Shape = 11; Probe = $true; Checks = @('accounts', 'accountsNew', 'p3cAfter', 'productionP3d') },
+    @{ Id = 'release'; Commit = $Candidate; Probe = $true; GamePages = $true; Checks = @('p3dAfter', 'p3eAfter', 'productionP3e') }
+  )
+}
 
 <# Every variable that could point a step at something real. Names only; their values are never read. #>
 $cleared = @(
@@ -495,6 +517,16 @@ function Invoke-InApi([string]$command) {
 }
 
 <# An account's own journey on the API now running (`$name` names its log): PGlite runs only. #>
+<# What a championship game's page asks, as the organizer and as a member: PGlite runs only. #>
+function Invoke-GamePages([string]$name) {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $said = Invoke-Quiet "node `"$gamePages`" `"$apiUrl`" `"$webUrl`" `"$(Join-Path $logs "$name.api.log")`" `"$fixture`" `"$probeSessions`""
+  $code = $LASTEXITCODE
+  Write-Lines $said
+  Write-Step "  game pages asked in $([int]$clock.Elapsed.TotalSeconds) s"
+  return $code
+}
+
 function Invoke-Probe([string]$name) {
   $said = Invoke-Quiet "node `"$probe`" `"$apiUrl`" `"$webUrl`" `"$(Join-Path $logs "$name.api.log")`" $name `"$probeSessions`""
   $code = $LASTEXITCODE
@@ -579,12 +611,23 @@ for ($index = $first; $index -le $last; $index++) {
   if ($previous) {
     # A built release (11) is compared as built: what production would run by then.
     $base = if ($previous.Sha) { $previous.Sha } elseif ($previous.Commit) { $previous.Commit } else { Stop-With "Run from $($previous.Id): $($release.Id) is checked against its build." }
-    $env:SHAPE_BASE = $base
-    $said = Invoke-InApi 'pnpm db:check'
-    Remove-Item Env:SHAPE_BASE
-    Write-Step "  db:check against $base"
-    Write-Lines ($said | Select-Object -Last 4)
-    Test-That ($script:code -eq 0) "db:check with SHAPE_BASE=$base"
+    if ($release.TwoHops) {
+      # release.yml's first hop: checked from this checkout (--at), one clause waived (--two-hops).
+      Push-Location (Join-Path $root 'apps\api')
+      $said = Invoke-Quiet "node scripts/shape-check.mjs --base $base --at $sha --two-hops"
+      $code = $LASTEXITCODE
+      Pop-Location
+      Write-Step "  shape-check --two-hops against $base"
+      Write-Lines ($said | Select-Object -Last 4)
+      Test-That ($code -eq 0) "shape-check --base $base --at $sha --two-hops"
+    } else {
+      $env:SHAPE_BASE = $base
+      $said = Invoke-InApi 'pnpm db:check'
+      Remove-Item Env:SHAPE_BASE
+      Write-Step "  db:check against $base"
+      Write-Lines ($said | Select-Object -Last 4)
+      Test-That ($script:code -eq 0) "db:check with SHAPE_BASE=$base"
+    }
     $null = Show-Report 'before' $checks
   }
 
@@ -637,6 +680,10 @@ for ($index = $first; $index -le $last; $index++) {
     Write-Step '  an account signs in, writes, and someone new signs up'
     Test-That ((Invoke-Probe $release.Id) -eq 0) 'accounts work on the release'
   }
+  if ($release.GamePages -and -not $Copy) {
+    Write-Step '  a championship game''s page, as the organizer and as a member'
+    Test-That ((Invoke-GamePages $release.Id) -eq 0) 'every game page''s reads answer'
+  }
 
   if ($release.Seed -and -not $Copy) {
     if ($Seed) {
@@ -683,7 +730,8 @@ for ($index = $first; $index -le $last; $index++) {
   Test-That (@((Get-Row $after 'invalid').rows).Count -eq 0) 'no invalid index'
 
   # Rolling back: the previous release's API on this data, as a Vercel rollback would leave it.
-  if ($previous -and ($release.Upgrades -or $release.Shape)) {
+  # Not after the first of two hops: production's build cannot read what via writes (the closed window).
+  if ($previous -and ($release.Upgrades -or $release.Shape) -and -not $release.TwoHops) {
     Write-Step "  rolled back to $($previous.Id): its API on this data says"
     Write-Lines (Start-Previous $previous "$($release.Id)-rollback")
     if ($release.Probe -and -not $Copy) {
