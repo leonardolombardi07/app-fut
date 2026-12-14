@@ -3,8 +3,8 @@ import {
   bestOfServed,
   displayName,
   initials,
+  type BestPlace,
   type BestPlayerPoll,
-  type BestStanding,
   type Player,
   type PlayerId,
 } from '@repo/domain'
@@ -68,18 +68,11 @@ export function BestOfCard({
     [poll, viewerId],
   )
   const closed = closedByCaller ?? poll?.status === 'closed'
-  const standings =
-    view === 'all'
-      ? result.standings
-      : view === 'organizer'
-        ? result.parts.organizer.standings
-        : result.parts.player.standings
-  const votes =
-    view === 'all'
-      ? ballotCount(result)
-      : view === 'organizer'
-        ? result.parts.organizer.ballots
-        : result.parts.player.ballots
+  /* While a voice has a single ballot the server sends the order alone (decision 60): no views, no scores. */
+  const full = result.detail === 'full' ? result : undefined
+  const shown = full === undefined ? 'all' : view
+  const standings: readonly (BestPlace & { score?: number })[] =
+    full === undefined || shown === 'all' ? result.standings : full.parts[shown].standings
   const others = useMemo(
     () => candidates.filter((playerId) => playerId !== viewerId),
     [candidates, viewerId],
@@ -105,70 +98,80 @@ export function BestOfCard({
         </div>
       </header>
 
-      <fieldset className="mx-4 flex rounded-full border border-stage-line bg-stage-raised p-1">
-        <legend className="sr-only">
-          <FormattedMessage id="recap.best.view" />
-        </legend>
-        {views.map((option) => (
-          <label
-            key={option}
-            className={cn(
-              'flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full px-2 text-sm font-semibold',
-              'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-volt',
-              option === view ? 'bg-volt text-on-volt' : 'text-on-stage',
+      {full === undefined ? null : (
+        <fieldset className="mx-4 flex rounded-full border border-stage-line bg-stage-raised p-1">
+          <legend className="sr-only">
+            <FormattedMessage id="recap.best.view" />
+          </legend>
+          {views.map((option) => (
+            <label
+              key={option}
+              className={cn(
+                'flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full px-2 text-sm font-semibold',
+                'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-volt',
+                option === view ? 'bg-volt text-on-volt' : 'text-on-stage',
+              )}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={option}
+                checked={option === view}
+                onChange={() => {
+                  setView(option)
+                }}
+                className="sr-only"
+                data-testid={`best-of-view-${option}`}
+              />
+              <FormattedMessage id={`recap.best.view.${option}`} />
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      {full === undefined ? (
+        standings.length === 0 ? null : (
+          <>
+            <p className="mx-4 text-sm text-on-stage-muted" data-testid="best-of-order-only">
+              <FormattedMessage id="recap.best.orderOnly" />
+            </p>
+            <Explained label="recap.best.hiddenLabel" text="recap.best.hidden" />
+          </>
+        )
+      ) : (
+        <>
+          <p className="mx-4 mt-2 text-sm text-on-stage-muted">
+            {shown === 'all' ? (
+              <FormattedMessage
+                id="recap.best.weights"
+                values={{
+                  organizer: full.parts.organizer.weight,
+                  player: full.parts.player.weight,
+                  count: ballotCount(full),
+                }}
+              />
+            ) : (
+              <FormattedMessage
+                id="recap.best.ballots"
+                values={{ count: full.parts[shown].ballots }}
+              />
             )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option}
-              checked={option === view}
-              onChange={() => {
-                setView(option)
-              }}
-              className="sr-only"
-              data-testid={`best-of-view-${option}`}
-            />
-            <FormattedMessage id={`recap.best.view.${option}`} />
-          </label>
-        ))}
-      </fieldset>
-
-      <p className="mx-4 mt-2 text-sm text-on-stage-muted">
-        {view === 'all' ? (
-          <FormattedMessage
-            id="recap.best.weights"
-            values={{
-              organizer: result.parts.organizer.weight,
-              player: result.parts.player.weight,
-              count: ballotCount(result),
-            }}
-          />
-        ) : (
-          <FormattedMessage id="recap.best.ballots" values={{ count: votes }} />
-        )}
-      </p>
-
-      <details className="mx-4 mt-1 text-sm text-on-stage-muted">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-1 font-semibold text-on-stage">
-          <Info aria-hidden="true" className="size-4" />
-          <FormattedMessage id="recap.best.howLabel" />
-        </summary>
-        <p className="pb-2">
-          <FormattedMessage id="recap.best.how" />
-        </p>
-      </details>
+          </p>
+          <Explained label="recap.best.howLabel" text="recap.best.how" />
+        </>
+      )}
 
       {standings.length === 0 ? (
         <p className="m-4 rounded-xl border border-dashed border-stage-line p-4 text-center text-on-stage-muted">
-          <FormattedMessage id={`recap.best.empty.${view}`} />
+          <FormattedMessage id={`recap.best.empty.${shown}`} />
         </p>
       ) : (
         <ol className="mt-3 divide-y divide-stage-line border-y border-stage-line">
           {standings.map((standing) => (
             <Row
               key={standing.playerId}
-              standing={standing}
+              place={standing.place}
+              score={standing.score}
               player={players.get(standing.playerId)}
             />
           ))}
@@ -211,24 +214,50 @@ export function BestOfCard({
   )
 }
 
-function Row({ standing, player }: { standing: BestStanding; player: Player | undefined }) {
+/** A disclosure under the count: how the score is made, or why it is not shown. */
+function Explained({
+  label,
+  text,
+}: {
+  label: 'recap.best.howLabel' | 'recap.best.hiddenLabel'
+  text: 'recap.best.how' | 'recap.best.hidden'
+}) {
+  return (
+    <details className="mx-4 mt-1 text-sm text-on-stage-muted">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-1 font-semibold text-on-stage">
+        <Info aria-hidden="true" className="size-4" />
+        <FormattedMessage id={label} />
+      </summary>
+      <p className="pb-2">
+        <FormattedMessage id={text} />
+      </p>
+    </details>
+  )
+}
+
+/** A place in the ranking; its score only where the result shows scores. */
+function Row({
+  place,
+  score,
+  player,
+}: {
+  place: number
+  score: number | undefined
+  player: Player | undefined
+}) {
   const intl = useIntl()
   if (!player) return null
   const name = displayName(player)
-  const first = standing.place === 1
+  const first = place === 1
   return (
     <li
-      data-testid={`best-of-row-${standing.playerId}`}
+      data-testid={`best-of-row-${player.id}`}
       className={cn(
         'flex min-h-16 items-center gap-3 px-4',
         first && 'bg-linear-to-r from-award-edge via-award-shine to-award-edge text-on-award',
       )}
     >
-      <Place
-        place={standing.place}
-        tone="stage"
-        {...(first ? { className: 'text-on-award' } : {})}
-      />
+      <Place place={place} tone="stage" {...(first ? { className: 'text-on-award' } : {})} />
       <Avatar initials={initials(name)} />
       <PlayerLink
         playerId={player.id}
@@ -236,17 +265,19 @@ function Row({ standing, player }: { standing: BestStanding; player: Player | un
       >
         {name}
       </PlayerLink>
-      <span
-        className={cn(
-          'min-w-12 shrink-0 rounded-lg px-2 py-1 text-center font-teletext text-2xl tabular-nums',
-          first ? 'bg-stage text-volt' : 'bg-stage-raised text-volt',
-        )}
-      >
-        <span className="sr-only">
-          <FormattedMessage id="recap.best.score" />
+      {score === undefined ? null : (
+        <span
+          className={cn(
+            'min-w-12 shrink-0 rounded-lg px-2 py-1 text-center font-teletext text-2xl tabular-nums',
+            first ? 'bg-stage text-volt' : 'bg-stage-raised text-volt',
+          )}
+        >
+          <span className="sr-only">
+            <FormattedMessage id="recap.best.score" />
+          </span>
+          {intl.formatNumber(Math.round(score))}
         </span>
-        {intl.formatNumber(Math.round(standing.score))}
-      </span>
+      )}
     </li>
   )
 }

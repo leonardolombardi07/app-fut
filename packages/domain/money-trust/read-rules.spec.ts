@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import {
   CompetitionPoll,
   Group,
   Poll,
   bestOf,
   bestOfServed,
+  bestShown,
   competitionPollAsRead,
   pollAsRead,
   pollWinner,
@@ -658,6 +660,154 @@ describe("the caixa's rows and receipts (C27.4, C27.5)", () => {
   })
 })
 
+describe('a ranked poll never shows a single ballot (C27.21, decision 60)', () => {
+  const at = '2026-12-14T22:00:00.000Z'
+  type Cast = readonly [voterId: string, voice: 'organizer' | 'player', ranking: readonly string[]]
+  function poll(ballots: readonly Cast[]): Extract<Poll, { kind: 'bestPlayer' }> {
+    const row = Poll.parse({
+      id: 'poll-best',
+      sessionId: 'session-1',
+      kind: 'bestPlayer',
+      status: 'closed',
+      ballots: ballots.map(([voterId, voice, ranking]) => ({ voterId, voice, ranking, at })),
+    })
+    if (row.kind !== 'bestPlayer') throw new Error('Not a ranked poll')
+    return row
+  }
+  function award(ballots: readonly Cast[]): CompetitionPoll {
+    return CompetitionPoll.parse({
+      id: 'poll-award',
+      competitionId: 'cup-1',
+      award: 'bestPlayer',
+      ballots: poll(ballots).ballots,
+    })
+  }
+  /** Ana is the group's only organizer; she put Bruno fifth. Bruno and Caio ranked too. */
+  const anaAlone: readonly Cast[] = [
+    ['ana', 'organizer', ['caio', 'dora', 'eva', 'fabio', 'bruno']],
+    ['bruno', 'player', ['caio', 'bruno']],
+    ['caio', 'player', ['bruno', 'dora']],
+  ]
+  /** Two organizers and two players. */
+  const twoAndTwo: readonly Cast[] = [
+    ['ana', 'organizer', ['caio', 'dora', 'eva', 'fabio', 'bruno']],
+    ['gil', 'organizer', ['bruno', 'caio']],
+    ['bruno', 'player', ['caio', 'bruno']],
+    ['caio', 'player', ['bruno', 'dora']],
+  ]
+  const readers = ['ana', 'bruno', 'caio', 'dora'] as const
+  /** What a result sends besides who is where: any of these lets a ballot be worked back. */
+  const detail = /"(score|firsts|parts|weight|ballots)"/
+
+  /** The ranked result as `reader` is sent it, of a day's vote and of a championship's. */
+  function sent(ballots: readonly Cast[], reader: string) {
+    const row = pollAsRead(new Set([reader]), poll(ballots))
+    const cup = competitionPollAsRead(new Set([reader]), award(ballots))
+    return {
+      day: row.kind === 'bestPlayer' ? row.result : undefined,
+      cup: cup.result,
+    }
+  }
+  /** Who is where in the ranking of every ballot, as the server counts it. */
+  function places(ballots: readonly Cast[]) {
+    return bestOf(poll(ballots).ballots).standings.map(({ playerId, place }) => ({
+      playerId,
+      place,
+    }))
+  }
+
+  it('sends Bruno no "Organizadores: Bruno 5o": the order alone, no part, score, first place or count', () => {
+    for (const reader of readers) {
+      for (const result of Object.values(sent(anaAlone, reader))) {
+        expect(result?.shown, reader).toEqual({ detail: 'order', standings: places(anaAlone) })
+        expect(JSON.stringify(result?.shown), reader).not.toMatch(detail)
+      }
+    }
+  })
+
+  it("leaves an older tab's result nothing to work her ballot back from, and the same order", () => {
+    /* The result as the web app of f849ab12 parses it, frozen here. */
+    const OldStanding = z.object({
+      playerId: z.string(),
+      place: z.number().int().positive(),
+      score: z.number().nonnegative(),
+      firsts: z.number().nonnegative(),
+    })
+    const OldPart = z.object({
+      voice: z.enum(['organizer', 'player']),
+      ballots: z.number().int().nonnegative(),
+      weight: z.number().nonnegative(),
+      standings: z.array(OldStanding),
+    })
+    const OldResult = z.object({
+      best: z.object({
+        standings: z.array(OldStanding),
+        parts: z.object({ organizer: OldPart, player: OldPart }),
+      }),
+    })
+    for (const reader of readers) {
+      for (const result of Object.values(sent(anaAlone, reader))) {
+        const old = OldResult.parse(JSON.parse(JSON.stringify(result)))
+        expect(old.best.standings.map(({ playerId, place }) => ({ playerId, place }))).toEqual(
+          places(anaAlone),
+        )
+        expect(old.best.standings.every((row) => row.score === 0 && row.firsts === 0)).toBe(true)
+        for (const part of [old.best.parts.organizer, old.best.parts.player]) {
+          expect(part).toEqual({ voice: part.voice, ballots: 0, weight: 0, standings: [] })
+        }
+      }
+      /* With two ballots in each voice, the older tab gets what it always got. */
+      for (const result of Object.values(sent(twoAndTwo, reader))) {
+        expect(OldResult.parse(JSON.parse(JSON.stringify(result))).best).toEqual(
+          bestOf(poll(twoAndTwo).ballots),
+        )
+      }
+    }
+  })
+
+  it('shows everything as before once every voice has two ballots', () => {
+    const best = bestOf(poll(twoAndTwo).ballots)
+    for (const reader of readers) {
+      for (const result of Object.values(sent(twoAndTwo, reader))) {
+        expect(result?.shown, reader).toEqual({ detail: 'full', ...best })
+      }
+    }
+  })
+
+  it('shows the order alone while a voice has fewer than two ballots, none included', () => {
+    const playersOnly: readonly Cast[] = [
+      ['bruno', 'player', ['caio', 'bruno']],
+      ['caio', 'player', ['bruno', 'dora']],
+      ['dora', 'player', ['caio']],
+    ]
+    const twoOrganizersOnePlayer: readonly Cast[] = [...twoAndTwo.slice(0, 3)]
+    for (const ballots of [playersOnly, twoOrganizersOnePlayer]) {
+      expect(sent(ballots, 'bruno').day?.shown.detail).toBe('order')
+      expect(sent(ballots, 'bruno').cup?.shown.detail).toBe('order')
+    }
+    /* Ana's the only ballot: the order is hers, said without whose it is or how many there are. */
+    const hers: readonly Cast[] = [anaAlone[0] ?? ['ana', 'organizer', ['caio']]]
+    expect(sent(hers, 'bruno').day?.shown).toEqual({
+      detail: 'order',
+      standings: ['caio', 'dora', 'eva', 'fabio', 'bruno'].map((playerId, index) => ({
+        playerId,
+        place: index + 1,
+      })),
+    })
+  })
+
+  it('crowns from the order what the server crowns from every ballot', () => {
+    const stored = poll(anaAlone)
+    const seen = pollAsRead(new Set(['bruno']), stored)
+    expect(pollWinner(seen)).toBe(pollWinner(stored))
+    expect(pollWinner(seen)).not.toBeNull()
+    expect(
+      bestOfServed(competitionPollAsRead(new Set(['bruno']), award(anaAlone))).standings[0]
+        ?.playerId,
+    ).toBe(pollWinner(stored))
+  })
+})
+
 describe('a poll as each reader gets it (C27.9)', () => {
   const at = '2026-12-09T22:00:00.000Z'
   const goal = Poll.parse({
@@ -715,8 +865,10 @@ describe('a poll as each reader gets it (C27.9)', () => {
         expect(goalSeen.result?.tally, reader).toEqual(tallyVotes(goal.votes))
       }
       if (best.kind === 'bestPlayer' && bestSeen.kind === 'bestPlayer') {
-        expect(bestSeen.result?.best, reader).toEqual(bestOf(best.ballots))
-        expect(awardSeen.result?.best, reader).toEqual(bestOf(best.ballots))
+        /* One organizer ranked: the order alone (decision 60). */
+        expect(bestSeen.result?.shown, reader).toEqual(bestShown(bestOf(best.ballots)))
+        expect(bestSeen.result?.shown.detail, reader).toBe('order')
+        expect(awardSeen.result?.shown, reader).toEqual(bestShown(bestOf(best.ballots)))
       }
     }
   })
