@@ -112,3 +112,13 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 - A minute later the same emailed link was opened again: `account/verify` "failed" for a signed-in
   visitor, and `/entrar` showed "Você já entrou neste aparelho" with no word that the link was spent.
   Minor: say the link was already used, or send a signed-in visitor on to where they were.
+
+### Championship game page: "Algo quebrou aqui" (164e7ead, found by the owner)
+
+- **Where**: `/app/campeonatos/<competitionId>/jogos/<matchId>`, a league game (`<competitionId>.liga.<uuid>~<uuid>`).
+- **Error** (client.error, boundary, 3 times): "ApiRequestError: Not a filter this history takes", from
+  `historyPage`.
+- **Likely cause**: `historyFilterOf` (`packages/domain/src/subjects.ts`) refuses a filter value over 100
+  characters; the page's media history asks `match=<matchId>`, 115 characters for a league game.
+- **Expected**: the game opens (with no media, or its media).
+- Sent to the coordinator as a likely release blocker.
