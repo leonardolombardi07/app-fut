@@ -77,8 +77,18 @@ export function Claim() {
   const fragment = useFragment()
   /* Read once, when the page opens: what is kept later is for a later visit. */
   const [kept] = useState(keptSecret)
+  /* Not read yet is not "no secret": the page says nothing about the link until it has looked. */
+  if (fragment === null) return <Waiting />
   const secret = fragment === '' ? kept : fragment
   return <ClaimFor key={secret} secret={secret} fromAddress={fragment !== ''} />
+}
+
+function Waiting() {
+  return (
+    <Frame title={<FormattedMessage id="signIn.claim.title" />} testId="sign-in-claim-loading">
+      <div className="h-40 animate-pulse rounded-xl bg-surface" aria-hidden />
+    </Frame>
+  )
 }
 
 function ClaimFor({ secret, fromAddress }: { secret: string; fromAddress: boolean }) {
@@ -179,13 +189,7 @@ function ClaimFor({ secret, fromAddress }: { secret: string; fromAddress: boolea
       </Frame>
     )
   }
-  if (step.kind === 'loading') {
-    return (
-      <Frame title={<FormattedMessage id="signIn.claim.title" />} testId="sign-in-claim-loading">
-        <div className="h-40 animate-pulse rounded-xl bg-surface" aria-hidden />
-      </Frame>
-    )
-  }
+  if (step.kind === 'loading') return <Waiting />
   const { claim } = step
   return (
     <Frame title={<FormattedMessage id="signIn.claim.title" />} testId="sign-in-claim">

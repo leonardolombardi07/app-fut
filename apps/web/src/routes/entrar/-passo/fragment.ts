@@ -16,11 +16,17 @@ function secretOf(): string {
   return window.location.hash.slice(1)
 }
 
+/** Not read yet: on the server, or while hydrating from what it drew. */
+function unread(): null {
+  return null
+}
+
 /**
  * The secret a link carries in its fragment, which no server sees: the one
- * in the address bar now. Empty while rendering on the server and when the
- * address has none.
+ * in the address bar now, empty when the address has none, `null` until the
+ * address has been read (a page must not call a link incomplete before it
+ * has looked).
  */
-export function useFragment(): string {
-  return useSyncExternalStore(subscribe, secretOf, () => '')
+export function useFragment(): string | null {
+  return useSyncExternalStore(subscribe, secretOf, unread)
 }

@@ -16,6 +16,14 @@ import { useFragment } from './fragment'
  */
 export function Confirm() {
   const secret = useFragment()
+  /* Not read yet: nothing to say about the link until the address is read. */
+  if (secret === null) {
+    return (
+      <Frame title={<FormattedMessage id="signIn.confirm.title" />} testId="sign-in-confirm">
+        <div className="h-24 animate-pulse rounded-xl bg-surface" aria-hidden />
+      </Frame>
+    )
+  }
   return <ConfirmFor key={secret} secret={secret} />
 }
 
