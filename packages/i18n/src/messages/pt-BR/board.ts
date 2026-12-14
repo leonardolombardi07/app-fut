@@ -195,6 +195,13 @@ export const board = {
   'recap.best.howLabel': 'Como a nota é calculada',
   'recap.best.how':
     'Cada ranking dá 5 pontos ao 1º, 4 ao 2º e assim até 1 ao 5º, mesmo que tenha só um nome. A nota é a parte do máximo que a pessoa recebeu: 100 é ser o 1º de todo mundo. Os rankings dos organizadores valem juntos como uma voz que pesa tudo quando só ela votou e vai cedendo espaço conforme os jogadores votam, sem passar de 80% para os jogadores.',
+  'recap.best.orderOnly': 'Por enquanto, só a ordem.',
+  'recap.best.orderOnly.closed': 'Só a ordem.',
+  'recap.best.hiddenLabel': 'Por que não aparecem as notas',
+  'recap.best.hidden':
+    'Com um ranking só de organizador ou só de jogador, as notas e o ranking de cada lado mostrariam o voto de alguém. Por isso, enquanto um dos lados tiver menos de dois rankings, aparece só a ordem, contada do mesmo jeito. As notas voltam quando cada lado tiver pelo menos dois.',
+  'recap.best.hidden.closed':
+    'Com um ranking só de organizador ou só de jogador, as notas e o ranking de cada lado mostrariam o voto de alguém. Por isso, quando um dos lados tem menos de dois rankings, aparece só a ordem, contada do mesmo jeito.',
   'recap.best.empty.all': 'Ninguém montou um ranking ainda.',
   'recap.best.empty.organizer': 'Os organizadores ainda não montaram o ranking deles.',
   'recap.best.empty.player': 'A democracia ainda não falou: nenhum jogador montou um ranking.',

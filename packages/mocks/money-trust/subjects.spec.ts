@@ -19,6 +19,7 @@ import {
   MatchId,
   StageId,
   TeamId,
+  bestShown,
   competitionPollAsRead,
   pollAsRead,
   personAsRead,
@@ -4365,7 +4366,7 @@ describe('polls by subject (C27.9)', () => {
         expect(sent.result?.tally, sent.id).toEqual(tallyVotes(stored.votes))
       }
       if (stored.kind === 'bestPlayer' && sent.kind === 'bestPlayer') {
-        expect(sent.result?.best, sent.id).toEqual(bestOf(stored.ballots))
+        expect(sent.result?.shown, sent.id).toEqual(bestShown(bestOf(stored.ballots)))
       }
     }
     return rows?.length ?? 0
@@ -4532,7 +4533,132 @@ describe('polls by subject (C27.9)', () => {
         poll?.ballots.every((ballot) => ballot.voterId === people[as]),
         as,
       ).toBe(true)
-      expect(poll?.result?.best, as).toEqual(bestOf(row.ballots))
+      /* One organizer ranked: the order alone (C27.21, decision 60). */
+      expect(poll?.result?.shown, as).toEqual(bestShown(bestOf(row.ballots)))
+      expect(poll?.result?.shown.detail, as).toBe('order')
+    }
+  })
+})
+
+describe('a ranked poll never shows a single ballot, by subject (C27.21, decision 60)', () => {
+  /** What a result sends besides who is where: any of these lets a ballot be worked back. */
+  const detail = /"(score|firsts|parts|weight|ballots)"/
+
+  /**
+   * The day's ranked vote as sent to `as`: their own ballot at most, what the
+   * rule shows of every ballot, and for an older tab nothing but the order.
+   */
+  function shownTo(world: Harness, as: Person, rows: readonly unknown[] | undefined) {
+    const sent = (rows ?? []).map((row) => Poll.parse(row)).find((row) => row.id === 'poll-one')
+    const stored = world.db.get('polls', 'poll-one')
+    if (sent?.kind !== 'bestPlayer' || stored?.kind !== 'bestPlayer') {
+      throw new Error(`no ranked vote to ${as}`)
+    }
+    expect(sent, as).toEqual(pollAsRead(new Set([people[as]]), stored))
+    expect(
+      sent.ballots.every((ballot) => ballot.voterId === people[as]),
+      as,
+    ).toBe(true)
+    const shown = sent.result?.shown
+    if (shown === undefined) throw new Error(`no result to ${as}`)
+    expect(shown, as).toEqual(bestShown(bestOf(stored.ballots)))
+    if (shown.detail === 'order') {
+      expect(JSON.stringify(shown), as).not.toMatch(detail)
+      expect(
+        sent.result?.best.standings.every((row) => row.score === 0 && row.firsts === 0),
+        as,
+      ).toBe(true)
+      expect(sent.result?.best.parts.organizer.ballots, as).toBe(0)
+      expect(sent.result?.best.parts.player.ballots, as).toBe(0)
+    } else expect(sent.result?.best, as).toEqual(bestOf(stored.ballots))
+    return shown
+  }
+
+  it("sends nobody Ada's ballot, on any path, while she is the one organizer who ranked", async () => {
+    const world = harness({ subjects: true, shared: true })
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-one', courtEntryId: 'court-one' },
+      'admin',
+    )
+    /* Ada is the only organizer; she puts Bruno fifth. Two players rank. */
+    const adas = [people.monthly, people.hired, people.dropIn, people.guest, people.member]
+    world.ok('submitBallot', { sessionId: ids.live, pollId: 'poll-one', ranking: adas }, 'admin')
+    for (const [as, ranking] of [
+      ['member', [people.monthly, people.hired]],
+      ['hired', [people.member, people.monthly]],
+    ] as const) {
+      world.ok('submitBallot', { sessionId: ids.live, pollId: 'poll-one', ranking }, as)
+    }
+
+    const readers = ['admin', 'member', 'monthly', 'guest'] as const
+    const before = new Map<Person, Awaited<ReturnType<typeof whole>>>()
+    for (const as of readers) {
+      const opened = await whole(world, as, day)
+      before.set(as, opened)
+      const shown = shownTo(world, as, opened.rows.polls)
+      expect(shown.detail, as).toBe('order')
+      /* No "Organizadores: Bruno 5o": the older tab's organizers' part is empty too. */
+      const sent = (opened.rows.polls ?? []).map((row) => Poll.parse(row))
+      for (const poll of sent) {
+        if (poll.kind === 'bestPlayer')
+          expect(poll.result?.best.parts.organizer.standings).toEqual([])
+      }
+    }
+
+    /* A command's rows: a third player ranks; what comes back is the order. */
+    const answered = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'submitBallot',
+            commandId: 'c-rank',
+            input: { sessionId: ids.live, pollId: 'poll-one', ranking: [people.member] },
+          },
+        ],
+      },
+      people.dropIn,
+    )
+    if (answered.status !== 200) throw new Error(JSON.stringify(answered.body))
+    const [outcome] = answered.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error(JSON.stringify(outcome))
+    const wrote = outcome.wrote.find((entry) => entry.subject === day)
+    expect(shownTo(world, 'dropIn', wrote?.changed.polls).detail).toBe('order')
+
+    /* Caio becomes an organizer and ranks: two in each voice, and everything shows. */
+    world.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
+    world.ok(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-one', ranking: [people.member, people.hired] },
+      'monthly',
+    )
+    const stored = world.db.get('polls', 'poll-one')
+    expect(
+      stored?.kind === 'bestPlayer' ? stored.ballots.map((ballot) => ballot.voice) : [],
+    ).toEqual(['organizer', 'player', 'player', 'player', 'organizer'])
+    const held = new Map<Person, Awaited<ReturnType<typeof whole>>>()
+    for (const as of ['admin', 'member', 'guest'] as const) {
+      const from = before.get(as)
+      if (from === undefined) throw new Error(as)
+      const [since] = (
+        await read(world, as, [{ key: day, since: from.version, access: from.access }])
+      ).subjects
+      if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
+      expect(shownTo(world, as, since.changed.polls).detail, as).toBe('full')
+      held.set(as, await whole(world, as, day))
+    }
+
+    /* Caio takes his ballot back: Ada is alone again, and the detail goes with it. */
+    world.ok('submitBallot', { sessionId: ids.live, pollId: 'poll-one', ranking: [] }, 'monthly')
+    for (const as of ['admin', 'member', 'guest'] as const) {
+      const from = held.get(as)
+      if (from === undefined) throw new Error(as)
+      const [since] = (
+        await read(world, as, [{ key: day, since: from.version, access: from.access }])
+      ).subjects
+      if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
+      expect(shownTo(world, as, since.changed.polls).detail, as).toBe('order')
+      expect(shownTo(world, as, (await whole(world, as, day)).rows.polls).detail, as).toBe('order')
     }
   })
 })

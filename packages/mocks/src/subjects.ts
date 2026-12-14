@@ -181,8 +181,11 @@ const outsiderReads = hiredDayReads
  * a "since" would not send a plan that did not move, so his device reads whole.
  * 6: a poll carries only the reader's own vote or ballot and the server's
  * count (C27.9); a device that held the others' votes reads whole and drops them.
+ * 7: a ranked vote with a voice of fewer than two ballots is sent its order
+ * alone (C27.21, decision 60); a device that held its scores and parts reads
+ * whole, though no ballot moved.
  */
-const rulesVersion = 6
+const rulesVersion = 7
 
 /**
  * A short digest of what this reader may see in a subject (section 4,

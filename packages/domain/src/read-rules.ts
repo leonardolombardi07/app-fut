@@ -1,4 +1,4 @@
-import { bestOf } from './best-of'
+import { bestOf, bestOfBefore, bestShown, type RankedBallot } from './best-of'
 import { takesPrice, tallyVotes, type OpenCall, type Poll } from './community'
 import { type CompetitionPoll } from './competition-awards'
 import { contactAsSeen } from './contact'
@@ -624,14 +624,16 @@ export function sessionAsRead(reader: Reader, row: Session): Session {
  * or ballot and what all of them add up to, computed here from every one
  * (the tally, or the ranking with each voice's part), never who voted for
  * whom. The same for everyone who may read the poll, its organizers included,
- * open or closed. The result is computed on every read and never stored.
+ * open or closed. The result is computed on every read and never stored. A
+ * ranking shows only its order while a voice has fewer than two ballots
+ * (decision 60, `bestShown`), so no part is one person's ballot.
  */
 export function pollAsRead(selves: ReadonlySet<string>, row: Poll): Poll {
   if (row.kind === 'bestPlayer') {
     return {
       ...row,
       ballots: row.ballots.filter((ballot) => selves.has(ballot.voterId)),
-      result: { best: bestOf(row.ballots) },
+      result: rankedAsRead(row.ballots),
     }
   }
   return {
@@ -649,8 +651,14 @@ export function competitionPollAsRead(
   return {
     ...row,
     ballots: row.ballots.filter((ballot) => selves.has(ballot.voterId)),
-    result: { best: bestOf(row.ballots) },
+    result: rankedAsRead(row.ballots),
   }
+}
+
+/** A ranked vote's result as every reader gets it: what of it shows (decision 60), and that for an older tab. */
+function rankedAsRead(ballots: readonly RankedBallot[]) {
+  const shown = bestShown(bestOf(ballots))
+  return { shown, best: bestOfBefore(shown) }
 }
 
 /**
