@@ -61,7 +61,7 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 | Step | What | Result |
 | ---- | ---- | ------ |
 | 1 | Private window meets Vercel's wall | Passed (2026-12-14): the wall, not the app |
-| 2 | Sign in; group, players (nicknames, positions), caixa as in production | Blocked: after the fence was re-saved, address B still got no mail. Resend answered 403 to every send to it (200 to address A); the connected Resend account has no verified domain (testing mode delivers only to the owner). Not a production risk: production signs in with Google only and has no Resend variables (coordinator, from docs/operations.md). Not proven on the copy: email sign-in for a second address. Workaround: link his player to address A on the copy with `backend.mjs link --rebind` |
+| 2 | Sign in; group, players (nicknames, positions), caixa as in production | Signed in (via rebind); checks pending. Earlier block: after the fence was re-saved, address B still got no mail. Resend answered 403 to every send to it (200 to address A); the connected Resend account has no verified domain (testing mode delivers only to the owner). Not a production risk: production signs in with Google only and has no Resend variables (coordinator, from docs/operations.md). Not proven on the copy: email sign-in for a second address. Workaround: link his player to address A on the copy with `backend.mjs link --rebind` |
 | 3 | Past pelada and its resenha: scores, top scorer, polls with a result | Pending |
 | 4 | Caixa: balance, entries, a receipt | Pending |
 | 5 | Invite link in a private window: "Entrar" and back to the invite | Pending |
@@ -79,3 +79,14 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
   host that page answers 404.
 - **Expected**: a link on the web app's address (the copy's alias), where the person is signed in.
 - **Workaround**: keep the path and the `#` part, change the host to the web alias.
+
+### Sign-in on a re-raised copy (164e7ead)
+
+- **What happened**: after the copy was torn down and raised again, the account made on the old copy
+  no longer existed (the new copy branches from production again), so the claim page showed "Este
+  link de vínculo já foi usado, venceu ou não está completo" to a signed-out visitor, though the
+  link was unused.
+- **Expected**: for a signed-out visitor, a prompt to sign in first, keeping the link; the error only
+  for a link truly used, expired or cut.
+- **Outcome**: after signing in with address A again and opening the corrected link, the rebind
+  worked: address A is the owner's player on the copy.
