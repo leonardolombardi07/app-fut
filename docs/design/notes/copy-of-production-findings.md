@@ -61,7 +61,7 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 | Step | What | Result |
 | ---- | ---- | ------ |
 | 1 | Private window meets Vercel's wall | Passed (2026-12-14): the wall, not the app |
-| 2 | Sign in; group, players (nicknames, positions), caixa as in production | Blocked: after the fence was re-saved, address B still got no mail. Resend answered 403 to every send to it (200 to address A); the connected Resend account has no verified domain (testing mode delivers only to the owner). Sent to the coordinator as a possible production risk. Workaround: link his player to address A on the copy with `backend.mjs link --rebind` |
+| 2 | Sign in; group, players (nicknames, positions), caixa as in production | Blocked: after the fence was re-saved, address B still got no mail. Resend answered 403 to every send to it (200 to address A); the connected Resend account has no verified domain (testing mode delivers only to the owner). Not a production risk: production signs in with Google only and has no Resend variables (coordinator, from docs/operations.md). Not proven on the copy: email sign-in for a second address. Workaround: link his player to address A on the copy with `backend.mjs link --rebind` |
 | 3 | Past pelada and its resenha: scores, top scorer, polls with a result | Pending |
 | 4 | Caixa: balance, entries, a receipt | Pending |
 | 5 | Invite link in a private window: "Entrar" and back to the invite | Pending |
