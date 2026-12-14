@@ -94,7 +94,7 @@ export function CodeCard({
         ) : (
           <>
             <p
-              className="min-w-0 flex-1 font-mono text-xl font-semibold tracking-widest select-all"
+              className="flex-1 font-mono text-xl font-semibold tracking-widest whitespace-nowrap select-all"
               data-testid="me-code-value"
             >
               {shown}
