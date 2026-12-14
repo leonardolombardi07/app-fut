@@ -4,6 +4,10 @@ Written 2026-12-11 as twenty-eight releases, and re-cut on 2026-12-13 for the re
 
 The earlier plan's releases are now pieces of this one. Their sections stay below ("What each piece carries"), for what each changes and its read-only checks.
 
+## Every release that changes the database
+
+Decided 2026-12-14 (owner decision 62): before a release that adds a migration, changes `upgrades.ts` or changes `rowShape`, run `.\scripts\rehearse.ps1 -Candidate <sha>` on this machine (`docs/operations.md`, "Deploying"). It starts from what production runs, read from its API, so it needs no edit between releases. Its result ("Every check passed", or what failed) goes in the release's section here. After the release ships, `-To prod -Refresh` writes the fixture again.
+
 ## What the release carries
 
 "Shape" is `rowShape` (reads / writes) in `apps/api/src/store.ts`.

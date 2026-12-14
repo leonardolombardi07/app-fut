@@ -275,9 +275,9 @@ made by hand, with `.\scripts\rehearse.ps1 -Copy`.
   - the copy of production (`copy.yml`, step 1 above) runs both hops with their row upgrades,
     health and invariants, then serves the result to look at;
   - the release runs both hops again on its own one-day copy before it touches production.
-- **The tool stays** for a future chain of single releases. Its step table, at the top of
-  `scripts/rehearse.ps1`, names the earlier plan's commits, and it has never run against Neon.
-  Before using it again, ask a session to refresh that table and to walk you through its own
+- **The tool stays** for a single release. `scripts/rehearse.ps1 -Copy` now runs production's
+  commit (read from its API) and then the candidate, and it has never run against Neon.
+  Before using it, ask a session to walk you through its own
   safety steps (a new branch, its role's password reset, an unpooled address typed into a masked
   prompt; `docs/design/notes/w25-release-rehearsal.md`, "The dress rehearsal").
 

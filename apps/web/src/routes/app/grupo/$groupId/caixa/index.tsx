@@ -12,6 +12,7 @@ import {
   type GroupId,
   type PlayerId,
   type LedgerEntryId,
+  type OpeningEntry,
   type Pool,
   type PoolId,
   SessionId,
@@ -80,6 +81,7 @@ import { Pane, PaneOpener, usePaneOpen } from './-index/pane'
 import { Pending } from '../../../-shared/ledger/pending'
 import { useMoneyZone, useWholeMoneyInput, viewMoneyInput } from '../../../-shared/whole-money'
 import { usePartyNames } from '../../../-shared/ledger/parties'
+import { OpeningSheet } from '../../../-shared/ledger/opening-sheet'
 import { PaymentSheet, editTarget, type PaymentTarget } from '../../../-shared/ledger/payment-sheet'
 import { PoolSheet } from './-index/pool-sheet'
 import { ViewsPanel, type ScopeChoice } from './-index/views-panel'
@@ -403,6 +405,8 @@ function LedgerBody({
 
   const [expense, setExpense] = useState<ExpenseForm>()
   const [paying, setPaying] = useState<PaymentTarget>()
+  /* The opening being set, or the standing one being corrected. */
+  const [opening, setOpening] = useState<{ replaces: OpeningEntry | undefined }>()
   /* The rateio being made (`new`) or changed. */
   const [poolForm, setPoolForm] = useState<Pool | 'new'>()
   const [tab, setTab] = useState<'main' | 'balances'>('main')
@@ -429,6 +433,7 @@ function LedgerBody({
             : access.manage
               ? 'pot'
               : viewer,
+        payee: '',
         method: 'equal',
         selected: currentPool ? currentPool.members : access.manage ? [] : [viewer],
         amounts: {},
@@ -449,8 +454,11 @@ function LedgerBody({
   const targetDay = targetSession
     ? calendarDay(Date.parse(targetSession.startsAt), timeZone)
     : today
-  function preset(kind: Preset) {
+  function preset(kind: Preset | 'opening') {
     switch (kind) {
+      case 'opening':
+        setOpening({ replaces: undefined })
+        break
       case 'courtMonth':
         startExpense({ category: 'court', period: thisMonth, selected: ['pot'] })
         break
@@ -524,6 +532,7 @@ function LedgerBody({
   /** Correct an entry: the sheet that recorded it, filled in, records the new version. */
   function edit(entry: EditableEntry) {
     if (entry.kind === 'expense') startExpense(draftOf(entry), entry.id)
+    else if (entry.kind === 'opening') setOpening({ replaces: entry })
     else setPaying(editTarget(entry))
   }
 
@@ -664,11 +673,22 @@ function LedgerBody({
           testId="preset"
           align="end"
           value={undefined}
-          options={presets.map((each) => ({
-            value: each,
-            label: intl.formatMessage({ id: `ledger.quick.${each}` }),
-            disabled: aboutSession.has(each) && target === undefined,
-          }))}
+          options={[
+            ...presets.map((each) => ({
+              value: each,
+              label: intl.formatMessage({ id: `ledger.quick.${each}` }),
+              disabled: aboutSession.has(each) && target === undefined,
+            })),
+            /* Only while none stands: the standing one is corrected from its line. */
+            ...(whole.opening === undefined
+              ? [
+                  {
+                    value: 'opening' as const,
+                    label: intl.formatMessage({ id: 'ledger.opening.title' }),
+                  },
+                ]
+              : []),
+          ]}
           onValueChange={preset}
           trigger={
             <Button
@@ -842,6 +862,13 @@ function LedgerBody({
       }
       cash={whole.cash}
       opening={whole.opening}
+      onOpening={
+        access.manage && whole.opening === undefined && whole.cash === 0
+          ? () => {
+              setOpening({ replaces: undefined })
+            }
+          : undefined
+      }
       outstanding={whole.outstanding}
       spentThisMonth={spentThisMonth}
       monthName={monthName(thisMonth)}
@@ -1059,6 +1086,7 @@ function LedgerBody({
           sessions={sessionChoices}
           competitions={competitionChoices}
           pools={poolChoices}
+          payees={whole.payees}
           access={access}
           viewer={viewer}
           nameOf={nameOf}
@@ -1081,6 +1109,16 @@ function LedgerBody({
           competitionId={scope.kind === 'competition' ? scope.id : undefined}
         />
       ) : null}
+      {opening === undefined ? null : (
+        <OpeningSheet
+          groupId={groupId}
+          replaces={opening.replaces}
+          today={today}
+          onClose={() => {
+            setOpening(undefined)
+          }}
+        />
+      )}
       {poolForm === undefined ? null : (
         <PoolSheet
           pool={poolForm === 'new' ? undefined : poolForm}

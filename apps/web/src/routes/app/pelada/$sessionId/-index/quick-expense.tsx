@@ -13,6 +13,7 @@ import {
   daySubject,
   useAttendancesOfSessions,
   useGroup,
+  useGroupMoneyUnwaited,
   useMemberships,
   usePlayers,
   useStanding,
@@ -21,6 +22,7 @@ import {
 import { useFormat } from '@/lib/format'
 import { ExpenseSheet, type ExpenseDraft } from '../../../-shared/ledger/expense-sheet'
 import { usePartyNames } from '../../../-shared/ledger/parties'
+import { useWholeMoneyInput } from '../../../-shared/whole-money'
 
 /**
  * It reads what the sheet needs the way the pelada's caixa (`ScopedLedger`) does, kept
@@ -39,6 +41,8 @@ export function QuickExpense({ session, onClose }: { session: Session; onClose: 
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const nameOf = usePartyNames(players, viewer)
   const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
+  /* Earlier payees are a suggestion: the sheet does not wait for them. */
+  const payees = useGroupMoneyUnwaited(useWholeMoneyInput(groupId))?.payees ?? []
 
   /* Who came, so dividing among them is one tap. */
   const attendanceIds = useMemo(() => [session.id], [session.id])
@@ -86,6 +90,7 @@ export function QuickExpense({ session, onClose }: { session: Session; onClose: 
     poolId: undefined,
     period: undefined,
     paidBy: access.manage ? 'pot' : viewer,
+    payee: '',
     method: 'equal',
     selected: access.manage ? [] : [viewer],
     amounts: {},
@@ -106,6 +111,7 @@ export function QuickExpense({ session, onClose }: { session: Session; onClose: 
       sessions={sessions}
       competitions={[]}
       pools={[]}
+      payees={payees}
       access={access}
       viewer={viewer}
       nameOf={nameOf}

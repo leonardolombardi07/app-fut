@@ -104,12 +104,14 @@ import {
   can,
   effectiveEntries,
   standingEntriesFor,
+  standingOpening,
   ledgerAccess,
   mayEditPool,
   paidCharges,
   poolProblem,
   mayAmend,
   mayRecordExpense,
+  mayRecordOpening,
   mayRecordPayment,
   mayClaimPayment,
   mayDecideClaim,
@@ -4423,6 +4425,38 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       kind: 'expense',
       method: split.method,
       shares: resolved.shares,
+      attachments: groupAttachments(ctx, input.groupId, attachments),
+    })
+  },
+
+  recordOpening(ctx, input) {
+    allow(ctx, input.groupId, 'ledger.edit')
+    /* Recorded as the organizer's Player in this group, as every ledger row names them. */
+    const { actor, access } = ledgerActor(ctx, input.groupId)
+    if (!mayRecordOpening(access)) refuse('forbidden', 'Only an organizer sets the opening balance')
+    refuseTakenId(ctx, 'ledger', input.entryId)
+    const ledger = groupLedger(ctx, input.groupId)
+    const standing = standingOpening(ledger)
+    if (input.replacesId === undefined) {
+      /* One stands at a time: a second would count the same cash twice. */
+      if (standing !== undefined) refuse('conflict', 'The caixa already has an opening balance')
+    } else {
+      const target = found(ctx.db.get('ledger', input.replacesId), 'Entry')
+      if (target.groupId !== input.groupId || target.kind !== 'opening') {
+        refuse('invalid', 'Only the opening balance of this group can be corrected')
+      }
+      /* Compare-and-set: correcting a version someone already replaced or reversed is refused. */
+      if (supersededIds(ledger).has(target.id)) {
+        refuse('conflict', 'The opening balance was changed in the meantime')
+      }
+    }
+    const { entryId, attachments, ...opening } = input
+    ctx.db.put('ledger', {
+      ...opening,
+      id: entryId,
+      at: ctx.now,
+      recordedBy: actor,
+      kind: 'opening',
       attachments: groupAttachments(ctx, input.groupId, attachments),
     })
   },

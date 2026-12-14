@@ -111,6 +111,7 @@ import {
   BillingPeriod,
   ChargeReason,
   EntryNote,
+  Payee,
   ExpenseCategory,
   LedgerEntry,
   LedgerSettings,
@@ -1558,12 +1559,31 @@ export const commands = {
       category: ExpenseCategory,
       amount,
       paidBy: Party,
+      /** Who outside the group received it: a name, never a party. */
+      payee: Payee.optional(),
       date: LocalDate,
       split: SplitInput,
       sessionId: SessionId.optional(),
       competitionId: CompetitionId.optional(),
       poolId: PoolId.optional(),
       period: BillingPeriod.optional(),
+      note: EntryNote.optional(),
+      attachments: AttachmentList.optional(),
+      replacesId: LedgerEntryId.optional(),
+    }),
+    touches: ['ledger'],
+  }),
+  /**
+   * What the pot already held when the caixa began here: its cash, nobody's
+   * debt. One stands at a time; with `replacesId` it corrects the standing one.
+   * Organizers only.
+   */
+  recordOpening: command({
+    input: z.object({
+      entryId: LedgerEntryId,
+      groupId: GroupId,
+      amount,
+      date: LocalDate,
       note: EntryNote.optional(),
       attachments: AttachmentList.optional(),
       replacesId: LedgerEntryId.optional(),

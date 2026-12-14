@@ -32,6 +32,7 @@ export function Dashboard({
   scopes,
   recent,
   onScope,
+  onOpening,
 }: {
   mine: ReactNode
   /** The pot's cash: absent to who does not see the group's spending. */
@@ -48,6 +49,8 @@ export function Dashboard({
   /** The last few entries, a list of their own: they come apart from these totals. */
   recent: ReactNode
   onScope: (scope: Scope) => void
+  /** Set while the pot is empty and no opening stands, to who may set one. */
+  onOpening: (() => void) | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -65,6 +68,22 @@ export function Dashboard({
           spentThisMonth={spentThisMonth}
           monthName={monthName}
         />
+      )}
+      {onOpening === undefined ? null : (
+        <Card className="flex flex-wrap items-center gap-3" data-testid="ledger-opening-prompt">
+          <p className="min-w-0 flex-1 basis-48 text-sm text-text-muted">
+            <FormattedMessage id="ledger.opening.startHint" />
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="max-md:min-h-11"
+            onClick={onOpening}
+            data-testid="ledger-opening-start"
+          >
+            <FormattedMessage id="ledger.opening.start" />
+          </Button>
+        </Card>
       )}
       {monthly ? <MonthlyCharge monthly={monthly} /> : null}
 
