@@ -61,7 +61,7 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 | Step | What | Result |
 | ---- | ---- | ------ |
 | 1 | Private window meets Vercel's wall | Passed (2026-12-14): the wall, not the app |
-| 2 | Sign in; group, players (nicknames, positions), caixa as in production | Pending |
+| 2 | Sign in; group, players (nicknames, positions), caixa as in production | In progress: address A signed in and met "Por enquanto, só com convite" (an account with no player; expected with `SIGN_UP=invite`). Address B got no mail; checking whether it is in the fence or in spam |
 | 3 | Past pelada and its resenha: scores, top scorer, polls with a result | Pending |
 | 4 | Caixa: balance, entries, a receipt | Pending |
 | 5 | Invite link in a private window: "Entrar" and back to the invite | Pending |
