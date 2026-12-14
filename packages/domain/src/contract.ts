@@ -68,6 +68,7 @@ import {
   AvailabilityId,
   CompetitionId,
   CourtId,
+  ErasureId,
   GroupId,
   Instant,
   InviteId,
@@ -1672,6 +1673,31 @@ export const commands = {
     input: z.object({ playerId: PlayerId }),
     touches: ['players'],
   }),
+  /**
+   * The person asks to have their data erased (C27.14, decision 65): their
+   * Players read as unlinked and nobody finds them by their code until
+   * `dueAt`, when the irreversible part may run. Refused to the only
+   * organizer of a group, who hands it over or deletes it first. Sent only by
+   * the account route, which checks a fresh sign-in and ends every session
+   * (`accountRouteCommands`).
+   */
+  requestErasure: command({
+    input: z.object({
+      erasureId: ErasureId,
+      /** Every group the person has a Player in: refused if one is missing. */
+      groupIds: z.array(GroupId).max(500),
+    }),
+    touches: ['people', 'players'],
+  }),
+  /** Signing in again within the grace: everything as it was. Sent only at sign-in. */
+  cancelErasure: command({
+    input: z.object({
+      erasureId: ErasureId,
+      /** Every group where a Player holds the person aside: refused if one is missing. */
+      groupIds: z.array(GroupId).max(500),
+    }),
+    touches: ['people', 'players'],
+  }),
 
   /* Discovery */
   /** Ask the network for a player for a session or a championship team, or for teams. */
@@ -2465,6 +2491,17 @@ export const commands = {
 
 export type CommandName = keyof typeof commands
 export const commandNames = Object.keys(commands) as CommandName[]
+
+/**
+ * Commands only the account's own routes send, never `POST /commands` nor an
+ * assistant: asking to be erased needs a fresh sign-in and signs the person
+ * out everywhere, which only that route can check and do; cancelling is what
+ * signing in does (C27.14).
+ */
+export const accountRouteCommands: ReadonlySet<CommandName> = new Set<CommandName>([
+  'requestErasure',
+  'cancelErasure',
+])
 
 export type CommandInput<Name extends CommandName> = z.input<(typeof commands)[Name]['input']>
 export type CommandData<Name extends CommandName> = z.output<(typeof commands)[Name]['input']>

@@ -827,6 +827,59 @@ describe('since', () => {
     expect(held.get('dropIn')?.get(history)?.rows.get('ledger')?.has('rev-1')).toBe(false)
   })
 
+  /*
+   * Asking to be erased hides the person from the devices already holding
+   * the group, not only from a fresh read; a cancel brings them back the
+   * same way (C27.14).
+   */
+  it('takes an erasure request and its cancel to every device that holds the groups', async () => {
+    const world = harness({ subjects: true, shared: true })
+    const readers = ['admin', 'monthly', 'otherAdmin'] as const
+    const keys = [core, `core:${ids.otherGroup}`]
+    const held = new Map<string, { version: number; access: string; rows: Held }>()
+    for (const as of readers) {
+      for (const key of keys) {
+        const [answer] = (await read(world, as, [{ key }])).subjects
+        if (answer?.kind !== 'whole') continue
+        held.set(`${as} ${key}`, {
+          version: answer.version,
+          access: answer.access,
+          rows: hold(answer),
+        })
+      }
+    }
+    // Each group's core, as an organizer and a member of the first and the other's organizer hold it.
+    expect(held.size).toBe(3)
+    const groupIds = [ids.group, ids.otherGroup]
+    async function catchUp(step: string) {
+      for (const [name, device] of held) {
+        const [as = 'admin', key = core] = name.split(' ')
+        const reader = readers.find((one) => one === as) ?? 'admin'
+        const [since] = (
+          await read(world, reader, [{ key, since: device.version, access: device.access }])
+        ).subjects
+        if (since?.kind !== 'since') throw new Error(`${step}: ${name}: ${String(since?.kind)}`)
+        apply(device.rows, since)
+        const now = await whole(world, reader, key)
+        expect(plain(device.rows), `${step}: ${name}`).toEqual(now.rows)
+        device.version = since.version
+        const players = [...(device.rows.get('players')?.values() ?? [])]
+        const linked = players.some(
+          (row) =>
+            typeof row === 'object' &&
+            row !== null &&
+            'personId' in row &&
+            row.personId === people.member,
+        )
+        expect(linked, `${step}: ${name}`).toBe(step === 'cancelled')
+      }
+    }
+    world.ok('requestErasure', { erasureId: 'erasure-1', groupIds }, 'member')
+    await catchUp('asked')
+    world.ok('cancelErasure', { erasureId: 'erasure-1', groupIds }, 'member')
+    await catchUp('cancelled')
+  })
+
   it('answers whole when what the reader may see changed, or the epoch is another', async () => {
     const world = harness({ subjects: true, shared: true })
     const before = await whole(world, 'member', history)

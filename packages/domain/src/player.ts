@@ -215,6 +215,13 @@ export const Player = z.object({
    * linked by the row upgrade, older than any window an organizer has.
    */
   linkedAt: Instant.optional(),
+  /**
+   * The Person this Player is linked to, held aside while that person's
+   * request to be erased waits out its grace (`requestErasure`): to everyone
+   * the Player reads as unlinked, and `cancelErasure` puts it back as
+   * `personId`. The server's alone: every read rule leaves it out.
+   */
+  erasureHold: PersonId.optional(),
   /** The membership it absorbed: old attribute changes, and P2's widened commands, name it. */
   membershipId: MembershipId.optional(),
   /** Member (with role and billing), visitor or left. */

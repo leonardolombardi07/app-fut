@@ -92,6 +92,13 @@ export const profilePath = '/entrar/perfil'
 export const claimPath = '/entrar/vincular'
 
 /**
+ * Where a person asks to have their data erased (C27.14). A sign-in page a
+ * person comes back to: asking needs a sign-in in the last ten minutes, so
+ * "Entrar de novo" there returns there.
+ */
+export const erasurePath = '/entrar/apagar'
+
+/**
  * Where to go once signed in: the page someone asked for while signed out,
  * kept for a quarter of an hour. Read on the server through `returnPath` only.
  */
@@ -112,7 +119,7 @@ export function returnPath(value: string | undefined): string | undefined {
     return undefined
   }
   const [path = ''] = value.split(/[?#]/)
-  if (path === claimPath) return value
+  if (path === claimPath || path === erasurePath) return value
   const first = path.split('/')[1] ?? ''
   return first === 'api' || first === 'entrar' || first === 'sair' ? undefined : value
 }

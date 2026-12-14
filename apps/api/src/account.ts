@@ -11,12 +11,15 @@ import {
   signUpAgeOf,
   GroupId,
   type Membership,
+  erasureDueAt,
+  mayAskErasure,
 } from '@repo/domain'
 import { actorFrom, linkOfferOf, membershipsOf, standingIn } from '@repo/mocks'
 import { z } from 'zod'
 import {
   claimPath,
   cookieValue,
+  erasurePath,
   landingPath,
   returnCookie,
   returnCookieGone,
@@ -28,6 +31,7 @@ import { auth, authConfig, signInWays } from './auth'
 import { recordStep, returnStep } from './auth-http'
 import { currentRequest, note } from './context'
 import { newEntityId } from './entity-id'
+import { cancelledJustNow, erasureFactsOf, erasuresOffered } from './erasure'
 import { recordEvent } from './events'
 import { limitedAnswer, overLimit } from './limit'
 import { mayFoundGroup, signUpWay } from './invite'
@@ -98,6 +102,10 @@ type Refusal =
   | 'minor'
   /** Sign-up is by invitation here (`invite.ts`): a claim link is the way in. */
   | 'inviteOnly'
+  /** Asking to be erased needs a sign-in in the last ten minutes: sign in again. */
+  | 'stale'
+  /** The only organizer of a group asks to be erased: hand it over or delete it first. */
+  | 'soleOrganizer'
 
 const statusOf: Record<Refusal, number> = {
   signedOut: 401,
@@ -109,6 +117,8 @@ const statusOf: Record<Refusal, number> = {
   taken: 409,
   minor: 403,
   inviteOnly: 403,
+  stale: 403,
+  soleOrganizer: 409,
 }
 
 class Refused extends Error {
@@ -221,6 +231,8 @@ function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Ref
   if (claim.kind === 'claim' && claim.madeBy !== 'operator' && player.personId !== undefined) {
     return 'taken'
   }
+  /* Held for a person whose erasure waits: a cancel gives it back to them (C27.14). */
+  if (player.erasureHold !== undefined) return 'taken'
   return null
 }
 
@@ -717,6 +729,101 @@ async function verifyLink(secret: string, request: Request): Promise<Response> {
   )
 }
 
+/** When this browser's session signed in: sessions are never extended, so its start. */
+async function signedInAt(account: Account): Promise<Instant | null> {
+  const [record] = await database().query('SELECT created_at FROM auth_session WHERE id = $1', [
+    account.sessionId,
+  ])
+  const at = isoOf(record?.created_at)
+  return at === null ? null : Instant.parse(at)
+}
+
+function nowInstant(): Instant {
+  return Instant.parse(new Date().toISOString())
+}
+
+/**
+ * What the erasure page shows before asking (C27.14): whether this session
+ * may ask now, the date it would run from, the groups they must hand over
+ * first, and what stays in each group.
+ */
+async function erasureState(account: Account): Promise<Response> {
+  const personId = account.personId ?? noPerson()
+  const at = await signedInAt(account)
+  const now = nowInstant()
+  const facts = await erasureFactsOf(personId)
+  return json(200, {
+    offered: erasuresOffered(),
+    fresh: at !== null && mayAskErasure(at, now),
+    dueAt: facts.waiting?.dueAt ?? erasureDueAt(now),
+    waiting: facts.waiting !== null,
+    alone: facts.alone,
+    stays: facts.stays,
+  })
+}
+
+/**
+ * Asking to be erased (decision 65): only while the app offers it
+ * (`erasuresOffered`), with a sign-in in the last ten minutes, and no group
+ * left with nobody in charge. Every session of the account ends, and every
+ * assistant it allowed; then the request is a command, logged. An answer
+ * lost on the way is harmless: asking again needs a sign-in, and signing in
+ * cancels whatever waited.
+ */
+async function askErasure(account: Account, request: Request): Promise<Response> {
+  const personId = account.personId ?? noPerson()
+  if (!erasuresOffered()) throw new NotConfigured('ERASURES')
+  const at = await signedInAt(account)
+  if (at === null || !mayAskErasure(at, nowInstant())) throw new Refused('stale')
+  const facts = await erasureFactsOf(personId)
+  if (facts.alone.length > 0) throw new Refused('soleOrganizer')
+  const erasureId = facts.waiting?.id ?? randomUUID()
+  /*
+   * Sessions end first: cut here, the person is only signed out and asks
+   * again. The other order could leave a request waiting with a session
+   * still open, which day 8 would have to catch.
+   */
+  const ended = await database().transaction(async (tx) => {
+    const sessions = await tx.query('SELECT id FROM auth_session WHERE user_id = $1', [
+      account.userId,
+    ])
+    await endAgentTokens(
+      tx,
+      sessions.map((record) => text(record, 'id')),
+    )
+    await endAgentGrants(tx, account.userId)
+    return await tx.query('DELETE FROM auth_session WHERE user_id = $1 RETURNING id', [
+      account.userId,
+    ])
+  })
+  const commandId = randomUUID()
+  const asked = await execute(
+    'requestErasure',
+    { commandId, input: { erasureId, groupIds: facts.groupIds } },
+    personId,
+    null,
+    commandId,
+    { kind: 'web' },
+  )
+  if (asked.status !== 200 && asked.status !== 204) {
+    return json(asked.status, 'body' in asked ? asked.body : {}, [
+      viewerCookieGone,
+      ...sessionCookiesGone(request),
+    ])
+  }
+  const waiting = (await erasureFactsOf(personId)).waiting
+  await keep('erasureAsked', personId, { sessionsEnded: ended.length })
+  return json(200, { dueAt: waiting?.dueAt ?? erasureDueAt(nowInstant()) }, [
+    viewerCookieGone,
+    ...sessionCookiesGone(request),
+    returnCookieGone,
+  ])
+}
+
+function noPerson(): never {
+  throw new Refused('forbidden')
+}
+
 async function answer(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const [action = '', id] = url.pathname.replace(/^\/api\/account\//, '').split('/')
@@ -788,6 +895,12 @@ async function answer(request: Request): Promise<Response> {
       : await useClaim(signedIn, input.data.token, request)
   }
 
+  if (action === 'erasure' && method === 'GET') {
+    return await erasureState(signedIn)
+  }
+  if (action === 'erasure' && method === 'POST') {
+    return await askErasure(signedIn, request)
+  }
   if (action === 'sessions' && id === undefined && method === 'GET') {
     return await listSessions(signedIn)
   }
@@ -875,7 +988,9 @@ export function handleLanding(request: Request): Promise<Response> {
     headers.append('set-cookie', viewerCookieText(account.actor, isSecure(request)))
     /* Used once: the next sign-in goes to the app. */
     headers.append('set-cookie', returnCookieGone)
-    headers.set('location', asked ?? '/app')
+    /* Signing in just cancelled their request to be erased: they are told so first (C27.14). */
+    const cancelled = await cancelledJustNow(account.actor)
+    headers.set('location', cancelled ? `${erasurePath}?cancelado=1` : (asked ?? '/app'))
     return new Response(null, { status: 302, headers })
   })
 }

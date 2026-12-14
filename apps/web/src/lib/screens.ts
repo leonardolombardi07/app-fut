@@ -60,6 +60,12 @@ export const screenGroups: ScreenGroup[] = [
         public: true,
       },
       {
+        title: 'Sign in: ask to have your data erased (real API only)',
+        path: '/entrar/apagar',
+        persona: 'guest',
+        public: true,
+      },
+      {
         title: 'Connect an assistant: consent for an MCP client (real API only)',
         path: '/conectar',
         persona: 'guest',

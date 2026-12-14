@@ -570,7 +570,8 @@ function othersView<Row extends Player | Person>(row: Row, at: Instant): Row {
  * shown photo, the account and age withheld, and to the Player's own group
  * its view of them besides.
  */
-export function playerAsRead(reader: Reader, row: Player, at: Instant): Player {
+export function playerAsRead(reader: Reader, stored: Player, at: Instant): Player {
+  const row = withoutHold(stored)
   if (isSelf(reader, row)) return row
   if (fullView(reader, row)) return othersView(row, at)
   const photo = shownPhoto(row, at)
@@ -593,10 +594,32 @@ export function playerAsRead(reader: Reader, row: Player, at: Instant): Player {
   }
 }
 
+/**
+ * A Player without the Person it holds aside while an erasure waits
+ * (`erasureHold`): that is the server's, so the Player reads as unlinked to
+ * everyone, its person included.
+ */
+function withoutHold(row: Player): Player {
+  if (row.erasureHold === undefined) return row
+  const rest = { ...row }
+  delete rest.erasureHold
+  /* When it was linked tells that it was: it waits with the link. */
+  delete rest.linkedAt
+  return rest
+}
+
+/** A Person without their waiting request to be erased: theirs alone to read. */
+function withoutRequest(row: Person): Person {
+  if (row.erasure === undefined) return row
+  const rest = { ...row }
+  delete rest.erasure
+  return rest
+}
+
 /** A Person as the reader gets it, by the same rules. A card tells nothing of a verification. */
 export function personAsRead(reader: Reader, row: Person, at: Instant): Person {
   if (reader.selves.has(row.id)) return row
-  if (reader.teammates.has(row.id)) return othersView(row, at)
+  if (reader.teammates.has(row.id)) return othersView(withoutRequest(row), at)
   const photo = shownPhoto(row, at)
   return {
     id: row.id,

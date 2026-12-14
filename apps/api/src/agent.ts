@@ -1,5 +1,6 @@
 import {
   CommandEnvelope,
+  accountRouteCommands,
   GroupId,
   commandNames,
   ledgerAccess,
@@ -92,6 +93,14 @@ export async function dryRun(
   actor: string | null,
   scopes?: readonly AgentScope[],
 ): Promise<CommandPreview> {
+  if (isCommand(name) && accountRouteCommands.has(name)) {
+    return {
+      accepted: false,
+      status: 403,
+      error: { code: 'forbidden', message: 'This is asked for on the account page only' },
+      seq: 0,
+    }
+  }
   const envelope = CommandEnvelope.safeParse(body)
   const result = await preview(name, body, actor, envelope.success ? envelope.data.commandId : '')
   if (!result.accepted) return result
@@ -141,6 +150,10 @@ export async function applyCommand(
   /** Told what the command wrote into each subject (`POST /api/v1/commands`). */
   onWrote?: (wrote: WroteUncut[]) => void,
 ): Promise<ApiResponse> {
+  if (isCommand(name) && accountRouteCommands.has(name)) {
+    /* Asked for on the account's own page, after a fresh sign-in, and nowhere else (C27.14). */
+    return refused(403, 'forbidden', 'This is asked for on the account page only')
+  }
   const envelope = CommandEnvelope.safeParse(body)
   const commandId = envelope.success ? envelope.data.commandId : ''
   if (

@@ -22,6 +22,7 @@ import {
 import { callerHeader } from './caller'
 import { describeError, note, writeLine } from './context'
 import { emailWay, mayMail, sendEmail } from './email'
+import { cancelWaitingErasure } from './erasure'
 import { messageText as text } from './messages'
 import { agentPlugins, providerOptions, resourceOf, unusedOauthPaths } from './oauth'
 import { database, whole } from './sql'
@@ -427,6 +428,19 @@ function build(config: Configured) {
         create: {
           /* No account from an address nobody verified: it could be someone else's. */
           before: (user) => Promise.resolve(user.emailVerified),
+        },
+      },
+      session: {
+        create: {
+          /*
+           * Signing in within an erasure's grace cancels it (C27.14). Any way of
+           * signing in makes a session here. Before the session, not after: a
+           * failure leaves no session, so nobody is signed in with a request
+           * still waiting to erase them.
+           */
+          before: async (session) => {
+            await cancelWaitingErasure(session.userId)
+          },
         },
       },
       account: {

@@ -181,7 +181,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 - Reviews: setting a reviewer's reviews aside, a cooldown, weighting reviewers.
 - The app checking ratings against results (who wins with whom) and suggesting a correction.
 - Achievements; moderation and reports; minors' accounts and guardian links; notifications of any kind outside the app.
-- LGPD erasure (C27.14): designed as journeys in [design/notes/erasure.md](design/notes/erasure.md), with the owner's choices (grace period, who asks, the only organizer, forgetting a guest, decision 4 for the lawyer, media) and the plan in eight pieces; nothing built. Until then `/privacidade` says erasure is asked for by email and done by hand.
+- LGPD erasure (C27.14): designed as journeys in [design/notes/erasure.md](design/notes/erasure.md), with the owner's choices (grace period, who asks, the only organizer, forgetting a guest, decision 4 for the lawyer, media) and the plan in eight pieces. Asking and the 7-day grace are built (branch `claude/c27-14-erasure-build`, not merged; section 9 of the note): `/entrar/apagar` with a sign-in in the last 10 minutes, the person's Players held aside so every reader sees a guest's, signing in cancels, proven in the money and trust suite and on the real API over a throwaway store. Off until the owner sets `ERASURES=on` after the irreversible part (piece 5), the S3 rule and the day-8 job exist; until then the page and `/privacidade` send the request to the privacy contact, done by hand.
 - Page metadata per entity (titles are per screen, a championship's public page aside); signed-in screens get their title only after hydration.
 - Semantic spacing and type scales in tokens; final licensed display typefaces.
 

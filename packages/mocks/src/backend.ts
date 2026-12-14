@@ -280,6 +280,9 @@ import {
   isHistoryResource,
   pollClosesAtOnOpen,
   pollTakesVotes,
+  erasureDueAt,
+  soleOrganizerGroups,
+  type ErasureRequest,
 } from '@repo/domain'
 import {
   admittedProbes,
@@ -1574,6 +1577,45 @@ function refuseTakenIds(
  */
 
 /** The signed-in actor as a Person: only a person edits themself, links or keeps a code. */
+/**
+ * Refused unless `groupIds` names the group of every one of `players`: an
+ * erasure's command reads only the groups it names (`command-scopes.ts`), so
+ * a Player left out would be left as it was.
+ */
+function everyGroupNamed(players: readonly Player[], groupIds: readonly string[]): void {
+  const named = new Set(groupIds)
+  if (players.some((player) => player.groupId === undefined || !named.has(player.groupId))) {
+    refuse('invalid', 'Every group of this person must be named')
+  }
+}
+
+/**
+ * A Player with its link moved to the other field, in the same place: held
+ * aside and given back, the row is exactly what it was, to the order of its
+ * fields.
+ */
+function renamedKey(
+  player: Player,
+  from: 'personId' | 'erasureHold',
+  to: 'personId' | 'erasureHold',
+): Player {
+  return Player.parse(
+    Object.fromEntries(
+      Object.entries(player).map(([key, value]) => [key === from ? to : key, value]),
+    ),
+  )
+}
+
+/**
+ * Whether a Player is someone's: linked to a Person, or holding one aside
+ * while their erasure waits (`requestErasure`). Such a Player reads as a
+ * guest's, but it is not offered, claimed, joined or renamed as one: a cancel
+ * gives it back to its person as it was.
+ */
+function taken(player: Player): boolean {
+  return player.personId !== undefined || player.erasureHold !== undefined
+}
+
 function actingPerson(ctx: Context): Person {
   return personOf(ctx.db, signedIn(ctx)) ?? refuse('forbidden', 'This needs a person')
 }
@@ -1665,7 +1707,7 @@ function playerEdit(ctx: Context, player: Player, change: ProfileChange): GroupI
     )?.groupId ??
     refuse('forbidden', 'Not your profile')
   allow(ctx, groupId, 'roster.edit')
-  if (player.personId !== undefined) {
+  if (taken(player)) {
     if (whoSomeoneIs.some((trait) => change[trait] !== undefined)) {
       refuse('forbidden', 'Who someone is is theirs to say')
     }
@@ -1808,7 +1850,7 @@ function linkTo(
   via: 'invitation' | 'claim',
 ): void {
   const groupId = player.groupId ?? refuse('notFound', 'Player not found')
-  if (player.personId !== undefined) refuse('conflict', 'Someone is linked to this player')
+  if (taken(player)) refuse('conflict', 'Someone is linked to this player')
   const mine = ownPlayerIn(ctx.db, groupId, person.id)
   let linked: Player = { ...player, personId: person.id, linkedAt: ctx.now }
   if (mine !== undefined && mine.id !== player.id) {
@@ -2454,7 +2496,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (keep.groupId !== input.groupId || merge.groupId !== input.groupId) {
       refuse('notFound', 'Player is not in this group')
     }
-    if (keep.personId !== undefined || merge.personId !== undefined) {
+    if (taken(keep) || taken(merge)) {
       refuse('forbidden', 'A linked player is joined by the person: offer them the other one')
     }
     joinPlayers(ctx, input.groupId, keep, merge, { by })
@@ -2464,6 +2506,58 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const person = actingPerson(ctx)
     if (isMinorOn(person, ctx.now)) refuse('forbidden', 'A minor is never found by a code')
     ctx.db.put('people', personWithCode(ctx, person, input.code))
+  },
+
+  requestErasure(ctx, input) {
+    const person = actingPerson(ctx)
+    if (person.erasure !== undefined) {
+      /* The same request again (a retry of the page) changes nothing; another waits on the first. */
+      if (person.erasure.id === input.erasureId) return
+      refuse('conflict', 'A request to erase this account is already waiting')
+    }
+    const theirs = ctx.db.rows('players').filter((row) => row.personId === person.id)
+    everyGroupNamed(theirs, input.groupIds)
+    const selves = new Set<string>([person.id, ...theirs.map((row) => row.id)])
+    /* A deleted group needs nobody in charge: handing over or deleting are the two ways out. */
+    const organizers = membershipsOf(ctx.db)
+      .filter((membership) => membership.role === 'admin')
+      .filter((membership) => ctx.db.deletion('group', membership.groupId) === undefined)
+      .map((membership) => ({ groupId: membership.groupId, playerId: membership.playerId }))
+    const alone = soleOrganizerGroups(selves, organizers)
+    if (alone.length > 0) {
+      refuse('conflict', `Only organizer of ${alone.join(', ')}: hand it over or delete it first`)
+    }
+    /* Held aside, not ended: the groups see each Player unlinked, and a cancel links it back. */
+    for (const player of theirs)
+      ctx.db.put('players', renamedKey(player, 'personId', 'erasureHold'))
+    const request: ErasureRequest = {
+      id: input.erasureId,
+      askedAt: ctx.now,
+      dueAt: erasureDueAt(ctx.now),
+      ...(person.code === undefined ? {} : { code: person.code }),
+    }
+    ctx.db.put('people', { ...without(person, ['code']), erasure: request })
+  },
+
+  cancelErasure(ctx, input) {
+    const person = actingPerson(ctx)
+    const request = person.erasure
+    if (request === undefined) return
+    if (request.id !== input.erasureId) refuse('conflict', 'Another request is waiting')
+    const held = ctx.db.rows('players').filter((row) => row.erasureHold === person.id)
+    everyGroupNamed(held, input.groupIds)
+    for (const player of held) ctx.db.put('players', renamedKey(player, 'erasureHold', 'personId'))
+    /* Their code comes back unless someone took it meanwhile: then they make a new one. */
+    const code = request.code
+    const holders = code === undefined ? undefined : probesOf(ctx).codeHolders(code)
+    const free =
+      holders !== undefined &&
+      !holders.people.some((row) => row.id !== person.id && row.code === code) &&
+      !holders.players.some((row) => !sameId(row.id, person.id) && row.code === code)
+    ctx.db.put('people', {
+      ...without(person, ['erasure']),
+      ...(code !== undefined && free ? { code } : {}),
+    })
   },
 
   setEntryPolicy(ctx, input) {
@@ -3279,7 +3373,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
      * Mock only: a request with no actor may answer for any unclaimed guest. The
      * real API binds a guest to the browser that joined (architecture.md 10).
      */
-    const linkGuest = ctx.actor === undefined && player.personId === undefined
+    const linkGuest = ctx.actor === undefined && !taken(player)
     if (!actsForSelf && !linkGuest && !manages) refuse('forbidden', 'Not your answer to give')
 
     const existing = ctx.db
@@ -4641,6 +4735,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     /* A Person's Player is theirs by its link (P2): its account is the Person's (P3c). */
     if (player.personId !== undefined) return
+    if (player.erasureHold !== undefined) refuse('conflict', 'Someone is linked to this player')
     if (ctx.db.get('people', player.id) !== undefined) refuse('conflict', 'This id is taken')
     const person = personFrom(player)
     ctx.db.put('people', person)
@@ -5717,7 +5812,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         : found(ctx.db.get('players', input.linkPlayerId), 'Player')
     if (offered !== undefined) {
       if (offered.groupId !== input.groupId) refuse('notFound', 'Player is not in this group')
-      if (offered.personId !== undefined) refuse('conflict', 'Someone is linked to this player')
+      if (taken(offered)) refuse('conflict', 'Someone is linked to this player')
     }
     /* Offering a Player to someone already in the group is how the person confirms a join (section 3.9). */
     const player = reachedPerson(ctx, input, offered !== undefined)

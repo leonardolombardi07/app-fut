@@ -107,4 +107,57 @@ export const signIn = {
   'signIn.claimLink.busy': 'Gerando...',
   'signIn.claimLink.help':
     'Mande este link só para essa pessoa. Quem abrir e entrar passa a ser este perfil, com os jogos dele. Vale por 7 dias e funciona uma vez; um novo link cancela o anterior.',
+  /* Erasure (C27.14): money and trust, the calm register. */
+  'signIn.erasure.open': 'Apagar meus dados',
+  'signIn.erasure.title': 'Apagar meus dados',
+  'signIn.erasure.intro':
+    'Você pode pedir para apagar sua conta e seus dados pessoais. Leia o que sai e o que fica antes de confirmar.',
+  'signIn.erasure.leaves.title': 'O que sai',
+  'signIn.erasure.leaves.body':
+    'Sua conta e seus jeitos de entrar, seu perfil (nome, foto, nascimento, contato e código) e os assistentes que você conectou. Ninguém mais encontra você no app.',
+  'signIn.erasure.stays.title': 'O que fica com cada grupo',
+  'signIn.erasure.stays.body':
+    'Os jogos e o caixa são dos grupos. Ficam com o nome que cada grupo usa para você, sem ligação com nenhuma conta, e os organizadores ainda podem falar com você fora do app sobre o que ficou em aberto.',
+  'signIn.erasure.stays.none': 'Você não joga em nenhum grupo.',
+  'signIn.erasure.stays.group': '{group} fica com você como {name}',
+  'signIn.erasure.stays.owes': 'Seu saldo de {amount} continua devido a esse grupo',
+  'signIn.erasure.stays.credit': 'Seu crédito de {amount} fica no caixa desse grupo',
+  'signIn.erasure.media':
+    'Fotos e vídeos em que você aparece ficam com o grupo; só as marcações com seu nome saem. Para tirar uma foto, peça ao organizador do grupo.',
+  'signIn.erasure.when.title': 'Quando',
+  'signIn.erasure.when.body':
+    'Ao confirmar, você sai de todos os aparelhos e os grupos deixam de ver sua conta. Seus dados são apagados a partir de {date}. Se você entrar de novo antes disso, o pedido é cancelado e tudo fica como estava.',
+  'signIn.erasure.copies':
+    'Depois disso não dá para desfazer. As cópias de segurança que guardamos se apagam sozinhas em até 30 dias. Aparelhos de outras pessoas deixam de mostrar seus dados quando se conectarem de novo.',
+  'signIn.erasure.alone.title': 'Antes, passe a organização',
+  'signIn.erasure.alone.body':
+    'Você é o único organizador destes grupos. Passe a organização para outra pessoa ou apague o grupo; depois volte aqui.',
+  'signIn.erasure.alone.open': 'Abrir {group}',
+  'signIn.erasure.fresh.body':
+    'Para confirmar que é você, entre de novo. Depois você volta para esta página.',
+  'signIn.erasure.fresh.sent':
+    'Enviamos um link para {email}. Abra-o neste aparelho para voltar aqui.',
+  'signIn.erasure.fresh.again': 'Entrar de novo',
+  'signIn.erasure.stale':
+    'Faz mais de 10 minutos que você entrou. Entre de novo para confirmar que é você.',
+  'signIn.erasure.confirm': 'Apagar meus dados',
+  'signIn.erasure.busy': 'Enviando...',
+  'signIn.erasure.keep': 'Voltar para o app',
+  'signIn.erasure.ask.title': 'Apagar seus dados?',
+  'signIn.erasure.ask.body':
+    'Você sai de todos os aparelhos agora. A partir de {date} não dá para desfazer.',
+  'signIn.erasure.ask.yes': 'Sim, apagar',
+  'signIn.erasure.ask.no': 'Cancelar',
+  'signIn.erasure.done.title': 'Pedido recebido',
+  'signIn.erasure.done.body':
+    'Você saiu de todos os aparelhos. Seus dados são apagados a partir de {date}. Se mudar de ideia, entre de novo antes disso e o pedido é cancelado.',
+  'signIn.erasure.cancelled.title': 'Pedido cancelado',
+  'signIn.erasure.cancelled.body':
+    'Você entrou de novo, então seu pedido para apagar os dados foi cancelado. Sua conta e seus grupos estão como antes. Assistentes que você tinha conectado precisam ser conectados de novo.',
+  'signIn.erasure.cancelled.open': 'Abrir o app',
+  'signIn.erasure.done.home': 'Ir para o início',
+  'signIn.erasure.byContact':
+    'Por enquanto, o pedido para apagar seus dados é feito pelo contato da política de privacidade. Ele explica o que sai, o que fica e quando.',
+  'signIn.erasure.byContact.open': 'Abrir a política de privacidade',
+  'signIn.erasure.signedOut': 'Entre para pedir que seus dados sejam apagados.',
 } as const

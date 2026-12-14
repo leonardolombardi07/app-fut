@@ -224,6 +224,14 @@ export const commandScopes = {
   postAvailability: () => ({ writes: ['me'] }),
   withdrawAvailability: () => ({ writes: ['me'] }),
   setPersonCode: () => ({ probes: ['codeFree'], writes: ['me'] }),
+  /* Each group's core: the person's Players there, and who else organizes it. */
+  requestErasure: (input) => ({ core: input.groupIds.map(group), writes: ['me'] }),
+  /* And whether the code held aside is still free to give back. */
+  cancelErasure: (input) => ({
+    core: input.groupIds.map(group),
+    probes: ['codeFree'],
+    writes: ['me'],
+  }),
 
   /* A group's core */
   removeMember: (input) => ({

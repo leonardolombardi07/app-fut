@@ -51,6 +51,7 @@ function sampleInput(name: CommandName): unknown {
     bookingId: 'b',
     seriesId: 'se',
     players: [{ playerId: 'p' }],
+    groupIds: ['g', 'g2'],
     divisions: name === 'startSeason' ? [{ competitionId: 'k' }] : ['k'],
     context: { kind: 'session', sessionId: 's' },
     about: { kind: 'session', sessionId: 's' },
@@ -132,8 +133,10 @@ describe('what each command reads', () => {
     expect(writing('people')).toEqual(['verifyIdentity'])
     expect(writing('me')).toEqual(
       [
+        'cancelErasure',
         'claimProfile',
         'postAvailability',
+        'requestErasure',
         'setContact',
         'setPersonCode',
         'updatePerson',
@@ -142,6 +145,13 @@ describe('what each command reads', () => {
     )
     expect(declared('verifyIdentity').people).toEqual(['p'])
     expect(declared('claimProfile').people).toEqual(['p'])
+  })
+
+  /* Erasure reads the core of every group the person plays in, named by the caller (C27.14). */
+  it('reads the core of each group an erasure names, and whether its code is still free on cancel', () => {
+    expect(declared('requestErasure').core).toEqual([{ group: 'g' }, { group: 'g2' }])
+    expect(declared('cancelErasure').core).toEqual([{ group: 'g' }, { group: 'g2' }])
+    expect(declared('cancelErasure').probes).toEqual(['codeFree'])
   })
 
   it('takes the address lock for a new championship, and locks the group it makes', () => {

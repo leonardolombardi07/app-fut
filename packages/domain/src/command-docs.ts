@@ -589,6 +589,17 @@ export const commandDocs = {
       "Marks a player profile as claimed (an account, identity not verified), how a guest who joined by link gets an account. A group's player starts a person with its id, who it says they are and how it plays, and is linked to it; the group keeps the names it recorded. Works without signing in; a signed-in caller may only claim their own profile. Does nothing if already claimed or linked.",
     trust: true,
   },
+  requestErasure: {
+    description:
+      "The signed-in person asks to have their data erased. At once their players in every group read as unlinked and nobody finds them by their code; after a grace of seven days the erasure itself may run. Signing in again within the grace cancels it. Refused to the only organizer of a group, who hands it over or deletes it first. Sent only by the account's own page after a sign-in in the last ten minutes, which also signs the person out everywhere; refused to assistants and to POST /commands.",
+    trust: true,
+    destructive: true,
+  },
+  cancelErasure: {
+    description:
+      "Cancels the person's waiting request to be erased: their players are linked again and their code comes back, everything as it was. Run by signing in again within the grace; refused to assistants and to POST /commands.",
+    trust: true,
+  },
   verifyIdentity: {
     description:
       "Marks the signed-in player's own profile as claimed with identity verified, recording only the result of the check, never the document. The player themself only. The check is simulated: the real API refuses it (code simulated) until a provider makes it.",

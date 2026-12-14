@@ -292,3 +292,66 @@ Pieces 1 to 4 and 8 can go in any release. Pieces 5 and 6 go only after the owne
   - the email provider's retention;
   - whether an S3 lifecycle tag filter applies to noncurrent versions;
   - the ANPD's current response-time rules.
+
+## 9. Asking and the grace, as built (C27.14 P1 and P2, 2026-12-14)
+
+The owner's decision 65 is built up to the irreversible part, on branch `claude/c27-14-erasure-build`. Section 7's pieces 2 and 3 became this: the rule module (`@repo/domain` `erasure.ts`) and the ask with its grace. `erasurePlanOf` moves to piece 5, where its plan is used.
+
+**The hold.** Asking does not set a flag that every read must remember. It writes, reversibly:
+
+- each Player linked to the Person moves its link aside, into `erasureHold`, in the same place in the row;
+- the Person's code moves into the request (`Person.erasure`: id, asked, due, the code).
+
+So every read already in the app sees each of those Players as a guest's, and nobody finds the person by their code. No read rule had to learn erasure: the read rules only strip the hold and the request, which are server-only. Money rows are not touched. A held Player cannot be offered, merged, linked or claimed. A cancel moves each link back and gives the code back if nobody took it meanwhile; the rows are then exactly what they were. The money and trust suite proves it on the fixture, for whole reads and "since" (`erasure.spec.ts`, `subjects.spec.ts`).
+
+**Asking.** Asking happens on the account page only (`/entrar/apagar`, `POST /api/account/erasure`). `requestErasure` and `cancelErasure` are refused on `/commands`, MCP and batches. Asking needs three things:
+
+- a sign-in in the last 10 minutes (the session's start, since sessions are never extended);
+- no group where the person is the only organizer;
+- the app offering it (below).
+
+Sessions end first, then the command runs: cut in between, the person is only signed out.
+
+**Cancelling.** Any way of signing in makes a session, and making one cancels a waiting request, before the session exists (`auth.ts`, `cancelWaitingErasure`). If the cancel fails, the sign-in fails, and an `erasureCancelFailed` event is kept. Piece 5 refuses to erase anyone with such an event, or with any session, after their request. The landing then opens `/entrar/apagar?cancelado=1`, which says the request was cancelled.
+
+### The six questions settled before piece 5
+
+**(a) A fresh sign-in.** Bruno has been signed in for weeks. He opens "Apagar meus dados" (`/entrar`, signed in). The page shows everything, then in place of the button:
+- "Para confirmar que é você, entre de novo";
+- one button per way of signing in (Google today).
+
+The button keeps `/entrar/apagar` as the page to return to, then starts Google. Google may not ask him anything if he is signed in there, and he lands back on the same page, now with the button. A refusal for staleness (the 10 minutes ran out on the page) says the same and offers the same buttons. Signing in with someone else's account is one tap away ("Trocar de conta"), and it also comes back.
+
+**(b) Day 8, resumable and loud** (built in piece 5). The order of the writes:
+
+1. The store writes, as one command (`erasePerson`): each held Player is unlinked for good, with a line each; the Person is deleted; the person's own command inputs are rewritten. Its command id is derived from the request id, so a rerun is acknowledged, not repeated.
+2. Then `auth_user` is deleted, which cascades sessions, accounts and grants.
+
+A run cut after step 1 finds the request done and only deletes the account. A run cut before it starts again. The other order would leave a store Person with no account, which a sign-in can never cancel or finish. The job lists the due requests, runs each, and exits non-zero if any failed, so GitHub emails the owner. It also refuses, and fails, for a request with a session or an `erasureCancelFailed` event after it.
+
+**(c) The face.** Tagging the photo `erased=1` deletes nothing by itself. The object goes when a bucket lifecycle rule on that tag expires it. **That rule is a setting the owner makes in AWS (section 7, piece 4), and nothing is erased until it exists.** The app stops serving the photo at once, whatever the bucket does: from piece 5, the photo route answers 404 for an erased person's photo. During the grace the photo stays: nothing links it to the held Players, and a cancel must find it.
+
+**(d) Copies.** The confirm screen promises exactly this:
+- the account and profile are erased from the date shown;
+- the backups we keep delete themselves within 30 days;
+- other people's devices drop the data when they next connect.
+
+The 30 days hold because:
+- Neon keeps 6 hours of history;
+- a `pre-release` branch expires 7 days after it is made;
+- S3's old versions go in 30 days;
+- the export has no bucket yet. When one is chosen, its lifecycle must be 30 days or less for this sentence to stay true (decision 65: 30 days).
+
+The runbook (piece 7) says the same and no more.
+
+**(e) The switch.** A request the app takes must be carried out, so the app takes one only while `ERASURES=on` on the API. Until then `/entrar/apagar` says to write to the privacy policy's contact, as `/privacidade` does, and the API refuses to ask (503). The owner turns it on once three things are in place:
+- piece 5 is released;
+- the S3 rule is set (c);
+- `erasures.yml` is on.
+
+A request is never left waiting with nothing to finish it.
+
+**(f) The notice to organizers.** For 30 days after day 8, each group the person played in shows its organizers one line on the roster: "Uma conta ligada a um jogador do grupo foi apagada. O jogador continua no grupo com o nome que vocês registraram." It names no one: the group still knows the Player by its own name, and the notice does not say which one. It is built in piece 5.
+
+**`/privacidade`** gains one sentence in "Seus direitos", naming no channel that could stop being true: "Você também pode pedir que sua conta e seus dados pessoais sejam apagados. O contato no começo desta página atende esse pedido."
+

@@ -139,6 +139,31 @@ export function takeClaim(token: string): Promise<Answer<z.infer<typeof Bound>>>
   return ask('/api/account/claim', Bound, { method: 'PUT', body: JSON.stringify({ token }) })
 }
 
+const ErasureState = z.object({
+  /** Whether the app takes the request; off, it is asked by writing to the privacy contact. */
+  offered: z.boolean(),
+  /** Whether this session signed in within the last ten minutes: only then may it ask. */
+  fresh: z.boolean(),
+  /** The day it would run from, asked now (or the one it waits for). */
+  dueAt: z.string(),
+  waiting: z.boolean(),
+  /** Groups only they organize: handed over or deleted first. */
+  alone: z.array(z.object({ groupId: z.string(), groupName: z.string() })),
+  /** What stays in each group: its name for them, the days and the balance. */
+  stays: z.array(LinkOfferSummary),
+})
+export type ErasureState = z.infer<typeof ErasureState>
+
+/** What the erasure page shows before asking (C27.14). */
+export function erasureState(): Promise<Answer<ErasureState>> {
+  return ask('/api/account/erasure', ErasureState)
+}
+
+/** Ask to be erased: the answer signs this browser out, and every other one. */
+export function askErasure(): Promise<Answer<{ dueAt: string }>> {
+  return ask('/api/account/erasure', z.object({ dueAt: z.string() }), { method: 'POST' })
+}
+
 const DeviceSession = z.object({
   id: z.string(),
   current: z.boolean(),
