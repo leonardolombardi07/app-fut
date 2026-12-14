@@ -21,6 +21,11 @@
  *   node scripts/backend.mjs person <first> [last]    add a person; prints their claim link: opened
  *                                                     by someone signed in, it makes them that
  *                                                     person (once, within 7 days)
+ *                                                     A claim link is printed on the web app's
+ *                                                     address, as the API names it (AUTH_URL).
+ *                                                     An API from before C27.19 names none:
+ *                                                     then give it with --web <origin> or
+ *                                                     WEB_URL, or name the web app as the site
  *   node scripts/backend.mjs people                   list everyone
  *   node scripts/backend.mjs link <playerId>          a new claim link for someone
  *       [--rebind]                                    even if an account has them: that account
@@ -94,7 +99,8 @@
  * --kind <refused|error|client|client.error|client.vitals|client.data> (events), --limit <n, default 50>,
  * --json. A time is `20:10` (today), `2026-12-07 20:10` or ISO, read in this machine's time zone.
  *
- * The site comes from `--url <origin>` or `APP_URL`; the token from
+ * The site comes from `--url <origin>` or `APP_URL` (the API's address or the
+ * web app's, which passes `/api/*` on); the token from
  * `ADMIN_TOKEN`, never from an argument, so it stays out of the shell's history.
  * A deployment behind Vercel's protection (a preview, a release not yet
  * promoted) is reached with `VERCEL_AUTOMATION_BYPASS_SECRET` set.
@@ -125,6 +131,8 @@ for (let index = 0; index < args.length; index += 1) {
   }
 }
 const site = (options.get('url') ?? process.env.APP_URL ?? '').replace(/\/+$/, '')
+/** The web app's address, for the claim links of an API that does not name it. */
+const web = (options.get('web') ?? process.env.WEB_URL ?? '').replace(/\/+$/, '')
 const token = process.env.ADMIN_TOKEN ?? ''
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET ?? ''
 /** Sent with every request: lets automation through Vercel's deployment protection. */
@@ -139,6 +147,7 @@ function stop(message) {
 
 const usage = `Usage: node scripts/backend.mjs [--url <origin>] <action>
   health | page | setup | person <first> [last] | people | link <playerId> | seed
+  (person, link and seed print a claim link: --web <origin> for an API before C27.19)
   export [--out <file>] | import <file> | upgrades | prune | epoch | store | verify | move [--back]
   files copy|prune [--apply]
   shadow [--days <n>]
@@ -154,6 +163,11 @@ const offline = action === 'simulated' && typeof options.get('file') === 'string
 if (action === undefined) stop(usage)
 if (site === '' && !offline)
   stop('Name the site with --url or APP_URL, e.g. --url http://localhost:3100')
+/* Checked before a link is made: making one ends the player's earlier links. */
+const printsLink = action === 'person' || action === 'link' || action === 'seed'
+if (printsLink && web !== '' && !/^https?:\/\/[^/?#]+$/.test(web)) {
+  stop(`--web (or WEB_URL) is the web app's origin, as https://app-fut-beta.vercel.app: not ${web}`)
+}
 if (token === '' && action !== 'health' && action !== 'page' && !offline) {
   stop('Set ADMIN_TOKEN to the token the server was started with')
 }
@@ -171,11 +185,15 @@ async function ask(method, path, init = {}) {
   }
 }
 
+/** Whether the last answer came through the web app (`x-web-commit`): then the site is its address. */
+let passedByWeb = false
+
 async function call(method, path, body) {
   const response = await ask(method, path, {
     headers: body === undefined ? {} : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+  passedByWeb = response.headers.has('x-web-commit')
   const text = await response.text()
   let answer
   try {
@@ -187,9 +205,43 @@ async function call(method, path, body) {
   return answer
 }
 
-/** The server answers with a path: it cannot know the origin it is reached by. */
-function signInUrl(path) {
-  return `${site}${path}`
+/**
+ * A claim link as people open it (C27.19). It works only on the web app's
+ * address: its sign-in accepts no other, and the API's own address does not
+ * serve the page. The API names it (`claimLink`, on `AUTH_URL`) and is
+ * believed over `--web`. An API from before C27.19 (or one nobody signs in
+ * to) answers only the path: then the web app's address is `--web`, or the
+ * site itself when the answer came through the web app. Never the API's own
+ * address, and no secret printed that cannot be opened as it is: `undefined`.
+ */
+function claimLinkOf(made) {
+  if (typeof made.claimLink === 'string') {
+    if (web !== '' && new URL(made.claimLink).origin !== web) {
+      console.error(
+        `The API names its web app ${new URL(made.claimLink).origin}: --web ${web} is not used.`,
+      )
+    }
+    return made.claimLink
+  }
+  if (web !== '') return `${web}${made.signIn}`
+  if (passedByWeb) return `${site}${made.signIn}`
+  return undefined
+}
+
+/**
+ * Prints a claim link, or says how to get one: `link <playerId> --web
+ * <origin>`, which ends the link just made. What was written stays written.
+ */
+function printClaim(made, playerId, padding) {
+  const link = claimLinkOf(made)
+  if (link !== undefined) {
+    console.log(`claim:${padding}${link}`)
+    return true
+  }
+  console.error(
+    `No claim link printed: ${site} is the API's own address and it does not name the web app's. For one: node scripts/backend.mjs link ${playerId}${options.has('rebind') ? ' --rebind' : ''} --web <the web app's address> (or APP_URL the web app's).`,
+  )
+  return false
 }
 
 /* ---- Reading the logs ---- */
@@ -815,7 +867,7 @@ if (action === 'health') {
   const made = await call('POST', 'seed')
   console.log(`${String(made.rows)} rows of sample data.`)
   console.log(`organizer: ${made.playerId}`)
-  console.log(`claim:     ${signInUrl(made.signIn)}`)
+  printClaim(made, made.playerId, '     ')
 } else if (action === 'upgrades') {
   const { known, pending } = await call('GET', 'upgrades')
   console.log(`${String(known.length)} known, ${String(pending.length)} pending`)
@@ -841,7 +893,9 @@ if (action === 'health') {
       `Money and trust not applied in ${String(report.days)} days: ${report.moneyAndTrustNotApplied.length === 0 ? 'none' : report.moneyAndTrustNotApplied.join(', ')}`,
     )
     console.log(
-      report.clean ? 'Clean: no difference that counts, every money and trust command applied.' : 'Not clean yet.',
+      report.clean
+        ? 'Clean: no difference that counts, every money and trust command applied.'
+        : 'Not clean yet.',
     )
   }
 } else if (action === 'epoch') {
@@ -996,7 +1050,7 @@ if (action === 'health') {
     ...(lastName === '' ? {} : { lastName }),
   })
   console.log(`playerId: ${made.playerId}`)
-  console.log(`claim:    ${signInUrl(made.signIn)}`)
+  printClaim(made, made.playerId, '    ')
 } else if (action === 'people') {
   const list = await people()
   for (const person of list) {
@@ -1009,7 +1063,8 @@ if (action === 'health') {
   const [playerId] = rest
   if (playerId === undefined) stop('link needs a player id (see: people)')
   const made = await call('POST', 'links', { playerId, rebind: options.has('rebind') })
-  console.log(`claim:    ${signInUrl(made.signIn)}`)
+  /* The one command here for a link: without one it has failed. */
+  if (!printClaim(made, playerId, '    ')) process.exit(1)
 } else if (action === 'export') {
   await exportAction()
 } else if (action === 'commands') {

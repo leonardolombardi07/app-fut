@@ -9,6 +9,7 @@ import {
 } from '@repo/domain'
 import { z } from 'zod'
 import { accountOfPlayer, createClaim } from './account'
+import { authConfig } from './auth'
 import { note } from './context'
 import { newEntityId } from './entity-id'
 import { listCommands, listEvents, pruneEvents, type Search } from './events'
@@ -135,8 +136,20 @@ function searchOf(url: URL): Search | string {
  * player (`account.ts`). The operator's only way to let someone in: the
  * first organizer, and, with `rebind`, someone who lost their address.
  */
-async function claimFor(playerId: string, rebind = false): Promise<string> {
-  return (await createClaim(playerId, 'operator', rebind ? 'rebind' : 'claim')).path
+/**
+ * A new claim link for a player: `signIn`, its path, as every API so far
+ * has answered, and `claimLink`, the whole link on the web app's address
+ * (`AUTH_URL`), the one origin its sign-in accepts. This API may be reached
+ * by its own address, which is not where people sign in, so only it can say
+ * where the link goes (C27.19). No `claimLink` where nobody signs in.
+ */
+async function claimFor(
+  playerId: string,
+  rebind = false,
+): Promise<{ signIn: string; claimLink?: string }> {
+  const { path } = await createClaim(playerId, 'operator', rebind ? 'rebind' : 'claim')
+  const site = authConfig()?.url
+  return site === undefined ? { signIn: path } : { signIn: path, claimLink: `${site}${path}` }
 }
 
 async function answer(request: Request): Promise<Response> {
@@ -325,7 +338,7 @@ async function answer(request: Request): Promise<Response> {
     return json(200, {
       rows,
       playerId: personas.organizer,
-      signIn: await claimFor(personas.organizer),
+      ...(await claimFor(personas.organizer)),
     })
   }
 
@@ -412,7 +425,7 @@ async function answer(request: Request): Promise<Response> {
       db.put('players', player)
       return ['players']
     })
-    return json(200, { playerId: player.id, signIn: await claimFor(player.id) })
+    return json(200, { playerId: player.id, ...(await claimFor(player.id)) })
   }
 
   if (action === 'links' && method === 'POST') {
@@ -431,7 +444,7 @@ async function answer(request: Request): Promise<Response> {
     }
     return json(200, {
       playerId: input.data.playerId,
-      signIn: await claimFor(input.data.playerId, rebind),
+      ...(await claimFor(input.data.playerId, rebind)),
     })
   }
 

@@ -78,10 +78,16 @@ function SignIn() {
 }
 
 function SignedIn() {
+  /*
+   * A spent or expired emailed link opened again while signed in (a second
+   * tap on it) ends here: said calmly, since nothing is wrong, and the app is
+   * the way on. Where the first tap went is not known any more.
+   */
+  const { erro } = Route.useSearch()
   return (
     <Frame title={<FormattedMessage id="signIn.title" />} testId="sign-in-session">
-      <p className="text-lg text-text-muted">
-        <FormattedMessage id="signIn.signedIn" />
+      <p className="text-lg text-text-muted" data-testid="sign-in-session-note">
+        <FormattedMessage id={erro === 'link' ? 'signIn.signedIn.spentLink' : 'signIn.signedIn'} />
       </p>
       <div className="flex flex-col gap-3 sm:flex-row">
         {/* Full page loads: the app reads the cookies again. */}

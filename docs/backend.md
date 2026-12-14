@@ -987,6 +987,13 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
 - **Return after sign-in**: `return-to` (15 minutes) takes a path on this site only, at most 512
   characters, never `/api`, `/sair` or a sign-in page (a claim link excepted). A claim link's
   secret never goes in a cookie: it waits in `localStorage` for the same quarter of an hour.
+  The link in the address bar always wins (C27.19): the claim page follows the fragment as it
+  changes (a link pasted into a tab already on it loads nothing), reads the kept secret only
+  when it opens with none, and forgets it once a link is in the address, used or refused. A page
+  that gets no secret at all says the address lost the end of the link; what the server refuses
+  (used, expired, never made) stays one sentence, and nothing is said before the address is read.
+  An emailed link tapped again once spent, by someone signed in, lands on `/entrar` saying the
+  link was used and that they are still signed in; the app is the way on.
 - **Age** is asked at sign-up (the owner, 2026-12-08), as a whole birth date, and kept at any
   age: age is ignored (C24.2, 2026-12-10), so nobody is refused and nobody is treated as a
   minor. The date records an age band (`ageBand: 'teen'` under 18, `signUpAgeOf`), a record
@@ -1508,6 +1515,7 @@ its own app (built before 7).
 | `MIGRATE_REDACT` | migrator | `1` leaves a failure's text out of its lines and keeps the SQLSTATE: set by the rehearsal. |
 | `SHAPE_BASE` | `pnpm db:check` | The git ref whose `rowShape` this checkout is compared with. Unset = `origin/main`. `unknown` fails the check: the release job passes it when production's commit could not be learned. |
 | `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to: the API's address, or the web app's, which passes `/api` on. |
+| `WEB_URL` | operator's scripts | The web app's origin, for the claim links `backend.mjs` prints when the API does not name it (an API before C27.19); the same as `--web`. An API that names it (`AUTH_URL`) is believed over it. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | operator's scripts | Lets them reach a deployment behind Vercel's protection (a preview, a release not yet promoted). |
 | `VITE_SITE_URL` | web build | The site's origin, for absolute links in previews. |
 | `VITE_SHOW_NOTIFICATIONS`, `VITE_SHOW_IDENTITY`, `VITE_SHOW_BOOKINGS` | web build | Unfinished areas (C23.7, `apps/web/src/lib/unfinished.ts`): the profile's notification switches and the caixa's reminder; identity verification; court bookings and a venue's agenda. `1` = shown, `0` = hidden, unset = shown in the prototype and hidden with `VITE_PROTOTYPE=0`. Hidden, an area is absent for every group and its screens answer not-found. Shown on the real API, only the screens come back: nothing sends notifications, checks documents or takes a payment. `pnpm local` passes on whatever the shell has set. |
@@ -1663,6 +1671,13 @@ node scripts/backend.mjs export --out backup.ndjson
 ```
 
 A claim link (`/entrar/vincular#...`, single use, 7 days) asks whoever opens it to sign in, then
-makes their account that player. `.data/` (in `apps/api`) is ignored by git; deleting the
+makes their account that player. It is printed whole, on the web app's address: the API answers
+its path (`signIn`) and the link on its `AUTH_URL` (`claimLink`), the one origin its sign-in
+accepts, which a script talking to the API's own address cannot know. An API from before C27.19
+answers only the path: the script then takes the web app's address from `--web <origin>` or
+`WEB_URL`, or uses `APP_URL` when that is the web app's (its answers carry `x-web-commit`), and
+otherwise prints no link at all rather than one on the API's address: `link` fails, `person` and
+`seed` keep what they wrote, and each names the command that makes the link. So does an API nobody
+signs in to (no `AUTH_SECRET`, as the preview seed's). `.data/` (in `apps/api`) is ignored by git; deleting the
 folder starts over. Stop both servers when done. After changing `schema.ts`: `pnpm db:generate`
 (from the root), read the SQL it wrote, `pnpm db:migrate`.

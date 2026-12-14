@@ -34,6 +34,9 @@ export const signIn = {
     'Não deu para entrar por essa conta. Se você já entrou antes, entre do mesmo jeito daquela vez.',
   'signIn.error.session': 'Sua entrada não foi concluída. Tente de novo.',
   'signIn.signedIn': 'Você já entrou neste aparelho.',
+  /** Signed in already, after opening an emailed link that was spent or expired (a second tap on it). */
+  'signIn.signedIn.spentLink':
+    'Esse link de entrada já tinha sido usado ou venceu. Tudo certo: você continua conectado neste aparelho.',
   'signIn.open': 'Abrir o app',
   'signIn.leave': 'Sair',
   /** Before the address of the account this browser is signed in to. */
@@ -79,6 +82,9 @@ export const signIn = {
   'signIn.claim.signInFirst': 'Entre primeiro: depois você volta aqui para confirmar o perfil.',
   'signIn.claim.bad':
     'Este link de vínculo já foi usado, venceu ou não está completo. Peça outro ao organizador.',
+  /** No secret reached the page: the address lost the end of the link (`#...`), or the wait to sign in ran out. */
+  'signIn.claim.missing':
+    'Este endereço não traz o fim do link de vínculo. Abra de novo o link que você recebeu, inteiro.',
   'signIn.claim.hasPlayer':
     'Esta conta já tem um perfil. Para usar este link, saia e entre com outra conta.',
   'signIn.claim.taken': 'Esse perfil já pertence a outra conta.',

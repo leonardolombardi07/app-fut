@@ -81,8 +81,12 @@ node scripts/backend.mjs people
 node scripts/backend.mjs link <playerId>
 ```
 
-A link is printed with the API's address. It only works on the web address: replace
-`https://app-fut-api.vercel.app` with `https://app-fut-beta.vercel.app` before sending it.
+The link comes out on the web address (`https://app-fut-beta.vercel.app/entrar/vincular#...`):
+the API names it (its `AUTH_URL`, the one address where signing in works), so it is sent as
+printed. An API from before C27.19 names none: then the script prints no link, never one on the
+API's address, and says so (`link` fails; `person` has still made the person). Make it with
+`link <playerId> --web https://app-fut-beta.vercel.app` (or `$env:WEB_URL`); a new link ends the
+one before.
 
 **The release that refuses simulated checks (C23.6)** goes alone, with an export first: its
 row upgrade (`20261210_identity_unverified`) sets every stored "identity verified" back to
@@ -689,8 +693,8 @@ store (C26.3 audit).
 4. To see the app as another person, without mailing them: sign in once with his second address,
    then, from `apps/api`, `APP_URL=<the copy's API address> ADMIN_TOKEN=<COPY_ADMIN_TOKEN>
    VERCEL_AUTOMATION_BYPASS_SECRET=<the API project's protection bypass, from Vercel> node
-   scripts/backend.mjs link <playerId> --rebind` prints a claim link (on his own machine, typed by
-   him); open it signed in as the
+   scripts/backend.mjs link <playerId> --rebind` prints a claim link on the copy's web address
+   (on his own machine, typed by him); open it signed in as the
    second address, and that player is his on the copy only (a minor's profile is refused).
 5. Done: remove the label.
 
