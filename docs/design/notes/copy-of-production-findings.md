@@ -64,7 +64,7 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 | 2 | Sign in; group, players (nicknames, positions), caixa as in production | Passed: players (nicknames, positions) and caixa match production (signed in via rebind). Earlier block: after the fence was re-saved, address B still got no mail. Resend answered 403 to every send to it (200 to address A); the connected Resend account has no verified domain (testing mode delivers only to the owner). Not a production risk: production signs in with Google only and has no Resend variables (coordinator, from docs/operations.md). Not proven on the copy: email sign-in for a second address. Workaround: link his player to address A on the copy with `backend.mjs link --rebind` |
 | 3 | Past pelada and its resenha: scores, top scorer, polls with a result | Passed: match production |
 | 4 | Caixa: balance, entries, a receipt | Passed: balance and entries match production; receipt behaves as expected without files |
-| 5 | Invite link in a private window: "Entrar" and back to the invite | Pending |
+| 5 | Invite link in a private window: "Entrar" and back to the invite | Finding: after the emailed link, the private window landed on `/entrar` ("Você já entrou neste aparelho", "Abrir o app"), not back on the invite; opened by hand, the invite showed "Sem pelada marcada". Details below |
 | 6 | Tab hidden over 6 minutes, brought back, updates | Pending |
 | 7 | Two tabs, in-app invitation sent from the second | Pending |
 | 8 | Phone: pelada day online, "Pelada guardada neste aparelho" | Pending |
@@ -90,3 +90,16 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
   for a link truly used, expired or cut.
 - **Outcome**: after signing in with address A again and opening the corrected link, the rebind
   worked: address A is the owner's player on the copy.
+
+### Step 5: sign-in from an invite does not lead back to it (164e7ead, Chrome on Windows)
+
+- **Steps**: organizer made a group invite (Sobre, Autorizações, "Criar um convite"), opened its `/i/<id>`
+  link in a private window, passed Vercel's wall, asked for an emailed link with address A, opened it.
+- **What happened**: the window landed on `/entrar`, "Você já entrou neste aparelho" with "Abrir o
+  app" and "Sair" (two Chrome-on-Windows sessions listed), not on the invite. Opening `/i/<id>` again
+  by hand showed "Sem pelada marcada".
+- **Expected**: back on `/i/<id>` once signed in (`returnCookie`, read by `/api/account/landing`).
+- **To settle**: whether the invite page, for a signed-out visitor, sends to `/entrar` and leaves
+  the return cookie (`sessionLost` in `real-api.ts` sets it only after a request answers "signed
+  out"), and whether the emailed link was opened in that same private window. Also whether the
+  group has a pelada ahead in production ("Sem pelada marcada" is right only if not).
