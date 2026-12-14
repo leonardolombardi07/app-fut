@@ -121,4 +121,5 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 - **Likely cause**: `historyFilterOf` (`packages/domain/src/subjects.ts`) refuses a filter value over 100
   characters; the page's media history asks `match=<matchId>`, 115 characters for a league game.
 - **Expected**: the game opens (with no media, or its media).
+- **Owner's answers**: the same game opens in production; on the copy the other games of that championship break too, and the championship's own page opens.
 - Sent to the coordinator as a likely release blocker.
