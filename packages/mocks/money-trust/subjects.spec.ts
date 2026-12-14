@@ -371,17 +371,54 @@ describe('what travels', () => {
       'admin',
     )
     world.ok('reverseEntry', { entryId: 'rev-open', targetId: 'open' }, 'admin')
-    world.ok(
-      'recordOpening',
-      { entryId: 'open-2', groupId: ids.group, amount: 34000, date: '2026-12-01' },
-      'admin',
+    /* The new one carries a receipt (the old spreadsheet, a bank balance): it travels with it. */
+    world.db.put('attachments', {
+      id: AttachmentId.parse('open-receipt'),
+      groupId: GroupId.parse(ids.group),
+      name: 'saldo.jpg',
+      contentType: 'image/jpeg',
+      size: 1000,
+      uploadedBy: PlayerId.parse(people.admin),
+      at: Instant.parse(start),
+    })
+    const recorded = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'recordOpening',
+            commandId: 'c-open-2',
+            input: {
+              entryId: 'open-2',
+              groupId: ids.group,
+              amount: 34000,
+              date: '2026-12-01',
+              note: 'Saldo da planilha',
+              attachments: ['open-receipt'],
+            },
+          },
+        ],
+      },
+      people.admin,
     )
-    const member = keysOf('ledger', (await whole(world, 'member', history)).rows.ledger)
-    expect(member).toEqual(expect.arrayContaining(['open', 'rev-open', 'open-2']))
-    const guest = keysOf('ledger', (await whole(world, 'guest', history)).rows.ledger)
+    if (recorded.status !== 200) throw new Error(JSON.stringify(recorded.body))
+    const [outcome] = recorded.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error('not applied')
+    const wrote = outcome.wrote.find((entry) => entry.subject === history)
+    expect(keysOf('ledger', wrote?.changed.ledger)).toEqual(['open-2'])
+    expect(keysOf('attachments', wrote?.changed.attachments)).toEqual(['open-receipt'])
+    const memberRead = (await whole(world, 'member', history)).rows
+    expect(keysOf('ledger', memberRead.ledger)).toEqual(
+      expect.arrayContaining(['open', 'rev-open', 'open-2']),
+    )
+    expect(keysOf('attachments', memberRead.attachments)).toContain('open-receipt')
+    const guestRead = (await whole(world, 'guest', history)).rows
+    const guest = keysOf('ledger', guestRead.ledger)
     expect(guest).not.toContain('open')
     expect(guest).not.toContain('rev-open')
     expect(guest).not.toContain('open-2')
+    expect(keysOf('attachments', guestRead.attachments)).not.toContain('open-receipt')
+    /* The opening is recorded as the organizer's Player in the group. */
+    expect(world.db.get('ledger', 'open-2')).toMatchObject({ recordedBy: people.admin })
   })
 
   it('sends a receipt where what names it goes, and to its uploader (C27.5)', async () => {

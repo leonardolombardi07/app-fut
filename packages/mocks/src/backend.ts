@@ -4400,8 +4400,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   recordOpening(ctx, input) {
-    const actor = allow(ctx, input.groupId, 'ledger.edit')
-    const { access } = ledgerActor(ctx, input.groupId)
+    allow(ctx, input.groupId, 'ledger.edit')
+    /* Recorded as the organizer's Player in this group, as every ledger row names them. */
+    const { actor, access } = ledgerActor(ctx, input.groupId)
     if (!mayRecordOpening(access)) refuse('forbidden', 'Only an organizer sets the opening balance')
     refuseTakenId(ctx, 'ledger', input.entryId)
     const ledger = groupLedger(ctx, input.groupId)
