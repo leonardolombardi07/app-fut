@@ -181,10 +181,13 @@ function competitionData(championship: Championship, preview: Preview): Structur
 
 /**
  * A championship's page from what it shows anyway, or the address it has now
- * when `address` is one it had. `undefined`: the page keeps its card.
+ * when `address` is one it had. `undefined`: the page keeps its card. Asked as
+ * anyone, as the page's body (`championshipPage`) is answered: a member's
+ * fuller answer would name in the head a championship that is not published,
+ * while the page itself says it is not there (C27.20).
  */
 export async function competitionPage(address: string): Promise<CompetitionPage | undefined> {
-  const asked = await askQuery('championship', { competition: address })
+  const asked = await askQuery('championship', { competition: address }, 'anyone')
   if (asked.kind !== 'answered') return asked.status === 404 ? { kind: 'missing' } : undefined
   const championship = asked.result
   if (championship.formerAddress) {
