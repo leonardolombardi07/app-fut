@@ -12,7 +12,8 @@ import {
 } from '../-shared/account-api'
 import { Frame, Notice } from '../-shared/frame'
 import { SignedInAs } from '../-shared/signed-in-as'
-import { forgetSecret, keepSecret, useClaimSecret } from './claim-secret'
+import { forgetSecret, keepSecret, keptSecret } from './claim-secret'
+import { useFragment } from './fragment'
 
 type Refusal = 'bad' | 'hasPlayer' | 'taken' | 'minor' | 'limited' | 'failed'
 
@@ -31,6 +32,11 @@ const refusalMessage = {
   limited: 'failure.limited',
   failed: 'signIn.failed',
 } as const
+
+/** A refusal of this link or account, not a passing one: the kept secret is done with. */
+function settles(why: Refusal): boolean {
+  return why !== 'limited' && why !== 'failed'
+}
 
 function refusalOf(code: string | undefined): Refusal {
   if (code === 'badLink' || code === 'invalid') return 'bad'
@@ -56,17 +62,37 @@ function waitForSignIn(secret: string): void {
  * only in a request's body. While the person signs in first it waits in this
  * browser's storage (`claim-secret.ts`), never in a cookie: `return-to`
  * holds only this page's path.
+ *
+ * The link in the address bar always wins (C27.19): a new one pasted into
+ * this tab changes only the fragment, and the page starts over with it. The
+ * kept secret is read only when the page opens with no fragment, the way
+ * back from signing in.
  */
 export function Claim() {
+  const fragment = useFragment()
+  /* Read once, when the page opens: what is kept later is for a later visit. */
+  const [kept] = useState(keptSecret)
+  const secret = fragment === '' ? kept : fragment
+  return <ClaimFor key={secret} secret={secret} fromAddress={fragment !== ''} />
+}
+
+function ClaimFor({ secret, fromAddress }: { secret: string; fromAddress: boolean }) {
   const format = useFormat()
-  const secret = useClaimSecret()
   const [step, setStep] = useState<Step>({ kind: 'loading' })
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (secret === '') return
+    /* A newer link in the address replaces this one: its answers no longer count. */
+    const replaced = new AbortController()
+    function stale(): boolean {
+      return replaced.signal.aborted
+    }
+    /* Whatever an earlier link left waiting gives way to the one in the address. */
+    if (fromAddress) forgetSecret()
     void (async () => {
       const state = await accountState()
+      if (stale()) return
       if (!state.ok) {
         setStep({ kind: 'refused', why: 'failed' })
         return
@@ -79,8 +105,11 @@ export function Claim() {
       }
       const { email } = state.body.account
       const preview = await previewClaim(secret)
+      if (stale()) return
       if (!preview.ok) {
-        setStep({ kind: 'refused', why: refusalOf(preview.code), email })
+        const why = refusalOf(preview.code)
+        if (settles(why)) forgetSecret()
+        setStep({ kind: 'refused', why, email })
         return
       }
       if (preview.body.state === 'yours') {
@@ -90,7 +119,10 @@ export function Claim() {
       }
       setStep({ kind: 'open', claim: preview.body, email })
     })()
-  }, [secret])
+    return () => {
+      replaced.abort()
+    }
+  }, [secret, fromAddress])
 
   async function confirm() {
     setBusy(true)
@@ -101,7 +133,9 @@ export function Claim() {
       return
     }
     setBusy(false)
-    setStep({ kind: 'refused', why: refusalOf(answer.code) })
+    const why = refusalOf(answer.code)
+    if (settles(why)) forgetSecret()
+    setStep({ kind: 'refused', why })
   }
 
   if (secret === '' || step.kind === 'refused') {
