@@ -432,8 +432,9 @@ it is replaced by a long random one.
      commands").
 - **What you see:** until step 4's run promotes the new API the old token still opens it, and
   after that only the new one does. A mismatch fails the run before anything is promoted. Do it away from 06:20 UTC, the nightly export's hour.
-- **How you know it worked:** `node scripts/backend.mjs health --expect current` with the new
-  token answers; the next "Export" run, started by hand on `main`, is green.
+- **How you know it worked:** `node scripts/backend.mjs upgrades` with the new token answers (a
+  read that changes nothing; `health` proves nothing here, it needs no token); the next "Export"
+  run, started by hand on `main`, is green.
 
 ## Not in this list
 
