@@ -118,13 +118,13 @@ Taken in the owner's guidance session after production moved to f849ab12 (branch
 
 **Proposal.** 87f53553 (kept as a diff, reverted in 4f04705c): the place is stored with the emailed link's token and set when the link is opened.
 
-**Decision: not built now; built together with email sign-in.** Production signs in with Google only (no sending domain, decision 67), and with Google the return-to cookie already brings Pedro back to the invite in the same browser (seen today: an invite link opened signed out lands on `/entrar`). The diff stays as the proposal for the day email sign-in reaches production.
+**Decision: not built now; built together with email sign-in.** Production signs in with Google only (no sending domain, decision 67), and with Google the `return-to` cookie (15 minutes) already brings Pedro back in the same browser: the landing after sign-in goes to the page asked for, and a new account keeps it through the name page (`apps/api/src/account.ts`, `nextOf` and the landing; read in the code, not seen on production). Seen today on production: an invite link opened signed out lands on `/entrar`. Both parts of 87f53553 wait: the place travelling with the emailed link, and the `/entrar` hand-off for someone already signed in, which only an emailed link reaches. The diff stays as the proposal for the day email sign-in reaches production.
 
 ### 62. The rehearsal with a real championship on every pull request (C27.20b)
 
-**Proposal.** A CI job on PGlite running `rehearse.ps1 -Candidate` (production, via, candidate) with `game-pages.mjs` on every pull request.
+**Proposal.** The C27.20b report and roadmap line name it in one sentence only ("Running it in CI on every pull request is a proposal, not built"): the rehearsal (`rehearse.ps1 -Candidate`, on PGlite: production, via, candidate) with `game-pages.mjs` as a CI job on every pull request. No fuller written proposal was found.
 
-**Decision: no job on every pull request; the real championship joins every release rehearsal.** The two hops it walks are over. What lasts (ids shaped as the app mints them) is already in the suite and the seed (C27.20, 43716381). Merge C27.20b's fixture and `game-pages.mjs` and run them in the rehearsal of every release that changes the database, on the copy. A per-PR job would spend CI minutes and the small machine for a jump that will not recur.
+**Decision: no job on every pull request; the real championship joins every release rehearsal.** The two hops it walks are over. What lasts (ids shaped as the app mints them) is already in the suite and the seed (C27.20, 43716381). Merge C27.20b's fixture and `game-pages.mjs` and run them in the local rehearsal (`rehearse.ps1` on PGlite) of every release that changes the database. A per-PR job would spend GitHub Actions minutes on every pull request to replay a jump that will not recur; a release rehearsal meets the same ids when it matters.
 
 ### 63. C27.16, a code finds a person (`docs/design/notes/code-finds-a-person.md`, section 6)
 
@@ -132,12 +132,14 @@ Taken in the owner's guidance session after production moved to f849ab12 (branch
 
 ### 64. C27.3, the caixa's opening balance, write half (branch `claude/c27-3-caixa-opening-write`, e846f3b4)
 
-**Decision: the eight picks made while the owner was away stand** (notes folder, `c27-3-caixa-opening.md`): (1) the opening is an entry of its own kind with no postings, the pot's cash, moving no balance, on its own date and in no pelada, championship or rateio view; (2) the amount is positive, old debts are ordinary charges; (3) one opening stands at a time, corrected by replacement and removed by reversal; (4) organizers only (`ledger.edit`); (5) seen by whoever sees the pot's cash (`spending`, `everything`), not `own` nor guests; (6) the payee is free text, 1 to 80 characters, trimmed; (7) a payee is never a party and no record is kept apart; (8) payee suggestions come from earlier expenses the asker sees, and only to who may record. The write half ships in a release after the learn half (the learn half, 47917713, is in production since f849ab12), with its money and trust cases.
+**What is written down.** The backlog row says "the eight design picks are with the owner", but no list of eight is written anywhere found. The roadmap names three open ones (positive amounts only, earlier debts as ordinary charges, free-text payees with no kept list); the notes folder's `c27-3-caixa-opening.md` lists the calls made while the owner was away, read here as eight. The coordinator is asked whether these are the eight.
+
+**Decision: the calls made while the owner was away stand:** (1) the opening is an entry of its own kind with no postings, the pot's cash, moving no balance, on its own date and in no pelada, championship or rateio view; (2) the amount is positive, old debts are ordinary charges; (3) one opening stands at a time, corrected by replacement and removed by reversal; (4) organizers only (`ledger.edit`); (5) seen by whoever sees the pot's cash (`spending`, `everything`), not `own` nor guests; (6) the payee is free text, 1 to 80 characters, trimmed; (7) a payee is never a party and no record is kept apart; (8) payee suggestions come from earlier expenses the asker sees, and only to who may record. The write half ships in a release after the learn half (the learn half, 47917713, is in production since f849ab12), with its money and trust cases.
 
 ### 65. Erasing a person's data on request (C27.14, `docs/design/notes/erasure.md`, section 4)
 
 **Decision: the recommendations, with one simplification.**
-- A: a 7-day grace period (at once: sessions end and the Person is hidden; signing in within 7 days cancels it; day 8 runs the irreversible part). **Simplified:** no emails at either end while there is no sending domain (decision 67); the confirm screen says the date, and signing in during the grace shows that the erasure was cancelled. Emails come with the sending domain.
+- A: a 7-day grace period (at once: sessions end and the Person is hidden; signing in within 7 days cancels it; day 8 runs the irreversible part). **Simplified:** no emails at either end while there is no sending domain (decision 67); the confirm screen says the date, and signing in during the grace shows that the erasure was cancelled. Emails come with the sending domain. What this costs: someone whose session was misused to ask for erasure is not told, and learns of it only by signing in within the 7 days.
 - B: the person in the app with a fresh sign-in (last 10 minutes); by email to the contact, where the operator never acts on the sender's address alone; a guardian by the contact with proof; an organizer never erases an account holder.
 - C: in the app, hand over or delete the group first; by email, erase anyway and leave the group read-only until a member asks to take it over.
 - D: an organizer may forget a Player with no Person (`forgetPlayer`), asked first, irreversible.
@@ -147,9 +149,9 @@ Taken in the owner's guidance session after production moved to f849ab12 (branch
 
 ### 66. C27.13, creating a championship where there is no group
 
-**Read as** the three calls made while the owner was away (notes folder, `c27-13-create-championship.md`); the coordinator corrects this if C27.13's three choices were others.
+**What is written down.** No three open choices are written for C27.13: its backlog row says the owner chose option C on 2026-12-13 and it is built (3991ab6b). The notes folder's `c27-13-create-championship.md` lists four calls made while the owner was away; they are confirmed below. The coordinator is asked whether other choices were meant.
 
-**Decision: they stand.** (1) `/app/campeonatos/novo` with no group decides by the person: no group and may found, the wizard of no group; organizes one group and may not found, that group; otherwise "De qual grupo?", with "Nenhum" only for who may found. (2) The wizard of no group has four steps and asks the page's address, suggested from the name and checked as typed; the new group takes the championship's name. (3) A deep link to found a group, for someone who may not, says why ("só por convite, por enquanto") with "Procurar onde jogar" instead of a form the server would refuse.
+**Decision: the calls stand.** (1) `/app/campeonatos/novo` with no group decides by the person: no group and may found, the wizard of no group; organizes one group and may not found, that group; otherwise "De qual grupo?", with "Nenhum" only for who may found. (2) The wizard of no group has four steps and asks the page's address, suggested from the name and checked as typed; the new group takes the championship's name. (3) A deep link to found a group, for someone who may not, says why ("só por convite, por enquanto") with "Procurar onde jogar" instead of a form the server would refuse. (4) While asking whether the person may found a group fails, the screen reads it as "may not" and offers nothing.
 
 ### 67. A sending domain for Resend
 
