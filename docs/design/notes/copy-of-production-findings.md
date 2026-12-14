@@ -65,7 +65,7 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 | 3 | Past pelada and its resenha: scores, top scorer, polls with a result | Passed: match production |
 | 4 | Caixa: balance, entries, a receipt | Passed: balance and entries match production; receipt behaves as expected without files |
 | 5 | Invite link in a private window: "Entrar" and back to the invite | Finding: after the emailed link, the private window landed on `/entrar` ("Você já entrou neste aparelho", "Abrir o app"), not back on the invite; opened by hand, the invite showed "Sem pelada marcada". Details below |
-| 6 | Tab hidden over 6 minutes, brought back, updates | Pending |
+| 6 | Tab hidden over 6 minutes, brought back, updates | Passed: open-invite count rose without reload after 30 s and after over 6 min hidden (invite made from another window meanwhile) |
 | 7 | Two tabs, in-app invitation sent from the second | Pending |
 | 8 | Phone: pelada day online, "Pelada guardada neste aparelho" | Pending |
 | 9 | Phone offline: start, goal, end, reopen; actions still wait | Pending |
