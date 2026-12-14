@@ -200,8 +200,7 @@ export function EntrySheet({
         </Button>
         <ReverseButton entryId={editable.id} onDone={onClose} />
       </div>
-    ) : (item.kind === 'payment' || item.kind === 'opening') &&
-      mayAmend(access, viewer, item.entry) ? (
+    ) : item.kind === 'payment' && mayAmend(access, viewer, item.entry) ? (
       <ReverseButton entryId={item.entry.id} onDone={onClose} />
     ) : undefined
 

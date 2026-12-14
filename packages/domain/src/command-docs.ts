@@ -517,7 +517,13 @@ export const commandDocs = {
   },
   recordExpense: {
     description:
-      'Records an expense in the ledger (caixa): who paid, the amount and how it is split (the server resolves shares); with replacesId it edits an earlier expense. It only records, no money moves. Organizers; a member when allowed, only what they paid themselves, never involving the pot. New ids: entryId.',
+      'Records an expense in the ledger (caixa): who paid, the amount and how it is split (the server resolves shares), and optionally who outside the group received it (payee, a name only, never a party); with replacesId it edits an earlier expense. It only records, no money moves. Organizers; a member when allowed, only what they paid themselves, never involving the pot. New ids: entryId.',
+    money: true,
+    undoneBy: 'reverseEntry',
+  },
+  recordOpening: {
+    description:
+      "Records the group's opening balance in the ledger (caixa): what the pot already held when the group began keeping its caixa in the app, on a date. It adds to the pot's cash and is nobody's debt; it only records, no money moves. One stands at a time: a second is refused while one stands, and replacesId corrects the standing one. Organizers only. New ids: entryId.",
     money: true,
     undoneBy: 'reverseEntry',
   },
@@ -533,7 +539,7 @@ export const commandDocs = {
   },
   reverseEntry: {
     description:
-      'Appends a reversal that cancels an earlier ledger (caixa) entry, which then stops counting; it only records, no money moves. To correct a payment or expense, use registerPayment or recordExpense with replacesId. Organizers; a member only for non-charge entries they recorded. New ids: entryId.',
+      'Appends a reversal that cancels an earlier ledger (caixa) entry, which then stops counting; it only records, no money moves. To correct a payment, expense or the opening balance, use registerPayment, recordExpense or recordOpening with replacesId. Organizers; a member only for non-charge entries they recorded. New ids: entryId.',
     money: true,
   },
   chargeDropIns: {

@@ -157,7 +157,7 @@ const cache = {
  * `recordOpening` and `recordExpense`'s `payee`. No row upgrade: nothing
  * older holds either.
  */
-export const rowShape = { reads: 13, writes: 12 } as const
+export const rowShape = { reads: 13, writes: 13 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {

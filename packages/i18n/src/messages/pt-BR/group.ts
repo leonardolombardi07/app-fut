@@ -68,6 +68,14 @@ export const group = {
   'ledger.cash.hintOpening':
     'O saldo inicial de {amount} mais o que entrou, menos o que o caixa pagou.',
   'ledger.opening.title': 'Saldo inicial',
+  'ledger.opening.edit': 'Corrigir saldo inicial',
+  'ledger.opening.amount': 'Quanto o caixa tinha',
+  'ledger.opening.date': 'Em que dia',
+  'ledger.opening.error': 'Informe um valor maior que zero.',
+  'ledger.opening.notePlaceholder': 'Ex.: o que sobrou da planilha de 2026',
+  'ledger.opening.submit': 'Salvar saldo inicial {amount}',
+  'ledger.opening.start': 'Informar saldo inicial',
+  'ledger.opening.startHint': 'O caixa já tinha dinheiro antes de usar o app?',
   'ledger.opening.row': 'O caixa já tinha esse dinheiro',
   'ledger.opening.about':
     'O dinheiro que o caixa já tinha antes de ser controlado aqui. Entra no que está em caixa e não é dívida de ninguém.',
@@ -301,6 +309,11 @@ export const group = {
   'ledger.expense.each': '{amount} cada',
   'ledger.expense.potShare': 'A parte do caixa sai do dinheiro do grupo: ninguém deve por ela.',
   'ledger.expense.note': 'Observação',
+  'ledger.expense.payee': 'Para quem (fora do grupo)',
+  'ledger.expense.payee.help':
+    'Quem recebeu e não é do grupo, como o dono do campo ou o juiz. Só um nome: não entra no saldo de ninguém.',
+  'ledger.expense.payee.placeholder': 'Ex.: Seu Zé do campo',
+  'ledger.expense.payee.earlier': 'Nomes já usados',
   'ledger.expense.notePlaceholder': 'Ex.: pago adiantado, recibo no anexo',
   'ledger.expense.submit': 'Salvar despesa',
   'ledger.expense.error.amount': 'Digite um valor maior que zero.',
