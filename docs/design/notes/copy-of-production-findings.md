@@ -52,3 +52,21 @@ Screens and behaviours only: no names, addresses or ids of real people.
   anything else still fails at once, and the refusal names the header. If the alias is truly
   outside the protection, the run ends in a refusal naming what it saw.
 - **Status**: confirmed on 70491b93 (run of 23:38 UTC): the alias answered once 404 with `x-vercel-error: DEPLOYMENT_NOT_FOUND`, then the wall (302) five seconds later. The copy passed whole.
+
+## Candidate 164e7ead (frozen), run of 2026-12-13 23:38 UTC
+
+The copy was torn down and raised again on the frozen candidate; gate and copy passed. The owner
+tests on this one, following the coordinator's ten-step route (computer 1-7, phone 8-10).
+
+| Step | What | Result |
+| ---- | ---- | ------ |
+| 1 | Private window meets Vercel's wall | Passed (2026-12-14): the wall, not the app |
+| 2 | Sign in; group, players (nicknames, positions), caixa as in production | Pending |
+| 3 | Past pelada and its resenha: scores, top scorer, polls with a result | Pending |
+| 4 | Caixa: balance, entries, a receipt | Pending |
+| 5 | Invite link in a private window: "Entrar" and back to the invite | Pending |
+| 6 | Tab hidden over 6 minutes, brought back, updates | Pending |
+| 7 | Two tabs, in-app invitation sent from the second | Pending |
+| 8 | Phone: pelada day online, "Pelada guardada neste aparelho" | Pending |
+| 9 | Phone offline: start, goal, end, reopen; actions still wait | Pending |
+| 10 | Connection back: queue empties, game shows on the computer | Pending |
