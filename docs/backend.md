@@ -991,7 +991,19 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
   changes (a link pasted into a tab already on it loads nothing), reads the kept secret only
   when it opens with none, and forgets it once a link is in the address, used or refused. A page
   that gets no secret at all says the address lost the end of the link; what the server refuses
-  (used, expired, never made) stays one sentence.
+  (used, expired, never made) stays one sentence, and nothing is said before the address is read.
+- **An emailed link returns where it was asked from, in any browser** (C27.19): a cookie cannot
+  follow a link opened in another browser or the mail app's. When the link is asked for, the
+  place in `return-to` is kept beside the link (Better Auth's verification table, named by the
+  link's secret hashed, same expiry), and a successful verify sets it as `return-to` on the
+  browser that opened it, over any place that browser kept; the landing then goes there as
+  always. Whoever asks need not be whoever opens, so only links people hand each other travel
+  (`travelPath`: an invite, a public championship, a public profile), as a path alone; never a
+  claim link, a consent page, a screen of the app, a query or a fragment. A sign-in by provider
+  happens in one browser and needs none of this.
+- **`/entrar` signed in, with a place to return to**, goes on to the landing (another tab
+  finished signing in, or a page lost its session for a moment). Not twice within a minute for
+  the same place, so a page that keeps answering 401 cannot send a tab round forever.
 - **Age** is asked at sign-up (the owner, 2026-12-08), as a whole birth date, and kept at any
   age: age is ignored (C24.2, 2026-12-10), so nobody is refused and nobody is treated as a
   minor. The date records an age band (`ageBand: 'teen'` under 18, `signUpAgeOf`), a record

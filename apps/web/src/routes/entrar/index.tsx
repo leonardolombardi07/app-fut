@@ -3,6 +3,7 @@ import { useEffect, useState, type SubmitEvent } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
+import { cookieValue, landingPath, returnCookie, returnPath } from '@repo/domain/wire'
 import { prototypeEnabled } from '@/lib/data/prototype'
 import { pageHead } from '@/lib/head'
 import {
@@ -37,6 +38,46 @@ export const Route = createFileRoute('/entrar/')({
   component: SignIn,
 })
 
+/** Where this tab last went back to, and when: a page that turns it away again is not tried twice. */
+const returnedKey = 'entrar-returned'
+const retryAfterMs = 60_000
+
+/**
+ * The place this browser was going before it was sent here, when it should
+ * go there now: signed in already (another tab finished, or a page lost its
+ * session for a moment), the landing takes it on. Not again within a minute
+ * for the same place, or a page that keeps refusing would send it round forever.
+ */
+function placeToReturn(): string | undefined {
+  const place = returnPath(cookieValue(document.cookie, returnCookie))
+  if (place === undefined) return undefined
+  try {
+    const last: unknown = JSON.parse(window.sessionStorage.getItem(returnedKey) ?? 'null')
+    if (
+      typeof last === 'object' &&
+      last !== null &&
+      'place' in last &&
+      'at' in last &&
+      last.place === place &&
+      typeof last.at === 'number' &&
+      Date.now() - last.at < retryAfterMs
+    ) {
+      return undefined
+    }
+  } catch {
+    /* Nothing readable was kept: go. */
+  }
+  return place
+}
+
+function noteReturn(place: string): void {
+  try {
+    window.sessionStorage.setItem(returnedKey, JSON.stringify({ place, at: Date.now() }))
+  } catch {
+    /* Storage refused: the minute's guard is lost, the way back still works. */
+  }
+}
+
 type Loaded = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; state: AccountState }
 
 function SignIn() {
@@ -52,12 +93,25 @@ function SignIn() {
     }
   }, [])
   const account = loaded.kind === 'ready' ? loaded.state.account : null
+  /* Signed in with a place to go back to: the landing sends it there (and forgets the place). */
+  const returning = account !== null && account.playerId !== null ? placeToReturn() : undefined
   useEffect(() => {
+    if (account === null) return
     /* An account with no player yet goes on to say its name. */
-    if (account !== null && account.playerId === null) goTo('/entrar/perfil')
-  }, [account])
+    if (account.playerId === null) {
+      goTo('/entrar/perfil')
+      return
+    }
+    if (returning === undefined) return
+    noteReturn(returning)
+    goTo(landingPath)
+  }, [account, returning])
 
-  if (loaded.kind === 'loading' || (account !== null && account.playerId === null)) {
+  if (
+    loaded.kind === 'loading' ||
+    (account !== null && account.playerId === null) ||
+    returning !== undefined
+  ) {
     return (
       <Frame title={<FormattedMessage id="signIn.title" />} testId="sign-in-loading">
         <div className="h-40 animate-pulse rounded-xl bg-surface" aria-hidden />
