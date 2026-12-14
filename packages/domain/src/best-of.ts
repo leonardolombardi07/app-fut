@@ -246,7 +246,9 @@ export function bestShown(best: BestOf): BestShown {
  */
 export function bestOfBefore(shown: BestShown): BestOf {
   if (shown.detail === 'full') return { standings: shown.standings, parts: shown.parts }
-  const empty = (voice: BallotVoice): BestPart => ({ voice, ballots: 0, weight: 0, standings: [] })
+  function empty(voice: BallotVoice): BestPart {
+    return { voice, ballots: 0, weight: 0, standings: [] }
+  }
   return {
     standings: shown.standings.map((row) => ({ ...row, score: 0, firsts: 0 })),
     parts: { organizer: empty('organizer'), player: empty('player') },

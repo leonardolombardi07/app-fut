@@ -135,7 +135,9 @@ export function BestOfCard({
             <p className="mx-4 text-sm text-on-stage-muted" data-testid="best-of-order-only">
               <FormattedMessage id="recap.best.orderOnly" />
             </p>
-            <Explained label="recap.best.hiddenLabel" text="recap.best.hidden" />
+            <Explained summary={<FormattedMessage id="recap.best.hiddenLabel" />}>
+              <FormattedMessage id="recap.best.hidden" />
+            </Explained>
           </>
         )
       ) : (
@@ -157,7 +159,9 @@ export function BestOfCard({
               />
             )}
           </p>
-          <Explained label="recap.best.howLabel" text="recap.best.how" />
+          <Explained summary={<FormattedMessage id="recap.best.howLabel" />}>
+            <FormattedMessage id="recap.best.how" />
+          </Explained>
         </>
       )}
 
@@ -215,22 +219,14 @@ export function BestOfCard({
 }
 
 /** A disclosure under the count: how the score is made, or why it is not shown. */
-function Explained({
-  label,
-  text,
-}: {
-  label: 'recap.best.howLabel' | 'recap.best.hiddenLabel'
-  text: 'recap.best.how' | 'recap.best.hidden'
-}) {
+function Explained({ summary, children }: { summary: ReactNode; children: ReactNode }) {
   return (
     <details className="mx-4 mt-1 text-sm text-on-stage-muted">
       <summary className="flex min-h-11 cursor-pointer items-center gap-1 font-semibold text-on-stage">
         <Info aria-hidden="true" className="size-4" />
-        <FormattedMessage id={label} />
+        {summary}
       </summary>
-      <p className="pb-2">
-        <FormattedMessage id={text} />
-      </p>
+      <p className="pb-2">{children}</p>
     </details>
   )
 }
