@@ -67,7 +67,7 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 | 5 | Invite link in a private window: "Entrar" and back to the invite | Finding: after the emailed link, the private window landed on `/entrar` ("Você já entrou neste aparelho", "Abrir o app"), not back on the invite; opened by hand, the invite showed "Sem pelada marcada". Details below |
 | 6 | Tab hidden over 6 minutes, brought back, updates | Passed: open-invite count rose without reload after 30 s and after over 6 min hidden (invite made from another window meanwhile) |
 | 7 | Two tabs, in-app invitation sent from the second | Passed: the first tab showed the invited person under "Aguardando resposta" (Adicionar jogador, "Já está no app?") without reload; invitation withdrawn after. Pending invitations appear only there, not in the players table (by design) |
-| 8 | Phone: pelada day online, "Pelada guardada neste aparelho" | Pending |
+| 8 | Phone: pelada day online, "Pelada guardada neste aparelho" | Passed: the kept-day phone icon appeared in the day's header (a pelada made on the copy for today) |
 | 9 | Phone offline: start, goal, end, reopen; actions still wait | Pending |
 | 10 | Connection back: queue empties, game shows on the computer | Pending |
 
