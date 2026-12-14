@@ -8,6 +8,20 @@ import { z } from 'zod'
  * any id: older rows and the seeds keep theirs.
  */
 
+/**
+ * The longest id the domain builds, with the 36-character UUIDs the app mints
+ * for every part it names. The longest is a match event of a championship
+ * game: the game is `<championship>.<fixture>` with a replay suffix
+ * (`championship.ts`), its fixture at most a stage (40), a group, a pair of
+ * groups, a pair of teams (two UUIDs), a leg and a bracket (`fixtureKey`),
+ * and the event `<game>~<seq>` (`career-outside.ts`): about 185 characters.
+ * A value longer than this is no id: where a bound is needed against abuse
+ * (a history filter), this is it. The suite builds that game and checks it
+ * fits. The schemas themselves take any length: stored rows parse through
+ * them.
+ */
+export const idMax = 256
+
 export const PlayerId = z.string().min(1).brand<'PlayerId'>()
 export type PlayerId = z.infer<typeof PlayerId>
 

@@ -13,6 +13,12 @@ import {
   Poll,
   Ruling,
   bestOf,
+  fixtureKey,
+  historyFilterOf,
+  idMax,
+  MatchId,
+  StageId,
+  TeamId,
   competitionPollAsRead,
   pollAsRead,
   personAsRead,
@@ -50,6 +56,7 @@ import {
 } from '../src/query-subjects'
 import { mockSubjectReader, mockSubjectSource, type SubjectLog } from '../src/subjects'
 import { createSeed } from '../src/seed'
+import { seedIds } from '../src/ids'
 import { visibleRows } from '../src/deletions'
 import { closeReads, duePollIds } from '../src/poll-close'
 import { rowsDb } from '../src/rows-db'
@@ -604,6 +611,114 @@ describe('a league beside the championships that name it', () => {
     expect(world.query('seriesCompetitions', { seriesId: 'liga-1' }, null)).toMatchObject({
       status: 401,
     })
+  })
+})
+
+describe("a championship game's history pages, with the ids the app mints (C27.20)", () => {
+  it("pages a game's media and reviews by its id, as long as a UUID-made id runs", async () => {
+    const world = harness({ subjects: true })
+    const fit = presetFor('league', 4, stageNames)
+    if (!fit.fits) throw new Error('A league of four does not fit')
+    /* The fixture's short ids hid it: the app's ids are UUIDs, and a game's id holds three. */
+    const competitionId = '27455656-58d6-4c23-af1e-3cccf441522a'
+    const teamIds = [
+      '06d4477a-506d-4998-acbe-8f6cace0f1db',
+      '5fb95d5e-2c61-4c8c-98d7-8d3f56ed8e3d',
+      'b9a89e0c-9206-45d3-8fc8-f22030f6b321',
+      'e7515e4c-b73c-4035-84c7-46c854542e71',
+    ]
+    world.ok(
+      'createCompetition',
+      {
+        competitionId,
+        name: 'Copa do Dono',
+        format: 'society',
+        groupId: ids.group,
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: teamIds.map((teamId, index) => ({ teamId, name: `Time ${String(index + 1)}` })),
+      },
+      'admin',
+    )
+    const game = world.db
+      .rows('matches')
+      .find(
+        (row) => row.context.kind === 'competition' && row.context.competitionId === competitionId,
+      )
+    if (game === undefined) throw new Error('The league made no game')
+    expect(game.id.length).toBeGreaterThan(100)
+    for (const resource of ['media', 'reviews'] as const) {
+      for (const as of ['admin', 'member'] as const) {
+        const answer = await world.backend.historyPage(
+          resource,
+          {
+            subject: history,
+            before: null,
+            limit: 50,
+            params: new URLSearchParams({ match: game.id }),
+          },
+          people[as],
+        )
+        expect(answer.status, `${resource} as ${as}`).toBe(200)
+      }
+    }
+  })
+})
+
+describe('how long an id may be (C27.20)', () => {
+  it("fits the longest id the domain builds, with the app's UUIDs, under idMax", () => {
+    function uuid(n: number): string {
+      return `${String(n).repeat(8)}-1111-4111-8111-${'1'.repeat(12)}`
+    }
+    /* Every part a fixture may carry, each at its longest. */
+    const fixture = fixtureKey({
+      stageId: StageId.parse('s'.repeat(40)),
+      round: 99,
+      group: 99,
+      pairOfGroups: 99,
+      leg: 2,
+      pair: [TeamId.parse(uuid(1)), TeamId.parse(uuid(2))],
+      bracket: 'upper',
+    })
+    /* The game (`<championship>.<fixture>`, a replay suffix) and one of its events (`<game>~<seq>`). */
+    const game = MatchId.parse(`${uuid(3)}.${fixture}~99`)
+    const event = `${game}~99999`
+    expect(game.length).toBeGreaterThan(100)
+    expect(event.length).toBeLessThanOrEqual(idMax)
+  })
+
+  it('still refuses a filter that is no id: empty, twice, or longer than any id', async () => {
+    const world = harness({ subjects: true })
+    for (const params of [
+      new URLSearchParams({ match: 'x'.repeat(idMax + 1) }),
+      new URLSearchParams({ match: '' }),
+      new URLSearchParams([
+        ['match', 'a'],
+        ['match', 'b'],
+      ]),
+      new URLSearchParams({ player: 'x'.repeat(idMax + 1) }),
+    ]) {
+      const answer = await world.backend.historyPage(
+        'media',
+        { subject: history, before: null, limit: 50, params },
+        people.admin,
+      )
+      expect(answer.status, params.toString().slice(0, 40)).toBe(400)
+    }
+  })
+
+  it("keeps a championship of production's shape in the seed, every game id one a filter takes", () => {
+    /* What `pnpm dev`, a preview's seed and the rehearsal walk (C27.20). */
+    const games = createSeed(new Date('2026-12-14T12:00:00Z')).matches.filter(
+      (row) => row.context.kind === 'competition' && row.context.competitionId === seedIds.worldCup,
+    )
+    expect(games.some((game) => game.id.length > 100)).toBe(true)
+    for (const game of games) {
+      expect(historyFilterOf('media', new URLSearchParams({ match: game.id })), game.id).toEqual({
+        match: game.id,
+      })
+    }
   })
 })
 
