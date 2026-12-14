@@ -65,7 +65,7 @@ export type FoundPerson = PersonCard & {
  */
 export type PeopleSearch = {
   people: FoundPerson[]
-  /** What was asked is a code: an empty answer means nobody holds it now. */
+  /** What was asked is surely a code (it has a digit): an empty answer means nobody holds it now. */
   byCode: boolean
   slip: boolean
   limited: boolean
@@ -117,7 +117,13 @@ export function usePeopleSearch(groupId: GroupId, query: string): PeopleSearch {
     })
   }, [asked, slip, code, answer, groupId, groups, invitations])
   return useMemo(
-    () => ({ people, byCode: code !== undefined, slip, limited: limited && !slip }),
+    /* Eight letters may be a name: only a code with a digit (every code minted since C27.16) is surely one. */
+    () => ({
+      people,
+      byCode: code !== undefined && /\d/.test(asked),
+      slip,
+      limited: limited && !slip,
+    }),
     [people, code, slip, limited],
   )
 }

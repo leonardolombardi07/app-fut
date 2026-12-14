@@ -544,6 +544,13 @@ export const Wrote = z.object({
   access: z.string(),
   changed: Rows,
   gone: Keys,
+  /**
+   * Rows `changed` names that a read would send beside it (`SubjectsAnswer`'s
+   * `named`), when the write brought someone new into view: the Person a new
+   * invitation asks (C27.16). Absent: nothing new to name. Added in C27.16;
+   * a device before it ignores it and reads the card at its next whole read.
+   */
+  named: Rows.optional(),
 })
 export type Wrote = z.infer<typeof Wrote>
 

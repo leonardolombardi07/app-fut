@@ -139,7 +139,7 @@ export function FindExisting({
         </ul>
       )}
       {/* A code is nobody's name: only a name moves on to a new player. Digits mark a code. */}
-      {searched && !/\d/.test(typed) && !search.byCode && !search.slip ? (
+      {searched && !/\d/.test(typed) && !found.some((person) => person.reach === 'code') ? (
         <Button
           variant="ghost"
           size="sm"

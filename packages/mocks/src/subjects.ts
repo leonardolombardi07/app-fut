@@ -930,7 +930,7 @@ export async function wroteForEach(
     ),
   )
   let at = 0
-  return batch.map((entries) =>
+  const cut = batch.map((entries) =>
     entries.flatMap((entry): Wrote[] => {
       const open = opened[at]
       at += 1
@@ -950,6 +950,20 @@ export async function wroteForEach(
       ]
     }),
   )
+  /*
+   * A new invitation asks someone who may have no Player the device holds:
+   * their card comes with the write, as a read would name it (C27.16).
+   */
+  for (const wrote of cut) {
+    for (const [index, entry] of wrote.entries()) {
+      const invitees = new Set<string>()
+      inviteesOf(entry.changed, invitees)
+      if (invitees.size === 0) continue
+      const named = await namedOf(source, reader, new Set(), [], new Set(), invitees)
+      if (Object.keys(named).length > 0) wrote[index] = { ...entry, named }
+    }
+  }
+  return cut
 }
 
 /* ------------------------------- History pages ------------------------------ */

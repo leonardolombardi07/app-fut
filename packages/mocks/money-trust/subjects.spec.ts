@@ -839,17 +839,33 @@ describe('an invitation to someone found by their code (C27.16)', () => {
   it("sends the invitation and the invitee's card to who runs the roster, to the invitee their own, to a member neither", async () => {
     const world = harness({ subjects: true })
     const code = world.newCode('outsider')
-    world.ok(
-      'inviteToGroup',
+    const sent = await world.backend.executeBatch(
       {
-        invitationId: 'inv-code',
-        groupId: ids.group,
-        playerId: people.outsider,
-        membershipId: 'm-inv-code',
-        code,
+        commands: [
+          {
+            name: 'inviteToGroup',
+            commandId: 'c-inv-code',
+            input: {
+              invitationId: 'inv-code',
+              groupId: ids.group,
+              playerId: people.outsider,
+              membershipId: 'm-inv-code',
+              code,
+            },
+          },
+        ],
       },
-      'admin',
+      people.admin,
     )
+    if (sent.status !== 200) throw new Error(JSON.stringify(sent.body))
+    const [outcome] = sent.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error('not applied')
+    /* What the organizer's own command wrote names the invitee too: no read needed to show who waits. */
+    const wrote = outcome.wrote.find((entry) => entry.subject === core)
+    expect(keysOf('groupInvitations', wrote?.changed.groupInvitations)).toEqual(['inv-code'])
+    expect(wrote?.named?.people).toEqual([
+      { id: people.outsider, firstName: 'Hugo', ageBand: 'withheld', identityVerified: false },
+    ])
     /* The organizer: the invitation, and who it waits on as a card (names and face only). */
     const asAdmin = await read(world, 'admin', [{ key: core }])
     const [adminCore] = asAdmin.subjects

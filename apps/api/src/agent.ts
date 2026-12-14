@@ -114,6 +114,12 @@ export async function dryRun(
   scopes?: readonly AgentScope[],
 ): Promise<CommandPreview> {
   const envelope = CommandEnvelope.safeParse(body)
+  /* A dry run tells a held code from an unknown one as surely as the command: it spends the same budget. */
+  const codes =
+    actor === null
+      ? null
+      : await codesWait(name, envelope.success ? envelope.data.input : undefined, actor)
+  if (codes !== null) return { accepted: false, status: 429, error: codes.body.error, seq: 0 }
   const result = await preview(name, body, actor, envelope.success ? envelope.data.commandId : '')
   if (!result.accepted) return result
   const issued =

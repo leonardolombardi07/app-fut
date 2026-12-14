@@ -119957,6 +119957,16 @@
                                           "type": "string"
                                         }
                                       }
+                                    },
+                                    "named": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "array",
+                                        "items": {}
+                                      }
                                     }
                                   },
                                   "required": [

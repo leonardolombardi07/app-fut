@@ -153,10 +153,12 @@ export function playerCodeFrom(numbers: readonly number[]): PlayerCode {
  * The code a server mints from an id it minted for it (random bits from a
  * cryptographic source, C27.16): the same id gives the same code, so a
  * command run again, or replayed from the log, keeps the code it kept. The
- * id itself is never shown nor stored. Two 32-bit FNV-1a hashes give the
- * eight characters' 40 bits.
+ * id names no row and is never sent to anyone; the command log keeps it, as
+ * it keeps every id a command took, for a replay. Two 32-bit FNV-1a hashes
+ * give the eight characters' 40 bits.
  */
 export function playerCodeOfId(id: string): PlayerCode {
+  /* Eight characters of 32, at least one of them a digit: about 9.9 x 10^11 codes. */
   function fnv(seed: number): number {
     let hash = seed
     for (let index = 0; index < id.length; index++) {
@@ -170,6 +172,13 @@ export function playerCodeOfId(id: string): PlayerCode {
   const numbers: number[] = []
   for (let index = 0; index < 6; index++) numbers.push((high >>> (index * 5)) & 31)
   for (let index = 0; index < 2; index++) numbers.push((low >>> (index * 5)) & 31)
+  /*
+   * Never eight letters, which could be someone's name: a digit (the
+   * alphabet's first eight) takes one place, both chosen from bits not used.
+   */
+  if (numbers.every((number) => number >= 8)) {
+    numbers[(low >>> 10) & 7] = (low >>> 13) & 7
+  }
   return playerCodeFrom(numbers)
 }
 
@@ -248,16 +257,18 @@ export function findPeople(input: {
     )
   }
 
+  const cards = new Map<PersonId, PersonCard>()
+  /*
+   * A code is looked up on the Person, who may have no Player anywhere. Eight
+   * letters can also be a name ("Fernanda"): the names are searched too.
+   */
   if (code !== undefined) {
     for (const person of input.people) {
       if (person.code !== code) continue
       const card = cardOf(person)
-      return card === undefined ? [] : [card]
+      if (card !== undefined) cards.set(person.id, card)
     }
-    return []
   }
-
-  const cards = new Map<PersonId, PersonCard>()
   for (const player of named) {
     const personId = player.personId
     if (personId === undefined || cards.has(personId)) continue

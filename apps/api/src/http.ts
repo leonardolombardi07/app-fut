@@ -101,6 +101,8 @@ function toResponse(
       const seconds =
         refused.data.error.code === 'limited' ? retryAfterIn(refused.data.error.message) : undefined
       if (seconds !== undefined) {
+        /* Never kept in `store_events`, as `limitedResponse` says: a flood would write a row per request. */
+        note({ durable: false })
         return json(response.status, response.body, { ...headers, 'retry-after': String(seconds) })
       }
     }

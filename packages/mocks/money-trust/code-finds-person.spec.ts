@@ -1,3 +1,4 @@
+import { codeIn } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { harness, ids, people, type Harness, type Person } from './fixture'
 
@@ -61,7 +62,33 @@ function spoken(code: string): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`.toLowerCase()
 }
 
+/** The admin founds a third group, where nobody else is yet. */
+function thirdGroup(world: Harness) {
+  world.ok(
+    'createGroup',
+    {
+      groupId: 'g-third',
+      membershipId: 'm-third',
+      name: 'Sabado',
+      dropInFee: 2000,
+      monthlyFee: 8000,
+      slots: [{ id: 'slot-3', weekday: 6, startTime: '09:00', venueId: ids.venue }],
+    },
+    'admin',
+  )
+}
+
 describe('a code finds a person', () => {
+  it('still searches the names when eight letters read as a code too', () => {
+    const world = harness()
+    thirdGroup(world)
+    world.ok('updatePerson', { nickname: 'Fernanda' }, 'member')
+    expect(codeIn('Fernanda')).toBeDefined()
+    expect(found(world, 'Fernanda', 'admin', 'g-third')).toMatchObject([
+      { personId: people.member, reach: 'groups' },
+    ])
+  })
+
   it('finds a Person with no Player: one card, by the code, nothing but what recognises them', () => {
     const world = harness()
     expect(world.db.rows('players').some((row) => row.personId === people.outsider)).toBe(false)
@@ -94,18 +121,7 @@ describe('a code finds a person', () => {
   it('gives one card per Person, by a name and by a code, whatever Players they have', () => {
     const world = harness({ shared: true })
     /* The admin founds a third group and joins the other: the member shares both with them. */
-    world.ok(
-      'createGroup',
-      {
-        groupId: 'g-third',
-        membershipId: 'm-third',
-        name: 'Sabado',
-        dropInFee: 2000,
-        monthlyFee: 8000,
-        slots: [{ id: 'slot-3', weekday: 6, startTime: '09:00', venueId: ids.venue }],
-      },
-      'admin',
-    )
+    thirdGroup(world)
     const adminCode = world.newCode('admin')
     world.ok(
       'inviteToGroup',
@@ -221,6 +237,8 @@ describe('a code the server mints (C27.16, choice 2)', () => {
       held.add(world.newCode(who))
     }
     expect(held.size).toBe(4)
+    /* Never eight letters, which could be a name. */
+    for (let index = 0; index < 40; index++) expect(world.newCode('outsider')).toMatch(/\d/)
   })
 
   it('takes the code away when asked for none, and a resent command id mints nothing new', () => {
