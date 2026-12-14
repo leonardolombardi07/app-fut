@@ -64,7 +64,7 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
 | 2 | Sign in; group, players (nicknames, positions), caixa as in production | Passed: players (nicknames, positions) and caixa match production (signed in via rebind). Earlier block: after the fence was re-saved, address B still got no mail. Resend answered 403 to every send to it (200 to address A); the connected Resend account has no verified domain (testing mode delivers only to the owner). Not a production risk: production signs in with Google only and has no Resend variables (coordinator, from docs/operations.md). Not proven on the copy: email sign-in for a second address. Workaround: link his player to address A on the copy with `backend.mjs link --rebind` |
 | 3 | Past pelada and its resenha: scores, top scorer, polls with a result | Passed: match production |
 | 4 | Caixa: balance, entries, a receipt | Passed: balance and entries match production; receipt behaves as expected without files |
-| 5 | Invite link in a private window: "Entrar" and back to the invite | Finding: after the emailed link, the private window landed on `/entrar` ("Você já entrou neste aparelho", "Abrir o app"), not back on the invite; opened by hand, the invite showed "Sem pelada marcada". Details below |
+| 5 | Invite link in a private window: "Entrar" and back to the invite | Passed (revised from the API logs): after the emailed link the landing sent the window back to `/i/<id>` and the invite answered 200; the `/entrar` screen came from clicking the spent link again |
 | 6 | Tab hidden over 6 minutes, brought back, updates | Passed: open-invite count rose without reload after 30 s and after over 6 min hidden (invite made from another window meanwhile) |
 | 7 | Two tabs, in-app invitation sent from the second | Passed: the first tab showed the invited person under "Aguardando resposta" (Adicionar jogador, "Já está no app?") without reload; invitation withdrawn after. Pending invitations appear only there, not in the players table (by design) |
 | 8 | Phone: pelada day online, "Pelada guardada neste aparelho" | Passed: the kept-day phone icon appeared in the day's header (a pelada made on the copy for today) |
@@ -103,3 +103,12 @@ tests on this one, following the coordinator's ten-step route (computer 1-7, pho
   the return cookie (`sessionLost` in `real-api.ts` sets it only after a request answers "signed
   out"), and whether the emailed link was opened in that same private window. Also whether the
   group has a pelada ahead in production ("Sem pelada marcada" is right only if not).
+
+### Step 5, revised from the copy API's logs
+
+- Signed out, `/i/<id>` asked `queries/invite` and got 401 (the app, not Vercel's wall), then sent to sign in.
+- `account/verify` succeeded, `account/landing` answered 302, and the next page load asked `queries/invite`
+  and got 200: the way back to the invite works.
+- A minute later the same emailed link was opened again: `account/verify` "failed" for a signed-in
+  visitor, and `/entrar` showed "Você já entrou neste aparelho" with no word that the link was spent.
+  Minor: say the link was already used, or send a signed-in visitor on to where they were.
