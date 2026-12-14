@@ -991,7 +991,9 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
   changes (a link pasted into a tab already on it loads nothing), reads the kept secret only
   when it opens with none, and forgets it once a link is in the address, used or refused. A page
   that gets no secret at all says the address lost the end of the link; what the server refuses
-  (used, expired, never made) stays one sentence.
+  (used, expired, never made) stays one sentence, and nothing is said before the address is read.
+  An emailed link tapped again once spent, by someone signed in, lands on `/entrar` saying the
+  link was used and that they are still signed in; the app is the way on.
 - **Age** is asked at sign-up (the owner, 2026-12-08), as a whole birth date, and kept at any
   age: age is ignored (C24.2, 2026-12-10), so nobody is refused and nobody is treated as a
   minor. The date records an age band (`ageBand: 'teen'` under 18, `signUpAgeOf`), a record

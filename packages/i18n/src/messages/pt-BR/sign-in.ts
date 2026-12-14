@@ -34,6 +34,9 @@ export const signIn = {
     'Não deu para entrar por essa conta. Se você já entrou antes, entre do mesmo jeito daquela vez.',
   'signIn.error.session': 'Sua entrada não foi concluída. Tente de novo.',
   'signIn.signedIn': 'Você já entrou neste aparelho.',
+  /** Signed in already, after opening an emailed link that was spent or expired (a second tap on it). */
+  'signIn.signedIn.spentLink':
+    'Esse link de entrada já tinha sido usado ou venceu. Tudo certo: você continua conectado neste aparelho.',
   'signIn.open': 'Abrir o app',
   'signIn.leave': 'Sair',
   /** Before the address of the account this browser is signed in to. */
