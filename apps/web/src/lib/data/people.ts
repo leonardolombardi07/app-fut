@@ -1,18 +1,21 @@
 import {
+  PersonId,
+  PlayerId,
   codeIn,
+  codeSlip,
   invitationBlock,
   peopleQueryMin,
   type Group,
   type GroupId,
   type GroupInvitation,
+  type Person,
   type PersonCard,
   type PlayerCode,
-  type PlayerId,
 } from '@repo/domain'
-import { and, eq, useLiveQuery } from '@tanstack/react-db'
+import { and, eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useEffect, useMemo, useState } from 'react'
 import { now } from './clock'
-import { useNamedQueryWhileTyping } from './named-queries'
+import { useNamedQueryWhileTypingState } from './named-queries'
 import { useGroups } from './queries'
 import { useReady } from './subjects/ready'
 import { coreSubject, useSubjectRows } from './subjects/rows'
@@ -54,11 +57,25 @@ export type FoundPerson = PersonCard & {
   code: PlayerCode | undefined
 }
 
-/** How long typing rests before the search is asked: each question counts against a minute's budget. */
+/**
+ * What a search for people answers: who it found, and how to read an empty
+ * answer. A code finds the one person who holds it or nobody; a text that
+ * looks like a code typed wrong is never asked (`codeSlip`); a lookup over
+ * the hour's budget for codes says so rather than "nobody".
+ */
+export type PeopleSearch = {
+  people: FoundPerson[]
+  /** What was asked is a code: an empty answer means nobody holds it now. */
+  byCode: boolean
+  slip: boolean
+  limited: boolean
+}
+
+/** How long typing rests before the search is asked: each question counts against a budget. */
 const typingRest = 300
 
 /** Empty until two letters. The last answer stays while the next is asked. */
-export function usePeopleSearch(groupId: GroupId, query: string): FoundPerson[] {
+export function usePeopleSearch(groupId: GroupId, query: string): PeopleSearch {
   const groups = useGroups()
   const invitations = useInvitationsOf(groupId, false)
   const [asked, setAsked] = useState('')
@@ -70,28 +87,64 @@ export function usePeopleSearch(groupId: GroupId, query: string): FoundPerson[] 
       clearTimeout(timer)
     }
   }, [query])
-  const answer = useNamedQueryWhileTyping(
+  const slip = codeSlip(asked)
+  const { data: answer, limited } = useNamedQueryWhileTypingState(
     'findPeople',
-    asked.length >= peopleQueryMin ? { groupId, text: asked } : undefined,
+    asked.length >= peopleQueryMin && !slip ? { groupId, text: asked } : undefined,
   )
-  return useMemo(() => {
-    if (asked.length < peopleQueryMin || answer === undefined) return []
+  const code = codeIn(asked)
+  const people = useMemo(() => {
+    if (asked.length < peopleQueryMin || slip || answer === undefined) return noFound
     const byId = new Map(groups.map((group) => [group.id, group]))
-    const code = codeIn(asked)
     const at = now()
-    return answer.people.map((card) => ({
-      ...card,
-      groups: card.groupsInCommon.flatMap((id) => {
-        const group = byId.get(id)
-        return group ? [group] : []
-      }),
-      block:
-        card.account === 'claimed'
-          ? invitationBlock(invitations, { groupId, playerId: card.playerId }, at)
-          : undefined,
-      code: card.reach === 'code' ? code : undefined,
-    }))
-  }, [asked, answer, groupId, groups, invitations])
+    return answer.people.map((card) => {
+      /* An API before C27.16 sent no `personId`; the card's id was the Person's for a code hit. */
+      const personId = card.personId ?? PersonId.parse(card.playerId)
+      return {
+        ...card,
+        personId,
+        groups: card.groupsInCommon.flatMap((id) => {
+          const group = byId.get(id)
+          return group ? [group] : []
+        }),
+        /* An invitation is kept under the Person, whichever Player found them. */
+        block:
+          card.account === 'claimed'
+            ? invitationBlock(invitations, { groupId, playerId: PlayerId.parse(personId) }, at)
+            : undefined,
+        code: card.reach === 'code' ? code : undefined,
+      }
+    })
+  }, [asked, slip, code, answer, groupId, groups, invitations])
+  return useMemo(
+    () => ({ people, byCode: code !== undefined, slip, limited: limited && !slip }),
+    [people, code, slip, limited],
+  )
+}
+
+const noFound: FoundPerson[] = []
+
+const noPeople: Person[] = []
+
+/**
+ * The People a group's waiting invitations ask, as its core names them to
+ * whoever reads those invitations: a card (names and face) of someone who
+ * may have no Player in any group yet (C27.16).
+ */
+export function useInvitees(groupId: GroupId): ReadonlyMap<string, Person> {
+  useReady(coreSubject(groupId))
+  const invitations = useInvitationsOf(groupId, true)
+  const rows = useSubjectRows('people')
+  const ids = useMemo(
+    () => invitations.map((invitation) => invitation.personId ?? invitation.playerId),
+    [invitations],
+  )
+  const found = useLiveQuery((q) =>
+    rows === undefined || ids.length === 0
+      ? undefined
+      : q.from({ row: rows }).where(({ row }) => inArray(row.id, ids)),
+  ).data
+  return useMemo(() => new Map((found ?? noPeople).map((person) => [person.id, person])), [found])
 }
 
 /** A group's invitations still waiting for an answer, oldest first. */

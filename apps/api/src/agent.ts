@@ -17,6 +17,8 @@ import {
   type WroteUncut,
 } from '@repo/mocks'
 import { type Channel } from './channel'
+import { codeLookupIn, overCodes } from './codes-limit'
+import { limitedMessage } from './limit'
 import { mayFoundGroup } from './invite'
 import { type AgentScope } from './oauth'
 import { checkConfirmation, confirmationAdvice, issueConfirmation } from './confirm'
@@ -46,7 +48,26 @@ export async function runQueryAt(
   input: unknown,
   actor: string | null,
 ): Promise<{ result: QueryResponse; seq: number }> {
+  const wait = actor === null ? null : await codesWait(name, input, actor)
+  if (wait !== null) return { result: wait, seq: 0 }
   return await read((backend) => backend.query(name, input, actor))
+}
+
+/**
+ * Over the hour's budget for looking people up by code (`codes-limit.ts`):
+ * the `limited` answer, else null. Here, so every channel spends it: the
+ * web's queries and commands, a batch, and an agent's tools.
+ */
+async function codesWait(
+  name: string,
+  input: unknown,
+  actor: string,
+): Promise<(ApiResponse & QueryResponse & { status: 429 }) | null> {
+  const groupId = codeLookupIn(name, input)
+  if (groupId === undefined) return null
+  const seconds = await overCodes(actor, groupId)
+  if (seconds === null) return null
+  return { status: 429, body: { error: { code: 'limited', message: limitedMessage(seconds) } } }
 }
 
 /**
@@ -143,6 +164,8 @@ export async function applyCommand(
 ): Promise<ApiResponse> {
   const envelope = CommandEnvelope.safeParse(body)
   const commandId = envelope.success ? envelope.data.commandId : ''
+  const codes = await codesWait(name, envelope.success ? envelope.data.input : undefined, actor)
+  if (codes !== null) return codes
   if (
     foundsGroup(name, envelope.success ? envelope.data.input : undefined) &&
     !mayFoundGroup(actor)

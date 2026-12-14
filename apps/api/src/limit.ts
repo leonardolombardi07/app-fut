@@ -199,13 +199,24 @@ export async function limitedAnswer(request: Request, seconds: number): Promise<
   return limitedResponse(seconds)
 }
 
+/** What a `limited` refusal says: `retryAfterIn` reads the seconds back for the header. */
+export function limitedMessage(seconds: number): string {
+  return `Too many requests: retry in ${String(seconds)} s`
+}
+
+/** The seconds a `limited` refusal's message names, for `Retry-After`. */
+export function retryAfterIn(message: string): number | undefined {
+  const found = /retry in (\d+) s$/.exec(message)
+  return found ? Number(found[1]) : undefined
+}
+
 /** The answer to a request over its budget: 429, `limited`, and when to try again. */
 export function limitedResponse(seconds: number): Response {
   /* Never kept in `store_events`: a flood would write a row per request it sends. */
   note({ outcome: 'limited', durable: false })
   return new Response(
     JSON.stringify({
-      error: { code: 'limited', message: `Too many requests: retry in ${String(seconds)} s` },
+      error: { code: 'limited', message: limitedMessage(seconds) },
     }),
     {
       status: 429,

@@ -89,7 +89,7 @@ export const commandDocs = {
   },
   setPersonCode: {
     description:
-      "Sets the signed-in person's code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. Only the person themself. Refused if the code is taken.",
+      "Gives the signed-in person a new code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. The server makes the code and ignores the one sent: read it back from the person. Only the person themself.",
     trust: true,
     destructive: true,
   },

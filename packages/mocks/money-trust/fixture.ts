@@ -4,6 +4,7 @@ import {
   type CommandName,
   type Membership,
   type Player,
+  type PlayerCode,
   type QueryName,
 } from '@repo/domain'
 import { type z } from 'zod'
@@ -264,6 +265,8 @@ export function harness(
     now: () => new Date(clock),
     newId: () => again.shift() ?? `minted-${String(++minted)}`,
     simulatedChecks: options.simulatedChecks === true,
+    /* As the API: the code is minted here, never the one sent (C27.16). */
+    mintsCodes: true,
     ...(subjectLog === undefined ? {} : { subjectLog }),
   })
 
@@ -299,6 +302,7 @@ export function harness(
         at: new Date(clock),
         mint: () => `minted-${String(++minted)}`,
         simulatedChecks: options.simulatedChecks === true,
+        mintsCodes: true,
       },
       new ScopedCopy(),
       memoryAnswers(db),
@@ -377,6 +381,13 @@ export function harness(
     player: (who: Person) => db.get('players', people[who]),
     /** Their Person: who they are, the same in every group. */
     person: (who: Person) => db.get('people', people[who]),
+    /** A new code for them, as the API mints it (the one sent is ignored): the code they now hold. */
+    newCode(who: Person): PlayerCode {
+      ok('setPersonCode', { code: 'ZZZZ2345' }, who)
+      const code = db.get('people', people[who])?.code
+      if (code === undefined) throw new Error(`${who} holds no code`)
+      return code
+    },
   }
 }
 

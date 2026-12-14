@@ -718,6 +718,7 @@ async function rowsWrite(
         signals: { publish },
         files: filesIn(tx),
         simulatedChecks: simulatedChecks(),
+        mintsCodes: true,
         open: openAreas(),
         scopeGuard: scopeWatch,
       })

@@ -20072,7 +20072,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Sets the signed-in person's code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. Only the person themself. Refused if the code is taken. Changes: people.",
+        "description": "Gives the signed-in person a new code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. The server makes the code and ignores the one sent: read it back from the person. Only the person themself. Changes: people.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -103379,7 +103379,7 @@
         "tags": [
           "queries"
         ],
-        "description": "People not yet in a group whom one of its organizers may bring in (then inviteToGroup): by a name, those who share another group with the caller; by a person's code, the one person it belongs to. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
+        "description": "People not yet in a group whom one of its organizers may bring in (then inviteToGroup), one per person: by a name, those who share another group with the caller; by a person's code, the one person it belongs to, whether or not they are in any group. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
         "requestBody": {
           "required": true,
           "content": {
@@ -103432,6 +103432,10 @@
                             "type": "object",
                             "properties": {
                               "playerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "personId": {
                                 "type": "string",
                                 "minLength": 1
                               },

@@ -531,16 +531,30 @@ export function useNamedQueryWhileTyping<Name extends ScreenQuery>(
   name: Name,
   input: QueryInput<Name> | undefined,
 ): QueryResult<Name> | undefined {
+  return useNamedQueryWhileTypingState(name, input).data
+}
+
+/**
+ * The same, and whether the API said this input is over a budget
+ * (`limited`): a search says so in place of "nobody found".
+ */
+export function useNamedQueryWhileTypingState<Name extends ScreenQuery>(
+  name: Name,
+  input: QueryInput<Name> | undefined,
+): { data: QueryResult<Name> | undefined; limited: boolean } {
   const viewer = useViewer().playerId
   const queryKey = keyOf(name, viewer, input ?? null)
-  return useQuery(
+  const { data, error, isPlaceholderData } = useQuery(
     {
       queryKey,
       queryFn: input === undefined ? skipToken : () => ask(name, input, { queryKey }),
       placeholderData: keepPreviousData,
     },
     namedQueryClient,
-  ).data
+  )
+  const limited = error instanceof Error && 'code' in error && error.code === 'limited'
+  /* A refused input keeps no other input's answer on screen. */
+  return { data: limited && isPlaceholderData ? undefined : data, limited }
 }
 
 /**

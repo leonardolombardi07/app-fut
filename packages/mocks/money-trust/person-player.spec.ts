@@ -205,7 +205,7 @@ describe('unlinking', () => {
     const world = harness({ shared: true })
     walkIn(world, 'abcd0003', 'p-record')
     /* Someone with no Player here, reached by the code they handed over. */
-    world.ok('setPersonCode', { code: 'ABCD2345' }, 'otherAdmin')
+    const code = world.newCode('otherAdmin')
     function link(invitationId: string) {
       world.ok(
         'inviteToGroup',
@@ -214,7 +214,7 @@ describe('unlinking', () => {
           groupId: group,
           playerId: people.otherAdmin,
           membershipId: `m-${invitationId}`,
-          code: 'ABCD2345',
+          code,
           linkPlayerId: 'p-record',
         },
         'admin',

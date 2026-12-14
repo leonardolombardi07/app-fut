@@ -43,9 +43,7 @@ function walkIn(world: Harness, code: string, playerId: string, sessionId: strin
 
 /** Someone with no Player in the group, reached by the code they handed over, offered `playerId`. */
 function offerToOtherAdmin(world: Harness, invitationId: string, playerId: string) {
-  if (world.db.get('people', people.otherAdmin)?.code === undefined) {
-    world.ok('setPersonCode', { code: 'ABCD2345' }, 'otherAdmin')
-  }
+  const code = world.person('otherAdmin')?.code ?? world.newCode('otherAdmin')
   world.ok(
     'inviteToGroup',
     {
@@ -53,7 +51,7 @@ function offerToOtherAdmin(world: Harness, invitationId: string, playerId: strin
       groupId: group,
       playerId: people.otherAdmin,
       membershipId: `m-${invitationId}`,
-      code: 'ABCD2345',
+      code,
       linkPlayerId: playerId,
     },
     'admin',
@@ -286,7 +284,7 @@ describe('what a person reads before taking a Player (decision 4)', () => {
     }
     expect(offerSummary(world, 'otherAdmin', 'no-such')).toEqual({ refused: 'notFound' })
     /* An invitation that offers no Player has nothing to summarise. */
-    world.ok('setPersonCode', { code: 'ADMN2345' }, 'admin')
+    const code = world.newCode('admin')
     world.ok(
       'inviteToGroup',
       {
@@ -294,7 +292,7 @@ describe('what a person reads before taking a Player (decision 4)', () => {
         groupId: other,
         playerId: people.admin,
         membershipId: 'm-inv-plain',
-        code: 'ADMN2345',
+        code,
       },
       'otherAdmin',
     )
