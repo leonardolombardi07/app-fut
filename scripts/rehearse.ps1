@@ -1,27 +1,33 @@
 <#
-  The release plan (docs/release-plan.md) rehearsed on this machine: what production runs today,
-  then every release in order, each with its own migrations and row upgrades, on one local
-  PGlite folder. No real database is ever named: the script clears every database, Vercel,
-  Sentry, storage and email variable it runs with, and refuses anything but pglite://.
+  A release rehearsed on this machine before it ships: what production runs now, then the
+  candidate, on one local PGlite folder, with release.yml's own steps (db:check against
+  production, the migrations on a copy first, the row upgrades, health) and what release.yml cannot
+  do: accounts that sign in and write (rehearse\probe.mjs), a championship game's page read as an
+  organizer and as a member (rehearse\game-pages.mjs), and production's build rolled back onto the
+  migrated data. No real database is ever named: the script clears every database, Vercel, Sentry,
+  storage and email variable it runs with, and refuses anything but pglite://.
+  Run it for every release that changes the database (docs/operations.md, "Deploying").
 
-    .\scripts\rehearse.ps1                     everything, from a fresh copy of production's shape
-    .\scripts\rehearse.ps1 -Look               the same, stopping after each release with the app
-                                               open (API and web) until Enter is pressed
-    .\scripts\rehearse.ps1 -From r09 -To r09   one release, on the data the earlier ones left
-    .\scripts\rehearse.ps1 -Serve              after the last release run, leave API and web running
-    .\scripts\rehearse.ps1 -Stop               stop what -Serve or -Show left running
-    .\scripts\rehearse.ps1 -Show r09           serve release 9 again on a copy of what it left
-    .\scripts\rehearse.ps1 -Candidate <sha>    the two hops a release takes from production now:
-                                               prod, then via (dedc8211), then <sha>, where the
-                                               pages people open are asked too (-Data elsewhere)
+    .\scripts\rehearse.ps1 -Candidate <sha>   production, then <sha> (default: this checkout's HEAD)
+    .\scripts\rehearse.ps1 -Production <sha>  name production's commit instead of asking its API
+    .\scripts\rehearse.ps1 -Look              stop after each step with the app open until Enter
+    .\scripts\rehearse.ps1 -From release      the candidate again, on what the production step left
+    .\scripts\rehearse.ps1 -Checks a,b        the release plan's read-only queries for this release
+                                              (rehearse\report.mjs), before and after it
+    .\scripts\rehearse.ps1 -Serve             after the run, leave API and web running
+    .\scripts\rehearse.ps1 -Stop              stop what -Serve or -Show left running
+    .\scripts\rehearse.ps1 -Show release      serve a step again on a copy of what it left
+    .\scripts\rehearse.ps1 -To prod -Refresh  after a release ships: write the fixture again as
+                                              production's build exports it (commit the change)
 
-  The steps are the table below; each names a commit of this repository, which is checked out in
-  a worktree of its own (-Steps), never in this one. What each step printed is in
-  <Data>\logs\<step>.txt, and the folder as each step left it in <Data>\after-<step> (the local
-  stand-in for the pre-release Neon branch). The notes are docs/design/notes/w25-release-rehearsal.md.
+  Production's commit is what its API's public address reports (the commit release.yml reads),
+  unless -Production names it; either must be a commit of this history and an ancestor of the
+  candidate, or nothing runs. Each step's commit is checked out in a worktree of its own (-Steps),
+  never in this one. What each step printed is in <Data>\logs\<step>.txt, and the folder as each
+  step left it in <Data>\after-<step>. The notes are docs/design/notes/w25-release-rehearsal.md.
 
-  The dress rehearsal (-Copy): the same chain, checks and report on a Neon branch cut from
-  production, a throwaway copy the owner makes by hand (docs/owner-setup.md, item 9):
+  The dress rehearsal (-Copy): the same steps and report on a Neon branch cut from production, a
+  throwaway copy the owner makes by hand (docs/owner-setup.md, item 9):
 
     $env:REHEARSAL_DATABASE_URL = ...          see owner-setup.md: typed at a masked prompt
     .\scripts\rehearse.ps1 -Copy -Branch rehearsal/dress-2026-12-13 -Endpoint ep-...
@@ -61,8 +67,15 @@ param(
   [string]$Branch = '',
   [string]$Endpoint = '',
   [string]$Expect = '',
-  # The two hops instead of the plan's chain: production, via, then this commit (release.yml).
-  [string]$Candidate = ''
+  # The release: any commit of this history that has production's commit as an ancestor.
+  [string]$Candidate = 'HEAD',
+  # Production's commit; empty = what its API's public address reports, as release.yml reads it.
+  [string]$Production = '',
+  [string]$ProductionHealth = 'https://app-fut-api.vercel.app/api/health',
+  # The release plan's queries for the candidate (scripts/rehearse/report.mjs), before and after.
+  [string[]]$Checks = @(),
+  # Export the production step's store into the fixture, as production's build writes it.
+  [switch]$Refresh
 )
 
 $ErrorActionPreference = 'Stop'
@@ -86,12 +99,13 @@ $report = Join-Path $PSScriptRoot 'rehearse\report.mjs'
 $probe = Join-Path $PSScriptRoot 'rehearse\probe.mjs'
 $gamePages = Join-Path $PSScriptRoot 'rehearse\game-pages.mjs'
 <#
-  What production's shape looks like, as production's own build exported it: the sample data, an
-  organizer who signed in and claimed their profile (organizer@rehearsal.test, a made-up address),
-  a member removed, and a pelada started and finished (its old start and end times, its open poll),
-  so every early row upgrade has something to change. Made with -Seed and the app, then
-  `backend.mjs export`; no token is in it. Then two championships made through production's API
-  with the ids the app mints (rehearse\championship-shape.mjs says how; C27.20).
+  What production's shape looks like, as a production build exported it (`backend.mjs export`; no
+  token is in it): the sample data, an organizer who signed in and claimed their profile
+  (organizer@rehearsal.test, a made-up address), a member removed, a pelada started and finished,
+  and two championships made through production's API with the ids the app mints (a league whose
+  game ids run past 100 characters, and a knockout; rehearse\championship-shape.mjs). A later
+  build imports an older export and its row upgrades bring it forward; -Refresh writes it again
+  as production's build exports it.
 #>
 $fixture = Join-Path $PSScriptRoot 'rehearse\production-shape.ndjson'
 $productionFile = Join-Path $PSScriptRoot 'rehearse\production.json'
@@ -102,59 +116,6 @@ $builds = Join-Path $Data 'builds'
 $served = Join-Path $Data 'served.json'
 $apiUrl = "http://127.0.0.1:$ApiPort"
 $webUrl = "http://127.0.0.1:$WebPort"
-
-<#
-  The releases, in the plan's order. Commit: what is built. Build: a commit and one to cherry-pick
-  on it (release 11). Upgrades: the row upgrades the step must leave applied. Shape: what
-  store_meta.shape must read after it, where the plan says. Checks: the plan's queries for it
-  (scripts/rehearse/report.mjs), run before and after. Seed: the sample data, at the start only.
-  Probe: the accounts earlier probes of the run signed in read themselves and write, and someone
-  new signs up (scripts/rehearse/probe.mjs), on the release and on its rollback; on this machine
-  only, since the sign-in link is read from the API's log.
-#>
-$releases = @(
-  @{ Id = 'prod'; Commit = '73e808bf'; Seed = $true; Checks = @('billing', 'identity', 'removed', 'times', 'polls', 'accountsOld', 'memberships', 'shared') },
-  @{ Id = 'r01'; Commit = 'b0a71de2'; Upgrades = @('20261209_billing_unset'); Shape = 4; Checks = @('billing') },
-  @{ Id = 'r02'; Commit = 'd63095cf' },
-  @{ Id = 'r03'; Commit = '27a13bd3'; Upgrades = @('20261210_identity_unverified'); Checks = @('identity'); Simulated = $true },
-  @{ Id = 'r04'; Commit = '34a8ac39' },
-  @{ Id = 'r05'; Commit = 'f2281164'; Shape = 6; Checks = @('removed') },
-  @{ Id = 'r06'; Commit = 'b05445ef'; Checks = @('claims') },
-  @{ Id = 'r07'; Commit = '45a8638c'; Checks = @('p1') },
-  @{ Id = 'r08'; Commit = 'e1f21579'; Shape = 6 },
-  @{ Id = 'r09'; Commit = '382c0252'; Upgrades = @('20261211_person_player'); Shape = 7; Checks = @('groups', 'shared', 'accounts', 'people', 'noGroup') },
-  @{ Id = 'r10'; Commit = '45d29759'; Upgrades = @('20261211_person_player_second'); Checks = @('memberships', 'accounts', 'people', 'noGroup') },
-  @{ Id = 'r11'; Build = @('45d29759', 'e730bfdc') },
-  @{ Id = 'r12'; Commit = '01380c09'; Upgrades = @('20261211_session_duration'); Shape = 8; Checks = @('times') },
-  @{ Id = 'r13'; Commit = 'fc2db3a3' },
-  @{ Id = 'r14'; Commit = 'b57d5e0e' },
-  @{ Id = 'r15'; Commit = '58389ef4'; Checks = @('subjects', 'subjectsMeta') },
-  @{ Id = 'r16'; Commit = '59f29c84'; Upgrades = @('20261211_polls_closed'); Checks = @('polls') },
-  @{ Id = 'B'; Commit = '0ddeb215'; Checks = @('closesAt') },
-  @{ Id = 'r17'; Commit = '2717f5e3'; Upgrades = @('20261211_stored_overall'); Checks = @('overall') },
-  @{ Id = 'r17z'; Commit = 'd5d1af41'; Upgrades = @('20261211_group_time_zone'); Checks = @('zone') },
-  @{ Id = 'r18'; Commit = '74747581'; Upgrades = @('20261212_person_player_settled'); Shape = 11; Probe = $true; Checks = @('p3bBefore', 'p3bLoose', 'p3bAfter', 'accounts', 'noGroup', 'zone') },
-  @{ Id = 'r19'; Commit = 'dedc8211'; Shape = 11; Probe = $true; Checks = @('accounts', 'accountsNew', 'p3cAfter', 'productionP3d') },
-  @{ Id = 'r20'; Commit = '11d70aa5'; Shape = 12; Probe = $true; Checks = @('accountsNew', 'p3dAfter', 'productionP3d') },
-  @{ Id = 'r20b'; Commit = 'e2300d90'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'scopeHeads', 'productionP3d') },
-  @{ Id = 'links'; Commit = 'ea3efb2a'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'playerLinks', 'productionP3d') },
-  @{ Id = 'r21'; Commit = 'ff00e564'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'p3eAfter', 'productionP3e') }
-)
-<#
-  -Candidate: the two hops release.yml takes, production to via and via to the release, each with
-  every migration and row upgrade at once. TwoHops: the first hop's row-shape check is release.yml's
-  (from this checkout, one clause waived), not db:check. GamePages: what a championship game's page asks, as
-  the organizer and as a member, for the fixture's championships (scripts/rehearse/game-pages.mjs).
-  Via is not asked: it serves only the closed window, under production's web, which asks no
-  history by game.
-#>
-if ($Candidate) {
-  $releases = @(
-    $releases[0],
-    @{ Id = 'via'; Commit = 'dedc8211'; TwoHops = $true; Shape = 11; Probe = $true; Checks = @('accounts', 'accountsNew', 'p3cAfter', 'productionP3d') },
-    @{ Id = 'release'; Commit = $Candidate; Probe = $true; GamePages = $true; Checks = @('p3dAfter', 'p3eAfter', 'productionP3e') }
-  )
-}
 
 <# Every variable that could point a step at something real. Names only; their values are never read. #>
 $cleared = @(
@@ -322,6 +283,46 @@ if ($Copy) {
   if ($typed -cne $Branch) { Stop-With 'Not confirmed: nothing was done.' }
 }
 
+<# A full commit of this history, or a stop naming what was asked. #>
+function Resolve-Commit([string]$name, [string]$what) {
+  # Not through cmd, where ^ is an escape character; --quiet keeps stderr empty.
+  $said = @(& git -C $root rev-parse --verify --quiet "$name^{commit}")
+  $full = if ($said.Count -eq 1) { [string]$said[0] } else { '' }
+  if ($LASTEXITCODE -ne 0 -or $full -notmatch '^[0-9a-f]{40}$') { Stop-With "$what '$name' is not a commit of this history (git fetch?)." }
+  return $full
+}
+
+<#
+  What production runs: the commit its API's public address reports, as release.yml's "What
+  production runs now" reads it (a few tries, twelve hex characters or more), unless -Production
+  names it. Unknown is a stop: a written-in commit goes stale with the next release.
+#>
+function Get-Production {
+  if ($Production -ne '') { return (Resolve-Commit $Production 'Production') }
+  $reported = ''
+  foreach ($try in 1..3) {
+    try {
+      $said = Invoke-RestMethod -Uri $ProductionHealth -TimeoutSec 20 -UseBasicParsing
+      if ([string]$said.commit -match '^[0-9a-f]{7,40}$') { $reported = [string]$said.commit; break }
+    } catch { }
+    if ($try -lt 3) { Start-Sleep -Seconds 5 }
+  }
+  if ($reported -eq '') { Stop-With "What production runs is unknown: $ProductionHealth gave no commit. Name it with -Production <sha>." }
+  Write-Host "Production reports $reported ($ProductionHealth)."
+  return (Resolve-Commit $reported 'Production''s reported commit')
+}
+
+$productionSha = Get-Production
+$candidateSha = Resolve-Commit $Candidate 'The candidate'
+<#
+  The steps: production's build with the fixture (Seed), then the candidate with every migration and
+  row upgrade it adds, the accounts' probe, the game pages and production's build rolled back onto
+  what it left. Checks: the plan's queries (scripts/rehearse/report.mjs), before and after.
+#>
+$releases = @(
+  @{ Id = 'prod'; Commit = $productionSha; Seed = $true },
+  @{ Id = 'release'; Commit = $candidateSha; Probe = $true; GamePages = $true; Rollback = $true; Checks = $Checks }
+)
 $ids = $releases | ForEach-Object { $_.Id }
 if ($Show -ne '') { $From = $Show; $To = $Show }
 if ($To -eq '') { $To = $ids[-1] }
@@ -329,6 +330,24 @@ $first = [array]::IndexOf($ids, $From)
 $last = [array]::IndexOf($ids, $To)
 if ($first -lt 0 -or $last -lt $first) { Stop-With "No steps from '$From' to '$To'. The steps: $($ids -join ', ')" }
 if ($first -gt 0 -and -not (Test-Path $pglite)) { Stop-With "No data in $pglite yet: run from 'prod' first." }
+# The production step's commit, kept with its data: a later step runs only on what it left.
+$madeBy = Join-Path $Data 'prod-commit.txt'
+if ($first -gt 0 -and -not $Copy -and $Show -ne 'prod') {
+  $had = if (Test-Path $madeBy) { (Get-Content -Raw $madeBy).Trim() } else { '' }
+  if ($had -ne $productionSha) { Stop-With "The data in $Data was left by production at '$had', not ${productionSha}: run from 'prod' again." }
+}
+if ($Refresh -and ($Copy -or $Seed -or $first -gt 0 -or $Show -ne '')) { Stop-With 'Refusing: -Refresh writes the fixture from a run that starts at prod and imports it (no -Copy, -Seed, -From or -Show).' }
+if ($last -ge [array]::IndexOf($ids, 'release')) {
+  if ($candidateSha -eq $productionSha) { Stop-With "The candidate is what production runs ($productionSha): nothing to rehearse. -To prod runs production's step alone." }
+  Invoke-Quiet "git -C `"$root`" merge-base --is-ancestor $productionSha $candidateSha" | Out-Null
+  if ($LASTEXITCODE -ne 0) { Stop-With "Production's commit $productionSha is not an ancestor of the candidate $candidateSha." }
+  # What a release changes in the database, as release.yml sees it: migrations, row upgrades, the row shape.
+  $changes = Invoke-Quiet "git -C `"$root`" diff --name-only $productionSha $candidateSha -- apps/api/migrations apps/api/src/upgrades.ts"
+  $shapes = Invoke-Quiet "git -C `"$root`" diff -U0 $productionSha $candidateSha -- apps/api/src/store.ts" | Where-Object { $_ -match '^[-+]export const rowShape' }
+  Write-Host "Production $productionSha, candidate $candidateSha."
+  if (@($changes).Count -eq 0 -and @($shapes).Count -eq 0) { Write-Host 'The candidate adds no migration, row upgrade or row shape.' }
+  foreach ($line in @($changes) + @($shapes)) { if ($line) { Write-Host "  changes the database: $line" } }
+}
 
 New-Item -ItemType Directory -Force $Data, $logs, $builds | Out-Null
 # The accounts the probes sign in, kept for the probes after them in this run only.
@@ -337,7 +356,7 @@ if (Test-Path $probeSessions) { Remove-Item -Force $probeSessions }
 if (-not $Copy -and $Show -eq '' -and $first -eq 0 -and (Test-Path $pglite)) { Remove-Item -Recurse -Force $pglite }
 
 if (-not (Test-Path (Join-Path $Steps '.git'))) {
-  Invoke-Quiet "git -C `"$root`" worktree add --detach `"$Steps`" 73e808bf" | Out-Null
+  Invoke-Quiet "git -C `"$root`" worktree add --detach `"$Steps`" $productionSha" | Out-Null
   if ($LASTEXITCODE -ne 0) { Stop-With "Could not make the worktree $Steps." }
 }
 $api = Join-Path $Steps 'apps\api'
@@ -392,18 +411,8 @@ function Test-That([bool]$ok, [string]$what) {
 }
 
 function Set-Release($release) {
-  if ($release.Build) {
-    Invoke-Quiet "git -C `"$Steps`" checkout --detach -q --force $($release.Build[0])" | Out-Null
-    if ($LASTEXITCODE -ne 0) { Stop-With "Could not check out $($release.Build[0])." }
-    Invoke-Quiet "git -C `"$Steps`" -c user.name=rehearsal -c user.email=rehearsal@localhost cherry-pick $($release.Build[1])" | Out-Null
-    if ($LASTEXITCODE -ne 0) { Stop-With "The cherry-pick of $($release.Build[1]) on $($release.Build[0]) failed." }
-    $changed = Invoke-Quiet "git -C `"$Steps`" diff --name-only $($release.Build[0]) HEAD"
-    Write-Step "  built $($release.Build[1]) on $($release.Build[0]); it changes:"
-    Write-Lines $changed
-  } else {
-    Invoke-Quiet "git -C `"$Steps`" checkout --detach -q --force $($release.Commit)" | Out-Null
-    if ($LASTEXITCODE -ne 0) { Stop-With "Could not check out $($release.Commit)." }
-  }
+  Invoke-Quiet "git -C `"$Steps`" checkout --detach -q --force $($release.Commit)" | Out-Null
+  if ($LASTEXITCODE -ne 0) { Stop-With "Could not check out $($release.Commit)." }
   return (Invoke-Quiet "git -C `"$Steps`" rev-parse HEAD") | Select-Object -First 1
 }
 
@@ -516,7 +525,6 @@ function Invoke-InApi([string]$command) {
   return $said
 }
 
-<# An account's own journey on the API now running (`$name` names its log): PGlite runs only. #>
 <# What a championship game's page asks, as the organizer and as a member: PGlite runs only. #>
 function Invoke-GamePages([string]$name) {
   $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -527,6 +535,7 @@ function Invoke-GamePages([string]$name) {
   return $code
 }
 
+<# An account's own journey on the API now running (`$name` names its log): PGlite runs only. #>
 function Invoke-Probe([string]$name) {
   $said = Invoke-Quiet "node `"$probe`" `"$apiUrl`" `"$webUrl`" `"$(Join-Path $logs "$name.api.log")`" $name `"$probeSessions`""
   $code = $LASTEXITCODE
@@ -609,36 +618,15 @@ for ($index = $first; $index -le $last; $index++) {
   }
 
   if ($previous) {
-    # A built release (11) is compared as built: what production would run by then.
-    $base = if ($previous.Sha) { $previous.Sha } elseif ($previous.Commit) { $previous.Commit } else { Stop-With "Run from $($previous.Id): $($release.Id) is checked against its build." }
-    if ($release.TwoHops) {
-      # release.yml's first hop: checked from this checkout (--at), one clause waived (--two-hops).
-      Push-Location (Join-Path $root 'apps\api')
-      $said = Invoke-Quiet "node scripts/shape-check.mjs --base $base --at $sha --two-hops"
-      $code = $LASTEXITCODE
-      Pop-Location
-      Write-Step "  shape-check --two-hops against $base"
-      Write-Lines ($said | Select-Object -Last 4)
-      Test-That ($code -eq 0) "shape-check --base $base --at $sha --two-hops"
-    } else {
-      $env:SHAPE_BASE = $base
-      $said = Invoke-InApi 'pnpm db:check'
-      Remove-Item Env:SHAPE_BASE
-      Write-Step "  db:check against $base"
-      Write-Lines ($said | Select-Object -Last 4)
-      Test-That ($script:code -eq 0) "db:check with SHAPE_BASE=$base"
-    }
+    # release.yml's check of migrations and row shape against what production runs.
+    $base = $previous.Commit
+    $env:SHAPE_BASE = $base
+    $said = Invoke-InApi 'pnpm db:check'
+    Remove-Item Env:SHAPE_BASE
+    Write-Step "  db:check against $base"
+    Write-Lines ($said | Select-Object -Last 4)
+    Test-That ($script:code -eq 0) "db:check with SHAPE_BASE=$base"
     $null = Show-Report 'before' $checks
-  }
-
-  if ($release.Simulated -and $previous) {
-    # The C23.6 release-day steps (docs/operations.md): the export is taken before the release,
-    # from the release production still runs; simulated --file reads it after the upgrade.
-    $export = Join-Path $Data "export-before-$($release.Id).ndjson"
-    $null = Start-Previous $previous "$($release.Id)-export"
-    Write-Step "  export before the release, from $($previous.Id)"
-    Test-That ((Invoke-Backend "export --out `"$export`"") -eq 0) 'export'
-    Stop-Previous
   }
 
   # The workflow's "Rehearse on it": migrations production lacks run on a copy first.
@@ -647,7 +635,7 @@ for ($index = $first; $index -le $last; $index++) {
   if ($Copy -and $previous -and $lacking -and @($lacking.pending).Count -gt 0) {
     # The branch is itself the copy; release.yml rehearses on its own one-day branch.
     Write-Step '  migrations: not rehearsed on a second copy (the branch is the copy)'
-  } elseif (-not $Copy -and $previous -and (($status -join ' ') -match 'pending')) {
+  } elseif (-not $Copy -and $previous -and (-not $lacking -or @($lacking.pending).Count -gt 0)) {
     $spare = Join-Path $Data 'rehearsal-copy'
     if (Test-Path $spare) { Remove-Item -Recurse -Force $spare }
     Copy-Item -Recurse $pglite $spare
@@ -669,22 +657,7 @@ for ($index = $first; $index -le $last; $index++) {
   }
 
   $null = Start-Api 'dist' $release.Id -Seed:([bool]$release.Seed -and -not $Copy)
-  $said = Invoke-InApi 'node scripts/migrate.mjs upgrade'
-  Write-Step '  row upgrades'
-  Write-Lines $said
-  Test-That ($script:code -eq 0) 'the row upgrades'
-
-  Write-Step '  health'
-  Test-That ((Invoke-Backend 'health --expect current') -eq 0) 'health says current'
-  if ($release.Probe -and -not $Copy) {
-    Write-Step '  an account signs in, writes, and someone new signs up'
-    Test-That ((Invoke-Probe $release.Id) -eq 0) 'accounts work on the release'
-  }
-  if ($release.GamePages -and -not $Copy) {
-    Write-Step '  a championship game''s page, as the organizer and as a member'
-    Test-That ((Invoke-GamePages $release.Id) -eq 0) 'every game page''s reads answer'
-  }
-
+  # The fixture before the upgrades: a build later than the one that exported it brings it forward.
   if ($release.Seed -and -not $Copy) {
     if ($Seed) {
       Write-Step '  seed'
@@ -699,11 +672,25 @@ for ($index = $first; $index -le $last; $index++) {
       Test-That ((Invoke-Backend 'verify') -eq 0) 'verify'
     }
   }
-  if ($release.Simulated -and $previous) {
-    Write-Step '  simulated --file, on the export from before the release'
-    $null = Invoke-Backend "simulated --file `"$export`""
-    Write-Step '  simulated, on the live store'
-    $null = Invoke-Backend 'simulated'
+  $said = Invoke-InApi 'node scripts/migrate.mjs upgrade'
+  Write-Step '  row upgrades'
+  Write-Lines $said
+  Test-That ($script:code -eq 0) 'the row upgrades'
+
+  Write-Step '  health'
+  Test-That ((Invoke-Backend "health --expect current --commit $sha") -eq 0) "health says current, this build, nothing pending, writable"
+  if ($Refresh -and $release.Seed) {
+    # Before any probe writes: the fixture holds no account or command of a rehearsal's own.
+    Write-Step "  the fixture written again by $sha's export"
+    Test-That ((Invoke-Backend "export --out `"$fixture`"") -eq 0) 'export into the fixture'
+  }
+  if ($release.Probe -and -not $Copy) {
+    Write-Step '  an account signs in, writes, and someone new signs up'
+    Test-That ((Invoke-Probe $release.Id) -eq 0) 'accounts work on the release'
+  }
+  if ($release.GamePages -and -not $Copy) {
+    Write-Step '  a championship game''s page, as the organizer and as a member'
+    Test-That ((Invoke-GamePages $release.Id) -eq 0) 'every game page''s reads answer'
   }
 
   if ($Look) {
@@ -717,29 +704,24 @@ for ($index = $first; $index -le $last; $index++) {
   Stop-Api
 
   $after = Show-Report 'after' $checks
-  $upgrades = @((Get-Row $after 'upgrades').rows | ForEach-Object { $_.name })
-  foreach ($name in @($release.Upgrades)) {
-    if ($name) { Test-That ($upgrades -contains $name) "upgrade $name applied" }
-  }
-  if ($release.Shape) {
-    # store_meta.shape is the highest shape written: it reaches the release's writes with the
-    # first write after it (an upgrade, or anyone using the app), not at the deploy.
-    $shape = (Get-Row $after 'meta').rows[0].shape
-    Test-That ($shape -le $release.Shape) "store_meta.shape at most $($release.Shape), $($release.Shape) after the first write (reads $shape)"
-  }
   Test-That (@((Get-Row $after 'invalid').rows).Count -eq 0) 'no invalid index'
 
-  # Rolling back: the previous release's API on this data, as a Vercel rollback would leave it.
-  # Not after the first of two hops: production's build cannot read what via writes (the closed window).
-  if ($previous -and ($release.Upgrades -or $release.Shape) -and -not $release.TwoHops) {
+  # Rolling back: production's API on what the release left, as a Vercel rollback would leave it:
+  # it must serve (`ahead` when the release migrated) and take writes.
+  if ($previous -and $release.Rollback) {
     Write-Step "  rolled back to $($previous.Id): its API on this data says"
-    Write-Lines (Start-Previous $previous "$($release.Id)-rollback")
+    $said = Start-Previous $previous "$($release.Id)-rollback"
+    Write-Lines $said
+    $health = $null
+    foreach ($line in $said) { if ($line -match '^\d+ (\{.*\})$') { $health = $Matches[1] | ConvertFrom-Json } }
+    Test-That ($health -and $health.status -in @('current', 'ahead') -and $health.rows.writable -eq $true) "$($previous.Id) rolled back onto this data serves and is writable"
     if ($release.Probe -and -not $Copy) {
       Test-That ((Invoke-Probe "$($release.Id)-rollback") -eq 0) "accounts work on $($previous.Id) rolled back onto this data"
     }
     Stop-Previous
   }
 
+  if (-not $Copy -and $release.Seed) { Set-Content -Path $madeBy -Value $sha -Encoding ascii }
   if (-not $Copy) {
     $snapshot = Join-Path $Data "after-$($release.Id)"
     if (Test-Path $snapshot) { Remove-Item -Recurse -Force $snapshot }
