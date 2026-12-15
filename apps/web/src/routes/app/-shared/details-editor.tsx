@@ -3,8 +3,12 @@ import {
   ClubName,
   CountryCode,
   DisplayName,
+  displayName,
   type Foot,
+  fullName,
   HeightCm,
+  type IdentityTrait,
+  isGuest,
   Line,
   isMinorOn,
   PersonName,
@@ -14,10 +18,12 @@ import {
   otherPositionLimit,
   otherPositionsOf,
   type Player,
+  shownAge,
   type SkillMoves,
   type WeakFoot,
+  whoSomeoneIs,
 } from '@repo/domain'
-import { type ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { type z } from 'zod'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
@@ -27,10 +33,13 @@ import { FieldHelp, TextField } from '@/components/ui/field'
 import { NumberField } from '@/components/ui/number-field'
 import { Rating } from '@/components/ui/rating'
 import { Segmented } from '@/components/ui/segmented'
-import { updatePlayerDetails, useToday } from '@/lib/data'
+import { cn } from '@/lib/cn'
+import { updatePlayerDetails, useNow, useToday, useViewer } from '@/lib/data'
+import { unknownValue } from '@/lib/punctuation'
 import { BirthDateField } from './birth-date-field'
 import { Flag, useCountryOptions } from './country'
 import { PlayerPhotoField } from './photo/player-photo-field'
+import { PlayerAvatar } from './player-avatar'
 
 /** `none` is never offered as an option. */
 type FootChoice = Foot | 'none'
@@ -76,6 +85,14 @@ export type DetailsChange = {
   weightKg?: number | null
   otherPositions?: Position[] | null
   club?: string | null
+}
+
+/**
+ * Whether a group may set this field while who the Player is belongs to a
+ * person: the server's own list (`whoSomeoneIs`) says, so the two never part.
+ */
+function groupMaySet(field: string): boolean {
+  return !whoSomeoneIs.some((trait) => trait === field)
 }
 
 /** Kept on leaving: what the schema refuses is not kept, and the browser's range check shows why. */
@@ -135,12 +152,18 @@ export function DetailsFields({
   details,
   onChange,
   testId = 'details',
+  theirs = false,
 }: {
   details: Details
   onChange: (change: DetailsChange) => void
   testId?: string
+  /** Who they are is a person's: those fields are left out, shown elsewhere as values. */
+  theirs?: boolean
 }) {
   const intl = useIntl()
+  function open(field: keyof DetailsChange): boolean {
+    return !theirs || groupMaySet(field)
+  }
   const countries = useCountryOptions()
   const teen = isMinorOn(details, useToday())
   const others = new Set(otherPositionsOf(details))
@@ -154,7 +177,7 @@ export function DetailsFields({
   return (
     <div className="flex flex-col gap-4">
       {/* A minor's date of birth is not asked for, nor shown to whoever organizes. */}
-      {teen ? null : (
+      {teen || !open('birthDate') ? null : (
         <BirthDateField
           value={details.birthDate}
           testId={`${testId}-birth`}
@@ -163,25 +186,27 @@ export function DetailsFields({
           }}
         />
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Combobox
-          label={intl.formatMessage({ id: 'details.country' })}
-          value={details.country ?? ''}
-          data-testid={`${testId}-country`}
-          options={[
-            { value: '', label: intl.formatMessage({ id: 'details.country.none' }) },
-            ...countries.map(({ code, name }) => ({
-              value: code,
-              label: name,
-              media: <Flag code={code} />,
-            })),
-          ]}
-          onValueChange={(next) => {
-            const code = CountryCode.safeParse(next)
-            onChange({ country: code.success ? code.data : null })
-          }}
-        />
-      </div>
+      {open('country') ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Combobox
+            label={intl.formatMessage({ id: 'details.country' })}
+            value={details.country ?? ''}
+            data-testid={`${testId}-country`}
+            options={[
+              { value: '', label: intl.formatMessage({ id: 'details.country.none' }) },
+              ...countries.map(({ code, name }) => ({
+                value: code,
+                label: name,
+                media: <Flag code={code} />,
+              })),
+            ]}
+            onValueChange={(next) => {
+              const code = CountryCode.safeParse(next)
+              onChange({ country: code.success ? code.data : null })
+            }}
+          />
+        </div>
+      ) : null}
 
       <div data-testid={`${testId}-foot`}>
         <Segmented<FootChoice>
@@ -222,49 +247,55 @@ export function DetailsFields({
       </div>
 
       {/* Body measurements of a minor are not asked for either. */}
-      {teen ? null : (
+      {teen || (!open('heightCm') && !open('weightKg')) ? null : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <NumberField
-            label={intl.formatMessage({ id: 'details.height' })}
-            value={details.heightCm}
-            min={HeightCm.minValue ?? 0}
-            max={HeightCm.maxValue ?? 0}
-            start={175}
-            decreaseLabel={intl.formatMessage({ id: 'details.height.less' })}
-            increaseLabel={intl.formatMessage({ id: 'details.height.more' })}
-            data-testid={`${testId}-height`}
-            onValueChange={(heightCm) => {
-              onChange({ heightCm })
-            }}
-          />
-          <NumberField
-            label={intl.formatMessage({ id: 'details.weight' })}
-            value={details.weightKg}
-            min={WeightKg.minValue ?? 0}
-            max={WeightKg.maxValue ?? 0}
-            start={75}
-            decreaseLabel={intl.formatMessage({ id: 'details.weight.less' })}
-            increaseLabel={intl.formatMessage({ id: 'details.weight.more' })}
-            data-testid={`${testId}-weight`}
-            onValueChange={(weightKg) => {
-              onChange({ weightKg })
-            }}
-          />
+          {open('heightCm') ? (
+            <NumberField
+              label={intl.formatMessage({ id: 'details.height' })}
+              value={details.heightCm}
+              min={HeightCm.minValue ?? 0}
+              max={HeightCm.maxValue ?? 0}
+              start={175}
+              decreaseLabel={intl.formatMessage({ id: 'details.height.less' })}
+              increaseLabel={intl.formatMessage({ id: 'details.height.more' })}
+              data-testid={`${testId}-height`}
+              onValueChange={(heightCm) => {
+                onChange({ heightCm })
+              }}
+            />
+          ) : null}
+          {open('weightKg') ? (
+            <NumberField
+              label={intl.formatMessage({ id: 'details.weight' })}
+              value={details.weightKg}
+              min={WeightKg.minValue ?? 0}
+              max={WeightKg.maxValue ?? 0}
+              start={75}
+              decreaseLabel={intl.formatMessage({ id: 'details.weight.less' })}
+              increaseLabel={intl.formatMessage({ id: 'details.weight.more' })}
+              data-testid={`${testId}-weight`}
+              onValueChange={(weightKg) => {
+                onChange({ weightKg })
+              }}
+            />
+          ) : null}
         </div>
       )}
 
-      <LeaveField
-        type="text"
-        label={intl.formatMessage({ id: 'person.club' })}
-        help={intl.formatMessage({ id: 'person.club.hint' })}
-        stored={details.club}
-        schema={ClubName}
-        maxLength={40}
-        testId={`${testId}-club`}
-        onSave={(club) => {
-          onChange({ club })
-        }}
-      />
+      {open('club') ? (
+        <LeaveField
+          type="text"
+          label={intl.formatMessage({ id: 'person.club' })}
+          help={intl.formatMessage({ id: 'person.club.hint' })}
+          stored={details.club}
+          schema={ClubName}
+          maxLength={40}
+          testId={`${testId}-club`}
+          onSave={(club) => {
+            onChange({ club })
+          }}
+        />
+      ) : null}
 
       <fieldset className="flex flex-col gap-2" data-testid={`${testId}-other-positions`}>
         <legend className="mb-2 flex items-center gap-1 text-sm font-semibold">
@@ -315,9 +346,121 @@ export function DetailsFields({
   )
 }
 
+/** A face and a fact, as the profile shows them. */
+function Fact({
+  label,
+  wide = false,
+  children,
+}: {
+  label: string
+  /** Across every column. */
+  wide?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-0.5', wide && 'col-span-full')}>
+      <dt className="truncate text-xs text-text-muted">{label}</dt>
+      <dd className="flex min-w-0 items-center gap-2 font-semibold">{children}</dd>
+    </div>
+  )
+}
+
+/**
+ * Who a linked Player is, as values: the server refuses a group's edit of
+ * them, so they are not offered as controls. The birth date reads as the age,
+ * as the profile shows it, since a group-mate gets only its year and month.
+ */
+function TheirIdentity({ player }: { player: Player }) {
+  const intl = useIntl()
+  const at = useNow()
+  const minor = isMinorOn(player, at)
+  const age = shownAge(player, at)
+  /* One entry per trait the server keeps as theirs: a new trait cannot be left out here. */
+  const shown: Record<IdentityTrait, ReactNode> = {
+    firstName: (
+      <Fact label={intl.formatMessage({ id: 'profile.fact.name' })} wide>
+        <PlayerAvatar player={player} size="sm" />
+        <span className="truncate">{fullName(player)}</span>
+      </Fact>
+    ),
+    /* The last name and the photo are in the name's entry. */
+    lastName: null,
+    photo: null,
+    /* A minor's age and body are not shown to whoever organizes, as in the form. */
+    birthDate: minor ? null : (
+      <Fact label={intl.formatMessage({ id: 'profile.fact.age' })}>
+        {age === null ? (
+          unknownValue
+        ) : (
+          <FormattedMessage id="profile.fact.ageValue" values={{ age }} />
+        )}
+      </Fact>
+    ),
+    country: (
+      <Fact label={intl.formatMessage({ id: 'profile.fact.country' })}>
+        {player.country === undefined ? (
+          unknownValue
+        ) : (
+          <>
+            <Flag code={player.country} className="h-4 w-6" />
+            <span className="truncate">
+              {intl.formatDisplayName(player.country, { type: 'region' }) ?? player.country}
+            </span>
+          </>
+        )}
+      </Fact>
+    ),
+    heightCm: minor ? null : (
+      <Fact label={intl.formatMessage({ id: 'profile.fact.height' })}>
+        {player.heightCm === undefined ? (
+          unknownValue
+        ) : (
+          <FormattedMessage id="profile.fact.heightValue" values={{ cm: player.heightCm }} />
+        )}
+      </Fact>
+    ),
+    weightKg: minor ? null : (
+      <Fact label={intl.formatMessage({ id: 'profile.fact.weight' })}>
+        {player.weightKg === undefined ? (
+          unknownValue
+        ) : (
+          <FormattedMessage id="profile.fact.weightValue" values={{ kg: player.weightKg }} />
+        )}
+      </Fact>
+    ),
+    club: (
+      <Fact label={intl.formatMessage({ id: 'person.club' })}>
+        <span className="truncate">{player.club ?? unknownValue}</span>
+      </Fact>
+    ),
+  }
+  return (
+    <div className="flex flex-col gap-3" data-testid="details-theirs">
+      <p className="text-sm text-text-muted">
+        <FormattedMessage id="details.theirs" values={{ name: displayName(player) }} />
+      </p>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @xl:grid-cols-3">
+        {whoSomeoneIs.map((trait) => (
+          <Fragment key={trait}>{shown[trait]}</Fragment>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
 /** Saved as they are edited. */
 export function DetailsEditor({ player }: { player: Player }) {
   const intl = useIntl()
+  const viewer = useViewer()
+  /* Someone editing themself writes their Person (`updatePlayerDetails`); anyone else, the group's Player. */
+  const own = player.id === viewer.playerId || player.personId === viewer.playerId
+  /*
+   * A person stands behind it (not a guest's record): who they are is theirs,
+   * and the server refuses a group's edit of it. A Player under an erasure's
+   * hold reads as a guest's to everyone, so there the server's refusal stays
+   * the only guard.
+   */
+  const theirs = !own && !isGuest(player)
   return (
     <Card className="flex flex-col gap-4" data-testid="details-editor">
       <p className="flex items-center gap-1 font-semibold">
@@ -327,7 +470,8 @@ export function DetailsEditor({ player }: { player: Player }) {
           help={intl.formatMessage({ id: 'details.hint' })}
         />
       </p>
-      <PlayerPhotoField player={player} />
+      {theirs ? <TheirIdentity player={player} /> : null}
+      {theirs && !groupMaySet('photo') ? null : <PlayerPhotoField player={player} />}
       <LeaveField
         type="text"
         label={intl.formatMessage({ id: 'person.displayName' })}
@@ -341,31 +485,33 @@ export function DetailsEditor({ player }: { player: Player }) {
           void updatePlayerDetails({ playerId: player.id, nickname })
         }}
       />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <LeaveField
-          type="text"
-          label={intl.formatMessage({ id: 'person.firstName' })}
-          stored={player.firstName}
-          schema={PersonName}
-          maxLength={40}
-          testId="details-first-name"
-          onSave={(firstName) => {
-            /* A first name is never cleared. */
-            if (firstName !== null) void updatePlayerDetails({ playerId: player.id, firstName })
-          }}
-        />
-        <LeaveField
-          type="text"
-          label={intl.formatMessage({ id: 'person.lastName' })}
-          stored={player.lastName}
-          schema={PersonName}
-          maxLength={40}
-          testId="details-last-name"
-          onSave={(lastName) => {
-            void updatePlayerDetails({ playerId: player.id, lastName })
-          }}
-        />
-      </div>
+      {theirs && !groupMaySet('firstName') ? null : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <LeaveField
+            type="text"
+            label={intl.formatMessage({ id: 'person.firstName' })}
+            stored={player.firstName}
+            schema={PersonName}
+            maxLength={40}
+            testId="details-first-name"
+            onSave={(firstName) => {
+              /* A first name is never cleared. */
+              if (firstName !== null) void updatePlayerDetails({ playerId: player.id, firstName })
+            }}
+          />
+          <LeaveField
+            type="text"
+            label={intl.formatMessage({ id: 'person.lastName' })}
+            stored={player.lastName}
+            schema={PersonName}
+            maxLength={40}
+            testId="details-last-name"
+            onSave={(lastName) => {
+              void updatePlayerDetails({ playerId: player.id, lastName })
+            }}
+          />
+        </div>
+      )}
       {/* The main position, one value on the player, the same one a group shows. */}
       <Combobox<Position | ''>
         label={intl.formatMessage({ id: 'details.position' })}
@@ -394,6 +540,7 @@ export function DetailsEditor({ player }: { player: Player }) {
       />
       <DetailsFields
         details={player}
+        theirs={theirs}
         onChange={(change) => {
           void updatePlayerDetails({ playerId: player.id, ...change })
         }}
