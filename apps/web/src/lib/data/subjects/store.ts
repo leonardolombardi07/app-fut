@@ -1193,6 +1193,10 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
   }
 
   const visible = writes.flush()
+  if (visible !== undefined) {
+    notVisibleYet.add(visible)
+    void visible.finally(() => notVisibleYet.delete(visible))
+  }
   /*
    * A subject read for the first time turns ready only once its rows are
    * visible: the device's file commits after a turn, and a screen that waits
@@ -1358,6 +1362,28 @@ export function whenWroteHere(wrote: readonly Wrote[]): Promise<void> {
       else setTimeout(look, wroteLookMs)
     }
     look()
+  })
+}
+
+/** Rows applied here that the device's file has not made visible yet. */
+const notVisibleYet = new Set<Promise<void>>()
+
+/**
+ * Resolves once the rows applied here so far are visible. On a device that
+ * keeps them, a version's marker is there as it is written but its rows show
+ * only once the file has the commit, up to a second later on a busy phone; a
+ * layer lifted before then would show the rows from before it. Never later
+ * than `wroteWaitAtMostMs`, and never rejects.
+ */
+export function whenVisibleHere(): Promise<void> {
+  const visible = [...notVisibleYet]
+  if (visible.length === 0) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, wroteWaitAtMostMs)
+    void Promise.allSettled(visible).then(() => {
+      clearTimeout(timer)
+      resolve()
+    })
   })
 }
 

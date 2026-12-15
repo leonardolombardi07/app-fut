@@ -79,6 +79,11 @@ export function Chapter({
   )
 }
 
+/** A name of several words takes smaller type, so the chapter it heads still fits the screen. */
+export function isLongName(name: string): boolean {
+  return name.length > 24
+}
+
 /** The chapter's heading: small on purpose, since the number is what is read first. */
 export function Kicker({ children }: { children: ReactNode }) {
   return (

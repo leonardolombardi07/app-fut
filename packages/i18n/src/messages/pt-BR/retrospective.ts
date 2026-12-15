@@ -186,4 +186,5 @@ export const retrospective = {
   'retrospective.empty.title': 'Nada anotado em {year}',
   'retrospective.empty.hint':
     'A retrospectiva de {name} aparece quando houver uma presença, um jogo ou um gol no ano. Escolha outra pessoa ou outro ano ali em cima.',
+  'retrospective.empty.other': 'Ver {year}',
 } as const

@@ -11,7 +11,7 @@ import { ArrowDown } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { photoSrcSet, photoUrl, useToday } from '@/lib/data'
-import { BigNumber, Chapter, Facts, Kicker, Lead, Legend, type Fact } from '../chapter'
+import { BigNumber, Chapter, Facts, isLongName, Kicker, Lead, Legend, type Fact } from '../chapter'
 import { useGoTo } from '../go-to'
 import { useMonths } from '../months'
 
@@ -28,6 +28,7 @@ export function Cover({
   soFar: boolean
 }) {
   const goTo = useGoTo()
+  const name = displayName(player)
   return (
     <Chapter id="cover" aside={<Portrait player={player} />}>
       <h1 id="retro-cover" className="flex flex-col gap-3 @3xl/retro:gap-5">
@@ -35,8 +36,13 @@ export function Cover({
           <FormattedMessage id="retrospective.cover.kicker" />
         </span>
         <span className="retro-year retro-accent font-stencil tabular-nums">{year}</span>
-        <span className="retro-rise font-stencil text-5xl leading-none break-words uppercase @3xl/retro:text-7xl">
-          {displayName(player)}
+        <span
+          className={cn(
+            'retro-rise font-stencil leading-none break-words uppercase',
+            isLongName(name) ? 'text-3xl @3xl/retro:text-5xl' : 'text-5xl @3xl/retro:text-7xl',
+          )}
+        >
+          {name}
         </span>
       </h1>
       <Lead>

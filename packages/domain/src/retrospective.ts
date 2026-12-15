@@ -144,6 +144,18 @@ function dateOf(
   return day.startsAt === null ? undefined : calendarDay(Date.parse(day.startsAt), timeZone)
 }
 
+/** The years a player has something in, newest first, from their days of the whole history. */
+export function retrospectiveYears(
+  history: readonly PlayerHistoryDay[],
+  timeZone: string,
+): readonly number[] {
+  const years = history.flatMap((day) => {
+    const date = dateOf(day, timeZone)
+    return date === undefined ? [] : [Number(date.slice(0, 4))]
+  })
+  return [...new Set(years)].sort((a, b) => b - a)
+}
+
 function monthOf(date: string): number {
   return Number(date.slice(5, 7)) - 1
 }

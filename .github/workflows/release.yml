@@ -319,17 +319,9 @@ jobs:
 
       - name: Squawk (what locks or rewrites a table)
         if: steps.new.outputs.files != ''
-        run: |
-          for file in ${{ steps.new.outputs.files }}; do
-            # A file that runs outside a transaction is linted as one.
-            # Read, not piped into grep -q: an early exit there would fail the pipe.
-            first=$(head -n 1 "$file")
-            if [[ "$first" == '-- migrate:no-transaction'* ]]; then
-              npx --yes squawk-cli@2.75.0 --config .squawk.toml --no-assume-in-transaction "$file"
-            else
-              npx --yes squawk-cli@2.75.0 --config .squawk.toml "$file"
-            fi
-          done
+        # The same script `pnpm db:check` runs on a branch: the pinned Squawk, `.squawk.toml`,
+        # and a `-- migrate:no-transaction` file linted as running outside a transaction.
+        run: node apps/api/scripts/squawk.mjs ${{ steps.new.outputs.files }}
 
       - name: A copy of production to rehearse on
         id: copy

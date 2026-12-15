@@ -1,5 +1,6 @@
 import {
   defaultTimeZone,
+  type Instant,
   sessionTimesOf,
   storedPlayerProblem,
   timingOfTimes,
@@ -8,7 +9,7 @@ import {
   type ResourceName,
   type Session,
 } from '@repo/domain'
-import { storeOveralls, type Db } from '@repo/mocks'
+import { startOrganizerLogs, storeOveralls, type Db } from '@repo/mocks'
 
 /*
  * Row upgrades (docs/backend.md, "Migrations and rollback", rule 3): filling a
@@ -45,8 +46,11 @@ import { storeOveralls, type Db } from '@repo/mocks'
 export type Upgrade = {
   /** Unique, and never changed once shipped: it is the record that the upgrade ran. */
   name: string
-  /** Change rows through `db`; return the resources touched, for the change feed. */
-  run: (db: Db) => readonly ResourceName[]
+  /**
+   * Change rows through `db`; return the resources touched, for the change
+   * feed. `at` is when it runs, for an upgrade that records a moment.
+   */
+  run: (db: Db, at: Instant) => readonly ResourceName[]
 }
 
 export const upgrades: readonly Upgrade[] = [
@@ -205,6 +209,24 @@ export const upgrades: readonly Upgrade[] = [
         if (next !== undefined) db.put('matches', next)
       }
       return ['matches']
+    },
+  },
+  {
+    /*
+     * C27.25, decision 68: the release that writes row shape 14 starts every
+     * group's log of organizers at the moment it runs, with the organizers
+     * each has then. A ranked vote closing after it counts with the line in
+     * force at its close; one closed before, or whose deadline passed before
+     * it, finds no line and keeps two voices, as it was counted (never
+     * guessed). A deleted group starts one too, so a restore finds it
+     * counted. A group with a log (created since this build serves) keeps
+     * it, so a second run writes nothing; a cut run wrote nothing at all, as
+     * an upgrade and its record are one transaction.
+     */
+    name: '20261215_organizer_logs',
+    run(db, at) {
+      startOrganizerLogs(db, () => at)
+      return ['groups']
     },
   },
 ]

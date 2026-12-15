@@ -1,7 +1,9 @@
-# Squawk lints every new migration in a pull request (.github/workflows/ci.yml),
-# and again in the release, those production has not applied (release.yml).
-# The migrator runs each file in one transaction unless it starts with
-# "-- migrate:no-transaction"; CI passes --no-assume-in-transaction for those.
+# Squawk lints every new migration in `pnpm db:check` (every check, and the
+# rehearsal), in a pull request (.github/workflows/ci.yml), and again in the
+# release, those production has not applied (release.yml): all through
+# apps/api/scripts/squawk.mjs. The migrator runs each file in one transaction
+# unless it starts with "-- migrate:no-transaction"; the script passes
+# --no-assume-in-transaction for those.
 pg_version = "17.0"
 assume_in_transaction = true
 

@@ -1,4 +1,4 @@
-import { ledgerAccess, type Session } from '@repo/domain'
+import { fillOf, ledgerAccess, type Session } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -106,7 +106,7 @@ function SessionDetail({ session }: { session: Session }) {
       ? intl.formatMessage({ id: 'session.presence.open' })
       : intl.formatMessage(
           { id: 'session.coming.left' },
-          { count: Math.max(0, session.capacity - roster.confirmed.length) },
+          { count: Math.max(0, session.capacity - fillOf(roster).taken) },
         )
   /* Beside the screen, so the overview stays usable while the list is filled. */
   function openPresence() {

@@ -18,14 +18,15 @@ Read `docs/architecture.md` before any technical work: it is the source of truth
 
 - `pnpm dev` - the web app on mock data, http://localhost:3000 (screen index at `/dev`, component catalog at `/catalog`)
 - `pnpm local` - the web app on the real API on this machine (ports 3300 and 3301; `scripts/local.ps1`, `docs/backend.md` "Running it locally")
-- `pnpm check` - lint (per package, cached by turbo), build, type-check, the money and trust tests, and that `routeTree.gen.ts` in git matches what the build generates; the gate the coordinator runs on `staging` before a push
+- `pnpm check` - the lockfile against the manifests, lint (per package, cached by turbo), build, type-check, the money and trust tests, that `routeTree.gen.ts` in git matches what the build generates, and `pnpm db:check` (with Squawk on new migrations); the gate the coordinator runs on `staging` before a push
 - `pnpm check:branch` - the light check a session runs on its own branch: the same steps as `pnpm check`, for the packages changed since the merge base with `staging` and every package that depends on them, and it names what it skipped. A root file it cannot reason about (the lockfile, `package.json`, `turbo.json`, `eslint.config.js`, `.gitignore`) sends it to the full `pnpm check`. `--plan` says what it would run and the `HEAVY_PEAK_MB` to ask the heavy lock for, without running it. Time and memory: `docs/operations.md`, "Checks"
 - `pnpm test:money-trust` - the money and trust tests alone
 - `pnpm format` - Prettier (it skips markdown)
 - `pnpm --filter @repo/api-client generate` - the typed client and `openapi.json`, after changing the contract
 - `pnpm --filter @repo/design-tokens generate` - `tokens.css`, after editing `tokens/tokens.json`
 - `node apps/web/scripts/share-cards.ts` - the share cards in `apps/web/public/og` and `cards.gen.ts`, after changing a card, its texts, the tokens or the templates; `pnpm check` refuses stale ones
-- `pnpm db:check`, `db:generate`, `db:migrate`, `db:status` - the migrations, in `apps/api`
+- `pnpm db:check`, `db:generate`, `db:migrate`, `db:status` - the migrations, in `apps/api` (`db:check`: the journal, the row shape, unchanged old migrations and Squawk on new ones, against `SHAPE_BASE` or `origin/main`)
+- `node scripts/release-build.mjs` - the web app built as the release builds it, and its prototype scans (the rehearsal runs it; heavy)
 
 ## Principles
 

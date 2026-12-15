@@ -18,7 +18,7 @@ export function RetrospectiveLink({
 }: {
   groupId: GroupId
   playerId: PlayerId
-  /** Without it, the newest year with games. */
+  /** Without it, the newest year they are in. */
   year?: number | undefined
   className?: string
 }) {

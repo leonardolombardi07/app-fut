@@ -6,7 +6,7 @@ import { z } from 'zod'
 export const RetrospectiveSearch = z.object({
   /** Whose year; without it, the viewer's. */
   jogador: PlayerId.optional().catch(undefined),
-  /** Without it, or with a year that has nothing, the newest one with games. */
+  /** Without it, the newest one they are in; a year the group has nothing in is its newest. */
   ano: z.number().int().min(1900).max(2999).optional().catch(undefined),
 })
 export type RetrospectiveSearch = z.infer<typeof RetrospectiveSearch>
