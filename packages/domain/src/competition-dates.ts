@@ -15,7 +15,7 @@ import { addDays, instantOf, zoned } from './zoned-time'
  */
 
 /** The longest a championship may run, in days. */
-export const maxCompetitionDays = 731
+const maxCompetitionDays = 731
 
 const dayMs = 86_400_000
 
@@ -24,7 +24,7 @@ export const dayStart = ClockTime.parse('00:00')
 export const dayEnd = ClockTime.parse('23:59')
 
 /** Days from one calendar day to another: 0 for the same day. */
-export function daysBetween(from: LocalDate, to: LocalDate): number {
+function daysBetween(from: LocalDate, to: LocalDate): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / dayMs)
 }
 
@@ -59,7 +59,7 @@ export function localInstant(value: LocalDateTime, timeZone: string): number {
 }
 
 /** What a time zone's clock shows at an instant (milliseconds), to the minute. */
-export function localDateTimeAt(at: number, timeZone: string): LocalDateTime {
+function localDateTimeAt(at: number, timeZone: string): LocalDateTime {
   const { day, minutes } = zoned(at, timeZone)
   const hour = String(Math.floor(minutes / 60)).padStart(2, '0')
   return LocalDateTime.parse(`${day}T${hour}:${String(minutes % 60).padStart(2, '0')}`)

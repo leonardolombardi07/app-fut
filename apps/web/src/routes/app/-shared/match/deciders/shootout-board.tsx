@@ -42,7 +42,7 @@ const sidesInOrder: readonly Side[] = ['home', 'away']
 const nobody = ''
 
 /** An icon of its own shape, never colour alone, and its word for readers. */
-export function KickMark({ outcome, className }: { outcome: KickOutcome; className?: string }) {
+function KickMark({ outcome, className }: { outcome: KickOutcome; className?: string }) {
   const intl = useIntl()
   const Icon = outcome === 'scored' ? CircleCheck : outcome === 'saved' ? Hand : CircleX
   return (

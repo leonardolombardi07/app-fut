@@ -192,7 +192,7 @@ export function formatPlayerCode(code: PlayerCode): string {
 export const peopleQueryMin = 2
 
 /** How many people a search lists; typing more narrows it. */
-export const peopleSearchLimit = 20
+const peopleSearchLimit = 20
 
 /**
  * Who an organizer finds for a group by typing a name or a code: people with an
@@ -368,7 +368,7 @@ export const GroupInvitation = z.object({
 export type GroupInvitation = z.infer<typeof GroupInvitation>
 
 /** After a refusal, how long a group waits before it may ask the same person again. */
-export const reinviteAfterDays = 30
+const reinviteAfterDays = 30
 
 const dayMs = 24 * 60 * 60 * 1000
 

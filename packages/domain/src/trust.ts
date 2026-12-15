@@ -6,8 +6,8 @@ import { GroupId, Instant, OverrideId, PlayerId, SessionId, VouchId } from './id
  * entry policies. A policy is data: a rule tree evaluated by `evaluateEntry`.
  */
 
-export const TrustSignal = z.enum(['phone', 'identity', 'vouched'])
-export type TrustSignal = z.infer<typeof TrustSignal>
+const TrustSignal = z.enum(['phone', 'identity', 'vouched'])
+type TrustSignal = z.infer<typeof TrustSignal>
 
 export type EntryRule =
   | { kind: 'open' }

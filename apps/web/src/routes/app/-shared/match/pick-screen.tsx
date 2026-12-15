@@ -90,5 +90,5 @@ export function PickScreen({
 }
 
 /** A target of the list: the whole card is the button, far above 44px. */
-export const pickTarget =
+const pickTarget =
   'flex min-h-32 w-full min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border-2 p-2 text-base font-semibold transition-transform active:scale-95 active:bg-surface-muted'

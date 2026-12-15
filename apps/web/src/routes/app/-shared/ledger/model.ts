@@ -60,7 +60,7 @@ export const paymentIcon = ArrowRightLeft
 export const openingIcon = PiggyBank
 
 /** Fees charged together: a month's, or a session's drop-ins. */
-export type ChargeBatch = {
+type ChargeBatch = {
   kind: 'charges'
   key: string
   reason: ChargeReason
@@ -73,7 +73,7 @@ export type ChargeBatch = {
 }
 
 /** Payments into the pot on one day. */
-export type PaymentBatch = {
+type PaymentBatch = {
   kind: 'payments'
   key: string
   entries: PaymentEntry[]

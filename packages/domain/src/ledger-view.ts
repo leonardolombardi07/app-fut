@@ -18,12 +18,12 @@ import {
  */
 
 /** Where a view looks: absent is the whole caixa. */
-export const LedgerScope = z.discriminatedUnion('kind', [
+const LedgerScope = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('session'), id: SessionId }),
   z.object({ kind: z.literal('competition'), id: CompetitionId }),
   z.object({ kind: z.literal('pool'), id: PoolId }),
 ])
-export type LedgerScope = z.infer<typeof LedgerScope>
+type LedgerScope = z.infer<typeof LedgerScope>
 
 export const LedgerView = z.object({
   scope: LedgerScope.optional(),

@@ -61,7 +61,7 @@ export function roundText(
 }
 
 /** How many teams a stage has, for naming its rounds: none known yet counts as none. */
-export function stageTeams(state: StageState | undefined): number {
+function stageTeams(state: StageState | undefined): number {
   return state?.entrants?.length ?? 0
 }
 

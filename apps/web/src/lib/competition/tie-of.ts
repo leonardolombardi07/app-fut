@@ -1,6 +1,6 @@
 import { type ChampionshipView, type KnockoutTie, type MatchId } from '@repo/domain'
 
-export function tiesOf(view: Pick<ChampionshipView, 'stages'>): KnockoutTie[] {
+function tiesOf(view: Pick<ChampionshipView, 'stages'>): KnockoutTie[] {
   return view.stages.flatMap((state) => [
     ...state.bracket.flat(),
     ...state.lower.flat(),

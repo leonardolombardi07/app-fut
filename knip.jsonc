@@ -1,0 +1,43 @@
+// Knip (https://knip.dev): unused files, exports and dependencies, on demand only
+// (`pnpm unused`, AGENTS.md "Commands"). Teach it the real entries before ignoring anything;
+// every ignore below says why.
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "workspaces": {
+    ".": {
+      // Scripts run by package.json, the workflows, the PowerShell files, or by hand
+      // (`release-dry.mjs`, `offline-worker-check.mjs`: docs/operations.md).
+      "entry": ["scripts/*.{mjs,ts}", "scripts/rehearse/*.mjs"],
+      "project": ["scripts/**/*.{mjs,ts}"],
+      // `release.yml` runs it after `cd apps/api`, which Knip does not follow.
+      "ignoreBinaries": ["drizzle-kit"],
+      // `scripts/rehearse/report.mjs` resolves them from apps/api's own dependencies.
+      "ignoreDependencies": ["@electric-sql/pglite", "postgres"],
+    },
+    "apps/web": {
+      // The router (whose generated tree imports every route), the two service workers
+      // (built by vite/offline-worker.ts), the scripts and the type-only checks.
+      "entry": ["worker/sw.ts", "worker/retire.ts", "scripts/*.ts", "src/**/*.type-test.ts"],
+      "project": ["src/**/*.{ts,tsx,css}", "vite/**/*.ts", "worker/**/*.ts", "scripts/**/*.ts"],
+      // Its flags are reached by a path in `import.meta.glob` (routes/app/-shared/country.tsx).
+      "ignoreDependencies": ["country-flag-icons"],
+    },
+    "apps/api": {
+      // The two bundle inputs of scripts/build.mjs, and the scripts.
+      "entry": ["src/node.ts", "src/vercel.ts", "scripts/*.mjs"],
+      "project": ["src/**/*.ts", "scripts/**/*.mjs"],
+      // scripts/squawk.mjs runs its binary from the resolved package folder.
+      "ignoreDependencies": ["squawk-cli"],
+    },
+    "packages/*": {
+      // Package exports come from package.json; the money and trust suite and the
+      // generators are the rest.
+      "entry": ["scripts/*.ts", "money-trust/**/*.spec.ts", "src/**/*.type-test.ts"],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "money-trust/**/*.ts"],
+      // The packages are internal: an export no workspace imports is dead, barrel or not.
+      "includeEntryExports": true,
+      // A type-only check exports what it checks.
+      "ignoreIssues": { "src/**/*.type-test.ts": ["exports", "types"] },
+    },
+  },
+}

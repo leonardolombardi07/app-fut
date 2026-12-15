@@ -37,12 +37,12 @@ export const presetIds = [
 export type PresetId = (typeof presetIds)[number]
 
 /** The parts of a format, named by the screens in the person's language. */
-export type StageRole =
+type StageRole =
   'league' | 'groups' | 'knockout' | 'playoff' | 'final' | 'swiss' | 'doubleElimination'
 export type StageNames = Record<StageRole, string>
 
 /** Why a format does not fit a number of teams. */
-export type Misfit =
+type Misfit =
   | { kind: 'tooFew'; min: number }
   | { kind: 'tooMany'; max: number }
   | { kind: 'even' }

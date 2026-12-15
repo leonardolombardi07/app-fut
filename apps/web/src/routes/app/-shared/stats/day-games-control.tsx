@@ -35,7 +35,7 @@ export function dayGamesLabel(intl: IntlShape, filter: DayGamesFilter): string {
 }
 
 /** Whether the day can be filtered by matches at all: some lineup, and someone with two. */
-export function dayGamesOffered(stats: GroupStats): boolean {
+function dayGamesOffered(stats: GroupStats): boolean {
   return stats.totals.lineupMatches > 0 && mostGames(stats) >= 2
 }
 

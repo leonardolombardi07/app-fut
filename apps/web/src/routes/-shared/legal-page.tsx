@@ -17,7 +17,7 @@ import { cn } from '@/lib/cn'
  */
 
 /** A paragraph, a list of items, the app's contact, or a link to the other legal page. */
-export type LegalBlock =
+type LegalBlock =
   | { kind: 'text'; id: MessageKey }
   | { kind: 'list'; ids: MessageKey[] }
   | { kind: 'contact' }

@@ -322,7 +322,7 @@ export function shownAge(
 }
 
 /** From this age someone is an adult; younger, recorded as a minor (`ageBand` `teen`). */
-export const adultAge = 18
+const adultAge = 18
 
 /**
  * A player's row as anyone but themself reads it: without `adultFrom`, which

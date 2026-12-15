@@ -18,7 +18,7 @@ import { dayOfEntry, type DayOf } from './ledger-view'
  */
 
 /** A place money is recorded against: the caixa's views besides the whole and a period. */
-export type MoneyPlaceKind = 'session' | 'competition' | 'pool'
+type MoneyPlaceKind = 'session' | 'competition' | 'pool'
 
 export type MoneyPlace = {
   kind: MoneyPlaceKind
@@ -137,7 +137,7 @@ export function monthSpending(
 }
 
 /** The month after a `YYYY-MM`. */
-export function nextPeriod(period: BillingPeriod): BillingPeriod {
+function nextPeriod(period: BillingPeriod): BillingPeriod {
   const [year = 0, month = 1] = period.split('-').map(Number)
   return month === 12
     ? `${String(year + 1)}-01`

@@ -6,7 +6,7 @@ import { bookingsShown } from './unfinished'
  * index. A new screen is listed here.
  */
 
-export type ScreenEntry = {
+type ScreenEntry = {
   /** Dev-facing name, English. */
   title: string
   path: string

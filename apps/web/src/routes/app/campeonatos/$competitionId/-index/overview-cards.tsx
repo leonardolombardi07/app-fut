@@ -108,7 +108,7 @@ function PhaseLink({
   )
 }
 
-export function CardTitle({ children, help }: { children: string; help?: string }) {
+function CardTitle({ children, help }: { children: string; help?: string }) {
   const title = (
     <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">{children}</h2>
   )

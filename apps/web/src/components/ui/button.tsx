@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 /** `court` meets the 64pt on-court touch target; `base` meets 44pt. */
-export type ButtonSize = 'sm' | 'base' | 'court'
+type ButtonSize = 'sm' | 'base' | 'court'
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-action text-on-action',

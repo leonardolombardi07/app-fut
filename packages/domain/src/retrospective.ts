@@ -27,7 +27,7 @@ import { calendarDay } from './schedule'
 export const retrospectiveMonths = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const
 
 /** One day of the group's year, for the calendar. */
-export type RetrospectiveDay = {
+type RetrospectiveDay = {
   key: OccasionKey
   /** `YYYY-MM-DD`, on the day's own clock. */
   day: string
@@ -60,7 +60,7 @@ export type RetrospectiveResults = {
   minutes: number | undefined
 }
 
-export type RetrospectiveMonth = { month: number; goals: number; assists: number }
+type RetrospectiveMonth = { month: number; goals: number; assists: number }
 
 export type RetrospectiveAttack = {
   goals: number
@@ -98,7 +98,7 @@ export type RetrospectiveHonours = {
 }
 
 /** What a championship's facts say of its end (`groupFacts`). */
-export type RetrospectiveChampionship = {
+type RetrospectiveChampionship = {
   competitionId: CompetitionId
   champion?: TeamId | undefined
   /** The last game played. */

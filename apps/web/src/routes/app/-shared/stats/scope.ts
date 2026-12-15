@@ -1,5 +1,4 @@
 import { CompetitionId, SessionId } from '@repo/domain'
-import { calendarDateIn } from '@/lib/local-time'
 import { z } from 'zod'
 
 /* `dias`: the weekdays as digits, Sunday 0 (`46` is Thursday and Saturday). */
@@ -91,28 +90,6 @@ export function sourcesParams(sources: Sources): {
   }
 }
 
-/** One key for a selection, so screens memoize on it rather than on a new object. */
-export function sourcesKey(sources: Sources): string {
-  const params = sourcesParams(sources)
-  return `${params.peladas ?? ''}|${params.campeonatos ?? ''}|${params.dias ?? ''}`
-}
-
 export function allows<Id extends string>(choice: Choice<Id>, id: Id): boolean {
   return choice.kind === 'all' || (choice.kind === 'some' && choice.ids.has(id))
-}
-
-/** On a clock's calendar (`groupTimeZone`). */
-export function onWeekday(sources: Sources, instant: string, timeZone: string): boolean {
-  if (sources.weekdays.size === 0) return true
-  const day = calendarDateIn(instant, timeZone).getDay()
-  return isWeekday(day) && sources.weekdays.has(day)
-}
-
-/** For the count on the filters button. */
-export function sourcesCount(sources: Sources): number {
-  return (
-    Number(sources.sessions.kind !== 'all') +
-    Number(sources.competitions.kind !== 'all') +
-    Number(sources.weekdays.size > 0)
-  )
 }

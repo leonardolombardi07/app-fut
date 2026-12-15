@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 /* What a board card shows: a view, never part of the teams, kept on this device for every board. */
 
-export const cardPositions = ['formation', 'main', 'none'] as const
+const cardPositions = ['formation', 'main', 'none'] as const
 export type CardPosition = (typeof cardPositions)[number]
 
 const schema = z.object({

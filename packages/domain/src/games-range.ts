@@ -95,20 +95,6 @@ export function regular(row: Pick<PlayerStats, 'days'>, min: number): boolean {
   return row.days >= min
 }
 
-/** Whether someone chose the range, rather than leaving the default minimum. */
-export function chosenGames(filter: GamesFilter): boolean {
-  return filter.min !== undefined || filter.max !== undefined
-}
-
-/**
- * The statistics of the players in the range only, without any pair, group,
- * rivalry or assist with someone outside it. The group's totals, days and
- * records stay: they are the period's, not the players'.
- */
-export function playersInRange(stats: GroupStats, range: GamesRange): GroupStats {
-  return keepPlayers(stats, (row) => inGamesRange(row.days, range))
-}
-
 /** The statistics without the players above the cap. */
 export function capPlayers(stats: GroupStats, max: number | undefined): GroupStats {
   if (max === undefined) return stats

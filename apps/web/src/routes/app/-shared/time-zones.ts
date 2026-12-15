@@ -1,7 +1,7 @@
 import { useIntl } from 'react-intl'
 
 /** The zones a group or a championship is offered, Brazil's first. */
-export const timeZones = [
+const timeZones = [
   'America/Sao_Paulo',
   'America/Bahia',
   'America/Fortaleza',

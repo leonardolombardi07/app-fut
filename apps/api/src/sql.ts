@@ -67,7 +67,7 @@ export type Database = Queryable & {
  * its first statement). Modes apart by a space, which Postgres reads as by a
  * comma: the driver keeps only letters and spaces of what `BEGIN` carries.
  */
-export const snapshotMode = 'ISOLATION LEVEL REPEATABLE READ READ ONLY'
+const snapshotMode = 'ISOLATION LEVEL REPEATABLE READ READ ONLY'
 
 /** Raised when the server was started without what it needs to store data. */
 export class NotConfigured extends Error {

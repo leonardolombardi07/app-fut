@@ -15,12 +15,12 @@ import { useBookings, useVenueAgenda } from '@/lib/data'
 type Answer = QueryResult<'venueAgenda'>
 
 /** A pelada here (or named by a booking here), as anyone may know it; `name` only to its people and the venue. */
-export type AgendaSession = Omit<Answer['sessions'][number], 'sessionId'> & { id: SessionId }
-export type AgendaCompetition = Omit<Answer['competitions'][number], 'competitionId'> & {
+type AgendaSession = Omit<Answer['sessions'][number], 'sessionId'> & { id: SessionId }
+type AgendaCompetition = Omit<Answer['competitions'][number], 'competitionId'> & {
   id: CompetitionId
 }
 /** Name and look, and its usual days here. */
-export type AgendaGroup = Omit<Answer['groups'][number], 'groupId'> & { id: GroupId }
+type AgendaGroup = Omit<Answer['groups'][number], 'groupId'> & { id: GroupId }
 
 export type Agenda = {
   /** In order of time. */

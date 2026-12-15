@@ -396,7 +396,7 @@ export function isEditable(event: MatchEvent | undefined): event is EditableEven
   )
 }
 
-export function contentOf(event: EditableEvent): PlayContent {
+function contentOf(event: EditableEvent): PlayContent {
   return PlayContent.parse(event)
 }
 

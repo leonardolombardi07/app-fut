@@ -21,7 +21,7 @@ import {
  */
 
 /** Older peladas are rarely what someone means. */
-export const recentPeladasOffered = 6
+const recentPeladasOffered = 6
 
 export type ReviewOptionsInput = {
   groupId: GroupId

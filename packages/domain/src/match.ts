@@ -61,7 +61,7 @@ export const MatchMinute = z.number().int().min(1).max(240).brand<'MatchMinute'>
 export type MatchMinute = z.infer<typeof MatchMinute>
 
 /** The Match is the shared atom that sessions and competitions both produce. */
-export const MatchContext = z.discriminatedUnion('kind', [
+const MatchContext = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('session'),
     sessionId: SessionId,
@@ -121,7 +121,7 @@ export const MatchContext = z.discriminatedUnion('kind', [
     sides: z.object({ home: MatchSide, away: MatchSide }).optional(),
   }),
 ])
-export type MatchContext = z.infer<typeof MatchContext>
+type MatchContext = z.infer<typeof MatchContext>
 
 export const Match = z.object({
   id: MatchId,
@@ -144,7 +144,7 @@ export const Match = z.object({
 export type Match = z.infer<typeof Match>
 
 /** The longest a match can last, planned or played: past it, a date was typed wrong. */
-export const maxMatchHours = 4
+const maxMatchHours = 4
 
 /**
  * When a match is meant to be and when it really was, as one value, so the
@@ -585,14 +585,13 @@ export type CardEvent = Extract<MatchEvent, { type: 'card' }>
 export type SubstitutionEvent = Extract<MatchEvent, { type: 'substitution' }>
 export type MomentEvent = Extract<MatchEvent, { type: 'moment' }>
 export type ClaimEvent = Extract<MatchEvent, { type: 'claim' }>
-export type DeciderEvent = Extract<MatchEvent, { type: 'decider' }>
 export type PeriodEvent = Extract<MatchEvent, { type: 'period' }>
 export type ClockEvent = Extract<MatchEvent, { type: 'clock' }>
 export type ShootoutEvent = Extract<MatchEvent, { type: 'shootout' }>
 export type KickEvent = Extract<MatchEvent, { type: 'kick' }>
 /** What happens in play, as opposed to events about other events. */
 export type PlayEvent = GoalEvent | OwnGoalEvent | CardEvent | SubstitutionEvent | MomentEvent
-export type PlayType = PlayEvent['type']
+type PlayType = PlayEvent['type']
 
 const playTypes: ReadonlySet<MatchEvent['type']> = new Set<PlayType>([
   'goal',
@@ -822,7 +821,7 @@ export function sideStart(
 }
 
 /** Apply one change. One that no longer makes sense (its cause was voided) changes nothing. */
-export function applyChange(lineup: Lineup, change: LineupChange): Lineup {
+function applyChange(lineup: Lineup, change: LineupChange): Lineup {
   const slots = [...lineup.slots]
   switch (change.kind) {
     case 'swap': {
@@ -991,7 +990,7 @@ export function mayClaim(input: {
     : input.scoringSide.includes(input.playerId)
 }
 
-export type ClaimState = 'pending' | 'confirmed' | 'rejected'
+type ClaimState = 'pending' | 'confirmed' | 'rejected'
 
 export type Claim = { event: ClaimEvent; state: ClaimState }
 

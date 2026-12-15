@@ -14,7 +14,7 @@ export type Caller =
   | 'anonymous'
   | 'operator'
 
-export type Outcome =
+type Outcome =
   | 'ok'
   | ApiErrorCode
   | 'error'

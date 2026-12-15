@@ -18,7 +18,7 @@ import { IconButton } from './icon-button'
  */
 
 /** Quarter turns clockwise. */
-export type Turns = 0 | 1 | 2 | 3
+type Turns = 0 | 1 | 2 | 3
 
 export type Crop = {
   /** The kept square's centre, from the turned picture's centre, in its pixels. */
@@ -44,7 +44,7 @@ function turned(image: ImageBitmap, turns: Turns): { width: number; height: numb
     : { width: image.height, height: image.width }
 }
 
-export function zoomLimit(image: ImageBitmap): number {
+function zoomLimit(image: ImageBitmap): number {
   return Math.max(1, Math.min(maxZoom, Math.min(image.width, image.height) / smallestSide))
 }
 
@@ -59,7 +59,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /** The square is always all picture. */
-export function bounded(image: ImageBitmap, crop: Crop): Crop {
+function bounded(image: ImageBitmap, crop: Crop): Crop {
   const zoom = clamp(crop.zoom, 1, zoomLimit(image))
   const { width, height } = turned(image, crop.turns)
   const side = Math.min(width, height) / zoom
@@ -86,7 +86,7 @@ function zoomedAt(
 }
 
 /** Keeps the same spot of the picture in the middle. */
-export function turnedCrop(image: ImageBitmap, crop: Crop, direction: 1 | -1): Crop {
+function turnedCrop(image: ImageBitmap, crop: Crop, direction: 1 | -1): Crop {
   const turns = ((crop.turns + direction + 4) % 4) as Turns
   /* Turning the picture clockwise moves a point (x, y) to (-y, x). */
   const x = direction === 1 ? -crop.y : crop.y

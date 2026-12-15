@@ -8,7 +8,7 @@ import { type MatchUp } from '../match-up/use-match-up'
 import { ChangeRows } from './change-rows'
 import { TeamMark } from '@/lib/team-mark'
 
-export function NextSide({
+function NextSide({
   side,
   zoomable = true,
 }: {

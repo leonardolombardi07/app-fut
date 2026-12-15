@@ -23,7 +23,7 @@ import { focusParam, type CompareFocus } from './focus'
 import { useContenders, type Candidate } from './use-contenders'
 
 /** Choosing nobody clears the side. */
-export function ContenderPicker({
+function ContenderPicker({
   side,
   value,
   other,

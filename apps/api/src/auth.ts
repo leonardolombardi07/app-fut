@@ -59,7 +59,7 @@ import { database, whole } from './sql'
  */
 
 /** How long an emailed link works, in seconds. */
-export const linkSeconds = 600
+const linkSeconds = 600
 /** How long a session lasts from sign-in. */
 const sessionSeconds = 60 * 60 * 24 * 60
 

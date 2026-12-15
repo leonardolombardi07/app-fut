@@ -79,7 +79,7 @@ function sheetOf(team: TeamSheet): TeamSheet {
   }
 }
 
-export function choiceKey(choice: Choice): string {
+function choiceKey(choice: Choice): string {
   if (choice.kind !== 'plan') return choice.kind
   const { plan } = choice
   if (plan.kind === 'stays') return `stays:${plan.teamId}`
@@ -94,7 +94,7 @@ export type MatchUpPlan = Omit<NextMatchPlan, 'sessionId'>
 
 const noPlan: MatchUpPlan = {}
 
-export type EntrantOption = {
+type EntrantOption = {
   teamId: TeamId
   /** Absent for the team made of the people with no team. */
   team?: TeamSheet

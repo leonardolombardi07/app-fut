@@ -23,11 +23,11 @@ import {
  * (`cups:<group>`, `public:<championship>`), which a named answer's `ETag`
  * reads though nothing holds it.
  */
-export const SignalSubject = z
+const SignalSubject = z
   .string()
   .max(200)
   .regex(/^(core|day|cup|history|me|cups|public|calls):[^\s]+$/, 'A signal names kind:id')
-export type SignalSubject = z.infer<typeof SignalSubject>
+type SignalSubject = z.infer<typeof SignalSubject>
 
 /**
  * What a client from before the `public:` and `calls:` heads parses: its

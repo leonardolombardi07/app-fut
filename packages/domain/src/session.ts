@@ -169,7 +169,7 @@ export function timingOfTimes(times: SessionTimes): SessionTiming {
 }
 
 /** What is wrong with a day's times, if anything: an end before its start, or a day too long. */
-export function sessionTimesProblem(times: {
+function sessionTimesProblem(times: {
   startsAt: string
   endsAt: string | null
   startedAt: string | null

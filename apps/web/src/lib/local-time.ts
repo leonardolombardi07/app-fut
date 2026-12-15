@@ -7,11 +7,6 @@ function pad(value: number): string {
   return String(value).padStart(2, '0')
 }
 
-/** `YYYY-MM-DDTHH:mm`, the value format of datetime-local. */
-export function toLocalInput(date: Date): string {
-  return `${localDay(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
 /** `YYYY-MM-DD`, the value format of a date input. */
 export function localDay(date: Date): string {
   return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`

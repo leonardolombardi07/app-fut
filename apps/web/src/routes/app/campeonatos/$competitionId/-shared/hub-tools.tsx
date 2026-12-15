@@ -26,7 +26,7 @@ const shareSheet = lazySheet(() =>
 )
 
 /** The header's tools that may fold, by their `data-fold` (`foldAttribute`). */
-export const championshipTools = ['settings', 'review', 'participants', 'places', 'level'] as const
+const championshipTools = ['settings', 'review', 'participants', 'places', 'level'] as const
 export type ChampionshipTool = (typeof championshipTools)[number]
 
 /**

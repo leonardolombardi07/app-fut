@@ -76,7 +76,7 @@ export type Asked<Name extends QueryName> =
   | { kind: 'refused'; status: number }
 
 /** The status an answer this build cannot read is given: never one a caller reads as "not found". */
-export const unreadable = 502
+const unreadable = 502
 
 /** A named query as the visitor whose page is being rendered, or as no one. Throws `ApiUnreachable`. */
 export async function askQuery<Name extends QueryName>(

@@ -8,7 +8,7 @@ import { type Source } from './start-from'
 
 export type CopySection = 'position' | 'details' | 'playstyles' | 'attributes'
 
-export function hasSection(section: CopySection, member: Source): boolean {
+function hasSection(section: CopySection, member: Source): boolean {
   switch (section) {
     case 'position':
       return member.player.position !== undefined
@@ -22,7 +22,7 @@ export function hasSection(section: CopySection, member: Source): boolean {
 }
 
 /** Its words name the section, so several of them on one form are told apart by ear too. */
-export function CopyButton({
+function CopyButton({
   section,
   name,
   variant = 'secondary',

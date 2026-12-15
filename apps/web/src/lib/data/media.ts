@@ -79,6 +79,7 @@ export function teamPicture(team: { avatar?: MediaFileId | undefined }): string 
   return team.avatar === undefined ? undefined : mediaUrl(team.avatar)
 }
 
+/** @alias The group's picture is read like a team's. */
 export const groupPicture = teamPicture
 
 export function thumbnailOf(source: MediaSource): MediaFileId {
@@ -347,6 +348,7 @@ export async function uploadTeamPicture(
   return (await uploadNow(part)) ? id : undefined
 }
 
+/** @alias The group's picture is uploaded like a team's. */
 export const uploadGroupPicture = uploadTeamPicture
 
 function removeMediaItem(mediaId: MediaId): Promise<boolean> {

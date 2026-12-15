@@ -96,7 +96,7 @@ function dataScript(data: StructuredData): Script {
 }
 
 /** A preview's picture: 1200x630, PNG, at an address that changes when the picture does. */
-export type SharedImage = { url: string; alt: string }
+type SharedImage = { url: string; alt: string }
 
 /** Every share picture's size: the one each chat app draws large. */
 const imageWidth = 1200

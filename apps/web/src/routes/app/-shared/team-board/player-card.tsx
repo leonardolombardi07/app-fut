@@ -33,7 +33,7 @@ export type CardFacts = {
  * What a card shows, also used as the ghost that follows the pointer. Which
  * parts show is this person's choice (`useCardDisplay`).
  */
-export function CardFace({ person, role, benched, shared, relation, mark }: CardFacts) {
+function CardFace({ person, role, benched, shared, relation, mark }: CardFacts) {
   const format = useFormat()
   const display = useCardDisplay()
   const { details } = cardSize(display)

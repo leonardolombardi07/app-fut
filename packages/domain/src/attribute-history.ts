@@ -56,7 +56,7 @@ export type AttributeChange = z.infer<typeof AttributeChange>
  * editor saves on every settled slider step or keystroke, so without it each
  * step would be a snapshot and the diff only ever the last step.
  */
-export const editBurstGapMs = 30 * 60 * 1000
+const editBurstGapMs = 30 * 60 * 1000
 
 /** Every number of the attributes a diff or a chart speaks of: the overall, a group, a detail. */
 export type AttributeKey = 'overall' | AttributeGroup | AttributeName
@@ -103,7 +103,7 @@ export type ScoreDiff = { from: SkillScore; to: SkillScore; delta: number }
  */
 export type AttributeDiff = ReadonlyMap<AttributeKey, ScoreDiff>
 
-export function diffAttributes(
+function diffAttributes(
   before: Attributes,
   after: Attributes,
   position: Position | undefined,
@@ -116,12 +116,6 @@ export function diffAttributes(
     diff.set(key, { from, to, delta: to - from })
   }
   return diff
-}
-
-/** Whether any number moved. A save that changed nothing is still a snapshot, with this false. */
-export function hasMoved(diff: AttributeDiff): boolean {
-  for (const { delta } of diff.values()) if (delta !== 0) return true
-  return false
 }
 
 /** A player's attributes as saved at one date. */
@@ -241,7 +235,7 @@ export type OverallChange = {
  * diff is always against the previous snapshot. `null` when it did not move,
  * or for a first rating (unknown is not zero).
  */
-export function lastOverallChange(
+function lastOverallChange(
   changes: readonly AttributeChange[],
   position: Position | undefined,
 ): OverallChange | null {

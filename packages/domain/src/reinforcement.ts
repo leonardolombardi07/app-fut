@@ -1,6 +1,6 @@
 import { type PlayerId } from './ids'
 import { squadOf, type Lineup } from './lineup'
-import { type Match, type MatchReinforcements, type Side } from './match'
+import { type Match, type Side } from './match'
 import { maxReinforcements, type TeamSheet } from './session'
 
 /*
@@ -80,9 +80,6 @@ export function withoutReinforcement<Sheet extends Marked>(
 export function askedReinforcements(match: Match, side: Side): readonly PlayerId[] {
   return match.context.kind === 'competition' ? (match.context.reinforcements?.[side] ?? []) : []
 }
-
-/** No reforco asked for either side. */
-export const noReinforcements: MatchReinforcements = { home: [], away: [] }
 
 /**
  * A championship team as a game will start it: its roster, with the reforcos

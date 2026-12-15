@@ -11,7 +11,7 @@ import { createHash, createHmac } from 'node:crypto'
  * test suite and the SDK's presigner (docs/backend.md, "Files", "Proof").
  */
 
-export type S3Credentials = {
+type S3Credentials = {
   accessKeyId: string
   secretAccessKey: string
   /** Present for temporary credentials (a role's). */
@@ -63,9 +63,9 @@ export function s3Place(): S3Place | undefined {
 /* ------------------------------ Signature V4 ------------------------------ */
 
 const algorithm = 'AWS4-HMAC-SHA256'
-export const unsignedPayload = 'UNSIGNED-PAYLOAD'
+const unsignedPayload = 'UNSIGNED-PAYLOAD'
 
-export function sha256Hex(data: string | Uint8Array): string {
+function sha256Hex(data: string | Uint8Array): string {
   return createHash('sha256').update(data).digest('hex')
 }
 
@@ -74,7 +74,7 @@ function hmac(key: Uint8Array | string, data: string): Buffer {
 }
 
 /** RFC 3986 encoding as SigV4 asks: every byte but `A-Z a-z 0-9 - _ . ~` (and `/` in a path). */
-export function uriEncode(text: string, keepSlash = false): string {
+function uriEncode(text: string, keepSlash = false): string {
   let encoded = ''
   for (const byte of Buffer.from(text, 'utf8')) {
     const char = String.fromCharCode(byte)
@@ -85,14 +85,14 @@ export function uriEncode(text: string, keepSlash = false): string {
 }
 
 /** `20130524T000000Z`. */
-export function amzDate(at: Date): string {
+function amzDate(at: Date): string {
   return at
     .toISOString()
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}/, '')
 }
 
-export type Signable = {
+type Signable = {
   method: string
   /** The canonical URI, already encoded. */
   path: string
@@ -107,7 +107,7 @@ export type Signable = {
   secretAccessKey: string
 }
 
-export function canonicalRequest(
+function canonicalRequest(
   request: Omit<Signable, 'at' | 'region' | 'service' | 'secretAccessKey'>,
 ): {
   text: string
@@ -132,7 +132,7 @@ export function canonicalRequest(
 }
 
 /** The signature of a request, and what goes beside it. */
-export function signV4(request: Signable): {
+function signV4(request: Signable): {
   signature: string
   signedHeaders: string
   scope: string
@@ -217,7 +217,7 @@ export async function presign(
 }
 
 /** A request the API makes itself, signed in its `Authorization` header. */
-export async function s3Fetch(
+async function s3Fetch(
   place: S3Place,
   request: {
     method: 'GET' | 'HEAD' | 'PUT' | 'DELETE'
@@ -327,7 +327,7 @@ export async function keepObject(place: S3Place, key: string): Promise<void> {
 }
 
 /** The tag the owner's second lifecycle rule expires by: the photo of a person erased (C27.14). */
-export const erasedTag = { key: 'erased', value: '1' } as const
+const erasedTag = { key: 'erased', value: '1' } as const
 
 /**
  * Tags an object as an erased person's: the bucket's lifecycle rule on that

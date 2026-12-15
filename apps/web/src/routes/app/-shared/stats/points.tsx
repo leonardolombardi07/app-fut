@@ -12,7 +12,7 @@ export type Played = { games: number; won: number; drawn: number }
  */
 export type PointsNote = { kind: 'rate' } | { kind: 'lift'; rule: string }
 
-export function playedOf(record: ResultCounts): Played {
+function playedOf(record: ResultCounts): Played {
   return { games: record.won + record.drawn + record.lost, won: record.won, drawn: record.drawn }
 }
 

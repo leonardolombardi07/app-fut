@@ -29,16 +29,16 @@ type ServedDay = Served['days'][number]
 type ServedChampionship = Served['championships'][number]
 
 /** One rule for the group's home and the rail's cards, so the two never disagree about what is on. */
-export type Phase = 'ongoing' | 'upcoming' | 'history'
+type Phase = 'ongoing' | 'upcoming' | 'history'
 
 /**
  * How long after its start a pelada still counts as today's. Past it, a day
  * that was never closed is history (the home asks for it to be recorded).
  */
-export const sessionGrace = 3 * 60 * 60 * 1000
+const sessionGrace = 3 * 60 * 60 * 1000
 
 /** A cancelled day is nowhere: it was never played and is not coming. */
-export function sessionPhase(session: Session, at: number): Phase | undefined {
+function sessionPhase(session: Session, at: number): Phase | undefined {
   switch (session.status) {
     case 'cancelled':
       return undefined
@@ -80,7 +80,7 @@ export type RecentItem = RecentSession | RecentCompetition
  * (`groupFacts`); which one is next is picked here, with the clock. One the
  * answer does not hold yet (created since) has no games to speak of.
  */
-export function competitionOf(
+function competitionOf(
   competition: Competition,
   served: ServedChampionship | undefined,
   at: number,
@@ -110,7 +110,7 @@ const phaseRank: Record<Phase, number> = { ongoing: 0, upcoming: 1, history: 2 }
  * Ongoing first, then what comes soonest, then the most recent past. Items
  * with no date go last within their phase.
  */
-export function byPhase(a: RecentItem, b: RecentItem): number {
+function byPhase(a: RecentItem, b: RecentItem): number {
   const rank = phaseRank[a.phase] - phaseRank[b.phase]
   if (rank !== 0) return rank
   if (a.at === undefined || b.at === undefined) {
@@ -120,9 +120,9 @@ export function byPhase(a: RecentItem, b: RecentItem): number {
 }
 
 /** A home and a card show a few; each area's own screen has the rest. */
-export const recentCount = 3
+const recentCount = 3
 
-export function recentSessions(sessions: readonly Session[], at: number): RecentSession[] {
+function recentSessions(sessions: readonly Session[], at: number): RecentSession[] {
   return sessions
     .flatMap((session): RecentSession[] => {
       const phase = sessionPhase(session, at)

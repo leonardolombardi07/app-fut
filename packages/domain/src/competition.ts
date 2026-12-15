@@ -53,12 +53,12 @@ export const maxCompetitionPlayers = 800
 
 /* --------------------------------- Rules ---------------------------------- */
 
-export const PointsRule = z.object({
+const PointsRule = z.object({
   win: z.number().int().min(0).max(10),
   draw: z.number().int().min(0).max(10),
   loss: z.number().int().min(-5).max(10),
 })
-export type PointsRule = z.infer<typeof PointsRule>
+type PointsRule = z.infer<typeof PointsRule>
 
 /**
  * What separates teams level on points, in order. Head-to-head is a table of
@@ -112,11 +112,11 @@ export type TieRule = z.infer<typeof TieRule>
  * A table stage whose level games go to a shoot-out: the points of its winner
  * and its loser, instead of a draw's. The game is still a draw in the table.
  */
-export const ShootoutPoints = z.object({
+const ShootoutPoints = z.object({
   win: z.number().int().min(0).max(10),
   loss: z.number().int().min(0).max(10),
 })
-export type ShootoutPoints = z.infer<typeof ShootoutPoints>
+type ShootoutPoints = z.infer<typeof ShootoutPoints>
 
 /* --------------------------------- Stages --------------------------------- */
 
@@ -175,8 +175,8 @@ const tableRules = {
 }
 
 /** How a group stage pairs: each group alone, or group A against group B, C against D. */
-export const GroupOpponents = z.enum(['own', 'paired'])
-export type GroupOpponents = z.infer<typeof GroupOpponents>
+const GroupOpponents = z.enum(['own', 'paired'])
+type GroupOpponents = z.infer<typeof GroupOpponents>
 
 export const LeagueStage = z.object({
   ...stageBase,
@@ -253,14 +253,6 @@ export type TableStage = LeagueStage | GroupsStage | SwissStage
 export type BracketStage = KnockoutStage | DoubleEliminationStage
 /** Stages whose games an organizer may add and re-pair by hand. */
 export type ManualStage = LeagueStage | GroupsStage
-
-export const stageKinds: readonly StageKind[] = [
-  'league',
-  'groups',
-  'swiss',
-  'knockout',
-  'doubleElimination',
-]
 
 /** Whether a stage is read as a table or as a bracket. */
 export function stageShape(stage: Stage): 'table' | 'bracket' {
@@ -352,9 +344,9 @@ export const Discipline = z.object({
 export type Discipline = z.infer<typeof Discipline>
 
 /** The amateur Brazilian default: three yellows or a red sit out one game. */
-export const defaultDiscipline: Discipline = { yellows: 3, yellowGames: 1, redGames: 1 }
+const defaultDiscipline: Discipline = { yellows: 3, yellowGames: 1, redGames: 1 }
 
-export const Registration = z.object({
+const Registration = z.object({
   /** After it nobody new joins a roster, unless a `lateEntry` ruling lets them. */
   closesAt: Instant.nullable(),
   /** The most players a roster may have: refused above it. */
@@ -362,7 +354,7 @@ export const Registration = z.object({
   /** The fewest a roster should have: a warning below it. */
   minPlayers: z.number().int().min(1).max(60).nullable(),
 })
-export type Registration = z.infer<typeof Registration>
+type Registration = z.infer<typeof Registration>
 
 const period = {
   id: BlackoutId,
@@ -370,7 +362,7 @@ const period = {
   to: Instant,
 }
 
-export const Blackout = z
+const Blackout = z
   .object({
     ...period,
     /** `null`: every court. */
@@ -378,19 +370,19 @@ export const Blackout = z
     reason: z.string().trim().min(1).max(80).nullable(),
   })
   .refine((row) => row.from < row.to, 'A period ends after it starts')
-export type Blackout = z.infer<typeof Blackout>
+type Blackout = z.infer<typeof Blackout>
 
 /** A period one team cannot play. */
-export const TeamAbsence = z
+const TeamAbsence = z
   .object({ ...period, teamId: TeamId })
   .refine((row) => row.from < row.to, 'A period ends after it starts')
-export type TeamAbsence = z.infer<typeof TeamAbsence>
+type TeamAbsence = z.infer<typeof TeamAbsence>
 
 /** The earliest and latest kick-off a team accepts, in the competition's time zone. */
-export const TeamHours = z
+const TeamHours = z
   .object({ teamId: TeamId, earliest: ClockTime, latest: ClockTime })
   .refine((row) => row.earliest <= row.latest, 'The earliest comes first')
-export type TeamHours = z.infer<typeof TeamHours>
+type TeamHours = z.infer<typeof TeamHours>
 
 export const Availability = z.object({
   blackouts: z.array(Blackout).max(100),
@@ -399,13 +391,13 @@ export const Availability = z.object({
 })
 export type Availability = z.infer<typeof Availability>
 
-export const Referee = z.object({
+const Referee = z.object({
   id: RefereeId,
   name: z.string().trim().min(1).max(60),
   /** A team the referee belongs to: refereeing it is a clash. */
   teamId: TeamId.nullable(),
 })
-export type Referee = z.infer<typeof Referee>
+type Referee = z.infer<typeof Referee>
 
 /** What an organizer tunes about a competition apart from its teams and stages. */
 export const CompetitionSettings = z.object({
@@ -433,12 +425,12 @@ export const defaultSettings: CompetitionSettings = {
 }
 
 /** A competition's place in a series: its season and division (1 is the top). */
-export const SeriesPlace = z.object({
+const SeriesPlace = z.object({
   seriesId: SeriesId,
   season: z.number().int().min(1).max(999),
   division: z.number().int().min(1).max(10),
 })
-export type SeriesPlace = z.infer<typeof SeriesPlace>
+type SeriesPlace = z.infer<typeof SeriesPlace>
 
 export const Competition = z
   .object({
@@ -855,12 +847,6 @@ export function generateRoundRobin(teamIds: readonly TeamId[]): Pairing[][] {
     if (last !== undefined) slots.splice(1, 0, last)
   }
   return rounds
-}
-
-/** Who rests in a round of an odd round-robin. */
-export function restingIn(teamIds: readonly TeamId[], round: readonly Pairing[]): TeamId[] {
-  const playing = new Set(round.flatMap((pairing) => [pairing.home, pairing.away]))
-  return teamIds.filter((id) => !playing.has(id))
 }
 
 /* --------------------------------- Scorers -------------------------------- */

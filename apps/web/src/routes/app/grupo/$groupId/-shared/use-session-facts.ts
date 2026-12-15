@@ -26,7 +26,7 @@ import {
 import { shownScore } from '../../../-shared/skill/score-chip'
 
 /** What a card and a list say of a day's games: the same for a served day and one counted here. */
-export type DayFacts = {
+type DayFacts = {
   matches: number
   goals: number
   scorers: readonly ScorerRow[]

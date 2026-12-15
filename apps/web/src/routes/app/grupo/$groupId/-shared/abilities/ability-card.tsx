@@ -35,7 +35,7 @@ const rarityLabel: Record<Rarity, MessageKey> = {
 }
 
 /** Scarcer is shinier: the medal colours of the celebration surfaces. */
-export const rarityTone: Record<Rarity, string> = {
+const rarityTone: Record<Rarity, string> = {
   unique: 'text-stage-medal-gold',
   rare: 'text-stage-medal-silver',
   common: 'text-stage-medal-bronze',

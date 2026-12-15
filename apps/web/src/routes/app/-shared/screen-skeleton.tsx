@@ -171,7 +171,7 @@ function StageSkeleton() {
   )
 }
 
-export function CardsSkeleton() {
+function CardsSkeleton() {
   return (
     <>
       <Block className="h-40" />

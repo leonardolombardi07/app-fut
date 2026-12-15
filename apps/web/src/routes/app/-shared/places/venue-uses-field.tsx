@@ -18,7 +18,7 @@ import { dot } from '@/lib/punctuation'
 import { PlacePickerSheet } from './place-picker'
 import { VenuePreviewButton } from './venue-preview-sheet'
 
-export function courtsLine(intl: IntlShape, venue: Venue, use: VenueUse): string {
+function courtsLine(intl: IntlShape, venue: Venue, use: VenueUse): string {
   const courts = courtsInUse(venue, use)
   const [only] = courts
   if (courts.length === 1 && only !== undefined) {

@@ -17,7 +17,7 @@ export type TypedName = { firstName: string; lastName: string; nickname: string 
 const typoMinLength = 4
 
 /** How sure the match is, strongest first. */
-export type LookAlikeReason = 'name' | 'nickname' | 'firstName'
+type LookAlikeReason = 'name' | 'nickname' | 'firstName'
 
 export type LookAlike<Person> = { person: Person; reason: LookAlikeReason }
 

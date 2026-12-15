@@ -29,7 +29,7 @@ export type Email = {
 }
 
 /** Raised when an email could not be handed over. Never carries the address or the text. */
-export class EmailFailed extends Error {
+class EmailFailed extends Error {
   constructor(readonly status: number) {
     super(`The email provider answered ${String(status)}`)
     this.name = 'EmailFailed'
@@ -42,7 +42,7 @@ function resendConfigured(): boolean {
 }
 
 /** Raised when an address may not be mailed from here (`mayMail`). Never carries the address. */
-export class EmailWithheld extends Error {
+class EmailWithheld extends Error {
   constructor() {
     super('Not an address this deployment mails (EMAIL_TO_ONLY)')
     this.name = 'EmailWithheld'

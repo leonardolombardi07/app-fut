@@ -13,12 +13,12 @@ import { plain } from './send'
 export type SharedTeam = Pick<TeamSheet, 'id' | 'name' | 'colours' | 'lineup'>
 
 /** From the goal out. */
-export type LineupLines = { line: Line; players: PlayerId[] }[]
+type LineupLines = { line: Line; players: PlayerId[] }[]
 
 const lineOrder: readonly Line[] = ['goalkeeper', 'defender', 'midfielder', 'forward']
 
 /** Read from where each place stands, so a team placed freely is listed as it plays. */
-export function linesOf(team: SharedTeam): LineupLines {
+function linesOf(team: SharedTeam): LineupLines {
   const positions = positionsOf(team.lineup)
   const byLine = new Map<Line, PlayerId[]>()
   team.lineup.slots.forEach((playerId, slot) => {

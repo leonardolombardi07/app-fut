@@ -32,9 +32,6 @@ export { identityTraits, playingTraits, shownPlayer }
  * second fold of P3 takes the rows that are left.
  */
 
-/** What a Person holds of who someone is and how they play: what the row upgrade moves, and a link may offer. */
-export type PersonTrait = (typeof identityTraits)[number] | (typeof playingTraits)[number]
-
 /**
  * Whether a Player and a Person share an id: an account holder's Player that
  * kept today's id (design section 6.2). The brands differ; the values may not.
@@ -81,11 +78,6 @@ export function ownPlayerIn(db: Db, groupId: GroupId, actor: Actor): Player | un
 /** A membership by its id: the member Player that holds it. */
 export function membershipById(db: Db, id: string): Membership | undefined {
   return membershipsOf(db).find((row) => row.id === id)
-}
-
-/** A membership by its id or its Player's id (P2's commands name the Player). */
-export function membershipOf(db: Db, id: string): Membership | undefined {
-  return membershipById(db, id) ?? membershipsOf(db).find((row) => row.playerId === id)
 }
 
 /** A removed membership by its id or its Player's id: the Player that left. */

@@ -9,7 +9,7 @@ import { useFilled, usePlaced } from './use-placed'
 
 export type TimeMark = { ms: number; kind: 'note' | 'line'; label: string }
 
-export const rates = ['0.25', '0.5', '1', '1.5', '2'] as const
+const rates = ['0.25', '0.5', '1', '1.5', '2'] as const
 export type Rate = (typeof rates)[number]
 
 /** The browser's own replaced so they can show where its notes and lines of play are. */

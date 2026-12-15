@@ -14,8 +14,8 @@ import { TeamSheet } from './session'
  */
 
 /** How this match changes, as the chips name them: a `RotationRule`, or a remix for one match. */
-export const NextRule = z.enum(['winnerStays', 'bothOut', 'rematch', 'remix'])
-export type NextRule = z.infer<typeof NextRule>
+const NextRule = z.enum(['winnerStays', 'bothOut', 'rematch', 'remix'])
+type NextRule = z.infer<typeof NextRule>
 
 /** Someone named for a side beyond its own team. */
 export const NextPick = z.object({ teamId: TeamId, playerId: PlayerId })
@@ -27,8 +27,8 @@ export type NextPick = z.infer<typeof NextPick>
  * people stand: who plays is still the rules' and the other fields' to say,
  * so a move never turns the match "by hand" (owner, 2026-12-11).
  */
-export const NextLineup = z.object({ teamId: TeamId, lineup: Lineup })
-export type NextLineup = z.infer<typeof NextLineup>
+const NextLineup = z.object({ teamId: TeamId, lineup: Lineup })
+type NextLineup = z.infer<typeof NextLineup>
 
 /** What the organizer said about the next match. Every field is an override of the proposal. */
 export const NextMatchPlan = z.object({
@@ -96,7 +96,7 @@ export function isEmptyNextPlan(plan: NextMatchPlan): boolean {
  * first free one, else the bench. Read tolerantly: a placing for another
  * team size, or with none of its people left, is not read.
  */
-export function standingAs(lineup: Lineup, placed: Lineup): Lineup {
+function standingAs(lineup: Lineup, placed: Lineup): Lineup {
   if (placed.slots.length !== lineup.slots.length) return lineup
   const present = new Set(squadOf(lineup))
   const slots = placed.slots.map((id) => (id !== null && present.has(id) ? id : null))

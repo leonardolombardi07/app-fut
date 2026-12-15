@@ -7,7 +7,7 @@ import { Menu, MenuRadioGroup, MenuRadioItem } from '@/components/ui/menu'
 import { space } from '@/lib/punctuation'
 import { rememberedChoice } from './remembered'
 
-export const pageSizes = [25, 50, 100, 200] as const
+const pageSizes = [25, 50, 100, 200] as const
 export type PageSize = (typeof pageSizes)[number]
 
 /** A group of a few dozen people fits on one page; a league's player list does not. */

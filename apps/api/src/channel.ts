@@ -57,7 +57,7 @@ export type AgentGrant = {
 }
 
 /** Why a bearer token signs nobody in: said in the challenge and on the request line. */
-export type GrantRefusal =
+type GrantRefusal =
   /** Unknown, expired, revoked, or its client disabled: sign in again. */
   | 'invalid'
   /** Issued for another resource, or for none (RFC 8707): not good here. */
@@ -83,7 +83,7 @@ function grantClient(name: string | null, clientId: string): string {
  * the account's player, never a minor's. The scopes are what the person
  * allowed on the consent page.
  */
-export async function agentGrantOf(
+async function agentGrantOf(
   token: string,
   resource: string,
 ): Promise<{ ok: true; grant: AgentGrant } | { ok: false; reason: GrantRefusal }> {

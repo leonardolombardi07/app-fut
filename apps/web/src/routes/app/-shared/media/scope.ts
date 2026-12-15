@@ -48,7 +48,7 @@ export type MediaScope = {
   standing: Standing
 }
 
-export function lineChoice(
+function lineChoice(
   intl: IntlShape,
   nameOf: (id: PlayerId) => string,
   event: PlayEvent,

@@ -7,7 +7,7 @@ import { skillScore, type SkillScore } from './score'
  * whatever draws a scale or measures a group against it.
  */
 
-export const ratingBands = [
+const ratingBands = [
   { band: 'rare', from: 90, to: 100 },
   { band: 'best', from: 83, to: 89 },
   { band: 'good', from: 77, to: 82 },

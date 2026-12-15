@@ -116,7 +116,7 @@ export function SessionSummary({
   )
 }
 
-export function ruleLabel(intl: IntlShape, format: Format, rule: LeafRule): string {
+function ruleLabel(intl: IntlShape, format: Format, rule: LeafRule): string {
   switch (rule.kind) {
     case 'open':
       return intl.formatMessage({ id: 'session.blocked.open' })

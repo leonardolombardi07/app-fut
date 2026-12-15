@@ -80,10 +80,3 @@ const dayMs = 24 * 60 * 60_000
 export function weekdayName(intl: IntlShape, weekday: number): string {
   return intl.formatDate(aSunday + weekday * dayMs, { weekday: 'short', timeZone: 'UTC' })
 }
-
-export function weekdaysText(intl: IntlShape, weekdays: readonly number[]): string {
-  return intl.formatList(
-    weekdays.map((weekday) => weekdayName(intl, weekday)),
-    { type: 'unit', style: 'narrow' },
-  )
-}

@@ -45,7 +45,7 @@ export function readTimes(value: TimesDraft, session: Session): SessionTiming | 
   }
 }
 
-export function sameTimes(a: SessionTiming, b: SessionTiming): boolean {
+function sameTimes(a: SessionTiming, b: SessionTiming): boolean {
   return (
     Date.parse(a.startsAt) === Date.parse(b.startsAt) && a.durationMinutes === b.durationMinutes
   )

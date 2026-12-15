@@ -26,7 +26,7 @@ export type TeamNumbers = {
 }
 
 /** The biggest margin of a game, home and away as it was played. */
-export type BiggestWin = { matchId: MatchId; home: number; away: number }
+type BiggestWin = { matchId: MatchId; home: number; away: number }
 
 export type ChampionshipNumbers = {
   /** Games with a score of their own. */

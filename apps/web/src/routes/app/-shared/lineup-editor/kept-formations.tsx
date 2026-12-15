@@ -20,7 +20,7 @@ import { cn } from '@/lib/cn'
 import { useFormationOptions } from './team-shape'
 
 /** A lineup in a kept shape: the same people in the same slots, standing where the shape puts them. */
-export function lineupIn(lineup: Lineup, shape: Shape): Lineup {
+function lineupIn(lineup: Lineup, shape: Shape): Lineup {
   const reshaped = reshapeLineup(lineup, shape.formation)
   return shape.spots === undefined ? reshaped : { ...reshaped, spots: shape.spots }
 }

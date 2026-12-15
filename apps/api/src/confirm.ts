@@ -23,7 +23,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
  * and spends it (docs/backend.md, "Agents").
  */
 
-export const confirmationTtlMs = 5 * 60_000
+const confirmationTtlMs = 5 * 60_000
 
 /** The secret: its own, else derived from an operator token of 32 characters or more; else none, and confirmations are refused. */
 function secret(): string | null {
@@ -52,7 +52,7 @@ function canonical(value: unknown): unknown {
   return value
 }
 
-export function inputHash(input: unknown): string {
+function inputHash(input: unknown): string {
   return createHash('sha256')
     .update(JSON.stringify(canonical(input) ?? null))
     .digest('base64url')

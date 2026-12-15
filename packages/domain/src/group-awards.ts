@@ -210,7 +210,7 @@ export type StoryRecord = {
 }
 
 /** A trio's record, told from the story's player: the two others beside them. */
-export type TrioRecord = {
+type TrioRecord = {
   playerIds: readonly [PlayerId, PlayerId]
   games: number
   won: number

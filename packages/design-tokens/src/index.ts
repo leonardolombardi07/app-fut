@@ -5,7 +5,7 @@ export { namedColour } from './colour-names'
 export const themeNames = ['light', 'dark', 'court', 'court-night'] as const
 export type ThemeName = (typeof themeNames)[number]
 
-export const semanticNames = [
+const semanticNames = [
   'surface',
   'surface-muted',
   'text',
@@ -48,7 +48,7 @@ export const cardNames = ['yellow', 'red', 'blue', 'green', 'white'] as const
 export type CardName = (typeof cardNames)[number]
 
 /** Tokens that do not change with the theme: the pitch, team kits and the celebration register. */
-export const fixedNames = [
+const fixedNames = [
   'pitch',
   'pitch-stripe',
   'pitch-line',

@@ -9,7 +9,7 @@ import { type Match } from './match'
  * of the view (architecture.md section 11, "Phases"); nothing here is stored.
  */
 
-export type PhaseStatus =
+type PhaseStatus =
   /** An earlier stage has not decided who plays it. */
   | 'upcoming'
   /** Its teams are known and something is still due. */

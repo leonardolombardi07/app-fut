@@ -32,7 +32,7 @@ import { labelText } from '@/lib/team-label'
 /** Its key only tells rows apart on screen. */
 export type DraftTeam = { key: string; name: string; colours: TeamColours | undefined }
 
-export function nextDraftTeam(): DraftTeam {
+function nextDraftTeam(): DraftTeam {
   return { key: newId(), name: '', colours: undefined }
 }
 

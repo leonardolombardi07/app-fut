@@ -29,10 +29,10 @@ import { read } from './store'
 type CodeBudget = { person: number; group: number }
 
 /** Lookups that find nobody, an hour. */
-export const defaultCodeBudget: CodeBudget = { person: 10, group: 20 }
+const defaultCodeBudget: CodeBudget = { person: 10, group: 20 }
 
 /** `RATE_LIMIT_CODES=10,20`: an account's misses an hour, then a group's. */
-export const codeBudgetVariable = 'RATE_LIMIT_CODES'
+const codeBudgetVariable = 'RATE_LIMIT_CODES'
 
 /** Values already warned about: a bad one is said once per instance. */
 const warned = new Set<string>()

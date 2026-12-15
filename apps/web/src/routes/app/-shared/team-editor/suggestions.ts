@@ -69,7 +69,7 @@ export type Suggestion =
     }
 
 /** Someone standing where they do not usually play. */
-export type OffPosition = {
+type OffPosition = {
   playerId: PlayerId
   position: Position
   /** Absent: they named only other positions. */
@@ -108,12 +108,12 @@ const clash = 25
 const similar = 40
 
 /** For the team listed second. */
-export type ColourSwap =
+type ColourSwap =
   | { kind: 'shirt'; colours: TeamColours; index: number }
   | { kind: 'palette'; entry: (typeof teamPalette)[number] }
 
 /** Absent: no colours of its own. */
-export function primaryOf(team: Pick<BoardTeam, 'colours'>): string | undefined {
+function primaryOf(team: Pick<BoardTeam, 'colours'>): string | undefined {
   return team.colours?.[0]
 }
 

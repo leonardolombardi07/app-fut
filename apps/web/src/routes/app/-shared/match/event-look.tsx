@@ -42,7 +42,7 @@ export type Look =
   | { type: 'substitution'; way: 'in' | 'out' | 'both' | 'shape' }
   | { type: 'moment'; kind: MomentKind }
 
-export const momentIcons: Record<MomentKind, LucideIcon> = {
+const momentIcons: Record<MomentKind, LucideIcon> = {
   chance: Crosshair,
   save: Hand,
   woodwork: Goal,

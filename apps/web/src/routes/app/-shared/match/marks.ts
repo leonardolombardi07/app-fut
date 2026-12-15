@@ -10,7 +10,7 @@ import {
 } from '@repo/domain'
 import { lookOf, type Look } from './event-look'
 
-export type Mark = { key: string; look: Look; minute: MatchMinute | undefined }
+type Mark = { key: string; look: Look; minute: MatchMinute | undefined }
 
 export type PlayerMarks = { playerId: PlayerId; marks: Mark[] }
 

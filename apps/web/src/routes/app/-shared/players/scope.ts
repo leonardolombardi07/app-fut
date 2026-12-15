@@ -18,7 +18,7 @@ import { type PlayersAddress } from './search'
  * is counted and the frame, never the layout.
  */
 
-export type PlayersScope = 'group' | 'session' | 'competition'
+type PlayersScope = 'group' | 'session' | 'competition'
 
 /**
  * For the group's people only. Someone from outside (a pelada's guest, an

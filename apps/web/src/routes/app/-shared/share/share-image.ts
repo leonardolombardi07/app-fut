@@ -6,7 +6,7 @@ import { readableOn } from '@repo/design-tokens'
  * could no longer be saved.
  */
 
-export type CardRow = { position: number; name: string; value: string }
+type CardRow = { position: number; name: string; value: string }
 
 export type CardSection =
   | { kind: 'rows'; title: string; rows: readonly CardRow[] }

@@ -19,11 +19,11 @@ export const maxRanked = 5
  * Points per place, fixed whatever the ballot's length: a ballot naming only
  * the best gives them what a full ballot gives its first, no more.
  */
-export const placePoints = [5, 4, 3, 2, 1] as const
+const placePoints = [5, 4, 3, 2, 1] as const
 
 /** Whose voice a ballot is, stamped by the server from the voter's standing when it is cast. */
-export const BallotVoice = z.enum(['organizer', 'player'])
-export type BallotVoice = z.infer<typeof BallotVoice>
+const BallotVoice = z.enum(['organizer', 'player'])
+type BallotVoice = z.infer<typeof BallotVoice>
 
 /** An ordered top list, best first. Empty is "no ranking". */
 export const Ranking = z
@@ -60,7 +60,7 @@ export function moveInRanking(
 }
 
 /** One player's place in a ranking. */
-export const BestStanding = z.object({
+const BestStanding = z.object({
   playerId: PlayerId,
   /** 1 is the best. Players level on score and first places share a place. */
   place: z.number().int().positive(),
@@ -69,16 +69,16 @@ export const BestStanding = z.object({
   /** Weighted share of ballots that put them first, 0 to 1. Breaks level scores. */
   firsts: z.number().nonnegative(),
 })
-export type BestStanding = z.infer<typeof BestStanding>
+type BestStanding = z.infer<typeof BestStanding>
 
-export const BestPart = z.object({
+const BestPart = z.object({
   voice: BallotVoice,
   ballots: z.number().int().nonnegative(),
   /** Share of the combined score, 0 to 1. The parts add up to 1 when anyone voted. */
   weight: z.number().nonnegative(),
   standings: z.array(BestStanding),
 })
-export type BestPart = z.infer<typeof BestPart>
+type BestPart = z.infer<typeof BestPart>
 
 /**
  * The combined ranking and each voice's own. Computed by the server from
@@ -97,7 +97,7 @@ const maxPlayersWeight = 0.8
 const playersHalfLife = 3
 
 /** How much each voice counts, given how many ballots each part has. */
-export function voiceWeights(counts: { organizer: number; player: number }): {
+function voiceWeights(counts: { organizer: number; player: number }): {
   organizer: number
   player: number
 } {
@@ -204,13 +204,13 @@ export const BestPlace = z.object({
 export type BestPlace = z.infer<typeof BestPlace>
 
 /** A voice shows its part from this many ballots (the owner's decision 60, 2026-12-14). */
-export const shownPartBallots = 2
+const shownPartBallots = 2
 
 /**
  * A group has two voices in a ranked vote from this many organizers (the
  * owner's decision 68, 2026-12-15); with fewer, one.
  */
-export const twoVoicesFrom = 2
+const twoVoicesFrom = 2
 
 /**
  * With one voice, the scores show from this many ballots in all (decision
@@ -258,7 +258,7 @@ export function voicesAt(log: readonly OrganizerCount[] | undefined, at: Instant
 }
 
 /** The ranking of one voice: every ballot weighs the same, whoever cast it. */
-export function bestOfOne(ballots: readonly RankedBallot[]): BestStanding[] {
+function bestOfOne(ballots: readonly RankedBallot[]): BestStanding[] {
   return rank(partSums(ballots))
 }
 
@@ -287,7 +287,6 @@ export const BestShown = z.discriminatedUnion('detail', [
   z.object({ detail: z.literal('order'), voices: Voices, standings: z.array(BestPlace) }),
 ])
 export type BestShown = z.infer<typeof BestShown>
-export type BestShownFull = Extract<BestShown, { detail: 'full' }>
 
 function orderOf(standings: readonly BestStanding[], voices: Voices): BestShown {
   return {

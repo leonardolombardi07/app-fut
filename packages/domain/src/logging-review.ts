@@ -25,7 +25,7 @@ import { type Attendance, type SessionTally } from './session'
  * a detail the organizer started logging is missing somewhere. `info`: the
  * next level of detail, if they want it; it is never counted.
  */
-export type ReviewSeverity = 'danger' | 'warning' | 'info'
+type ReviewSeverity = 'danger' | 'warning' | 'info'
 
 /** Some lines of one match. */
 export type MatchLines = { matchId: MatchId; eventIds: readonly MatchEventId[] }
@@ -54,10 +54,8 @@ export type ReviewItem =
   | { kind: 'tallyUnnamed'; severity: ReviewSeverity; goals: number }
   | { kind: 'logMatches'; severity: 'info' }
 
-export type ReviewKind = ReviewItem['kind']
-
 /** One part of the score: how much of it is there, and how much it weighs. */
-export type ReviewPart = {
+type ReviewPart = {
   part: 'result' | 'presence' | 'scorers' | 'minutes' | 'lineups'
   /** 0 to 1. */
   value: number

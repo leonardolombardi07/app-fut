@@ -53,10 +53,6 @@ export function occasionKey(occasion: Occasion): OccasionKey {
     : `c:${occasion.competitionId}|${occasion.day ?? ''}`
 }
 
-/** What statistics read: peladas, championships, or both. */
-export const statsScopes = ['all', 'sessions', 'competitions'] as const
-export type StatsScope = (typeof statsScopes)[number]
-
 /** League points for a player's results, the usual 3, 1 and 0. */
 export const resultPoints = { won: 3, drawn: 1, lost: 0 } as const
 
@@ -219,7 +215,7 @@ export type ComboStats = {
   points: number
 }
 
-export const maxComboSquad = 14
+const maxComboSquad = 14
 
 /** Two players on opposite sides: `won` is the first one's, `lost` the second's wins. */
 export type RivalryStats = {
@@ -260,7 +256,7 @@ export type GroupTotals = {
   averagePlayers: number | null
 }
 
-export type GroupRecords = {
+type GroupRecords = {
   /** The widest margin. Equal ones: the first stands until beaten. */
   biggestWin: MatchMoment | undefined
   mostGoalsMatch: MatchMoment | undefined

@@ -18,7 +18,7 @@ function connectionOf(navigatorNow: Navigator): Connection | undefined {
   return { saveData, slow: type === 'slow-2g' || type === '2g' }
 }
 
-export function canPrefetch(): boolean {
+function canPrefetch(): boolean {
   if (typeof navigator === 'undefined') return false
   const connection = connectionOf(navigator)
   return connection === undefined || (!connection.saveData && !connection.slow)

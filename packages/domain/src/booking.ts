@@ -46,8 +46,8 @@ export type BookingStatus = z.infer<typeof BookingStatus>
 
 /** The shortest and longest a court is held for, and the step times snap to. */
 export const bookingStepMinutes = 30
-export const minBookingMinutes = 30
-export const maxBookingMinutes = 12 * 60
+const minBookingMinutes = 30
+const maxBookingMinutes = 12 * 60
 
 /** The most weeks one request repeats for: half a year of a weekly day. */
 export const maxBookingWeeks = 26

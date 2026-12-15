@@ -13,7 +13,7 @@ import type { Court, Venue } from './venue'
 /** Most venues one session or championship plays at. */
 export const maxPlaces = 8
 /** Most courts listed for one venue. */
-export const maxPlaceCourts = 30
+const maxPlaceCourts = 30
 
 /**
  * A venue in use and the courts used there, in order. No courts listed: any of
@@ -115,7 +115,7 @@ export function matchPlaceAt(venueId: VenueId, courtId: CourtId | undefined): Ma
 }
 
 /** The venue a court belongs to. */
-export function venueOfCourt(venues: readonly Venue[], courtId: CourtId): Venue | undefined {
+function venueOfCourt(venues: readonly Venue[], courtId: CourtId): Venue | undefined {
   return venues.find((venue) => venue.courts.some((court) => court.id === courtId))
 }
 

@@ -20,10 +20,10 @@ import { type Fee } from './model'
 type Answer = QueryResult<'groupMoney'>
 
 /** The month whose fee the caixa offers to charge: this one, or the next once this one is. */
-export type MonthlyFee = { period: string; state: 'due' | 'done' }
+type MonthlyFee = { period: string; state: 'due' | 'done' }
 
 /** One view of the caixa as the server counted it, in the screen's types. */
-export type ServedView = {
+type ServedView = {
   /** The entries the reader sees there. */
   entries: number
   spent: number

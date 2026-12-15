@@ -90,7 +90,6 @@ export const LogBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('season'), seriesId: SeriesId, season: z.number().int().min(1) }),
 ])
 export type LogBody = z.infer<typeof LogBody>
-export type LogKind = LogBody['kind']
 
 export const LogEntry = z.object({
   id: LogEntryId,
@@ -117,7 +116,7 @@ export function noticesSeenKey(competitionId: CompetitionId, playerId: PlayerId)
 }
 
 /** Entries that change something for the teams: what notices are made of. */
-export function isNotice(body: LogBody): boolean {
+function isNotice(body: LogBody): boolean {
   switch (body.kind) {
     case 'planned':
     case 'walkover':
