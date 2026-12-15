@@ -24,7 +24,7 @@
   unless -Production names it; either must be a commit of this history and an ancestor of the
   candidate, or nothing runs. Each step's commit is checked out in a worktree of its own (-Steps),
   never in this one. What each step printed is in <Data>\logs\<step>.txt, and the folder as each
-  step left it in <Data>\after-<step>. The notes are docs/design/notes/w25-release-rehearsal.md.
+  step left it in <Data>\after-<step>. When to run it: docs/operations.md, "Deploying".
 
   The dress rehearsal (-Copy): the same steps and report on a Neon branch cut from production, a
   throwaway copy the owner makes by hand (docs/owner-setup.md, item 9):
