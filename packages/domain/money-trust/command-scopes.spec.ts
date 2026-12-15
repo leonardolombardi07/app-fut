@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  commandDoc,
   commandNames,
   commandPermissions,
   commandScopes,
-  commands,
   type CommandName,
   type HistoryPart,
   type ScopeAsk,
@@ -69,15 +69,34 @@ function partsOf(ask: ScopeAsk): Set<HistoryPart> {
   return new Set((ask.history ?? []).flatMap((part) => part.parts))
 }
 
+/** The commands that write the ledger or a payment claim. */
+const writesMoney = [
+  'addCharge',
+  'chargeDropIns',
+  'chargeMonthly',
+  'claimPayment',
+  'confirmPaymentClaim',
+  'finishSession',
+  'recordExpense',
+  'recordOpening',
+  'refusePaymentClaim',
+  'registerPayment',
+  'reverseEntry',
+  'splitCourt',
+  'withdrawPaymentClaim',
+] as const satisfies readonly CommandName[]
+
 describe('what each command reads', () => {
   it('names every command of the contract, and nothing else', () => {
     expect(Object.keys(commandScopes).sort()).toEqual([...commandNames].sort())
   })
 
+  it('flags as money every command that writes money', () => {
+    for (const name of writesMoney) expect(commandDoc(name).money, name).toBe(true)
+  })
+
   it('reads the money of the group for every command that writes money', () => {
-    for (const name of commandNames) {
-      const touches: readonly string[] = commands[name].touches
-      if (!touches.includes('ledger') && !touches.includes('paymentClaims')) continue
+    for (const name of writesMoney) {
       const ask = declared(name)
       const whole = (ask.whole ?? []).length > 0
       expect(whole || partsOf(ask).has('money'), name).toBe(true)

@@ -84,7 +84,7 @@ export function buildOpenApi(): JsonSchema {
       post: {
         operationId: name,
         tags: ['commands'],
-        description: `${flags.description} Changes: ${spec.touches.join(', ')}.`,
+        description: flags.description,
         /* For a client that lists or guards commands, a model above all (docs/backend.md, "Agents"). */
         'x-money': flags.money === true,
         'x-trust': flags.trust === true,
@@ -472,7 +472,7 @@ export function buildOpenApi(): JsonSchema {
           in: 'query',
           required: false,
           description:
-            "The championship page the caller is on, by id or address: its public channel too. An unknown or unpublished one adds nothing.",
+            'The championship page the caller is on, by id or address: its public channel too. An unknown or unpublished one adds nothing.',
           schema: { type: 'string' },
         },
       ],

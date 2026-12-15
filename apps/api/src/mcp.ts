@@ -365,7 +365,6 @@ function serverFor(request: Request, actor: string | null, grant: AgentGrant | n
           name: input.name,
           description: commandDocs[input.name].description,
           ...flagsOf(input.name),
-          touches: spec.touches,
           inputSchema: z.toJSONSchema(spec.input, { io: 'input', unrepresentable: 'any' }),
         }),
       )
