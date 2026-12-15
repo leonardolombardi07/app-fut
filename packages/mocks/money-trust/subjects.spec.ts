@@ -67,7 +67,7 @@ import { startOrganizerLogs, voicesOfGroupAt } from '../src/organizers'
 import { rowsDb } from '../src/rows-db'
 import { listAsRead } from '../src/list-as-read'
 import { readerOf } from '../src/standing'
-import { type OpenAreas } from '../src/backend'
+import { createMockBackend, type OpenAreas } from '../src/backend'
 import { harness, ids, people, start, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*
@@ -5208,6 +5208,41 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     /* He signs in again within the grace: two organizers again, and the closed vote stays as it closed. */
     world.ok('cancelErasure', { erasureId: 'erasure-voice', groupIds: [ids.group] }, 'monthly')
     expect(logOf(world)).toEqual([1, 2, 1, 2])
+    expect(world.db.get('polls', 'poll-v')).toEqual(closed)
+  })
+
+  it('learns a role a build with the count shut changed only at its next write here: a vote closing between counts the line before (C27.25)', () => {
+    /*
+     * The release that reads shape 14 serves while this one's upgrade has run
+     * (until promotion) and again after a rollback: it writes Players and not
+     * the log. Never a leak: one voice still needs three rankings for scores,
+     * and two voices show each voice only from two of its own.
+     */
+    const world = aloneTonight()
+    rank(world, 'admin', [people.monthly, people.member])
+    rank(world, 'hired', [people.member])
+    rank(world, 'dropIn', [people.member])
+    const shut = createMockBackend({
+      db: world.db,
+      now: () => world.now(),
+      newId: () => 'unused',
+      open: { erasures: true, voiceCount: false },
+    })
+    world.at('2026-12-11T10:00:00.000Z')
+    const promoted = shut.execute(
+      'updatePlayer',
+      { commandId: 'shut-1', input: { playerId: people.monthly, role: 'admin' } },
+      people.admin,
+    )
+    expect(promoted.status).toBe(204)
+    expect(logOf(world)).toEqual([1])
+    world.at('2026-12-12T23:00:00.000Z')
+    expect(world.backend.closeDuePolls(people.member)).toBe(1)
+    const closed = world.db.get('polls', 'poll-v')
+    expect(closed?.kind === 'bestPlayer' ? closed.voices : undefined).toBe('one')
+    /* The next write of this build that touches the group's Players adds the line, from then. */
+    world.ok('updatePlayer', { playerId: people.member, nickname: 'Bia' }, 'admin')
+    expect(logOf(world)).toEqual([1, 2])
     expect(world.db.get('polls', 'poll-v')).toEqual(closed)
   })
 
