@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import {
   BirthDate,
+  PersonId,
   PersonName,
   Person,
   type Player,
@@ -107,6 +108,8 @@ type Refusal =
   | 'stale'
   /** The only organizer of a group asks to be erased: hand it over or delete it first. */
   | 'soleOrganizer'
+  /** The store failed or was busy, not refused: the same link works again. */
+  | 'unavailable'
 
 const statusOf: Record<Refusal, number> = {
   signedOut: 401,
@@ -120,6 +123,7 @@ const statusOf: Record<Refusal, number> = {
   inviteOnly: 403,
   stale: 403,
   soleOrganizer: 409,
+  unavailable: 503,
 }
 
 class Refused extends Error {
@@ -407,34 +411,104 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
   note({ actor: claim.playerId })
   /* The contract's own claim, as that player: in the command log, and told to every open page. */
   const commandId = randomUUID()
-  const claimed = await execute(
-    'claimProfile',
-    { commandId, input: { playerId: claim.playerId } },
-    claim.playerId,
-    null,
-    commandId,
-    /* Claimed from the app's own page, with the session cookie. */
-    { kind: 'web' },
-  )
-  await keep(claim.kind === 'rebind' ? 'rebound' : 'claimed', claim.playerId, {
-    command: claimed.status,
-  })
-  if (claimed.status !== 200 && claimed.status !== 204) {
-    /*
-     * The store refused what the check above let through (the profile changed
-     * meanwhile): the account must not stay bound to an id no Person of its
-     * has, or the daily run could take it for an erased person's.
-     */
-    await database().query('UPDATE auth_user SET person_id = NULL WHERE id = $1 AND person_id = $2', [
-      account.userId,
-      personId ?? claim.playerId,
-    ])
-    throw new Refused('taken')
+  const person = personId ?? claim.playerId
+  let claimed: { status: number } | undefined
+  try {
+    claimed = await execute(
+      'claimProfile',
+      { commandId, input: { playerId: claim.playerId } },
+      claim.playerId,
+      null,
+      commandId,
+      /* Claimed from the app's own page, with the session cookie. */
+      { kind: 'web' },
+    )
+  } catch (error) {
+    /* A rebind's move above is whole without it, as it always was. */
+    if (claim.kind === 'rebind') throw error
+    /* Answered as "try again" below, and still reported as the failure it is. */
+    note({ error })
   }
+  /*
+   * Only a claim is undone, before anything else is written. A rebind moved an
+   * existing Person to this account, and the store's claim of a Person whose
+   * same-id Player is unlinked answers a conflict that does not make the move
+   * wrong.
+   */
+  const undone =
+    claim.kind === 'claim' && !storedAnswer(claimed) && !(await linkedNow(claim.playerId, person))
+      ? await undoClaim(account, secret, person, claimed)
+      : null
+  await keep(claim.kind === 'rebind' ? 'rebound' : 'claimed', claim.playerId, {
+    command: claimed?.status ?? 'failed',
+    ...(undone === null ? {} : { undone }),
+  })
+  if (undone === 'spent') throw new Refused('taken')
+  if (undone === 'given back') throw new Refused('unavailable')
   return json(200, { playerId: claim.playerId, next: nextOf(request) }, [
     viewerCookieText(claim.playerId, isSecure(request)),
     returnCookieGone,
   ])
+}
+
+/**
+ * A claim the store did not take, undone: the account must not stay bound to
+ * an id no Person of its has, or the daily run could take it for an erased
+ * person's. A refusal (the profile changed since the check) spends the link;
+ * a failure, a timeout or a limit refuses nothing, so the link is given back
+ * with the unbinding, in one transaction, and the same link works again.
+ */
+async function undoClaim(
+  account: Account,
+  secret: string,
+  person: string,
+  claimed: { status: number } | undefined,
+): Promise<'spent' | 'given back'> {
+  const unbind = 'UPDATE auth_user SET person_id = NULL WHERE id = $1 AND person_id = $2'
+  if (claimed !== undefined && refusedAnswer(claimed.status)) {
+    await database().query(unbind, [account.userId, person])
+    return 'spent'
+  }
+  await database().transaction(async (tx) => {
+    await tx.query(unbind, [account.userId, person])
+    await tx.query(
+      `UPDATE auth_claims SET used_at = NULL, used_by = NULL
+       WHERE token_hash = $1 AND used_by = $2`,
+      [hashOf(secret), account.userId],
+    )
+  })
+  return 'given back'
+}
+
+/** The store took the command: written, or nothing to write. */
+function storedAnswer(answer: { status: number } | undefined): boolean {
+  return answer !== undefined && (answer.status === 200 || answer.status === 204)
+}
+
+/** A refusal of the command itself, not a failure, a timeout or a limit to wait out. */
+function refusedAnswer(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 408 && status !== 429
+}
+
+/**
+ * Whether the claim is in the store after all (its answer was lost): the
+ * Player linked to the Person of that id, or, for a profile in no group, the
+ * Person standing in its place. Unknown counts as not.
+ */
+async function linkedNow(playerId: string, personId: string): Promise<boolean> {
+  try {
+    const { result } = await read((_backend, db) => {
+      const id = PlayerId.safeParse(playerId)
+      const person = PersonId.safeParse(personId)
+      if (!id.success || !person.success || db.get('people', person.data) === undefined)
+        return false
+      const player = db.get('players', id.data)
+      return player === undefined || player.personId === person.data
+    })
+    return result
+  } catch {
+    return false
+  }
 }
 
 /** Where to go once the account has a player: the page asked for, else the app. */
@@ -954,7 +1028,14 @@ export function handleAccount(request: Request): Promise<Response> {
       return await answer(request)
     } catch (error) {
       if (error instanceof Refused) {
-        note({ outcome: error.code === 'signedOut' ? 'unauthenticated' : 'forbidden' })
+        note({
+          outcome:
+            error.code === 'signedOut'
+              ? 'unauthenticated'
+              : error.code === 'unavailable'
+                ? 'unavailable'
+                : 'forbidden',
+        })
         return json(statusOf[error.code], { error: { code: error.code } })
       }
       if (error instanceof Behind) {
