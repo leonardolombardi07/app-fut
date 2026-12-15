@@ -12,7 +12,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 /*
- * The tables of sign-in (docs/backend.md, package 6). The first five are
+ * The tables of sign-in (docs/backend.md, "Sign-in"). The first five are
  * Better Auth's, declared here by hand from what the installed version asks
  * for (`getAuthTables` on the options of `auth.ts`): its own CLI never runs,
  * and a migration made by Drizzle Kit from this file is the only thing that

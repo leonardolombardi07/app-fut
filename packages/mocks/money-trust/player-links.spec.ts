@@ -5,7 +5,7 @@ import { harness, ids, people, subjectEpoch, type Harness, type Person } from '.
 
 /*
  * Linking, unlinking and joining Players, as the owner answered them on
- * 2026-12-12 (docs/design/notes/w25-link-players.md, section 3): before
+ * 2026-12-12 (docs/architecture.md section 6): before
  * taking a Player the person reads four facts served by the API and nothing
  * more (decision 4); a linked Player is joined only by the person's
  * acceptance (5); starting from another group's Player copies its photo as a

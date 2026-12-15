@@ -13,7 +13,7 @@
  *   one won by walkover, three not started.
  * - "Mata-mata do Dono": a knockout of four, its semifinals not started.
  *
- * How the fixture got them (docs/design/notes/w25-release-rehearsal.md):
+ * How the fixture got them:
  * production's migrations on an empty PGlite folder, production's API
  * (73e808bf) on it, the fixture as it was imported (`backend.mjs import`),
  * then this script, then `backend.mjs export`. The lines the export gained

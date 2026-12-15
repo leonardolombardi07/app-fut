@@ -29,7 +29,7 @@
  *
  * The ledger's whole-body hash is printed as a notice when it changes: the
  * fold may re-point a shared player's money rows to the Player of their group,
- * which changes the body and not the money (docs/release-plan.md).
+ * which changes the body and not the money.
  */
 
 import { readFile, writeFile } from 'node:fs/promises'
