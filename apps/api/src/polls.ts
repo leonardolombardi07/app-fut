@@ -120,10 +120,12 @@ export async function closeDue(
 ): Promise<number> {
   if (way === 'scoped') {
     const { NotTyped } = await import('./subjects')
+    const { EngineSwitched } = await import('./typed-store')
     try {
       return await closeScoped(actor, at)
     } catch (error) {
-      if (!(error instanceof NotTyped)) throw error
+      /* The rows engine serves: `checkMeta` says so, and the close operates instead. */
+      if (!(error instanceof NotTyped) && !(error instanceof EngineSwitched)) throw error
     }
   }
   const { closeDuePolls, readerOf } = await import('@repo/mocks')
