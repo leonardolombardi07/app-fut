@@ -122,6 +122,7 @@ export { usePlayerReviewRows, usePlayerReviewsView, useReviewOptions } from './r
 export { useTrustProfile } from './trust'
 export {
   factsPageSize,
+  useAskFactsAhead,
   useGroupFactsKept,
   useGroupFactsPages,
   type GroupFactsKept,

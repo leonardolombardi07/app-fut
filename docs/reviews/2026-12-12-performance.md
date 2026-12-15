@@ -44,13 +44,54 @@ From `staging` at `33c57f52`, after the switch (f849ab12: screens read by subjec
 - **Every page's first script carried every entity schema again.** The `/app` route's loader read who is signed in from `persona.ts`, which reads the subject store since piece 9. Who is signed in now lives in `lib/data/account.ts`. The root went from 298 to 202 KB gzip (49 files to 27). The public pages pay for that root too.
 
 **Left, with the reason:**
-- **A first visit asks no data until the device's file is open, and opening it is slow.** The worker fetches SQLite's WebAssembly (1.1 MB, 528 KB gzip), then spends about 1.9 s of its own CPU opening the file. Of that, 1.6 s is `jSync`: SQLite syncing the file to OPFS, once per write (the `VACUUM` and `user_version` of `wipeWhatIsDeleted` on a fresh file, then each collection). The main thread is idle meanwhile; the first subject is asked at 4.3 to 4.9 s, against `/signals` at 1.8 s.
-  - Fewer syncs (one transaction for the opening, or another journal mode) trade away durability the outbox relies on.
-  - Asking before the file opens breaks the store's order ("nothing is asked before what the device kept is read back").
-  - Either is a decision, not a fix.
+- **A first visit asked no data until the device's file was open, and opening it was slow.** Fixed after this review; see "The first visit" below. (An earlier version of this section said fewer syncs would cost the outbox durability: wrong, the outbox is in IndexedDB, apart from the rows file.)
 - **The home on a first visit** draws about 1 s after its last subject, with the main thread busy in the data layer, React and the schemas. Not broken down further.
 - **The day's main thread (finding 10).** Reading the `viewer` cookie on every `useViewer` render costs 16 to 22 ms per navigation on the desktop; a user would not feel that.
 - **Findings 1 and 7 at scale** are C22.8's and were not run again at 10x or 100x.
+
+## The first visit, 2026-12-15
+
+What a person invited to a group meets: the group home, on a device that has never opened the app. Same setup as "Measured again": production build, the API on PGlite, headless Chrome through the 4G proxy (60 ms round trip, one 10 Mbps link), the device cleared before each run. One change of method: the proxy now keeps production's caching for `/assets/` (immutable), and a first visit clears the HTTP cache, so a return visit is a real one.
+
+**Where the time went.** The first data request left at 4.45 to 4.84 s and the home drew at 6.99 to 7.47 s. The worker fetched SQLite's WebAssembly (about 2.1 to 2.6 s), then made the new file: 1.4 s of that was `jSync`, one sync of the file per statement, because the library makes its tables and registers each collection in many small transactions. A ceiling run with no syncs at all drew the home at 4.5 to 4.7 s.
+
+| Step | First request (s) | Home (s) | Kept? |
+|---|---|---|---|
+| Before | 4.45 to 4.84 | 6.99 to 7.47 | |
+| 1. A new file is made in one transaction | 2.80 to 3.09 | 5.23 to 5.68 (five runs) | **Kept** |
+| 2. Ask before a new file is open | at most one round trip (70 to 130 ms) | | Left out |
+| 3. Fetch the WebAssembly as the store starts | 2.67 to 2.99 | 4.93 to 5.65 | Left out |
+| 4. Less JavaScript before the first request | about 30 ms | | Left out |
+
+1. **One transaction (`subjects/device.ts`).** A file with no tables is new, or a creation that never committed. It is made in one `BEGIN IMMEDIATE`: the library's own transactions become savepoints inside it, and it commits once, as soon as the collections are open, before anything is read into it. A file that exists keeps one sync per write, as before. A first version committed after the first answers too, which saved about 80 ms more; it was dropped because a commit that fails then leaves rows the page already counts on in a file with no tables, and the library wrote into it again and again (57 transactions, the home never drew). Proven in the browser:
+   - First visit, then a return visit: the file is 1.66 MB and the return visit asks only "since".
+   - A tab killed while its file is being made (only `BEGIN IMMEDIATE` sent): the file is left at 0 bytes, is made again on reopening (home in 2.8 s, the first visit's "whole" then "since"), and the return visit asks only "since". No errors.
+   - Two tabs opening together (run again on the final build): one asks, the other follows it on the file (not memory), and both draw the home; the return visit asks only "since".
+   - A tap made with no connection, the tab killed, the rows file removed, then reopened (run again on the final build): the tap is sent (200), because waiting commands live in IndexedDB.
+   - A tap at the first moment the pelada offers one, on a first visit, on the final build, after the merge that lifts a tap's layer only once its rows are visible: the creation has committed before the button shows (nothing on screen is read before it), the answer changes within 50 ms and stays, the command is sent (200), and reopening shows it from the file ("since").
+   - Sign-out, then another account on the same browser with its creation cut: sign-out leaves no file; the cut leaves the new account's file at 0 bytes; it is made again on reopening for that account (home in 1.7 s, then 0.4 s on its return visit, "since"). No errors.
+   - The creation's commit made to fail (the page's `COMMIT` replaced by a failing statement): it is rolled back, the collections are dropped and made again in memory, and the page works from there: the home draws (3.8 to 4.7 s), a pelada opens and a tap is sent (200) and shows. Four transaction statements in all, no loop, no telemetry, no console errors. The file stays at 0 bytes, and the next open makes it (1.66 MB) and reads "since" after that.
+2. **Asking before a new file is open** would save at most the first request's own time. Its answer can only be written once the collections exist, which is now about 0.3 s after the WebAssembly arrives. Not done.
+3. **Fetching the worker and the WebAssembly as the store starts** made the file open 0.3 s earlier. But the store then opened before the screen had said what it needs, so the first request carried one subject and the rest went in rounds. The 528 KB also came in ahead of `/signals` (1.9 to 2.3 s). The home did not draw sooner. Not done.
+4. **What `/app` downloads before its first request** is 83 preloaded files, 546 KB gzip (448 ms at 10 Mbps). Most of it is the framework (117 KB) and the data layer (97 KB), which the first request needs. Pieces a first visit does not use, such as `matchContext` (20 KB) and `field` (13 KB), add up to about 30 ms. Not done.
+
+**Then the home's reads in a chain.** After the group's core, the home read one block at a time, each read waiting below the one before: `groupForm` (3.3 s), then `myCalls` (3.7 s), then the facts, the money and the year's numbers (4.0 s), then the answer panel's `trustProfile` (5.2 to 5.7 s, after the last day played). A suspended block runs no hook below the one that waits, so each was asked only once the read above it answered. The home now asks all of them together as soon as the core is in (`-index/ask-ahead.ts`: the same inputs and the same gates as the blocks, `trustProfile` only when there is a pelada ahead), and the code of its two lazy cards with them. They need the core: whether the reader is a member decides what is asked, and the money and the year's numbers are on the group's clock. Each block keeps its own `Suspense`.
+
+Five runs each, before (50c1d2d6) and after, the device cleared before each, held days included:
+
+| First visit | Before | After |
+|---|---|---|
+| Group home drawn | 5.42 to 5.95 s | 4.48 to 4.90 s |
+| Group home, from its first request | 2.53 to 3.00 s | 1.55 to 1.86 s |
+| Pelada, answer buttons shown (four runs) | 5.81 to 6.11 s | 5.44 to 6.01 s |
+| Pelada, from its first request | 1.49 to 1.78 s | 1.40 to 1.63 s |
+| Return visit, home | 0.64 to 0.67 s | 0.63 to 0.80 s |
+
+The first request moves by up to 0.5 s from run to run on this machine, so the time from it is the figure to compare. The home's requests after its core now leave in one step instead of four. Return visits read from the file and are unchanged. Left, each of them seen in the runs:
+- **The last day played** (`day:session-past-1`) is picked from the facts' answer, and the home's to-dos wait for it. It is now the home's last request (4.0 to 4.5 s).
+- **`me` then the core.** The core is asked a round trip after `me`, because the shell waits for `me` before any screen reads (data-loading.md). A day the device holds for offline use goes with `me`, its group's core too.
+- **The pelada page** had a shorter chain: `trustProfile` left 0.6 s after the rest, and now leaves with them (`index.tsx`, beside the day's money). After that, the open days the group's form has not counted (`day:session-unrecorded`) are known only from `groupForm`'s answer, 0.45 s later. Its larger cost comes before its first request: `/signals` at 2.9 s against the home's 1.7 s (more JavaScript before the store starts), then 1.1 s to the first request while the file is made.
+- **The code.** Every block's code except the two lazy cards is in the route's own chunks, there by 1.6 s, long before the data. What loads after the home is the idle prefetch of the lead pelada's page, as meant. `named-query-client` (1 KB) is imported when the first named query is asked, about 70 ms before the asks leave.
 
 ## How it was measured
 

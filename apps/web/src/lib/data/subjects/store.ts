@@ -22,6 +22,7 @@ import {
   feedOf,
   markerHomes,
   openCollections,
+  dropCollections,
   openedDevice,
   subjectResources,
   type Marker,
@@ -281,11 +282,28 @@ async function openStore(): Promise<void> {
   const account = keptAccount()
   /* Another account's rows: signed out elsewhere, or another person on this browser. */
   await forgetFiles(account)
-  const device: Device =
+  let device: Device =
     account === undefined
       ? { kind: 'memory', account: currentPlayerId(), why: signedOutWhy }
       : await openDevice(account)
-  await openCollections(device)
+  try {
+    await openCollections(device)
+    /*
+     * A new file commits here, before anything is read into it: a commit that
+     * fails leaves it empty, and this page reads from memory rather than
+     * writing, one write after another, into a file with no tables.
+     */
+    if (device.kind === 'kept') await device.settle()
+  } catch (error) {
+    if (device.kind === 'memory') throw error
+    /* A new file that could not be made stays empty, made again next time; this page reads from memory. */
+    reportCaught(error)
+    await device.abandon().catch(reportCaught)
+    await dropCollections().catch(reportCaught)
+    await device.close().catch(reportCaught)
+    device = { kind: 'memory', account: device.account, why: String(error) }
+    await openCollections(device)
+  }
   startCounting(
     () => device,
     () => mode,

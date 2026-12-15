@@ -9,6 +9,7 @@ import {
   coreSubject,
   daySubject,
   setSessionDescription,
+  useAskAhead,
   useAskDayLedger,
   useGroup,
   useInvites,
@@ -62,6 +63,13 @@ function SessionLoading({ session }: { session: Session }) {
   const viewer = useViewer()
   /* The day's money travels beside the day's other reads, not after them. */
   useAskDayLedger(session.groupId, session.id, viewer.playerId)
+  /* So does the answer panel's profile, which mounts below the reads that wait (C26.1, an invitation's first visit). */
+  useAskAhead(
+    'trustProfile',
+    group !== undefined && session.status === 'scheduled'
+      ? { groupId: session.groupId, playerIds: [viewer.playerId] }
+      : undefined,
+  )
   return (
     <Suspense fallback={<SessionSkeleton session={session} group={group} />}>
       <SessionDetail session={session} />

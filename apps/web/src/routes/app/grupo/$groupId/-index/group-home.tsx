@@ -63,6 +63,7 @@ import { deckOf } from '../-shared/abilities/deck'
 import { AffinitySection } from './affinity-section'
 import { PlacesSection, PlayersSection } from './destinations'
 import { pairFirst, type PairFirst } from './pair-order'
+import { useAskHomeAhead } from './ask-ahead'
 
 /* The group's stories need its pairs and rivalries, the costly part of the statistics: their own chunk. */
 function loadPulse() {
@@ -187,6 +188,10 @@ function NextSession({
  * an organizer's tools.
  */
 export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
+  useAskHomeAhead(groupId, viewerId)
+  /* The stories' and the ability card's code comes with the data, not after the home is drawn (both are idempotent imports). */
+  void loadPulse()
+  void loadAbilities()
   const group = useGroup(groupId)
   if (!group) return null
   return <Home group={group} viewerId={viewerId} />
@@ -205,12 +210,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const access = ledgerAccess(standing, group.ledger)
   const quick = useQuickActions(group)
   const idle = useIdle()
-  /* Both lazy chunks start loading on mount; only mounting the stories (their counting) waits. */
-  useEffect(() => {
-    void loadPulse()
-    void loadAbilities()
-  }, [])
-
   /*
    * One order picks the pelada the home leads with, the last one played and
    * the one never recorded, so the block and the to-do list agree.
