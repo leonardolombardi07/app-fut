@@ -248,6 +248,17 @@ export function rosterOf(capacity: number | undefined, attendances: readonly Att
   }
 }
 
+/**
+ * How the confirmed fill the capacity: `taken` places of it, plus `booked`
+ * ones promised through a call on top of it, which take none. A day of 16
+ * with a booked player reads 16 of 16 and one more, never 17 of 16, and a
+ * place is still open at 15 of 16 and one booked.
+ */
+export function fillOf(roster: Roster): { taken: number; booked: number } {
+  const booked = roster.confirmed.filter((attendance) => attendance.booked !== undefined).length
+  return { taken: roster.confirmed.length - booked, booked }
+}
+
 export type RosterPlace =
   | { status: 'confirmed' }
   | { status: 'waitlisted'; position: number }

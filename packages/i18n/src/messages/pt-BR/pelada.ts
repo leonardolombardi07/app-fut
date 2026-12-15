@@ -480,6 +480,8 @@ export const pelada = {
   'recap.headline.goals': '{count, plural, one {# gol} other {# gols}} na conta.',
   'participants.count': 'Confirmados · {confirmed}/{capacity}',
   'participants.count.open': 'Confirmados · {confirmed}',
+  'participants.count.booked':
+    'Confirmados · {confirmed}/{capacity} + {booked, plural, one {# pela vaga} other {# pelas vagas}}',
   'participants.search': 'Procurar na lista',
   'participants.search.placeholder': 'Procurar pelo nome…',
   'participants.search.close': 'Parar de procurar',
