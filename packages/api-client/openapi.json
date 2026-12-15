@@ -2611,6 +2611,28 @@
                             "minLength": 3,
                             "maxLength": 60
                           },
+                          "organizers": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "count": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "count"
+                              ]
+                            }
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -13682,7 +13704,64 @@
                                         "properties": {
                                           "detail": {
                                             "type": "string",
+                                            "const": "single"
+                                          },
+                                          "standings": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "playerId": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "place": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "score": {
+                                                  "type": "number",
+                                                  "minimum": 0
+                                                },
+                                                "firsts": {
+                                                  "type": "number",
+                                                  "minimum": 0
+                                                }
+                                              },
+                                              "required": [
+                                                "playerId",
+                                                "place",
+                                                "score",
+                                                "firsts"
+                                              ]
+                                            }
+                                          },
+                                          "ballots": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "detail",
+                                          "standings",
+                                          "ballots"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "detail": {
+                                            "type": "string",
                                             "const": "order"
+                                          },
+                                          "voices": {
+                                            "type": "string",
+                                            "enum": [
+                                              "one",
+                                              "two"
+                                            ]
                                           },
                                           "standings": {
                                             "type": "array",
@@ -13708,6 +13787,7 @@
                                         },
                                         "required": [
                                           "detail",
+                                          "voices",
                                           "standings"
                                         ]
                                       }
@@ -13880,8 +13960,14 @@
                                   }
                                 },
                                 "required": [
-                                  "shown",
-                                  "best"
+                                  "shown"
+                                ]
+                              },
+                              "voices": {
+                                "type": "string",
+                                "enum": [
+                                  "one",
+                                  "two"
                                 ]
                               }
                             },
@@ -14286,7 +14372,64 @@
                                     "properties": {
                                       "detail": {
                                         "type": "string",
+                                        "const": "single"
+                                      },
+                                      "standings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "playerId": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "place": {
+                                              "type": "integer",
+                                              "exclusiveMinimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "score": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "firsts": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            }
+                                          },
+                                          "required": [
+                                            "playerId",
+                                            "place",
+                                            "score",
+                                            "firsts"
+                                          ]
+                                        }
+                                      },
+                                      "ballots": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "detail",
+                                      "standings",
+                                      "ballots"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "detail": {
+                                        "type": "string",
                                         "const": "order"
+                                      },
+                                      "voices": {
+                                        "type": "string",
+                                        "enum": [
+                                          "one",
+                                          "two"
+                                        ]
                                       },
                                       "standings": {
                                         "type": "array",
@@ -14312,6 +14455,7 @@
                                     },
                                     "required": [
                                       "detail",
+                                      "voices",
                                       "standings"
                                     ]
                                   }
@@ -14484,8 +14628,7 @@
                               }
                             },
                             "required": [
-                              "shown",
-                              "best"
+                              "shown"
                             ]
                           }
                         },

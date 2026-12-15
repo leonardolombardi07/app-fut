@@ -4717,11 +4717,11 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
     if (shown.detail === 'order') {
       expect(JSON.stringify(shown), as).not.toMatch(detail)
       expect(
-        sent.result?.best.standings.every((row) => row.score === 0 && row.firsts === 0),
+        sent.result?.best?.standings.every((row) => row.score === 0 && row.firsts === 0),
         as,
       ).toBe(true)
-      expect(sent.result?.best.parts.organizer.ballots, as).toBe(0)
-      expect(sent.result?.best.parts.player.ballots, as).toBe(0)
+      expect(sent.result?.best?.parts.organizer.ballots, as).toBe(0)
+      expect(sent.result?.best?.parts.player.ballots, as).toBe(0)
     } else expect(sent.result?.best, as).toEqual(bestOf(stored.ballots))
     return shown
   }
@@ -4761,7 +4761,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       const sent = (opened.rows.polls ?? []).map((row) => Poll.parse(row))
       for (const poll of sent) {
         if (poll.kind === 'bestPlayer')
-          expect(poll.result?.best.parts.organizer.standings).toEqual([])
+          expect(poll.result?.best?.parts.organizer.standings).toEqual([])
       }
     }
 
@@ -4944,9 +4944,9 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     const sent = (await whole(world, 'member', day)).rows.polls?.map((row) => Poll.parse(row))
     const best = sent?.find((row) => row.id === 'poll-v')
     if (best?.kind !== 'bestPlayer') throw new Error('no ranked vote')
-    expect(best.result?.best.parts.organizer.ballots).toBe(0)
-    expect(best.result?.best.parts.player.ballots).toBe(3)
-    expect(best.result?.best.standings).toEqual(wrote.standings)
+    expect(best.result?.best?.parts.organizer.ballots).toBe(0)
+    expect(best.result?.best?.parts.player.ballots).toBe(3)
+    expect(best.result?.best?.standings).toEqual(wrote.standings)
   })
 
   it('takes a second organizer to the open vote, fixes the voices at its close, and a later loss changes nothing', async () => {
@@ -5140,6 +5140,75 @@ describe('a group of fewer than two organizers has one voice, by command and sub
       expect(cupShown(again.rows.competitionPolls), as).toBe('order')
       expect(cupShown(cupListed(as)), as).toBe('order')
     }
+  })
+
+  it('starts every log once, at the upgrade: a vote closing after counts by it, one whose deadline passed before keeps two (C27.25)', () => {
+    /* The store as the release before left it: no log, no stamp. */
+    const world = harness({ subjects: true, shared: true })
+    world.at(finished)
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-v', courtEntryId: 'court-v' },
+      'admin',
+    )
+    rank(world, 'admin', [people.monthly, people.member])
+    rank(world, 'hired', [people.member])
+    rank(world, 'dropIn', [people.member])
+    world.ok('deleteGroup', { groupId: ids.otherGroup }, 'otherAdmin')
+    expect(world.db.get('groups', ids.group)?.organizers).toBeUndefined()
+
+    /* The upgrade, the day after tonight: every group, the deleted one too, from that moment. */
+    const upgraded = Instant.parse('2026-12-11T12:00:00.000Z')
+    expect(startOrganizerLogs(world.db, () => upgraded)).toBe(true)
+    expect(world.db.get('groups', ids.group)?.organizers).toEqual([{ at: upgraded, count: 1 }])
+    expect(world.db.get('groups', ids.otherGroup)?.organizers).toEqual([{ at: upgraded, count: 2 }])
+    /* Run again, or after a cut: nothing more is written. */
+    const once = world.snapshot()
+    expect(startOrganizerLogs(world.db, () => Instant.parse('2026-12-11T13:00:00.000Z'))).toBe(
+      false,
+    )
+    expect(world.snapshot()).toBe(once)
+    /* Closing at its deadline, after the upgrade: one voice, the scores of three rankings. */
+    world.at('2026-12-12T23:00:00.000Z')
+    expect(world.backend.closeDuePolls(people.member)).toBe(1)
+    const closed = world.db.get('polls', 'poll-v')
+    expect(closed?.kind === 'bestPlayer' ? closed.voices : undefined).toBe('one')
+
+    /* Its deadline passed before the upgrade, its close written after: two voices, as it was counted. */
+    const late = harness({ subjects: true, shared: true })
+    late.at(finished)
+    late.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-v', courtEntryId: 'court-v' },
+      'admin',
+    )
+    rank(late, 'admin', [people.monthly, people.member])
+    rank(late, 'hired', [people.member])
+    rank(late, 'dropIn', [people.member])
+    startOrganizerLogs(late.db, () => Instant.parse('2026-12-13T12:00:00.000Z'))
+    late.at('2026-12-13T13:00:00.000Z')
+    expect(late.backend.closeDuePolls(people.member)).toBe(1)
+    const kept = late.db.get('polls', 'poll-v')
+    expect(kept?.kind === 'bestPlayer' ? kept.voices : undefined).toBe('two')
+  })
+
+  it('counts an organizer who asked to be erased out while the request waits, and back if they cancel; a vote closed between keeps one voice (C27.25)', () => {
+    const world = aloneTonight()
+    rank(world, 'admin', [people.monthly, people.member])
+    rank(world, 'hired', [people.member])
+    rank(world, 'dropIn', [people.member])
+    world.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
+    expect(logOf(world)).toEqual([1, 2])
+    /* Caio asks to be erased: his Player is held, nobody organizes through it. */
+    world.ok('requestErasure', { erasureId: 'erasure-voice', groupIds: [ids.group] }, 'monthly')
+    expect(logOf(world)).toEqual([1, 2, 1])
+    world.ok('closePoll', { pollId: 'poll-v' }, 'admin')
+    const closed = world.db.get('polls', 'poll-v')
+    expect(closed?.kind === 'bestPlayer' ? closed.voices : undefined).toBe('one')
+    /* He signs in again within the grace: two organizers again, and the closed vote stays as it closed. */
+    world.ok('cancelErasure', { erasureId: 'erasure-voice', groupIds: [ids.group] }, 'monthly')
+    expect(logOf(world)).toEqual([1, 2, 1, 2])
+    expect(world.db.get('polls', 'poll-v')).toEqual(closed)
   })
 
   it('never sends a group its log of organizers', async () => {

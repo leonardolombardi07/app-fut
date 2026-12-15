@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import {
+  Instant,
   LedgerEntry,
   positions,
   resourceNames,
@@ -163,19 +164,20 @@ const cache = {
  * (`Player.forgotten`). A build that does not know them drops them when it
  * writes the row: a cancel could not link back, a request would vanish, a
  * forgotten guest would be offered again. Learned one release; only
- * erasures write them, so they stay shut (`erasuresWritable`) until a later
- * release raises `writes` to 14, after shape 13's write half. No row
- * upgrade: nothing older holds any.
+ * erasures write them, so they stay shut (`erasuresWritable`, which also
+ * needs `ERASURES=on`) until a later release raises `writes` to 14, after
+ * shape 13's write half; C27.25 raises it, and erasure stays shut while
+ * `ERASURES` is off. No row upgrade: nothing older holds any.
  * Also in shape 14, a ranked vote's count of voices (C27.24, decision 68):
  * each group's log of organizers (`Group.organizers`) and a closed vote's
  * `voices`. A build that does not know them drops them when it writes the
  * row: a closed vote would be counted again with two voices. Learned with
- * erasure; written from the release that raises `writes` to 14
- * (`voiceCountWritable`), whose upgrade starts every group's log
- * (`startOrganizerLogs` in @repo/mocks) at that moment. Until then every vote
- * counts with two voices, as decision 60 built it.
+ * erasure; written from C27.25, which raises `writes` to 14
+ * (`voiceCountWritable`) and whose upgrade `20261215_organizer_logs` starts
+ * every group's log (`startOrganizerLogs` in @repo/mocks) at that moment.
+ * Before it every vote counted with two voices, as decision 60 built it.
  */
-export const rowShape = { reads: 14, writes: 13 } as const
+export const rowShape = { reads: 14, writes: 14 } as const
 
 /** The shape erasures write (shape 14): they stay shut until this build writes it. */
 const erasureShape = 14
@@ -1055,7 +1057,7 @@ export async function runUpgrades(
   const applied: { name: string; seq: number | null; rows: number }[] = []
   for (const upgrade of upgrades) {
     const written = await write(null, { upgrade: upgrade.name }, (_backend, db, publish) => {
-      publish(upgrade.run(db))
+      publish(upgrade.run(db, Instant.parse(new Date().toISOString())))
       return { status: 204 }
     })
     if (!written.skipped) {
