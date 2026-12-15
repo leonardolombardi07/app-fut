@@ -5,7 +5,8 @@
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
   "workspaces": {
     ".": {
-      // Scripts run by package.json, the workflows and the PowerShell files.
+      // Scripts run by package.json, the workflows, the PowerShell files, or by hand
+      // (`release-dry.mjs`, `offline-worker-check.mjs`: docs/operations.md).
       "entry": ["scripts/*.{mjs,ts}", "scripts/rehearse/*.mjs"],
       "project": ["scripts/**/*.{mjs,ts}"],
       // `release.yml` runs it after `cd apps/api`, which Knip does not follow.
