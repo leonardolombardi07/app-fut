@@ -15,3 +15,15 @@ His two standing principles (2026-12-14) weigh on every recommendation: the righ
 **Answer.** "B. Uma voz só (Recomendado)"
 
 **What it changes.** The poll rule is redone for a group with fewer than two organizers: one voice, no parts, the full result (scores) from two ballots in all, the order alone below that. With two organizers or more, decision 60 B stands as built. Decision 60's note carries over: with exactly two ballots each voter can work out the other's. It is a read rule and a counting rule: `bestOf`/`bestShown`, the card's texts, the money and trust suite (`subjects.spec.ts`) in the same change, and the rules version. For the building session to settle and prove: what "one organizer" is counted from (the group's organizers when the vote is counted, not the ballots cast), and what a closed vote shows when the group's organizers change later.
+
+## 69. The budget for looking someone up by their code (C27.16, decision 63)
+
+**Journeys.** Ana adds a team of 30 in one evening, typing the code each person sent her. A code that finds its person costs nothing; only a well-formed code that finds nobody counts, so only her slips do. Someone who made an account and a group to guess codes reads, once over the budget, "Muitas buscas por código nesta hora. Espere um pouco e tente de novo; pelo nome a busca continua."
+
+**As built** (c04f9df6, `docs/backend.md`, "Rate limits"): misses only, 30 an hour per account and 60 per group, name searches not counted, tuned by `RATE_LIMIT_CODES`.
+
+**Options.** Keep 30 and 60 (recommended); tighter; looser.
+
+**Answer.** First "Como assim? Não entedi a pergunta"; after it was explained without the numbers, "Quero mais rígido"; asked how many, "10 por conta, 20 por grupo (Recomendado)" (the recommended one among 10 and 20, 5 and 10, 3 and 6).
+
+**What it changes.** The default becomes 10 misses an hour per account and 20 per group; everything else stands (misses only, hits free, names not counted, `limited` with `Retry-After`, the same text on screen). The code's default, `docs/backend.md` and the arithmetic written there change with it: at 10 an hour a guess at one of a million live codes takes about three times as long as at 30. No migration.
