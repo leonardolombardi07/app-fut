@@ -27,6 +27,7 @@ export const notSent = {
   'notSent.command.voidEvent': 'Anulação de um lance',
   'notSent.command.amendEvent': 'Correção de um lance',
   'notSent.command.markPresence': 'Presença',
+  'notSent.command.answerSession': 'Resposta na lista',
   'notSent.command.changeTeams': 'Mudança nos times',
   'notSent.command.planNextMatch': 'Próxima partida',
   'notSent.command.createTeamDraft': 'Novo rascunho de times',
@@ -39,6 +40,8 @@ export const notSent = {
   'notSent.command.setPlaystyles': 'Estilos de jogo de um jogador',
   'notSent.command.startSessionMatch': 'Começo de um jogo',
   'notSent.command.finishMatch': 'Fim de um jogo',
+  'notSent.command.reopenMatch': 'Volta a um jogo encerrado',
+  'notSent.command.changeCompetitionPlayers': 'Inscritos no campeonato',
   /*
    * Actions made with no connection that the server refused when it came
    * back (a game that could not start, what was logged in it, its end):

@@ -153,7 +153,7 @@ export function AnswerPanel({
   const profile = useTrustProfile(group.id, viewerId)
   const { standing } = useStanding(group.id, viewerId)
   const place = placeOf(roster, viewerId)
-  /* Confirmed first, so the answer shows only once stored; until then the tapped button says it is on its way. A failure is reported by the command. */
+  /* An answer the entry policy weighs is confirmed first, so it shows only once stored; until then the tapped button says it is on its way. Any other shows at the tap. A failure is reported by the command. */
   const [sending, setSending] = useState<'in' | 'out' | null>(null)
 
   if (session.status !== 'scheduled') {

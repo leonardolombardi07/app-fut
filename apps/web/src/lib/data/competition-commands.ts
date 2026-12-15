@@ -34,19 +34,23 @@ import {
   sameDates,
   type LocalDateTime,
   type Slug,
+  competitionPlayers,
+  membershipOfPlayer,
+  teamRoster,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { rowNow, rowsNow } from './subjects/rows'
 import { saveDecider, type DeciderInput } from './commands'
 import { stamp } from './match-log'
 import { reportStale, send } from './send'
+import { puts, sendWaiting } from './send-waiting'
 import { boardTeam } from './team-commands'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
 /*
- * Running a championship. Everything here is confirmed first: the server
- * generates games from teams, results and formats, so the screen shows what
- * it decided (architecture.md 11, 19).
+ * Running a championship. Confirmed first but for who is signed up: the
+ * server generates games from teams, results and formats, so the screen
+ * shows what it decided (architecture.md 9, 11, 19).
  */
 
 /** A new championship from a preset's stages. The server creates its first games. */
@@ -107,15 +111,46 @@ export function newCompetitionId(): CompetitionId {
 
 /**
  * Sign players up for a championship or take them off, one or a few at a
- * time. Confirmed first like the rosters.
+ * time. Optimistic (architecture.md 9): the list changes at the tap and the
+ * command waits on the device, since adding and removing names commutes with
+ * anyone else's; the teams stay confirmed. A player on a team leaves it first,
+ * so taking one off is not sent. Resolves once it shows.
  */
 export function changeCompetitionPlayers(input: {
   competitionId: CompetitionId
   add: readonly PlayerId[]
   remove: readonly PlayerId[]
 }): Promise<boolean> {
-  const { competitionId, add, remove } = input
-  return send('changeCompetitionPlayers', { competitionId, add: [...add], remove: [...remove] })
+  const { competitionId } = input
+  const competition = rowNow('competitions', competitionId)
+  if (competition === undefined || competition.status === 'finished') {
+    return Promise.resolve(reportStale())
+  }
+  const rostered = new Set(competition.teams.flatMap(teamRoster))
+  if (input.remove.some((id) => rostered.has(id))) return Promise.resolve(reportStale())
+  const add = [...input.add]
+  const remove = [...input.remove]
+  /* Someone this device does not hold as a member: the API says whether they may join. */
+  const { groupId } = competition
+  if (
+    groupId !== undefined &&
+    add.some((id) => {
+      const player = rowNow('players', id)
+      return player === undefined || membershipOfPlayer(player)?.groupId !== groupId
+    })
+  ) {
+    return send('changeCompetitionPlayers', { competitionId, add, remove })
+  }
+  const removed = new Set(remove)
+  /* As the handler writes it. */
+  const players = [...new Set([...competitionPlayers(competition), ...add])].filter(
+    (id) => !removed.has(id),
+  )
+  return sendWaiting(
+    'changeCompetitionPlayers',
+    { competitionId, add, remove },
+    puts('competitions', { ...competition, players }),
+  ).shown.then(() => true)
 }
 
 /** A competition's teams as stored now, in board order. */
