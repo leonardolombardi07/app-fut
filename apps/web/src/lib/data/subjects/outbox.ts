@@ -77,6 +77,8 @@ export const optimisticCommands = [
   'voidEvent',
   'amendEvent',
   'markPresence',
+  /* An organizer's, or a player's own that no entry rule weighs (`answerSession` in commands.ts). */
+  'answerSession',
   'changeTeams',
   'planNextMatch',
   'createTeamDraft',
@@ -90,6 +92,9 @@ export const optimisticCommands = [
   /* A pelada's game only: a championship's start (`startMatch`) and end stay confirmed. */
   'startSessionMatch',
   'finishMatch',
+  'reopenMatch',
+  /* Signing players up for a championship or taking them off; its teams stay confirmed. */
+  'changeCompetitionPlayers',
 ] as const satisfies readonly CommandName[]
 export type OptimisticCommand = (typeof optimisticCommands)[number]
 
@@ -847,8 +852,11 @@ const confirmedWithin = 20_000
 const confirmedTries = 3
 const confirmedRetryAfterMs = 400
 
-/** Resolves to whether this tab showed nothing waiting within `ms`. */
-function drained(ms: number): Promise<boolean> {
+/**
+ * Resolves to whether this tab showed nothing waiting within `ms`: a
+ * confirmed command (here and `send.ts`) goes after the taps made before it.
+ */
+export function whenDrained(ms: number): Promise<boolean> {
   if (shown.size === 0) return Promise.resolve(true)
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
@@ -902,7 +910,7 @@ export async function sendConfirmed<Name extends CommandName>(
     return false
   }
   const began = Date.now()
-  if (!(await drained(confirmedWithin))) {
+  if (!(await whenDrained(confirmedWithin))) {
     reportFailure(new ApiRequestError('network', 'Earlier actions are still waiting'))
     return false
   }

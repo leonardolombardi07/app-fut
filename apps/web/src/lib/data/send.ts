@@ -12,19 +12,17 @@ import { askAgain } from './named-queries'
 import { reportFailure } from './errors'
 import { prototypeEnabled } from './prototype'
 import { signedIn } from './real-api'
-import { refusalError } from './subjects/outbox'
+import { refusalError, whenDrained } from './subjects/outbox'
 import { applyWrote, askHeldAgain, storeMode, whenWroteHere } from './subjects/store'
 import { inOrder } from './write-queue'
 
 /*
- * Two write styles (architecture.md 9), through one queue so the API sees
- * commands in the order they were made:
- *
- * - Confirmed first (default): wait for the API, then read back what it
- *   touched. Nothing shows before it is true.
- * - Optimistic: the rows are written locally at once, then sent, and never
- *   read back on success. For match events and presence the local row is
- *   exactly the row the API stores.
+ * Confirmed first (architecture.md 9), the default write: wait for the API,
+ * then read back what it touched. Nothing shows before it is true. The
+ * optimistic commands go through the outbox instead (`send-waiting.ts`); a
+ * confirmed command waits for the taps made before it to be sent, so the API
+ * sees them first: closing a day counts who was marked there, a charge
+ * counts who answered.
  */
 
 /*
@@ -116,14 +114,16 @@ async function deliver<Name extends CommandName>(
   name: Name,
   input: CommandInput<Name>,
   options: CommandOptions,
-  /** Its rows are on screen already, so it never reads back on success. */
-  optimistic = false,
 ): Promise<Delivered> {
   /* Minted here, once: every try of this command carries the same id. */
   const sent: CommandOptions = { ...options, commandId: options.commandId ?? newCommandId() }
   try {
     let wrote: readonly Wrote[] | undefined
     await inOrder(async () => {
+      /* With no connection it fails as it would have; with one, the taps before it land first. */
+      if (navigator.onLine && !(await whenDrained(answerWithin))) {
+        throw new ApiRequestError('network', 'Earlier actions are still waiting')
+      }
       wrote = await answered(
         /* Retries stay inside this turn of the queue, so the order of commands holds. */
         (gaveUp) => sendOnce(name, input, sent, gaveUp),
@@ -139,7 +139,7 @@ async function deliver<Name extends CommandName>(
     const ours = wrote !== undefined && !(prototypeEnabled && storeMode() === 'follower')
     if (ours && wrote !== undefined && wrote.length > 0) applyWrote(wrote)
     else askHeldAgain()
-    if (!optimistic) await askAgain(commands[name].touches)
+    await askAgain(commands[name].touches)
     if (ours && wrote !== undefined) await whenWroteHere(wrote)
     return { ok: true }
   } catch (error) {
@@ -179,21 +179,6 @@ export function sendUnreported<Name extends CommandName>(
   options: CommandOptions,
 ): Promise<Delivered> {
   return deliver(name, input, options)
-}
-
-/**
- * `shown` resolves when the rows are on screen, `saved` when the API has
- * answered. A refusal reads the truth back.
- */
-export function sendOptimistic<Name extends CommandName>(
-  name: Name,
-  input: CommandInput<Name>,
-  write: () => unknown,
-): { shown: Promise<unknown>; saved: Promise<boolean> } {
-  const shown = Promise.resolve(write())
-  /* Queued now, so it keeps its place among the commands made after it. */
-  const saved = reported(deliver(name, input, {}, true))
-  return { shown, saved }
 }
 
 /** Say that what was on screen is no longer what is stored, so the write was not sent. */

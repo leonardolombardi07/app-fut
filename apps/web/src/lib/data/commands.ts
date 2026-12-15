@@ -75,6 +75,10 @@ import {
   type Slug,
   membershipOfPlayer,
   type Player,
+  type Attendance,
+  type Standing,
+  can,
+  ruleForStanding,
   commands,
   nextGoalTarget,
   sessionMatchStarted,
@@ -584,17 +588,83 @@ export function cancelSession(input: { sessionId: string }): Promise<boolean> {
 /**
  * Record a player's answer. Changing an answer re-stamps the time, so someone
  * who drops out and comes back goes to the end of the line.
+ *
+ * Optimistic (architecture.md 9) where nothing but the list can come of it:
+ * an organizer putting the list right, or a player's own answer that no part
+ * of the entry policy weighs ("out", or "in" where their standing answers to
+ * no rule). The row shows at the tap and waits on the device like a goal;
+ * its time is this device's until the API's comes back with the answer, and
+ * an organizer's override of the policy is the API's to write. Confirmed
+ * first, as trust is: a player's own "in" under a rule, a guest by link (no
+ * account to wait for), and giving up a place booked through a call.
+ * Resolves once the answer shows, or to whether the API took it.
  */
 export function answerSession(
   input: { sessionId: string; playerId: string; answer: 'in' | 'out' },
   /** A link-in guest has no account: the request goes out with no actor. */
   options: { asLinkGuest?: boolean } = {},
 ): Promise<boolean> {
-  return send(
-    'answerSession',
-    { ...input, attendanceId: newId() },
-    options.asLinkGuest === true ? { actor: null } : undefined,
+  const command = {
+    sessionId: SessionId.parse(input.sessionId),
+    playerId: PlayerId.parse(input.playerId),
+    answer: input.answer,
+    attendanceId: AttendanceId.parse(newId()),
+  }
+  if (options.asLinkGuest === true) return send('answerSession', command, { actor: null })
+  const row = answerShown(command)
+  if (row === undefined) return send('answerSession', command)
+  /* The same answer again changes nothing, here as in the API. */
+  if (row === 'same') return Promise.resolve(true)
+  return sendWaiting('answerSession', command, puts('attendances', row)).shown.then(() => true)
+}
+
+/**
+ * The row an answer stores, when this device can tell it exactly and no rule
+ * of trust or money weighs it; `undefined` sends it confirmed first.
+ */
+function answerShown(input: CommandInput<'answerSession'>): Attendance | 'same' | undefined {
+  const session = rowNow('sessions', input.sessionId)
+  if (session === undefined || session.status === 'cancelled') return undefined
+  const group = rowNow('groups', session.groupId)
+  if (group === undefined) return undefined
+  const standing = standingNow(input.playerId)
+  if (standing === 'outsider') return undefined
+  const manages = can(standingNow(currentPlayerIdIn(session.groupId)), 'session.manage')
+  const own = isOwnPlayer(input.playerId)
+  if (!manages) {
+    /* A player answers for themself, before the day only. */
+    if (!own || session.status !== 'scheduled') return undefined
+    /* The entry policy is a trust check: an "in" it weighs waits for the API. */
+    if (input.answer === 'in' && ruleForStanding(group.entryPolicy, standing).kind !== 'open') {
+      return undefined
+    }
+  }
+  const existing = rowsNow('attendances').find(
+    (row) => row.sessionId === session.id && row.playerId === input.playerId,
   )
+  if (existing?.answer === input.answer) return 'same'
+  /* Giving up a place booked through a call reopens the call: the API's to write. */
+  if (existing?.booked !== undefined) return undefined
+  return {
+    id: existing?.id ?? input.attendanceId,
+    sessionId: session.id,
+    playerId: input.playerId,
+    answer: input.answer,
+    answeredAt: now(),
+    present: existing?.present ?? null,
+  }
+}
+
+/** How a player stands in their group, from the rows held. */
+function standingNow(playerId: PlayerId): Standing {
+  const player = rowNow('players', playerId)
+  return (player === undefined ? undefined : membershipOfPlayer(player)?.role) ?? 'outsider'
+}
+
+/** Whether a player is the account acting: its own id, or a Player linked to it. */
+function isOwnPlayer(playerId: PlayerId): boolean {
+  const account = currentPlayerId()
+  return playerId === account || rowNow('players', playerId)?.personId === account
 }
 
 /** Optimistic: on court, the tap has to answer at once. */
@@ -816,10 +886,36 @@ export function finishMatch(input: { matchId: string }): Promise<boolean> {
  * A pelada's match that was ended goes on: "Encerrar jogo" is one big button
  * with no question, so the board offers this beside the result until the next
  * match starts. The API refuses it for a championship's game, whose result
- * the format has already moved on from.
+ * the format has already moved on from. Optimistic like the end it takes
+ * back (architecture.md 9): it waits on the device without a connection,
+ * after that end, and resolves once it shows.
  */
 export function reopenMatch(input: { matchId: string }): Promise<boolean> {
-  return send('reopenMatch', { matchId: input.matchId })
+  const match = rowNow('matches', input.matchId)
+  if (match?.context.kind !== 'session') return send('reopenMatch', { matchId: input.matchId })
+  if (match.status === 'live') return Promise.resolve(true)
+  const { sessionId } = match.context
+  const another = rowsNow('matches').some(
+    (other) =>
+      other.id !== match.id &&
+      other.status === 'live' &&
+      other.context.kind === 'session' &&
+      other.context.sessionId === sessionId,
+  )
+  /* What the API would refuse is said here, without laying a game on the board that is not one. */
+  if (
+    match.status !== 'finished' ||
+    match.startedAt === undefined ||
+    rowNow('sessions', sessionId)?.status !== 'live' ||
+    another
+  ) {
+    return Promise.resolve(reportStale())
+  }
+  const open = { ...match, status: 'live' as const }
+  delete open.endedAt
+  return sendWaiting('reopenMatch', { matchId: match.id }, puts('matches', open)).shown.then(
+    () => true,
+  )
 }
 
 /**
