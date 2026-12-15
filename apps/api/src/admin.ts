@@ -3,6 +3,7 @@ import {
   Instant,
   PersonName,
   Player,
+  idErased,
   isMinorOn,
   resourceNames,
   type ResourceName,
@@ -501,8 +502,14 @@ async function answer(request: Request): Promise<Response> {
   if (action === 'links' && method === 'POST') {
     const input = LinkFor.safeParse(await body(request))
     if (!input.success) return json(400, { error: input.error.message })
-    const { result: known } = await read((_backend, db) => db.get('players', input.data.playerId))
+    const { result: looked } = await read((_backend, db) => ({
+      known: db.get('players', input.data.playerId),
+      erased: idErased(db.rows('playerLinks'), input.data.playerId),
+    }))
+    const { known, erased } = looked
     if (!known) return json(404, { error: 'No such player' })
+    /* An erased person's id is never anyone's again (`idErased`): the group offers the Player instead. */
+    if (erased) return json(409, { error: "This id was an erased person's: offer the Player instead" })
     /* Nobody signs in as a minor, the operator's links included: checked again when used. */
     if (isMinorOn(known, Instant.parse(new Date().toISOString()))) {
       return json(403, { error: "A minor's profile cannot be claimed" })

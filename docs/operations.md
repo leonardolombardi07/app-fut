@@ -62,6 +62,7 @@ profile and prints its claim link.
 | --- | --- |
 | A claim link expired or was already used | Make a new one (`link <playerId>`); the old ones stop working |
 | Someone claimed with the wrong Google account, or lost theirs | `node scripts/backend.mjs link <playerId> --rebind`: the old account loses the profile and is signed out; send the new link |
+| `link` answers "This id was an erased person's" | The Player shares an erased person's id and is never claimed again: an organizer offers it to the person's new account ("Enviar o perfil à pessoa") |
 | Google says the app is blocked or "access denied" | Their address is not a test user yet (step 1 above) |
 | A blank page right after signing in | Open `https://app-fut-beta.vercel.app/app` (an old address remembered by the browser) |
 | You lost access yourself | Operator: `link pLkl1reQXfAEZhAaqb3f --rebind`, open the link, sign in |
