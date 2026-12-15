@@ -281,11 +281,22 @@ async function openStore(): Promise<void> {
   const account = keptAccount()
   /* Another account's rows: signed out elsewhere, or another person on this browser. */
   await forgetFiles(account)
-  const device: Device =
+  let device: Device =
     account === undefined
       ? { kind: 'memory', account: currentPlayerId(), why: signedOutWhy }
       : await openDevice(account)
-  await openCollections(device)
+  try {
+    await openCollections(device)
+    if (device.kind === 'kept') settleWhenFirstRead(device)
+  } catch (error) {
+    if (device.kind === 'memory') throw error
+    /* A new file that could not be made stays empty, made again next time; this page reads from memory. */
+    reportCaught(error)
+    await device.abandon().catch(reportCaught)
+    await device.close().catch(reportCaught)
+    device = { kind: 'memory', account: device.account, why: String(error) }
+    await openCollections(device)
+  }
   startCounting(
     () => device,
     () => mode,
@@ -310,6 +321,29 @@ async function openStore(): Promise<void> {
   restoreMs = Math.round(performance.now() - began)
   changed()
   void pump()
+}
+
+/**
+ * A new file's first records go in the commit that makes it (`openDevice`):
+ * the subjects the first screen asked for, once nothing more is wanted, or
+ * at most `firstRecordsMs` after the collections open, so another tab of
+ * the account never waits long on the file. Until then a closed tab leaves
+ * the file empty, as nothing was ever kept, and the next start reads anew.
+ */
+const firstRecordsMs = 3000
+
+let settleCreation: (() => void) | undefined
+
+function settleWhenFirstRead(device: Extract<Device, { kind: 'kept' }>): void {
+  let done = false
+  function settle(): void {
+    if (done) return
+    done = true
+    settleCreation = undefined
+    void device.settle().catch(reportCaught)
+  }
+  settleCreation = settle
+  setTimeout(settle, firstRecordsMs)
 }
 
 /*
@@ -830,6 +864,7 @@ async function pump(): Promise<void> {
     }
   } finally {
     asking = false
+    if (wanted.size === 0) settleCreation?.()
     if (rereading && wanted.size === 0) {
       rereading = false
       changed()

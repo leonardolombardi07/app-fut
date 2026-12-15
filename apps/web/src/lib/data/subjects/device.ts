@@ -24,6 +24,13 @@ export type Device =
       persisted: typeof persistedCollectionOptions
       /** Closes the file and lets the tabs' coordination go. */
       close: () => Promise<void>
+      /**
+       * Ends the making of a new file: one commit, so one sync, for its schema
+       * and first records. Nothing to do for a file that existed.
+       */
+      settle: () => Promise<void>
+      /** Undoes a creation that failed: the file is left empty, as before it. */
+      abandon: () => Promise<void>
     }
   | { kind: 'memory'; account: string; why: string }
 
@@ -65,6 +72,97 @@ async function wipeWhatIsDeleted(database: BrowserWASQLiteDatabase): Promise<voi
   }
 }
 
+/**
+ * A new file is made in one transaction (decision of C26.1, the first visit).
+ * Made statement by statement, each of the library's writes synced the file
+ * on its own: 1.4 s of a phone's first visit, before any data was asked.
+ * Durability is the same: a file whose creation is cut has no commit, so it
+ * comes back empty and is made again; a file that exists keeps one sync per
+ * write as before. The library's own transactions become savepoints inside
+ * this one; every statement goes through one queue, so the commit lands
+ * between them, never inside one of the library's.
+ */
+type Batch = {
+  database: BrowserWASQLiteDatabase
+  /** Commits, once no transaction of the library is open. */
+  end: () => Promise<void>
+  /** Rolls everything back. */
+  undo: () => Promise<void>
+}
+
+const transactionStatement =
+  /^\s*(BEGIN|COMMIT|END|ROLLBACK)(\s+(DEFERRED|IMMEDIATE|EXCLUSIVE|TRANSACTION))?\s*;?\s*$/i
+
+async function startBatch(database: BrowserWASQLiteDatabase): Promise<Batch> {
+  await database.execute('BEGIN IMMEDIATE')
+  let open = true
+  let depth = 0
+  let queue: Promise<unknown> = Promise.resolve()
+  let ending: { resolve: () => void; reject: (error: unknown) => void } | undefined
+  function enqueue<T>(run: () => Promise<T>): Promise<T> {
+    const next = queue.then(run, run)
+    queue = next.catch(() => undefined)
+    return next
+  }
+  async function commitIfDone(): Promise<void> {
+    if (ending === undefined || depth > 0 || !open) return
+    open = false
+    try {
+      await database.execute('COMMIT')
+      ending.resolve()
+    } catch (error) {
+      /* Nothing kept: the file stays empty and is made again at the next start. */
+      await database.execute('ROLLBACK').catch(() => undefined)
+      ending.reject(error)
+      throw error
+    }
+  }
+  async function translated<TRow>(
+    sql: string,
+    params?: readonly unknown[],
+  ): Promise<readonly TRow[]> {
+    const verb = open ? transactionStatement.exec(sql)?.[1]?.toUpperCase() : undefined
+    if (verb === undefined) return database.execute<TRow>(sql, params)
+    if (verb === 'BEGIN') {
+      depth += 1
+      return database.execute<TRow>(`SAVEPOINT created_${String(depth)}`)
+    }
+    const name = `created_${String(depth)}`
+    if (verb === 'ROLLBACK') await database.execute(`ROLLBACK TO SAVEPOINT ${name}`)
+    const rows = await database.execute<TRow>(`RELEASE SAVEPOINT ${name}`)
+    depth -= 1
+    await commitIfDone()
+    return rows
+  }
+  return {
+    database: {
+      execute: <TRow>(sql: string, params?: readonly unknown[]) =>
+        enqueue(() => translated<TRow>(sql, params)),
+      close: () => enqueue(async () => database.close?.()),
+    },
+    end: () =>
+      new Promise<void>((resolve, reject) => {
+        ending = { resolve, reject }
+        /* Its failure reaches `reject` above. */
+        enqueue(commitIfDone).catch(() => undefined)
+      }),
+    undo: () =>
+      enqueue(async () => {
+        if (!open) return
+        open = false
+        await database.execute('ROLLBACK')
+      }),
+  }
+}
+
+/** Whether the file has nothing in it yet: new, or a creation that never committed. */
+async function isEmpty(database: BrowserWASQLiteDatabase): Promise<boolean> {
+  const [row] = await database.execute<{ tables: number }>(
+    'SELECT count(*) AS tables FROM sqlite_master',
+  )
+  return (row?.tables ?? 0) === 0
+}
+
 /** Open the account's file; memory where the browser cannot keep one. */
 export async function openDevice(account: string): Promise<Device> {
   try {
@@ -77,11 +175,19 @@ export async function openDevice(account: string): Promise<Device> {
     const database = await openBrowserWASQLiteOPFSDatabase({
       databaseName: `${fileOf(account)}.sqlite`,
     })
-    await wipeWhatIsDeleted(database)
+    let batch: Batch | undefined
+    if (await isEmpty(database)) {
+      /* Nothing was ever kept here, so nothing was freed to wipe. */
+      await database.execute('PRAGMA secure_delete = ON')
+      batch = await startBatch(database)
+      await batch.database.execute(`PRAGMA user_version = ${String(wipedVersion)}`)
+    } else {
+      await wipeWhatIsDeleted(database)
+    }
     const coordinator = new BrowserCollectionCoordinator({ dbName: fileOf(account) })
     /* A collection whose schema changed is emptied and read again (its markers go with it). */
     const persistence = createBrowserWASQLitePersistence({
-      database,
+      database: batch?.database ?? database,
       coordinator,
       schemaMismatchPolicy: 'sync-present-reset',
     })
@@ -92,7 +198,13 @@ export async function openDevice(account: string): Promise<Device> {
       persisted,
       close: async () => {
         coordinator.dispose()
-        await database.close?.()
+        await (batch?.database ?? database).close?.()
+      },
+      settle: async () => {
+        await batch?.end()
+      },
+      abandon: async () => {
+        await batch?.undo()
       },
     }
   } catch (error) {
