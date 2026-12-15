@@ -60,7 +60,7 @@ export * from './place-commands'
 export * from './hiring-commands'
 export * from './competition-awards'
 export { useContacts } from './contact'
-export { useHistoryPages, useVenueDirectoryPages } from './named-queries'
+export { useAskAhead, useHistoryPages, useVenueDirectoryPages } from './named-queries'
 /* The seam for a copy of answers kept off the network (C22.7). */
 export {
   onNamedAnswer,
