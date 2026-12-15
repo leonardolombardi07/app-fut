@@ -13,6 +13,7 @@ import {
   type AccountState,
   type Ways,
 } from './-shared/account-api'
+import { erasurePath } from '@repo/domain/wire'
 import { Frame, Notice } from './-shared/frame'
 import { SignInSearch } from './-shared/search'
 import { Agents } from './-index/agents'
@@ -104,6 +105,14 @@ function SignedIn() {
       </div>
       <Sessions />
       <Agents />
+      {/* Erasure (C27.14): its own page, which says what leaves and what stays before asking. */}
+      <a
+        href={erasurePath}
+        data-testid="sign-in-erasure"
+        className="flex min-h-11 items-center self-start text-sm text-text-muted underline underline-offset-4 hover:text-text"
+      >
+        <FormattedMessage id="signIn.erasure.open" />
+      </a>
     </Frame>
   )
 }

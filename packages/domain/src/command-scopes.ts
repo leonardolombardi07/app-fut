@@ -224,6 +224,40 @@ export const commandScopes = {
   postAvailability: () => ({ writes: ['me'] }),
   withdrawAvailability: () => ({ writes: ['me'] }),
   setPersonCode: () => ({ probes: ['codeFree'], writes: ['me'] }),
+  /* Each group's core: the person's Players there, and who else organizes it. */
+  requestErasure: (input) => ({ core: input.groupIds.map(group), writes: ['me'] }),
+  /* And whether the code held aside is still free to give back. */
+  cancelErasure: (input) => ({
+    core: input.groupIds.map(group),
+    probes: ['codeFree'],
+    writes: ['me'],
+  }),
+  /*
+   * Every group where something of theirs is, whole: their Players, the
+   * vouches they gave, invitations, applications and tags in media.
+   */
+  erasePerson: (input) => ({
+    whole: [
+      ...input.groupIds,
+      ...input.unusedUploads.flatMap((upload) =>
+        upload.kind === 'attachment'
+          ? [upload.groupId]
+          : upload.kind === 'mediaFile' && upload.owner.kind === 'group'
+            ? [upload.owner.groupId]
+            : [],
+      ),
+    ].map(group),
+    /* An unused photo is kept under the Player it was taken for, who may not exist. */
+    people: input.unusedUploads.flatMap((upload) =>
+      upload.kind === 'photo' ? [upload.playerId] : [],
+    ),
+    venues: input.unusedUploads.flatMap((upload) =>
+      upload.kind === 'mediaFile' && upload.owner.kind === 'venue'
+        ? [row('venues', upload.owner.venueId)]
+        : [],
+    ),
+    writes: ['me'],
+  }),
 
   /* A group's core */
   removeMember: (input) => ({
@@ -235,6 +269,9 @@ export const commandScopes = {
     people: [membership(input.membershipId)],
   }),
   unlinkPlayer: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
+  /* The group whole: its Players and log of links give the next N; the Player's own scope for its photos. */
+  restoreOrganizer: (input) => coreOf(group(input.groupId)),
+  forgetPlayer: (input) => ({ whole: [group(input.groupId)], people: [input.playerId] }),
   setEntryPolicy: (input) => coreOf(group(input.groupId)),
   setGroupTimeZone: (input) => coreOf(group(input.groupId)),
   setKeeperView: (input) => coreOf(group(input.groupId)),

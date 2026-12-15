@@ -687,7 +687,11 @@ async function namedOf(
   const people = (
     ((await source.byKeys(new Map([['people', [...persons].sort()]]))).get('people') ??
       []) as Row<'people'>[]
-  ).filter((person) => persons.has(person.id))
+  ).filter(
+    /* Someone on their way out is no one's card (C27.14), whatever names them. */
+    (person) =>
+      persons.has(person.id) && (person.erasure === undefined || reader.selves.has(person.id)),
+  )
   const faces = new Set<string>()
   for (const row of [...players, ...people]) if (row.photo !== undefined) faces.add(row.photo)
   const photos =

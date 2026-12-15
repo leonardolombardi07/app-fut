@@ -51,6 +51,12 @@ function sampleInput(name: CommandName): unknown {
     bookingId: 'b',
     seriesId: 'se',
     players: [{ playerId: 'p' }],
+    groupIds: ['g', 'g2'],
+    unusedUploads: [
+      { kind: 'photo', id: 'ph', playerId: 'q' },
+      { kind: 'attachment', id: 'at', groupId: 'g3' },
+      { kind: 'mediaFile', id: 'mf', owner: { kind: 'venue', venueId: 'v2' } },
+    ],
     divisions: name === 'startSeason' ? [{ competitionId: 'k' }] : ['k'],
     context: { kind: 'session', sessionId: 's' },
     about: { kind: 'session', sessionId: 's' },
@@ -113,10 +119,18 @@ describe('what each command reads', () => {
     }
   })
 
-  it('reads a whole group only where a Player is folded into another, or a group is deleted or restored', () => {
+  it('reads a whole group only where a Player is folded into another or forgotten, or a group is deleted or restored', () => {
     const whole = commandNames.filter((name) => (declared(name).whole ?? []).length > 0)
     expect(whole.sort()).toEqual(
-      ['answerGroupInvitation', 'deleteGroup', 'linkPlayer', 'mergePlayers', 'restoreGroup'].sort(),
+      [
+        'answerGroupInvitation',
+        'deleteGroup',
+        'erasePerson',
+        'forgetPlayer',
+        'linkPlayer',
+        'mergePlayers',
+        'restoreGroup',
+      ].sort(),
     )
   })
 
@@ -132,8 +146,11 @@ describe('what each command reads', () => {
     expect(writing('people')).toEqual(['verifyIdentity'])
     expect(writing('me')).toEqual(
       [
+        'cancelErasure',
         'claimProfile',
+        'erasePerson',
         'postAvailability',
+        'requestErasure',
         'setContact',
         'setPersonCode',
         'updatePerson',
@@ -142,6 +159,22 @@ describe('what each command reads', () => {
     )
     expect(declared('verifyIdentity').people).toEqual(['p'])
     expect(declared('claimProfile').people).toEqual(['p'])
+  })
+
+  /* Erasure reads the core of every group the person plays in, named by the caller (C27.14). */
+  it('reads the core of each group an erasure names, and whether its code is still free on cancel', () => {
+    expect(declared('requestErasure').core).toEqual([{ group: 'g' }, { group: 'g2' }])
+    expect(declared('cancelErasure').core).toEqual([{ group: 'g' }, { group: 'g2' }])
+    expect(declared('cancelErasure').probes).toEqual(['codeFree'])
+    /* Day 8 writes in each of them: the vouches, invitations, applications and media tags it ends. */
+    expect(declared('erasePerson').whole).toEqual([
+      { group: 'g' },
+      { group: 'g2' },
+      { group: 'g3' },
+    ])
+    /* An upload no row uses is read where it is kept: a receipt's group, a photo's Player, a picture's venue. */
+    expect(declared('erasePerson').people).toEqual(['q'])
+    expect(declared('erasePerson').venues).toEqual([{ row: 'venues', id: 'v2' }])
   })
 
   it('takes the address lock for a new championship, and locks the group it makes', () => {

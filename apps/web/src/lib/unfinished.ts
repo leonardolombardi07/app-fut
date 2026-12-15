@@ -20,6 +20,14 @@ export const identityShown =
   import.meta.env.VITE_SHOW_IDENTITY === '1' ||
   (import.meta.env.VITE_SHOW_IDENTITY !== '0' && import.meta.env.VITE_PROTOTYPE !== '0')
 
+/**
+ * Forgetting a guest (C27.14): with the API's `ERASURES=on`, whose daily run
+ * finishes it. Asking to be erased learns it from the API instead.
+ */
+export const erasuresShown =
+  import.meta.env.VITE_SHOW_ERASURES === '1' ||
+  (import.meta.env.VITE_SHOW_ERASURES !== '0' && import.meta.env.VITE_PROTOTYPE !== '0')
+
 /** Court bookings and the venue's agenda: booking, paying or moving one is not real yet. */
 export const bookingsShown =
   import.meta.env.VITE_SHOW_BOOKINGS === '1' ||

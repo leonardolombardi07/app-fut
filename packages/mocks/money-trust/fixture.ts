@@ -9,7 +9,7 @@ import {
 } from '@repo/domain'
 import { type z } from 'zod'
 import { expect } from 'vitest'
-import { createMockBackend, mintsCodesFor, type ApiResponse } from '../src/backend'
+import { createMockBackend, mintsCodesFor, type ApiResponse, type OpenAreas } from '../src/backend'
 import { memoryAnswers } from '../src/memory-answers'
 import { runScopedSync, ScopedCopy, type Pass } from '../src/scoped-run'
 import { createSubjectLog } from '../src/subjects'
@@ -248,8 +248,15 @@ function afterPass(
  * `shared`: the member is in both groups too, a Person with a Player in each.
  */
 export function harness(
-  options: { simulatedChecks?: boolean; shared?: boolean; subjects?: boolean } = {},
+  options: {
+    simulatedChecks?: boolean
+    shared?: boolean
+    subjects?: boolean
+    /** The areas open here; erasures by default, as the suite proves them. */
+    open?: Partial<OpenAreas>
+  } = {},
 ) {
+  const open = { erasures: true, ...options.open }
   let clock = Date.parse(start)
   let minted = 0
   let sent = 0
@@ -267,6 +274,7 @@ export function harness(
     now: () => new Date(clock),
     newId: () => again.shift() ?? `minted-${String(++minted)}`,
     simulatedChecks: options.simulatedChecks === true,
+    open,
     /* As the API: the code is minted here, never the one sent (C27.16). */
     mintsCodes: true,
     ...(subjectLog === undefined ? {} : { subjectLog }),
@@ -304,6 +312,7 @@ export function harness(
         at: new Date(clock),
         mint: () => `minted-${String(++minted)}`,
         simulatedChecks: options.simulatedChecks === true,
+        open,
         mintsCodes: true,
       },
       new ScopedCopy(),

@@ -172,7 +172,7 @@ client reports (last request id)  <- x-request-id, server-timing, x-web-commit
 | What | Where | Kept |
 | --- | --- | --- |
 | Every request to `/api/*`, `/entrar/pronto`, `/sair`, and every call the web app's server makes for a page: one line | The API's stdout, so the API project's runtime logs | Vercel: 1 hour on Hobby, 1 day on Pro, longer with Observability Plus or a log drain (check the plan's current terms) |
-| Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out) |
+| Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out). An erased person's own commands keep their shape without what they said about themselves ("Erasures") |
 | Every refused command or upload (4xx), every server failure (5xx), every sign-in step (asked, succeeded, failed) and account change | `store_events` | 30 days |
 | Browser errors, each page's web vitals and what its subject store counted | `store_events` (`client.error`, `client.vitals`, `client.data`) | 30 days |
 | While `SCOPED_SHADOW=1`: each arriving command's name, status, how it ended and what the scoped runner's shadow planned differently (C22.8 step 6) | `store_events` (`shadow`: no actor, id or input) | 30 days |
@@ -838,6 +838,11 @@ From `apps/api`, with Neon's CLI signed in (`neon`), `ADMIN_TOKEN` set and `APP_
 8. **`node scripts/backend.mjs epoch` once more**, so that every open page reads everything
    again now that the replay is in.
 9. `node scripts/backend.mjs health --expect current`, and look at what was wrong.
+10. **Empty the kept branch once the replay is checked.** It holds everyone as they were at the
+    moment of the restore, people erased since included, and Neon will not delete it (below).
+    With its compute from step 5: `psql` on its address, `TRUNCATE` every table of the `public`
+    schema, then remove its compute. Its history past Neon's window goes by itself. The erasure
+    page promises that copies go within 30 days (`docs/owner-setup.md`, item 15).
 
 The order is enforced where it can be:
 
@@ -864,6 +869,98 @@ uploaded after it (they are in `before.ndjson`; ask for a session's help to copy
 The kept branch becomes the parent of `production` and cannot be deleted while `production`
 lives, so every restore uses one of the project's 10 branches for good.
 
+## Erasures
+
+A person asks on `/entrar/apagar` (C27.14, `docs/design/notes/erasure.md`). At once they are
+signed out everywhere and hidden: each group sees their Player unlinked, nobody finds them by
+their code. Signing in within 7 days cancels it, with everything as it was. On day 8 the daily job
+erases them: `.github/workflows/erasures.yml`, `node scripts/backend.mjs erasures run`.
+
+What the job does, for each request past its 7 days, then for every erasure in the log:
+
+1. **The command** `erasePerson`, as the person, with an id made from the request's. Their
+   Players stay in each group with the group's names, every game and every money row, unlinked
+   for good; their profile, photos, availability, the vouches they gave, open invitations,
+   pending applications and their tags in media go, and so does what they uploaded that no row
+   uses (a face for a player never added, a receipt no entry took); an upload a group still uses
+   stays the group's. Organizers see a notice on the roster for
+   30 days, never naming anyone.
+2. **The rows:** the typed tables keep a removed row's body beside its `gone` mark, so their
+   Person, photos, availability and vouches, removed now or by them long before, keep only their
+   ids.
+3. **The log:** their own profile, code, contact and availability commands keep their shape
+   without what they said about themselves, in a transaction that touches only `store_commands`.
+4. **The files:** their photos' bytes leave Postgres; in S3 they are tagged `erased` and the
+   bucket's rule removes them (`docs/owner-setup.md`, item 15).
+5. **Sign-in:** their claim links, old sign-in links and any email link waiting go.
+6. **The account** last, and with it its sessions, providers and grants.
+
+Every step is safe to repeat, and each run finishes what an earlier one left: a run cut anywhere
+(`--through <step>` stops after one, to prove it) ends the same on the next. Before the account
+goes the job reads the store whole and stops if anything still names the person. Between the
+command and the account's deletion nobody can sign in to that account.
+
+**A guest forgotten by their group** (`forgetPlayer`, "Esquecer este jogador" on the Player's
+menu) is finished by the same run, for 40 days after the command: the commands that added or
+edited that Player keep only "Jogador N" in the log, and the face's bytes go as an erasure's do.
+A run that fails there names the player (`failed  player <id>`).
+
+**A red run** names each request it held or step that failed:
+
+- **held, `signedIn`:** the person has a session made after asking, so the sign-in should have
+  cancelled the request. Look at `store_events` for that account's sign-in around then; nothing
+  is erased until it is understood.
+- **held, `cancelFailed`:** they signed in and the cancel failed (the sign-in failed too). The
+  request is theirs to cancel: ask them, by the contact they used, whether to go on.
+- **failed, `Still theirs: people, players`** after the API was rolled back past this feature:
+  while rolled back, an older build let a new account claim a Player that shared the erased
+  person's id. Nothing is deleted; the new account is someone else's. Look at that claim in
+  `store_commands` and decide with the owner.
+- **failed:** the step and the error. The next run tries again; a step that keeps failing is a
+  bug to fix, and the account stays until it is.
+
+### The operator's door
+
+Every command here runs as the person it concerns, on the operator's channel, and keeps its
+`--reason` in the command log for good. A reason says what kind of request came, from which
+channel, and how it was checked ("email request, confirmed in the app"; "guardian, document
+checked"). It never carries a name, an email, a phone or the proof itself. Nothing here works
+while erasures are shut (`docs/owner-setup.md`, item 15).
+
+- `backend.mjs erasures`: who is waiting (and when it is due), and the erasures and forgotten
+  guests the daily run is still finishing. Ids and times only.
+- `backend.mjs erase <personId> --reason "..." [--leave-groups]`: erases now, with no grace.
+  Their sessions end, then the request and the erasure are commands, and the steps after it run
+  at once; the answer shows that run. Refused while they are the only organizer of a group,
+  unless `--leave-groups`.
+- `backend.mjs organizer <groupId> <playerId> --reason "..."`: the person linked to that Player,
+  a member of the group, becomes an organizer.
+- `backend.mjs forget <playerId> --as <personId> --reason "..."`: forgets a guest as an
+  organizer of its group (`--as`), who agreed.
+
+**A request by email.** Never act on the sender's address alone.
+
+1. Reply asking them to sign in and ask in the app (`/entrar/apagar`): that is the normal way,
+   with its 7 days to change their mind.
+2. If they cannot sign in (they lost the email), ask what only the account holder knows: the
+   groups, recent days, a balance. Decide; if it holds, `erase` with a reason that says how it
+   was checked.
+3. If they are a group's only organizer, ask them to hand it over or delete it. If they will not
+   answer, erase anyway with `--leave-groups` (decision C): the group keeps its records with no
+   organizer until a member asks, by the contact, to take it over (`organizer`).
+
+**A guardian, for a minor with an account.** Ask for proof that they are the guardian (a
+document showing them as the parent). Look at it, never keep it, and reply only that it was
+checked. Ask the minor's account to confirm if it can be reached. If not, or if it refuses, the
+guardian's word stands (LGPD article 14). Then run `erase`, with no grace, so the minor's account
+cannot cancel it.
+
+**A family, for a guest with no account.** The data is the group's record, not theirs to prove.
+Forward the request to the group's organizers, tell the family who they are by role (never by
+name), and that they may go to the ANPD if the group refuses. If the group has no organizer,
+or none acts within the legal time, `forget` it: `--as` an organizer who agreed, or first make
+one with `organizer`.
+
 ## Export and import
 
 `node scripts/backend.mjs export --out store.ndjson` writes everything, one JSON record per
@@ -887,6 +984,21 @@ stops half way** (a lost connection, a crash), the store stays marked. Either ru
 command with the same file again: it picks up, since every piece is safe to send twice; or
 give it up with `node scripts/backend.mjs import --abandon`, which removes what was loaded
 and lets the store take writes again. A different file is refused until one of the two is done.
+
+**Erasures outlive an old file.** With `--out`, an export also writes the erasures and forgets
+it holds beside it (`store.ndjson.erasures.ndjson`: ids and times, no names or emails). A file
+from before someone was erased would bring them back. So import with the newest list:
+`import old.ndjson --erasures <newest .erasures.ndjson, or the newest export itself>`. Once the
+file is loaded, every erasure and forget on the list is applied again. One already in the file
+is only finished, and one whose person is not in the file is skipped. An erasure runs with no
+grace and even for a group's only organizer. A forget runs as the organizer who made it, and
+fails for you to see if they do not organize that group in the old file; then use `organizer`
+and `forget` ("The operator's door"). The steps after (the names in the log, the photos'
+files) are the daily run's: run `erasures run` once. `erasures reapply <list>` does the same
+step alone, after an import made without the flag. Erasures must be open on the store you
+import into. The list is applied after the import finishes, so the store already takes writes.
+**If that step fails, the people on the list are back until it succeeds**: run `erasures
+reapply <list>` again at once.
 
 ## Moving to the typed store
 

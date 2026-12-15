@@ -1,0 +1,13 @@
+-- An erased person's lines in the link log outlive their Person (C27.14, day
+-- 8; docs/design/notes/erasure.md section 10). The lines are append-only and
+-- keep the person's id, an opaque key that says nothing about them: it is
+-- what refuses a claim of a Player that shared it. The live store keeps the
+-- Person's row as a tombstone, so the key holds there, but an export carries
+-- no tombstone, and an import of a store with an erasure in it stopped the
+-- typed tables at the first such line. Dropping the key is the honest shape:
+-- a line may name a person who is no longer kept.
+-- Loosens only (rule 1): the build before this one writes no line the key
+-- would refuse and reads none differently.
+-- Undone by: adding the key back NOT VALID, which leaves the erased lines and
+-- checks only rows written after.
+ALTER TABLE "player_links" DROP CONSTRAINT "player_links_person_id_fk";

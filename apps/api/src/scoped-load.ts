@@ -239,7 +239,9 @@ function person(batch: Batch, id: string): Part {
     const own = `scope IN (SELECT 'p:' || id FROM ${selves})`
     return (resource) => {
       if (resource === 'people') return `(key = ${self} OR ${own})`
-      if (resource === 'players') return `(key = ${self} OR body->>'personId' = ${self} OR ${own})`
+      /* With the Players held aside while their erasure waits, never acting as them (C27.14). */
+      if (resource === 'players')
+        return `(key = ${self} OR body->>'personId' = ${self} OR body->>'erasureHold' = ${self} OR ${own})`
       if (resource === 'groupInvitations')
         return `(${own} OR body->>'playerId' IN (SELECT id FROM ${selves}))`
       return own
@@ -264,7 +266,8 @@ function copiedPerson(
     const all = p(pgArray(selves))
     return (resource) => {
       if (resource === 'people') return `key = ${self}`
-      if (resource === 'players') return `(key = ${self} OR body->>'personId' = ${self})`
+      if (resource === 'players')
+        return `(key = ${self} OR body->>'personId' = ${self} OR body->>'erasureHold' = ${self})`
       if (resource === 'groupInvitations') return `body->>'playerId' = ANY(${all}::text[])`
       return null
     }

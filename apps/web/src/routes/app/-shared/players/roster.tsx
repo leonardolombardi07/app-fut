@@ -34,6 +34,7 @@ import {
 } from './scope'
 import { listViewOf, type ListView, type PlayersTab } from './search'
 import { PhoneViewButton, rosterViews, useView, ViewSwitch } from './views'
+import { ErasedNotice } from './erased-notice'
 
 /* A drawer with photo and country pickers: loaded as its button is neared. */
 const addPerson = lazySheet(() =>
@@ -225,6 +226,7 @@ function MemberRoster({
           ) : view === undefined ? null : (
             /* Unknown only before the first layout effect, which is never painted (`useView`). */
             <>
+              {adds ? <ErasedNotice groupId={groupId} /> : null}
               {place.sections === undefined ? null : (
                 <TeamChips sections={place.sections} value={team} onValueChange={setTeam} />
               )}

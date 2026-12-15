@@ -128,6 +128,7 @@ function factsFor(reader: Reader, db: Db, at: Instant) {
       named: namedIds,
       shownPhotoOf: (playerId) => shownPhotoOfIn(db, playerId, at),
       avatarOf: (groupId) => db.get('groups', groupId)?.avatar,
+      erasing: (personId) => db.get('people', personId)?.erasure !== undefined,
       caixa: caixaOf,
     }
   }

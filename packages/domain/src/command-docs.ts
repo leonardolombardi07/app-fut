@@ -81,6 +81,12 @@ export const commandDocs = {
     trust: true,
     destructive: true,
   },
+  forgetPlayer: {
+    description:
+      "Forgets a player of the group whom no person holds, for good: its name becomes the neutral 'Jogador N' (N numbered per group, fixed once given) and its last name, nickname, photo, contact, birth date, body, country, club and code go; position, attributes and playstyles stay, and so does every game, money row and opinion of the group. For a guest's family asking to remove them. Organizers only (roster.edit). The players joined into it earlier were the same person: the group's log of links names them by the label too. Refused for a player linked to a person or held for an erasure (the person erases their own account) and for one already forgotten, and with the code unavailable (nothing written) until erasures are open on this server, since their daily run finishes it. A balance still owed stays on 'Jogador N'. The reason field is the operator's alone (acting for a family by the contact): sent by anyone else it is refused.",
+    trust: true,
+    destructive: true,
+  },
   mergePlayers: {
     description:
       "Joins two players of one group into one: every row of the group naming merge then names keep, and merge is gone. Organizers only (roster.edit). Refused when the two appear on one day (one pelada, one match, one poll), and when either is linked to a person (offer them the other player with inviteToGroup's linkPlayerId instead: accepting joins the two). Writes a line to the group's log of links (playerLinks) naming the merged player and who joined them; tells no one else.",
@@ -89,7 +95,7 @@ export const commandDocs = {
   },
   setPersonCode: {
     description:
-      "Gives the signed-in person a new code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. The server makes the code and ignores the one sent: read it back from the person. Only the person themself.",
+      'Gives the signed-in person a new code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. The server makes the code and ignores the one sent: read it back from the person. Only the person themself.',
     trust: true,
     destructive: true,
   },
@@ -594,6 +600,28 @@ export const commandDocs = {
     description:
       "Marks a player profile as claimed (an account, identity not verified), how a guest who joined by link gets an account. A group's player starts a person with its id, who it says they are and how it plays, and is linked to it; the group keeps the names it recorded. Works without signing in; a signed-in caller may only claim their own profile. Does nothing if already claimed or linked.",
     trust: true,
+  },
+  requestErasure: {
+    description:
+      "The signed-in person asks to have their data erased. At once their players in every group read as unlinked and nobody finds them by their code or invites them, and the invitations waiting for them are withdrawn (a cancel sends them again), so groupIds names those groups too; after a grace of seven days the erasure itself may run. Signing in again within the grace cancels it. Refused to the only organizer of a group, who hands it over or deletes it first, except a group the operator names in orphaning (a request by the contact the person would not answer), which is left with no organizer until a member takes it over. Sent only by the account's own page (or the operator) after a sign-in in the last ten minutes, which also signs the person out everywhere; refused to assistants and to POST /commands.",
+    trust: true,
+    destructive: true,
+  },
+  cancelErasure: {
+    description:
+      "Cancels the person's waiting request to be erased: their players are linked again and their code comes back, everything as it was. Run by signing in again within the grace; refused to assistants and to POST /commands.",
+    trust: true,
+  },
+  restoreOrganizer: {
+    description:
+      "Makes the person acting an organizer of the group, where they are a member: by the operator, with their agreement by the contact, for a group whose only organizer is erased or must be (a guardian's request). The reason is kept in the log and names no one. Refused with the code unavailable while erasures are not open on this server; refused to assistants and to POST /commands.",
+    trust: true,
+  },
+  erasePerson: {
+    description:
+      "Carries out a person's request to be erased, past the seven days of grace (or earlier, by the operator, on a request made by the contact). Irreversible: their players stay in each group as the group recorded them, with every game, tally and money entry, and are unlinked for good; their profile, photos, availability, the vouches they gave, open invitations, pending applications and tags in media go. Their organizer role ends with the link: a group they alone organized has none. The operator's early erasure keeps a reason in the log that names no one. Run by the server's daily job; refused to assistants and to POST /commands.",
+    trust: true,
+    destructive: true,
   },
   verifyIdentity: {
     description:

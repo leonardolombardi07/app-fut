@@ -1,5 +1,7 @@
 import {
   CommandEnvelope,
+  accountRouteCommands,
+  operatorOnlyField,
   GroupId,
   commandNames,
   ledgerAccess,
@@ -116,7 +118,23 @@ export async function dryRun(
   actor: string | null,
   scopes?: readonly AgentScope[],
 ): Promise<CommandPreview> {
+  if (isCommand(name) && accountRouteCommands.has(name)) {
+    return {
+      accepted: false,
+      status: 403,
+      error: { code: 'forbidden', message: 'This is asked for on the account page only' },
+      seq: 0,
+    }
+  }
   const envelope = CommandEnvelope.safeParse(body)
+  if (isCommand(name) && operatorOnlyField(name, envelope.data?.input) !== null) {
+    return {
+      accepted: false,
+      status: 403,
+      error: { code: 'forbidden', message: 'Only the operator sends this field' },
+      seq: 0,
+    }
+  }
   /* A dry run tells a held code from an unknown one as surely as the command: it spends the same budget. */
   const lookup =
     actor === null
@@ -175,6 +193,10 @@ export async function applyCommand(
   /** Told what the command wrote into each subject (`POST /api/v1/commands`). */
   onWrote?: (wrote: WroteUncut[]) => void,
 ): Promise<ApiResponse> {
+  if (isCommand(name) && accountRouteCommands.has(name)) {
+    /* Asked for on the account's own page, after a fresh sign-in, and nowhere else (C27.14). */
+    return refused(403, 'forbidden', 'This is asked for on the account page only')
+  }
   const envelope = CommandEnvelope.safeParse(body)
   const lookup = codeLookupIn(name, envelope.success ? envelope.data.input : undefined)
   if (lookup === undefined) {
@@ -200,6 +222,9 @@ async function applyChecked(
 ): Promise<ApiResponse> {
   const envelope = CommandEnvelope.safeParse(body)
   const commandId = envelope.success ? envelope.data.commandId : ''
+  if (isCommand(name) && operatorOnlyField(name, envelope.data?.input) !== null) {
+    return refused(403, 'forbidden', 'Only the operator sends this field')
+  }
   if (
     foundsGroup(name, envelope.success ? envelope.data.input : undefined) &&
     !mayFoundGroup(actor)

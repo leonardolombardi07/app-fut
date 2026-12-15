@@ -292,3 +292,188 @@ Pieces 1 to 4 and 8 can go in any release. Pieces 5 and 6 go only after the owne
   - the email provider's retention;
   - whether an S3 lifecycle tag filter applies to noncurrent versions;
   - the ANPD's current response-time rules.
+
+## 9. Asking and the grace, as built (C27.14 P1 and P2, 2026-12-14)
+
+The owner's decision 65 is built up to the irreversible part, on branch `claude/c27-14-erasure-build`. Section 7's pieces 2 and 3 became this: the rule module (`@repo/domain` `erasure.ts`) and the ask with its grace. `erasurePlanOf` moves to piece 5, where its plan is used.
+
+**The hold.** Asking does not set a flag that every read must remember. It writes, reversibly:
+
+- each Player linked to the Person moves its link aside, into `erasureHold`, in the same place in the row;
+- the Person's code moves into the request (`Person.erasure`: id, asked, due, the code).
+
+So every read already in the app sees each of those Players as a guest's, and nobody finds the person by their code. No read rule had to learn erasure: the read rules only strip the hold and the request, which are server-only. Money rows are not touched. A held Player cannot be offered, merged, linked or claimed. A cancel moves each link back and gives the code back if nobody took it meanwhile; the rows are then exactly what they were. The money and trust suite proves it on the fixture, for whole reads and "since" (`erasure.spec.ts`, `subjects.spec.ts`).
+
+**Asking.** Asking happens on the account page only (`/entrar/apagar`, `POST /api/account/erasure`). `requestErasure` and `cancelErasure` are refused on `/commands`, MCP and batches. Asking needs three things:
+
+- a sign-in in the last 10 minutes (the session's start, since sessions are never extended);
+- no group where the person is the only organizer;
+- the app offering it (below).
+
+Sessions end first, then the command runs: cut in between, the person is only signed out.
+
+**Cancelling.** Any way of signing in makes a session, and making one cancels a waiting request, before the session exists (`auth.ts`, `cancelWaitingErasure`). If the cancel fails, the sign-in fails, and an `erasureCancelFailed` event is kept. Piece 5 refuses to erase anyone with such an event, or with any session, after their request. The landing then opens `/entrar/apagar?cancelado=1`, which says the request was cancelled.
+
+### The six questions settled before piece 5
+
+**(a) A fresh sign-in.** Bruno has been signed in for weeks. He opens "Apagar meus dados" (`/entrar`, signed in). The page shows everything, then in place of the button:
+- "Para confirmar que é você, entre de novo";
+- one button per way of signing in (Google today).
+
+The button keeps `/entrar/apagar` as the page to return to, then starts Google. Google may not ask him anything if he is signed in there, and he lands back on the same page, now with the button. A refusal for staleness (the 10 minutes ran out on the page) says the same and offers the same buttons. Signing in with someone else's account is one tap away ("Trocar de conta"), and it also comes back.
+
+**(b) Day 8, resumable and loud** (built in piece 5). The order of the writes:
+
+1. The store writes, as one command (`erasePerson`): each held Player is unlinked for good, with a line each; the Person is deleted; the person's own command inputs are rewritten. Its command id is derived from the request id, so a rerun is acknowledged, not repeated.
+2. Then `auth_user` is deleted, which cascades sessions, accounts and grants.
+
+A run cut after step 1 finds the request done and only deletes the account. A run cut before it starts again. The other order would leave a store Person with no account, which a sign-in can never cancel or finish. The job lists the due requests, runs each, and exits non-zero if any failed, so GitHub emails the owner. It also refuses, and fails, for a request with a session or an `erasureCancelFailed` event after it.
+
+**(c) The face.** Tagging the photo `erased=1` deletes nothing by itself. The object goes when a bucket lifecycle rule on that tag expires it. **That rule is a setting the owner makes in AWS (section 7, piece 4), and nothing is erased until it exists.** The app stops serving the photo at once, whatever the bucket does: from piece 5, the photo route answers 404 for an erased person's photo. During the grace the photo stays: nothing links it to the held Players, and a cancel must find it.
+
+**(d) Copies.** The confirm screen promises exactly this:
+- the account and profile are erased from the date shown;
+- the backups we keep delete themselves within 30 days;
+- other people's devices drop the data when they next connect.
+
+The 30 days hold because:
+- Neon keeps 6 hours of history;
+- a `pre-release` branch expires 7 days after it is made;
+- S3's old versions go in 30 days;
+- the export has no bucket yet. When one is chosen, its lifecycle must be 30 days or less for this sentence to stay true (decision 65: 30 days).
+
+The runbook (piece 7) says the same and no more.
+
+**(e) The switch.** A request the app takes must be carried out, so the app takes one only while `ERASURES=on` on the API. Until then `/entrar/apagar` says to write to the privacy policy's contact, as `/privacidade` does, and the API refuses to ask (503). The owner turns it on once three things are in place:
+- piece 5 is released;
+- the S3 rule is set (c);
+- `erasures.yml` is on.
+
+A request is never left waiting with nothing to finish it.
+
+**(f) The notice to organizers.** For 30 days after day 8, each group the person played in shows its organizers one line on the roster: "Uma conta ligada a um jogador do grupo foi apagada. O jogador continua no grupo com o nome que vocês registraram." It names no one: the group still knows the Player by its own name, and the notice does not say which one. It is built in piece 5.
+
+**`/privacidade`** gains one sentence in "Seus direitos", naming no channel that could stop being true: "Você também pode pedir que sua conta e seus dados pessoais sejam apagados. O contato no começo desta página atende esse pedido."
+
+
+## 10. Day 8, as built (C27.14 P3, 2026-12-14)
+
+The daily job (`erasures.yml`, `backend.mjs erasures run`, `POST /api/admin/erasures/run`; `apps/api/src/erasure.ts`) refines (b) in three ways.
+
+**The rest is finished from the log, not from the request.** Once `erasePerson` commits, the request is gone with the Person, so a list of due requests never finds a run cut after it. So the job runs in two passes. The first carries out each request past its grace with the command. The second takes every `erasePerson` the log holds and finishes it, each step safe to repeat:
+1. the rows the command removed;
+2. the log;
+3. the files;
+4. the sign-in rows;
+5. the account, last.
+
+The same pass finishes an erasure that a replay applied again after a restore. It stops looking at an erasure once its account is gone and 40 days have passed: a restore reaches back 7 at most, and brings the account back with it. Before the account goes, the job reads the store whole and stops if anything still names the person.
+
+**The log is rewritten in a step of its own.** It is not part of the command, and it runs in a transaction that touches only `store_commands`, because the database's guard (`app.rewrite`) opens the money rows too. It covers the person's own commands that say who they are: profile, code, contact, availability. Their shape stays, so the log still parses and can be replayed (`erasedCommandInput`). What a group recorded of its Players is the group's and stays, names included (decision 4).
+
+**A removed row keeps only its ids.** The typed tables keep a removed row's body beside its `gone` mark: the keys and scope checks read it. So the Person, their photos, availability and vouches (removed by the command, or by them long before) still said what they said. That step leaves each only `id` and its `...Id` fields.
+
+**Between the command and the account, nobody signs in to it.** The sign-in hook finds the account's Person gone with an `erasePerson` in the log, and refuses the link as used (403, the page asks for a new one).
+
+What the command takes, in every group where something of theirs is (the API names them by reading the store whole):
+- the link of each held Player, ended with an `unlinked` line marked `erased`;
+- their Person, photos and availability;
+- the vouches they gave;
+- open invitations to them (withdrawn) and their pending applications (withdrawn, or gone for a team's);
+- their tags in media, while the media stays;
+- what they uploaded that no row uses (a face for a player never added, a receipt no entry took, a picture nothing shows), rows and bytes, by the same route as their photo. An upload a row of a group still uses stays the group's (decision F).
+
+A face the group showed through the link goes with it.
+
+Three findings fixed on the way:
+- **An import of a store with an erasure in it stopped the typed tables.** The link log keeps the erased person's id (it is what refuses a claim of a Player that shared it), and its key to `people` failed once the export, which carries no removed row, was read back. Migration `20261215003946_erased_person_links` drops that key: a line may name a person who is no longer kept.
+  - **Why this is the model, not a shortcut.** The link log is history: each line says what was true when it was written, and history outlives the people in it, as the command log's `actor` does. A key says the Person exists now, which a line cannot promise. The other ways keep a removed person in every copy: the export would have to carry the Person's tombstone (the copy that outlives everything, saying someone with this id existed), or the import would have to make tombstones up.
+  - **What still holds while a Person exists.** Every line is written by a handler, in the transaction that reads the acting Person (a claim, an invitation, a link), and a Person is removed only by `erasePerson`, which writes their last line. The keys to `groups` and `players` stay.
+  - **Rollback.** Production's build runs on a store with it applied (its health reads `ahead`, as in any release), after an erasure too, and imports an export taken after one. Undoing it adds the key back `NOT VALID`, which leaves the erased lines and checks only new ones. While rolled back, that build does not refuse a claim of a Player that shares an erased id; the job then stops with "Still theirs" and deletes nothing (`docs/operations.md`, "Erasures").
+- **A held Player is now in its person's own subject** (`me`). Before, the scoped runner could not see a group the API left out of a cancel, so the check that every group is named passed when it should not have. The person's extent now loads held Players, which never act as them.
+- **A Player that shares the erased person's id** (a profile from before Person and Player) can no longer be claimed. A claim starts a Person with the Player's id, which would bring that id back for someone else. The group offers the Player instead.
+
+(d) under the real settings: the export bucket kept exports 180 days, so the owner's item 15 sets it to 28. A restore keeps the replaced state as a branch Neon will not delete, so `docs/operations.md`, "Restoring", step 10 empties it. The page's sentence on copies is true under exactly item 15's settings.
+
+## 11. Forgetting a guest, as built (C27.14 P4, 2026-12-14)
+
+Mário opens Seu Zé's Player, then "..." and "Esquecer este jogador". The sheet says what goes, what stays, that a balance still owed stays on "Jogador N" where nobody can tell whose it was, and that it cannot be undone. On confirming:
+
+- **The command** `forgetPlayer { groupId, playerId }` (`roster.edit`) rewrites the Player as `forgottenPlayer` in `@repo/domain`: the name "Jogador N" with `forgotten: N`. N is one past the highest forgotten number in the group, so it is never reused. The Player keeps its id, group, standing, age band, positions, foot, skill moves, attributes and playstyles. Everything else goes: last name, nickname, photo, contact, birth date, height, weight, country, club and code. Its photos' rows go too. The Players joined into it earlier were the same person, so the group's log of links names them by the label too; a forgotten Player joined into another keeps its number given (`mergedForgotten` on the line). Nothing else is written: every game, money row, review, tie and media tag stays as it was. It is refused for a Player a person holds (linked, or held for that person's erasure) and for one already forgotten.
+- **The daily job** (`erasures run`) finishes it for 40 days after the command, safe to repeat:
+  - the `addPlayers` and `updatePlayer` commands that named that Player, or a Player joined into it, keep their shape with only the label (`forgottenCommandInput`), so a replay adds "Jogador N" and forgets it again;
+  - the tombstones of the Players joined into it keep only their ids;
+  - the photos' bytes go as an erasure's do.
+- **Closed until erasures open.** The command is refused `unavailable` until the API's `ERASURES=on` on a build that writes shape 14, and the menu shows it with the web's `VITE_SHOW_ERASURES`. The job that finishes it runs only then, and a forget it never finished would leave the name in the log and the face in the bucket.
+- **Shape 14.** `forgotten`, like the hold, the request and the `erased` line, is a field an older build drops when it writes the row. This release learns it (`rowShape.reads` 14). Erasures stay shut until a later release raises `writes` to 14, after shape 13's write half. From then on, a rollback to a build that would strip them is refused writes (`outdated`) instead.
+- **f849ab12's web on the new API** reads `forgotten` as an unknown field and shows "Jogador N" as the name.
+- **What it does not do:**
+  - It does not close an offer already sent for that Player. A group can still offer "Jogador N" to someone it knows was him (2.5).
+  - It does not stop an organizer from typing a name again: the record is the group's, and the person is not there to ask.
+- **Proven** in the money and trust suite:
+  - the label and what goes (domain);
+  - the numbering per group;
+  - money unchanged and nothing appended (handlers);
+  - organizers only, never a held Player, and once, with a resent id acknowledged.
+
+
+## 12. The operator's door, as built (C27.14 P5, 2026-12-15)
+
+The requests that come by the contact are handled with four `backend.mjs` commands. Each one runs as the person it concerns, on the operator's channel. The procedures are in `docs/operations.md`, "Erasures".
+
+- **`erasures`**: who is waiting and when they are due, and the erasures and forgotten guests the daily run is still finishing. It shows ids and times only.
+- **`erase <person> --reason`**: erases now, with no grace (2.4, and B.2 when the person cannot sign in).
+  - Their sessions end first.
+  - A request already waiting is used as it is; otherwise the request is sent.
+  - Then `erasePerson` runs with `early` and the reason, and the steps after it run at once.
+  - Run again after a cut, it only finishes the steps after the command.
+  - It is refused for the only organizer of a group unless `--leave-groups` (decision C). That sends the group in `requestErasure`'s `orphaning`, a field only the server may send.
+- **`organizer <group> <player> --reason`**: the command `restoreOrganizer`, server only. The member linked to that Player becomes an organizer. It covers a group left with none, and a guardian's request where the minor is the only organizer.
+- **`forget <player> --as <person> --reason`**: `forgetPlayer` as an organizer who agreed. Its `reason` is refused from anyone but the operator, so free text from a client never stays in the log.
+
+Further rules:
+- **An erasure ends the organizer role with the link.** The erased Players stay members and are counted as no organizer. So a group left with none has none, and the member who takes it over is its only organizer, with the usual guard.
+- **The reason is kept in the log for good.** It says what kind of request came, from where, and how it was checked. It never names a person, an email or the proof.
+- **All of it is shut with erasures** (`erasuresWritable`).
+
+**The line on the home (2.2), built 2026-12-15.** Rafa plays in Quinta. Ana, its only organizer, was erased by email. Rafa opens Quinta and, above everything else, reads that the group has no organizer:
+- what that means: everything recorded is still there to see, but no one can schedule a game or touch the caixa or the roster;
+- the one way out: a button that writes to the app's contact, where he asks to take it over and the operator runs `organizer`.
+
+Every member sees the same block, so nobody meets a silent dead end. It shows only after the erasure: during the grace, Ana may still cancel, and her held Player keeps the role (`inCharge` already counts it as no organizer, so nobody can be erased leaning on her). Once a member takes the group over, the block is gone. The block is calm, never volt, since this is about trust.
+
+## 13. Erasures outlive an old export, as built (C27.14 P6, 2026-12-15)
+
+- **The list.** `backend.mjs export --out f` also writes `f.erasures.ndjson`: one line per erasure and forget in the export.
+  - Each line holds ids and times only: the person, or the player with its group and the organizer who forgot it.
+  - It is read from the command log, so no table holds it, and any export can serve as the list.
+  - It names the person's account by id (`erasePerson`'s `accountId`, filled by the server), never by email. An account that signed in before the file, and claimed and was erased after it, is untied to the person in the file, so it is found by that id: the import deletes it, and so does the daily run after a restore.
+- **The import.** `import old --erasures <newest list or export>` loads the file, then applies every line again (`POST /api/admin/erasures/reapply`). `erasures reapply <list>` does the same alone.
+  - Each line is safe to repeat: one already in the file is only finished, and one whose person is not in the file is skipped.
+  - An erasure is re-applied with its original erasure id (the same command id), no grace, and even for an only organizer (the person asked already).
+  - A forget runs as the organizer who made it. It fails for the operator to see if that person does not organize the group in the old file.
+  - The steps after each command are the daily run's.
+- **A restore** replays the log, which already holds the erasures (section 10). Proven: the operator's commands (`restoreOrganizer`, `requestErasure` with `orphaning`, `erasePerson` with `early`, `forgetPlayer` with a reason) replay through `backend.mjs replay`, and the daily run then finishes each erasure, by account id where needed.
+- **Waits for the bucket** (record only): keeping the list in the bucket beside each export, and the export's 28-day age (owner item 15).
+
+## 14. Crossing staging, as built (merge of 75ea9b68, 2026-12-15)
+
+Staging brought codes minted by the server, invitations that carry the Person's card (C27.16), and the opening's write half (C27.3). Where they meet erasure:
+
+- **Bruno asks to be erased while Quinta's invitation waits for him.**
+  - The request withdraws every pending invitation that asks him, and keeps their ids. So the group's list, its subject and a "since" all show it withdrawn, and his card travels with none.
+  - `requestErasure` names those groups too, as it names his Players' groups.
+  - If he signs in within the grace, the cancel asks again: each invitation is pending once more.
+  - At day 8 they simply stay withdrawn.
+- **Nobody reaches him meanwhile.**
+  - A Person waiting to be erased reads to themself alone, by the list and by the named cards alike.
+  - Inviting him, by code or by his Player, finds nobody (`notFound`, the same as someone gone).
+- **His code.**
+  - It is held aside at the request, so nobody finds him by it.
+  - No new one is minted while he waits.
+  - A replayed `setPersonCode` from the log is refused while he waits, and finds no one after he is erased.
+- **Ana recorded Quinta's opening and was then erased.**
+  - The entry names her Player, which stays the group's. The pot's cash and the entry are unchanged, as for any money row.
+- **`rulesVersion` stays 8.**
+  - Nothing a device already holds turns hidden without a write: the invitations change by a write that "since" carries.
+  - No Person was waiting to be erased before this build, since erasures are shut.

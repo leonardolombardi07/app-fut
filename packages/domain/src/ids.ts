@@ -114,6 +114,10 @@ export type LogEntryId = z.infer<typeof LogEntryId>
 export const TallyId = z.string().min(1).brand<'TallyId'>()
 export type TallyId = z.infer<typeof TallyId>
 
+/** A person's request to have their data erased (`requestErasure`). */
+export const ErasureId = z.string().min(1).max(100).brand<'ErasureId'>()
+export type ErasureId = z.infer<typeof ErasureId>
+
 /** An instant in UTC, ISO 8601. Displayed in the user's timezone by the UI. */
 export const Instant = z.iso.datetime().brand<'Instant'>()
 export type Instant = z.infer<typeof Instant>

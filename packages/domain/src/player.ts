@@ -215,6 +215,20 @@ export const Player = z.object({
    * linked by the row upgrade, older than any window an organizer has.
    */
   linkedAt: Instant.optional(),
+  /**
+   * The Person this Player is linked to, held aside while that person's
+   * request to be erased waits out its grace (`requestErasure`): to everyone
+   * the Player reads as unlinked, and `cancelErasure` puts it back as
+   * `personId`. The server's alone: every read rule leaves it out.
+   */
+  erasureHold: PersonId.optional(),
+  /**
+   * Forgotten by its group (`forgetPlayer`, C27.14 decision D): its name is
+   * the neutral "Jogador N" with this N, numbered per group and fixed once
+   * given, and nothing that says who they were is kept. History, money and
+   * the group's opinions stay.
+   */
+  forgotten: z.number().int().positive().optional(),
   /** The membership it absorbed: old attribute changes, and P2's widened commands, name it. */
   membershipId: MembershipId.optional(),
   /** Member (with role and billing), visitor or left. */

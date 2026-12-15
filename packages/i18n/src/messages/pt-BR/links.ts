@@ -12,6 +12,7 @@ export const links = {
   'link.menu.join': 'Juntar com...',
   'link.menu.log': 'Histórico de vínculos',
   'link.menu.notMe': 'Este perfil não é meu',
+  'link.menu.forget': 'Esquecer este jogador',
 
   'link.offer.title': 'Enviar o perfil de {name}',
   'link.offer.description':
@@ -34,6 +35,11 @@ export const links = {
   'link.undo.description':
     'O perfil volta a ser só do grupo, com os mesmos jogos e o mesmo saldo. A pessoa fica sabendo. Depois dá para enviar o perfil a quem for de fato.',
   'link.undo.confirm': 'Desfazer o vínculo',
+
+  'link.forget.title': 'Esquecer {name}?',
+  'link.forget.description':
+    'Para quem pediu para sair do app sem nunca ter tido conta. O nome vira "Jogador N" e saem a foto, o apelido, o contato, a data de nascimento, a altura, o peso e o clube. Ficam os jogos, as notas do grupo e o dinheiro: um saldo em aberto fica em "Jogador N", e ninguém mais saberá de quem era. Não dá para desfazer.',
+  'link.forget.confirm': 'Esquecer o jogador',
 
   'link.notMe.title': 'Este perfil não é seu?',
   'link.notMe.description':
@@ -70,6 +76,9 @@ export const links = {
   'link.log.linked.claim': '{person} assumiu o perfil pelo link de vínculo',
   'link.log.unlinked.by': '{by} desfez o vínculo com {person}',
   'link.log.unlinked.self': '{person} disse que o perfil não era seu',
+  'link.log.unlinked.erased': 'A conta ligada a este jogador foi apagada',
+  'link.erased.notice':
+    'Uma conta ligada a um jogador do grupo foi apagada. O jogador continua no grupo com o nome que vocês registraram.',
   'link.log.joined.by': '{by} juntou {merged} a este perfil',
   'link.log.joined.person': '{person} juntou {merged} a este perfil ao aceitar',
   'link.log.joined.into': 'Juntado a {kept}',

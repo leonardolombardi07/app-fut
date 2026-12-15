@@ -145,6 +145,7 @@ const parts: LegalPart[] = [
         ],
       },
       { kind: 'text', id: 'privacy.rights.how' },
+      { kind: 'text', id: 'privacy.rights.erase' },
       { kind: 'text', id: 'privacy.rights.object' },
     ],
   },

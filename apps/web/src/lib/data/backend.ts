@@ -1,7 +1,7 @@
 import { createApiClient, type ApiClientOptions } from '@repo/api-client'
 import { type FileStore } from '@repo/mocks'
 import { z } from 'zod'
-import { bookingsShown } from '@/lib/unfinished'
+import { bookingsShown, erasuresShown } from '@/lib/unfinished'
 import { newCommandId, newId } from './clock'
 import { currentPlayerId } from './persona'
 import { prototypeEnabled } from './prototype'
@@ -108,7 +108,7 @@ async function startMockServer(): Promise<void> {
     /* The prototype pretends what only a provider can check; the real API refuses it. */
     simulatedChecks: true,
     /* The areas it shows are open, so the screens and the commands stay in step. */
-    open: { bookings: bookingsShown },
+    open: { bookings: bookingsShown, erasures: erasuresShown },
     files: withSeedPhotos(
       indexedDbFiles(),
       (id) => mocks.seedPhotoPath(id) ?? mocks.seedMediaPath(id),

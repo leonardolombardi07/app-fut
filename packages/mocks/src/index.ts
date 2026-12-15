@@ -10,13 +10,7 @@ export { storeOveralls } from './stored-overall'
 export { linkedPlayers, shownPlayer, shownView } from './person-player'
 export * from './http'
 export * from './ids'
-export {
-  closeDuePolls,
-  closeReads,
-  duePollIds,
-  hasDuePolls,
-  type PollScope,
-} from './poll-close'
+export { closeDuePolls, closeReads, duePollIds, hasDuePolls, type PollScope } from './poll-close'
 export { answerQuery, linkOfferOf, type QueryResponse } from './queries'
 export { seedPhotoPath } from './macacos/seed'
 export { seedMediaPath } from './media-seed'
@@ -25,6 +19,7 @@ export {
   actorFrom,
   listedRows,
   asksActor,
+  inCharge,
   membershipsOf,
   playerIn,
   playersOf,

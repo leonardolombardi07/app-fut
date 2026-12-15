@@ -1,4 +1,5 @@
 import {
+  erasedRecently,
   unlinkNotices,
   type GroupId,
   type GroupInvitationId,
@@ -55,6 +56,22 @@ export function useUnlinkNotices(personId: PersonId): Extract<PlayerLink, { kind
       : q.from({ row: rows }).where(({ row }) => eq(row.personId, personId)),
   ).data
   return unlinkNotices(lines ?? noLines, new Set([personId]), at)
+}
+
+/**
+ * Whether an account linked to one of the group's Players was erased in the
+ * last weeks (`erasedRecently`): the roster tells its organizers, never who.
+ */
+export function useErasedRecently(groupId: GroupId): boolean {
+  useReady(coreSubject(groupId))
+  const at = useNow()
+  const rows = useSubjectRows('playerLinks')
+  const lines = useLiveQuery((q) =>
+    rows === undefined
+      ? undefined
+      : q.from({ row: rows }).where(({ row }) => eq(row.groupId, groupId)),
+  ).data
+  return erasedRecently(lines ?? noLines, at)
 }
 
 const noLines: PlayerLink[] = []

@@ -120,7 +120,9 @@ export const SessionTiming = z.object({
 export type SessionTiming = z.infer<typeof SessionTiming>
 
 /** A day's start and duration as the value `setSessionTiming` compares and sets. */
-export function sessionTimingOf(session: Pick<Session, 'startsAt' | 'durationMinutes'>): SessionTiming {
+export function sessionTimingOf(
+  session: Pick<Session, 'startsAt' | 'durationMinutes'>,
+): SessionTiming {
   return { startsAt: session.startsAt, durationMinutes: session.durationMinutes ?? null }
 }
 
@@ -139,7 +141,9 @@ export function sessionEndOf(
  * day may have: what the previous release's start-and-end pair becomes.
  */
 export function minutesBetween(start: string, end: string): SessionMinutes | undefined {
-  const parsed = SessionMinutes.safeParse(Math.round((Date.parse(end) - Date.parse(start)) / 60_000))
+  const parsed = SessionMinutes.safeParse(
+    Math.round((Date.parse(end) - Date.parse(start)) / 60_000),
+  )
   return parsed.success ? parsed.data : undefined
 }
 

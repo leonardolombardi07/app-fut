@@ -85,6 +85,7 @@ function facts(scope: string | null, more: Partial<RowFacts> = {}): RowFacts {
     named: () => new Set(),
     shownPhotoOf: () => undefined,
     avatarOf: () => undefined,
+    erasing: () => false,
     caixa: () => ({ entries: new Set(), receipts: new Set() }),
     ...more,
   }

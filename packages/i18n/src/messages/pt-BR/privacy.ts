@@ -9,7 +9,7 @@
 export const privacy = {
   'privacy.kicker': 'Privacidade',
   'privacy.title': 'Política de privacidade',
-  'privacy.updated': 'Última alteração: 11 de dezembro de 2026',
+  'privacy.updated': 'Última alteração: 14 de dezembro de 2026',
 
   'privacy.summary.title': 'Em resumo',
   'privacy.summary.1':
@@ -131,6 +131,8 @@ export const privacy = {
   'privacy.rights.9': 'revisão de decisões tomadas apenas de forma automatizada.',
   'privacy.rights.how':
     'Para exercer seus direitos, escreva para o contato no começo desta página. Podemos pedir informações para confirmar quem você é. Responderemos nos prazos da lei. Alguns dados podem ser mantidos quando a lei permitir, como descrito em "Por quanto tempo guardamos".',
+  'privacy.rights.erase':
+    'Você também pode pedir que sua conta e seus dados pessoais sejam apagados. O contato no começo desta página atende esse pedido.',
   'privacy.rights.object':
     'Você também pode se opor a um tratamento feito sem o seu consentimento, quando ele estiver em desacordo com a lei, e reclamar à Autoridade Nacional de Proteção de Dados (ANPD).',
 

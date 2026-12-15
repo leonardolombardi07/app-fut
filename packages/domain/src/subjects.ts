@@ -277,6 +277,13 @@ function playerPlacement(row: Row<'players'>): SubjectPlacement {
   if (row.standing?.kind === 'member') placed.in.push(core)
   else placed.named.push(core)
   if (row.personId !== undefined) placed.in.push(subjectKey('me', row.personId))
+  /*
+   * Held aside while an erasure waits, it is still the person's (C27.14): a
+   * cancel or the erasure reaches every one through their own subject, so a
+   * group left out of the list is found, never passed over. Read rules show
+   * the hold to nobody else.
+   */
+  if (row.erasureHold !== undefined) placed.in.push(subjectKey('me', row.erasureHold))
   /* The history's projections read who is a member: a Player's write moves it. */
   placed.moves.push(subjectKey('history', row.groupId))
   return placed

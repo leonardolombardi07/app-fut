@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ErasureRequest } from './erasure'
 import { PersonId } from './ids'
 import { Player } from './player'
 
@@ -23,10 +24,13 @@ export const Person = Player.omit({
   standing: true,
   attributes: true,
   playstyles: true,
+  erasureHold: true,
 }).extend({
   id: PersonId,
   /** Document plus liveness check passed. The result only, never the document. */
   identityVerified: z.boolean(),
+  /** Their request to be erased, while it waits out its grace. The person's alone to read. */
+  erasure: ErasureRequest.optional(),
 })
 export type Person = z.infer<typeof Person>
 
