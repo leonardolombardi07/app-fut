@@ -88,3 +88,7 @@ While 72 was open the owner answered for everything left: **"Ok, pode aceitar to
 **Decision: not built now.** Its value to a person using the app is unclear (his second principle): nobody sees these files, they cost cents, and whoever asks to be erased already takes theirs along. It is recorded as a possible row for the day storage or a privacy review asks for it, and comes back to him then.
 
 **How such uploads arise** (the building session's reading of the code, not seen in data; the sample has none): a photo for a player whose add was abandoned, a photo replaced by a newer one (the old row stays), a receipt whose entry was never saved, a media file whose item was never made or was later removed. The replaced photo is the case to weigh first if this comes back: it is an old face kept with no use.
+
+## After the answers: 68's two open points, as the poll's session reads them
+
+Not the owner's decisions; recorded so the build starts from them. (1) "One organizer" counts the group's organizers, never the ballots cast: counted by ballots, a group of two organizers where only one ranks would look like one voice and show what decision 60 B hides. (2) The count is fixed when the vote closes, as a ballot's voice is fixed when it is cast: an open vote follows the group's organizers, a closed one never changes when roles change later (the past stays the past). The owner was told after the table that with exactly two rankings in a one-organizer group, each of the two can work out the other's, the organizer's included.
