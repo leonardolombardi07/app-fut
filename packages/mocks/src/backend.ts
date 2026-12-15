@@ -1853,6 +1853,18 @@ function codeTaken(ctx: Context, person: Person, code: PlayerCode): boolean {
   )
 }
 
+/**
+ * Whether a command mints a person's code (`Context.mintsCodes`): always when
+ * it arrives; sent again from the log (a restore's replay), only when the log
+ * recorded ids for it. A replay reproduces what the log recorded: a
+ * `setPersonCode` logged before the API minted codes (C27.16) took no id and
+ * set the code it carries, and keeps that code; one logged since took its ids
+ * and mints the same code from them (`playerCodeOfId`).
+ */
+export function mintsCodesFor(logged?: readonly string[]): boolean {
+  return logged === undefined || logged.length > 0
+}
+
 /** How many codes a mint tries before it gives up: with a million live codes, one in a million is taken. */
 const mintTries = 5
 

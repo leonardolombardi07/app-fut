@@ -274,6 +274,24 @@ export async function countOne(
   return { count, leftSeconds: Math.max(1, Number(record?.left_seconds ?? 60)) }
 }
 
+/** How far `who` is into the window `countOne` counts, without counting: 0 when nothing was. */
+export async function peekOne(
+  name: string,
+  who: string,
+  unit: 'minute' | 'hour' | 'day',
+): Promise<{ count: number; leftSeconds: number }> {
+  const [record] = await database().query(
+    `SELECT count,
+       extract(epoch FROM date_trunc($2, now()) + ('1 ' || $2)::interval - now())::integer AS left_seconds
+     FROM store_limits WHERE caller = $1 AND window_start = date_trunc($2, now())`,
+    [`w:${unit}:${name}:${who}`, unit],
+  )
+  return {
+    count: Number(record?.count ?? 0),
+    leftSeconds: Math.max(1, Number(record?.left_seconds ?? 60)),
+  }
+}
+
 /**
  * `countOne`, as a limit: the seconds to wait when it is over `max`, else
  * null, and null (logged) when it cannot count. Used where a per-minute

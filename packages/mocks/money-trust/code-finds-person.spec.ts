@@ -250,4 +250,32 @@ describe('a code the server mints (C27.16, choice 2)', () => {
     world.ok('setPersonCode', { code: null }, 'outsider')
     expect(world.person('outsider')).not.toHaveProperty('code')
   })
+  /*
+   * A restore sends the log again (docs/operations.md, "Restoring"): what it
+   * reproduces is what was recorded. Before this release the device chose the
+   * code and the command took no id; since, the API mints it from the ids
+   * it took, which the log keeps.
+   */
+  it('a replay keeps the code a command logged before minting set, and mints the same one from a newer log', () => {
+    const old = harness()
+    const before = old.replay('setPersonCode', { code: 'ABCD2345' }, 'outsider', [])
+    expect(before.response).toEqual({ status: 204 })
+    expect(before.ids, 'a command logged with no ids asks for none: no idMismatch').toBe(0)
+    expect(old.person('outsider')?.code).toBe('ABCD2345')
+
+    const live = harness()
+    live.ok('setPersonCode', { code: 'ABCD2345' }, 'outsider')
+    const logged = live.idsTaken()
+    const code = live.person('outsider')?.code
+    expect(logged.length).toBeGreaterThan(0)
+    const restored = harness()
+    const after = restored.replay('setPersonCode', { code: 'ABCD2345' }, 'outsider', logged)
+    expect(after.response).toEqual({ status: 204 })
+    expect(after.ids).toBe(logged.length)
+    expect(restored.person('outsider')?.code).toBe(code)
+
+    /* Live, the old shape is minted like any other: nobody chooses a code. */
+    live.ok('setPersonCode', { code: 'ABCD2345' }, 'member')
+    expect(live.person('member')?.code).not.toBe('ABCD2345')
+  })
 })
