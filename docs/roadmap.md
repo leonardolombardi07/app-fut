@@ -4,7 +4,7 @@ What is still open, and ideas for later. Work ready to be built is a row of [bac
 
 ## Next
 
-- **Notifications outside the app**: in-app notices per person first, then push, then paid channels (WhatsApp, SMS) with a budget. Needs the worker (below).
+- **Notifications outside the app**: in-app notices per person first, then push, then paid channels (WhatsApp, SMS) with a budget. Needs the worker (below). First: a hiring offer answered, payment claims, booking requests and answers.
 - **A group's weekly pelada has one fixed address** (C29.4).
 
 ## Before leaving beta
@@ -58,6 +58,8 @@ The owner accepted these; none has a backlog row yet.
 - Rotate the AppSync publishing key before 2027-12-01 (`docs/owner-setup.md`, item 13).
 - `release-window.mjs` holds the last two-hop release's migrations and shapes: re-cut it before another two-hop release.
 - The services move from the owner's personal accounts to accounts the project owns (`docs/operations.md`, "Where things are").
+- `setSessionTimes` and a session's three old time fields are read, never written: remove them.
+- Photos: re-encode uploads; drop photos that were never set. Geocoding through an API endpoint instead of Nominatim from the browser.
 - Bot protection on asking for a sign-in link; email sign-in needs a sending domain.
 - A championship of no group created before groups were made for them is operated by nobody: whether production has any, and whether to give them an organizer, is the owner's.
 
@@ -77,6 +79,7 @@ The rules are in `AGENTS.md`, "Performance". Open:
 - **Minors' accounts and guardian links**; identity and phone verification wait for a provider and the legal consultation.
 - **Sessions**: two matches at once; reordering matches entered afterwards; moments feeding statistics (saves, chances missed); a pasted WhatsApp list read into the roster or the day's list (a hand-written parser first, AI later behind the same sheet).
 - **Championships**: pots drawn on screen; a referee's view and money per referee; suspensions across seasons; a TV scoreboard, the night theme and a result share image; a vote about one game; the "Agregado" line in the quick result; captains signing their teams up, with an entry fee charged.
+- **Hiring a keeper**: the payout (the screen says "Em breve"), the group rating a hired keeper, a keeper's default price.
 - **People**: a member leaving a group by themselves; a list of removed members (`restoreMember` has no screen); a hired keeper's fee in the caixa and their earnings; season and career share cards.
 - **Media**: links to footage elsewhere, trimming, media on a profile, comments and reactions.
 - **Reviews**: setting a reviewer's reviews aside, a cooldown, weighting; the app checking ratings against results.
