@@ -82,10 +82,16 @@ export function FindExisting({
   const empty = search.slip
     ? 'create.player.existing.slip'
     : search.limited
-      ? 'create.player.existing.limited'
+      ? search.openAt === undefined
+        ? 'create.player.existing.limited'
+        : 'create.player.existing.limitedUntil'
       : search.byCode
         ? 'create.player.existing.noCode'
         : 'create.player.existing.empty'
+  const until =
+    search.openAt === undefined
+      ? undefined
+      : intl.formatTime(search.openAt, { hour: '2-digit', minute: '2-digit' })
   return (
     <section
       className="flex flex-col gap-2 rounded-xl border border-border p-3"
@@ -107,7 +113,7 @@ export function FindExisting({
       />
       {!searched ? null : found.length === 0 ? (
         <p role="status" className="text-sm text-text-muted" data-testid="person-existing-empty">
-          <FormattedMessage id={empty} />
+          <FormattedMessage id={empty} values={{ time: until }} />
         </p>
       ) : (
         <ul
