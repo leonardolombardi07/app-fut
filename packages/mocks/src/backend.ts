@@ -303,6 +303,7 @@ import {
   type Probes,
   type ScopeGuardOptions,
 } from '@repo/rules'
+import { noteOrganizers, voicesNow } from './organizers'
 import { closeDuePolls, hasDuePolls } from './poll-close'
 import { z } from 'zod'
 import { processedKey, wasApplied, type Db } from './db'
@@ -447,6 +448,14 @@ export type OpenAreas = {
    * never finishes would leave both behind.
    */
   erasures: boolean
+  /**
+   * Counting each ranked vote with the organizers its group had when it
+   * closed (decision 68, C27.24): the groups' log of organizers
+   * (`noteOrganizers`) and a closed vote's `voices`, row shape 14, written
+   * only once the build writes that shape. Shut, nothing of it is written and
+   * every vote counts with two voices (`voicesAt` with no line).
+   */
+  voiceCount: boolean
 }
 
 type Handler<Name extends CommandName> = (ctx: Context, input: CommandData<Name>) => void
@@ -3752,7 +3761,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       })
     }
     /* A poll already there without a stored deadline, past the one its day gives: it closes in this same write. */
-    closeDuePolls(ctx.db, ctx.now, { sessionId: session.id })
+    closeDuePolls(ctx.db, ctx.now, { sessionId: session.id }, ctx.open.voiceCount)
   },
 
   changeTeams(ctx, input) {
@@ -4967,7 +4976,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     allow(ctx, session.groupId, 'session.manage')
     if (session.status !== 'finished') refuse('conflict', 'The session has not finished')
     if (poll.status === 'closed') return
-    ctx.db.put('polls', { ...poll, status: 'closed' })
+    /* Counted from now on with the organizers the group has now (decision 68). */
+    const voices =
+      poll.kind === 'bestPlayer' && ctx.open.voiceCount
+        ? voicesNow(ctx.db, session.groupId)
+        : undefined
+    ctx.db.put('polls', { ...poll, status: 'closed', ...(voices === undefined ? {} : { voices }) })
   },
 
   reviewPlayer(ctx, input) {
@@ -6984,6 +6998,37 @@ function watched(name: CommandName, ctx: Context, data: unknown): Context {
   return { ...ctx, db: guarded.store, probes, facts }
 }
 
+/**
+ * `db`, telling `touched` the group of each Player row written or removed,
+ * and each group written that was not there before.
+ */
+function notingPlayers(db: Db, touched: { players: Set<string>; created: Set<string> }): Db {
+  function note(row: { groupId?: string | undefined } | undefined): void {
+    if (row?.groupId !== undefined) touched.players.add(row.groupId)
+  }
+  return new Proxy(db, {
+    get(target, property, receiver) {
+      if (property === 'put') {
+        return (name: ResourceName, row: Row<ResourceName>) => {
+          if (name === 'players') note(row as Row<'players'>)
+          if (name === 'groups') {
+            const { id } = row as Row<'groups'>
+            if (target.get('groups', id) === undefined) touched.created.add(id)
+          }
+          target.put(name, row as never)
+        }
+      }
+      if (property === 'remove') {
+        return (name: ResourceName, key: string) => {
+          if (name === 'players') note(target.get('players', key))
+          target.remove(name, key)
+        }
+      }
+      return Reflect.get(target, property, receiver) as unknown
+    },
+  })
+}
+
 function matchAsked(ctx: Context, data: unknown): [MatchId, Match][] {
   const asked = z.object({ matchId: MatchId }).safeParse(data)
   if (!asked.success) return []
@@ -7010,7 +7055,17 @@ function run(name: CommandName, given: Context, data: unknown): ResourceName[] {
     matches: new Map(matchAsked(ctx, data)),
   }
   const handler = handlers[name] as (ctx: Context, input: unknown) => void
-  handler({ ...ctx, command: name }, data)
+  const touched = { players: new Set<string>(), created: new Set<string>() }
+  handler({ ...ctx, db: notingPlayers(ctx.db, touched), command: name }, data)
+  /*
+   * Every role starts or ends on a Player row: the groups whose Players it
+   * wrote note their organizers, and a group it created starts its log.
+   */
+  const noted =
+    ctx.open.voiceCount &&
+    [...new Set([...touched.players, ...touched.created])]
+      .map((groupId) => noteOrganizers(ctx.db, groupId, ctx.now, touched.created.has(groupId)))
+      .some(Boolean)
   const settled = [...new Set([...competitions, ...competitionsTouched(ctx, data)])]
     .map((id) => settleCompetition(ctx, id))
     .some(Boolean)
@@ -7018,6 +7073,7 @@ function run(name: CommandName, given: Context, data: unknown): ResourceName[] {
   return [
     ...(settled ? (['matches', 'competitions'] as const) : []),
     ...(logged ? (['competitionLog'] as const) : []),
+    ...(noted ? (['groups'] as const) : []),
   ]
 }
 
@@ -7227,6 +7283,7 @@ export function createMockBackend(options: {
   const open: OpenAreas = {
     bookings: options.open?.bookings === true,
     erasures: options.open?.erasures === true,
+    voiceCount: options.open?.voiceCount === true,
   }
   const mintsCodes = options.mintsCodes === true
 
@@ -7648,7 +7705,7 @@ export function createMockBackend(options: {
       db.sync()
       const scope = { groups: readerOf(db, actorId).groups }
       if (!hasDuePolls(db, at(), scope)) return 0
-      const closed = closeDuePolls(db, at(), scope)
+      const closed = closeDuePolls(db, at(), scope, open.voiceCount)
       db.commit()
       options.signals?.publish(['polls'])
       return closed

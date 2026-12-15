@@ -1,5 +1,14 @@
-import { pollOverdue, type Instant, type Poll, type Session, type SessionId } from '@repo/domain'
+import {
+  pollClosesAt,
+  pollOverdue,
+  type Group,
+  type Instant,
+  type Poll,
+  type Session,
+  type SessionId,
+} from '@repo/domain'
 import { type Db } from './db'
+import { voicesOfGroupAt } from './organizers'
 
 /**
  * Whose polls a close may touch: one day's (`finishSession`), or the groups
@@ -31,10 +40,27 @@ function duePolls(db: Db, at: Instant, scope: PollScope): Poll[] {
  * is, so a second run, or a second request racing the first under the write
  * lock, writes nothing. Returns how many it closed.
  */
-export function closeDuePolls(db: Db, at: Instant, scope: PollScope): number {
+export function closeDuePolls(db: Db, at: Instant, scope: PollScope, voiceCount: boolean): number {
   const due = duePolls(db, at, scope)
-  for (const poll of due) db.put('polls', { ...poll, status: 'closed' })
+  for (const poll of due) db.put('polls', closedAtDeadline(db, poll, voiceCount))
   return due.length
+}
+
+/**
+ * A poll closed by its deadline: a ranked vote counted from then on with the
+ * organizers its group had at the deadline, by the group's log (decision 68,
+ * `voicesAt`), whenever the close is written. `voiceCount` shut (a build that
+ * does not write row shape 14): the close alone.
+ */
+function closedAtDeadline(db: Db, poll: Poll, voiceCount: boolean): Poll {
+  if (poll.kind !== 'bestPlayer' || !voiceCount) return { ...poll, status: 'closed' }
+  const session = db.get('sessions', poll.sessionId)
+  if (session === undefined) return { ...poll, status: 'closed' }
+  return {
+    ...poll,
+    status: 'closed',
+    voices: voicesOfGroupAt(db, session.groupId, pollClosesAt(poll, session)),
+  }
 }
 
 /** Whether any poll in `scope` is due to close: the check that costs no write. */
@@ -49,14 +75,15 @@ export function duePollIds(db: Db, at: Instant, scope: PollScope): string[] {
 
 /**
  * What the API's scoped close reads for `groups` (`polls.ts`, in SQL): the
- * open polls of those groups' days, and those days. `closeDuePolls` over
- * these alone closes what it closes over the whole store, which the money
- * and trust suite checks for every persona.
+ * open polls of those groups' days, those days, and those groups (their log
+ * of organizers counts a ranked vote, decision 68). `closeDuePolls` over
+ * these alone closes what it closes over the whole store, and writes the
+ * same rows, which the money and trust suite checks for every persona.
  */
 export function closeReads(
   db: Db,
   groups: ReadonlySet<string>,
-): { polls: Poll[]; sessions: Session[] } {
+): { polls: Poll[]; sessions: Session[]; groups: Group[] } {
   const days = new Map(
     db
       .rows('sessions')
@@ -70,5 +97,9 @@ export function closeReads(
     const day = days.get(id)
     return day === undefined ? [] : [day]
   })
-  return { polls, sessions }
+  const theirs = [...new Set(sessions.map((session) => session.groupId))].flatMap((id) => {
+    const group = db.get('groups', id)
+    return group === undefined ? [] : [group]
+  })
+  return { polls, sessions, groups: theirs }
 }

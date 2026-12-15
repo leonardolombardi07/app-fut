@@ -2,6 +2,7 @@ import {
   ballotCount,
   bestOfServed,
   displayName,
+  oneVoiceShownBallots,
   initials,
   type BestPlace,
   type BestPlayerPoll,
@@ -62,13 +63,17 @@ export function BestOfCard({
   const name = useId()
   const [view, setView] = useState<View>('all')
   const [open, setOpen] = useState(false)
-  const result = useMemo(() => bestOfServed(poll ?? { ballots: [] }), [poll])
+  /* A vote not made yet has no ballot to count: its voices change nothing. */
+  const result = useMemo(() => bestOfServed(poll ?? { ballots: [] }, 'two'), [poll])
   const mine = useMemo(
     () => poll?.ballots.find((ballot) => ballot.voterId === viewerId)?.ranking ?? [],
     [poll, viewerId],
   )
   const closed = closedByCaller ?? poll?.status === 'closed'
-  /* While a voice has a single ballot the server sends the order alone (decision 60): no views, no scores. */
+  /*
+   * Views only with two voices (decision 68); below its threshold the server
+   * sends the order alone (decision 60): no views, no scores.
+   */
   const full = result.detail === 'full' ? result : undefined
   const shown = full === undefined ? 'all' : view
   const standings: readonly (BestPlace & { score?: number })[] =
@@ -129,7 +134,16 @@ export function BestOfCard({
         </fieldset>
       )}
 
-      {full === undefined ? (
+      {result.detail === 'single' ? (
+        <>
+          <p className="mx-4 mt-2 text-sm text-on-stage-muted" data-testid="best-of-single">
+            <FormattedMessage id="recap.best.single" values={{ count: ballotCount(result) }} />
+          </p>
+          <Explained summary={<FormattedMessage id="recap.best.howLabel" />}>
+            <FormattedMessage id="recap.best.how.single" />
+          </Explained>
+        </>
+      ) : result.detail === 'order' ? (
         standings.length === 0 ? null : (
           <>
             <p className="mx-4 text-sm text-on-stage-muted" data-testid="best-of-order-only">
@@ -140,7 +154,19 @@ export function BestOfCard({
               )}
             </p>
             <Explained summary={<FormattedMessage id="recap.best.hiddenLabel" />}>
-              {closed ? (
+              {result.voices === 'one' ? (
+                closed ? (
+                  <FormattedMessage
+                    id="recap.best.hidden.one.closed"
+                    values={{ min: oneVoiceShownBallots }}
+                  />
+                ) : (
+                  <FormattedMessage
+                    id="recap.best.hidden.one"
+                    values={{ min: oneVoiceShownBallots }}
+                  />
+                )
+              ) : closed ? (
                 <FormattedMessage id="recap.best.hidden.closed" />
               ) : (
                 <FormattedMessage id="recap.best.hidden" />
@@ -148,7 +174,7 @@ export function BestOfCard({
             </Explained>
           </>
         )
-      ) : (
+      ) : full === undefined ? null : (
         <>
           <p className="mx-4 mt-2 text-sm text-on-stage-muted">
             {shown === 'all' ? (

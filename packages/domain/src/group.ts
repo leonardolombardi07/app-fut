@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { Attributes } from './attributes'
+import { OrganizerCount } from './best-of'
 import {
   ClockTime,
   CourtId,
@@ -169,6 +170,14 @@ export const Group = z.object({
    * are shown on. Absent: `defaultTimeZone`. Read only through `groupTimeZone`.
    */
   timeZone: z.string().min(3).max(60).optional(),
+  /**
+   * How many organizers the group has had, oldest first: a line each time the
+   * number changes, so a ranked vote is counted with the organizers it had
+   * when it closed (decision 68, `voicesAt`). Written by the server alone and
+   * read by nobody (`groupAsRead`). Absent before the release that writes it.
+   * Row shape 14.
+   */
+  organizers: z.array(OrganizerCount).optional(),
   createdAt: Instant,
 })
 export type Group = z.infer<typeof Group>

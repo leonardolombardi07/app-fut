@@ -1,6 +1,7 @@
 import { z } from 'zod'
-import { BestOf, BestShown, RankedBallot } from './best-of'
+import { BestOf, BestShown, RankedBallot, voicesAt, type Voices } from './best-of'
 import { teamRoster, type Competition } from './competition'
+import { type Group } from './group'
 import { CompetitionId, Instant, PollId, type MatchId, type PlayerId, type TeamId } from './ids'
 import { participantsOf, type Match, type MatchEvent } from './match'
 import { type Position } from './player'
@@ -66,6 +67,32 @@ export function awardVote(
   return Date.parse(now) >= closes
     ? { kind: 'closed' }
     : { kind: 'open', closesAt: Instant.parse(new Date(closes).toISOString()) }
+}
+
+/**
+ * How a championship's award votes are counted (decision 68): one voice for a
+ * championship of no group, which has no organizers; else its group's
+ * organizers when the vote closed (`voteClosedAt`, or when its days ran
+ * out), or now while it is open or waiting (`voicesAt`).
+ */
+export function competitionVoices(
+  competition: Pick<Competition, 'groupId' | 'status' | 'finishedAt' | 'voteClosedAt'>,
+  group: Pick<Group, 'organizers'> | undefined,
+  now: Instant,
+): Voices {
+  if (competition.groupId === undefined) return 'one'
+  const vote = awardVote(competition, now)
+  if (vote.kind !== 'closed') return voicesAt(group?.organizers, now)
+  const closedAt =
+    competition.voteClosedAt ??
+    (competition.finishedAt === undefined
+      ? now
+      : Instant.parse(
+          new Date(
+            Date.parse(competition.finishedAt) + awardVoteDays * 24 * 60 * 60 * 1000,
+          ).toISOString(),
+        ))
+  return voicesAt(group?.organizers, closedAt)
 }
 
 /** Who a championship's awards are voted by and among. When is `awardVote`'s. */

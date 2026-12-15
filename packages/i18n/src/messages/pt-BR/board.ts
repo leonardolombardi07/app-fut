@@ -192,9 +192,13 @@ export const board = {
     '{count, plural, =0 {Ninguém votou ainda.} other {A verdade junta as duas vozes: organizadores pesam {organizer, number, percent}, a democracia {player, number, percent}.}}',
   'recap.best.ballots':
     '{count, plural, =0 {Nenhum ranking ainda.} one {# ranking} other {# rankings}}',
+  'recap.best.single':
+    '{count, plural, one {# ranking} other {# rankings}}, todos com o mesmo peso: o do organizador vale como o de qualquer jogador.',
   'recap.best.howLabel': 'Como a nota é calculada',
   'recap.best.how':
     'Cada ranking dá 5 pontos ao 1º, 4 ao 2º e assim até 1 ao 5º, mesmo que tenha só um nome. A nota é a parte do máximo que a pessoa recebeu: 100 é ser o 1º de todo mundo. Os rankings dos organizadores valem juntos como uma voz que pesa tudo quando só ela votou e vai cedendo espaço conforme os jogadores votam, sem passar de 80% para os jogadores.',
+  'recap.best.how.single':
+    'Cada ranking dá 5 pontos ao 1º, 4 ao 2º e assim até 1 ao 5º, mesmo que tenha só um nome. A nota é a parte do máximo que a pessoa recebeu: 100 é ser o 1º de todo mundo. Com menos de dois organizadores, o grupo tem uma voz só: todos os rankings valem o mesmo. Com dois organizadores ou mais, organizadores e jogadores contam como duas vozes, cada uma com seu peso.',
   'recap.best.orderOnly': 'Por enquanto, só a ordem.',
   'recap.best.orderOnly.closed': 'Só a ordem.',
   'recap.best.hiddenLabel': 'Por que não aparecem as notas',
@@ -202,6 +206,10 @@ export const board = {
     'Com um ranking só de organizador ou só de jogador, as notas e o ranking de cada lado mostrariam o voto de alguém. Por isso, enquanto um dos lados tiver menos de dois rankings, aparece só a ordem, contada do mesmo jeito. As notas voltam quando cada lado tiver pelo menos dois.',
   'recap.best.hidden.closed':
     'Com um ranking só de organizador ou só de jogador, as notas e o ranking de cada lado mostrariam o voto de alguém. Por isso, quando um dos lados tem menos de dois rankings, aparece só a ordem, contada do mesmo jeito.',
+  'recap.best.hidden.one':
+    'Com poucos rankings, as notas mostrariam o voto de alguém. Por isso, enquanto houver menos de {min, plural, one {# ranking} other {# rankings}}, aparece só a ordem, contada do mesmo jeito. As notas aparecem a partir daí.',
+  'recap.best.hidden.one.closed':
+    'Com poucos rankings, as notas mostrariam o voto de alguém. Por isso, com menos de {min, plural, one {# ranking} other {# rankings}}, aparece só a ordem, contada do mesmo jeito.',
   'recap.best.empty.all': 'Ninguém montou um ranking ainda.',
   'recap.best.empty.organizer': 'Os organizadores ainda não montaram o ranking deles.',
   'recap.best.empty.player': 'A democracia ainda não falou: nenhum jogador montou um ranking.',

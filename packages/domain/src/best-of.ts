@@ -207,12 +207,71 @@ export type BestPlace = z.infer<typeof BestPlace>
 export const shownPartBallots = 2
 
 /**
- * A ranked vote's result as every reader is sent it (decision 60). `full`:
- * the combined ranking with its scores and each voice's part, as `bestOf`
- * counts it. `order`: the combined places alone, while a voice has fewer than
- * `shownPartBallots` ballots: a part of one ballot is that ballot, and the
- * scores, first places, weights or counts of the other part would let it be
- * worked back. The same for every reader, the one who cast it included.
+ * A group has two voices in a ranked vote from this many organizers (the
+ * owner's decision 68, 2026-12-15); with fewer, one.
+ */
+export const twoVoicesFrom = 2
+
+/**
+ * With one voice, the scores show from this many ballots in all (decision
+ * 68). The owner weighs it: with exactly two, each voter can work out the
+ * other's, as decision 60 already says of a voice of two.
+ */
+export const oneVoiceShownBallots = 2
+
+/**
+ * How a ranked vote is counted (decision 68). `two`: the organizers and the
+ * players apart, each a voice with its weight (`bestOf`). `one`: a group with
+ * fewer than `twoVoicesFrom` organizers, where every ballot counts the same,
+ * the lone organizer's as any player's, and there are no parts.
+ */
+export const Voices = z.enum(['one', 'two'])
+export type Voices = z.infer<typeof Voices>
+
+/** The voices of a vote counted with this many organizers in its group. */
+export function voicesOf(organizers: number): Voices {
+  return organizers >= twoVoicesFrom ? 'two' : 'one'
+}
+
+/**
+ * How many organizers a group has from `at` on: one line of the group's log
+ * (`Group.organizers`), written when the number changes (decision 68). Row
+ * shape 14.
+ */
+export const OrganizerCount = z.object({ at: Instant, count: z.number().int().nonnegative() })
+export type OrganizerCount = z.infer<typeof OrganizerCount>
+
+/**
+ * The voices of a vote counted at `at`, from its group's log: the line in
+ * force then. A group of no line at `at` (its log starts later, or a store
+ * before the release that writes it) is counted with two voices, decision 60
+ * B as built: nothing shows how many organizers it had, and it is never
+ * guessed (C27.24).
+ */
+export function voicesAt(log: readonly OrganizerCount[] | undefined, at: Instant): Voices {
+  let count: number | undefined
+  for (const line of log ?? []) {
+    if (Date.parse(line.at) > Date.parse(at)) break
+    count = line.count
+  }
+  return count === undefined ? 'two' : voicesOf(count)
+}
+
+/** The ranking of one voice: every ballot weighs the same, whoever cast it. */
+export function bestOfOne(ballots: readonly RankedBallot[]): BestStanding[] {
+  return rank(partSums(ballots))
+}
+
+/**
+ * A ranked vote's result as every reader is sent it (decisions 60 and 68).
+ * `full`: two voices, the combined ranking with its scores and each voice's
+ * part, as `bestOf` counts it. `single`: one voice, its ranking with the
+ * scores, from `oneVoiceShownBallots` ballots in all. `order`: the places
+ * alone, below either threshold (`voices` says which, so the card says why):
+ * with two voices while a voice has fewer than `shownPartBallots` ballots, a
+ * part of one ballot being that ballot; with one, while there are fewer than
+ * `oneVoiceShownBallots`. The same for every reader, the one who cast it
+ * included.
  */
 export const BestShown = z.discriminatedUnion('detail', [
   z.object({
@@ -220,34 +279,62 @@ export const BestShown = z.discriminatedUnion('detail', [
     standings: z.array(BestStanding),
     parts: z.object({ organizer: BestPart, player: BestPart }),
   }),
-  z.object({ detail: z.literal('order'), standings: z.array(BestPlace) }),
+  z.object({
+    detail: z.literal('single'),
+    standings: z.array(BestStanding),
+    ballots: z.number().int().nonnegative(),
+  }),
+  z.object({ detail: z.literal('order'), voices: Voices, standings: z.array(BestPlace) }),
 ])
 export type BestShown = z.infer<typeof BestShown>
 export type BestShownFull = Extract<BestShown, { detail: 'full' }>
 
-/** What of `best` every reader is sent: all of it, or the order alone (decision 60). */
-export function bestShown(best: BestOf): BestShown {
+function orderOf(standings: readonly BestStanding[], voices: Voices): BestShown {
+  return {
+    detail: 'order',
+    voices,
+    standings: standings.map(({ playerId, place }) => ({ playerId, place })),
+  }
+}
+
+/** What of a ranked vote every reader is sent, counted with `voices` (decisions 60 and 68). */
+export function bestShown(ballots: readonly RankedBallot[], voices: Voices): BestShown {
+  if (voices === 'one') {
+    const standings = bestOfOne(ballots)
+    return ballots.length >= oneVoiceShownBallots
+      ? { detail: 'single', standings, ballots: ballots.length }
+      : orderOf(standings, 'one')
+  }
+  const best = bestOf(ballots)
   const { organizer, player } = best.parts
   if (organizer.ballots >= shownPartBallots && player.ballots >= shownPartBallots) {
     return { detail: 'full', ...best }
   }
-  return {
-    detail: 'order',
-    standings: best.standings.map(({ playerId, place }) => ({ playerId, place })),
-  }
+  return orderOf(best.standings, 'two')
 }
 
 /**
  * `best` as the web app of f849ab12 reads it (`result.best`, which it parses
- * whole): all of it when it shows, else the order with every score, first
- * place, weight and count at 0, so a tab opened before this release still
- * shows the order and nothing to work a ballot back from. Goes the release
- * after the one that brings `result.shown` (docs/roadmap.md).
+ * whole): all of it when it shows; one voice as the players' part alone,
+ * weighing everything, which is how that build draws a vote nobody organizes;
+ * else the order with every score, first place, weight and count at 0, so a
+ * tab opened before this release still shows the order and nothing to work a
+ * ballot back from. Goes the release after the one that brings
+ * `result.shown` (docs/roadmap.md).
  */
 export function bestOfBefore(shown: BestShown): BestOf {
-  if (shown.detail === 'full') return { standings: shown.standings, parts: shown.parts }
   function empty(voice: BallotVoice): BestPart {
     return { voice, ballots: 0, weight: 0, standings: [] }
+  }
+  if (shown.detail === 'full') return { standings: shown.standings, parts: shown.parts }
+  if (shown.detail === 'single') {
+    return {
+      standings: shown.standings,
+      parts: {
+        organizer: empty('organizer'),
+        player: { voice: 'player', ballots: shown.ballots, weight: 1, standings: shown.standings },
+      },
+    }
   }
   return {
     standings: shown.standings.map((row) => ({ ...row, score: 0, firsts: 0 })),
@@ -258,18 +345,21 @@ export function bestOfBefore(shown: BestShown): BestOf {
 /**
  * A ranked vote's result as the reader has it: the server's when the row
  * carries one (the ballots then hold only the reader's own), else worked out
- * from the ballots, which are then all of them (the server's own rows).
+ * from the ballots with `voices`, which are then all of them (the server's
+ * own rows).
  */
-export function bestOfServed(poll: {
-  ballots: readonly RankedBallot[]
-  result?: { shown: BestShown } | undefined
-}): BestShown {
-  return poll.result?.shown ?? bestShown(bestOf(poll.ballots))
+export function bestOfServed(
+  poll: { ballots: readonly RankedBallot[]; result?: { shown: BestShown } | undefined },
+  voices: Voices,
+): BestShown {
+  return poll.result?.shown ?? bestShown(poll.ballots, voices)
 }
 
-/** How many ballots a ranked vote holds, all voices together; only a full result says. */
-export function ballotCount(best: BestShownFull): number {
-  return best.parts.organizer.ballots + best.parts.player.ballots
+/** How many ballots a ranked vote holds, all voices together; only a result with scores says. */
+export function ballotCount(best: Exclude<BestShown, { detail: 'order' }>): number {
+  return best.detail === 'single'
+    ? best.ballots
+    : best.parts.organizer.ballots + best.parts.player.ballots
 }
 
 /** Who the ranking crowns: the one first place, never a shared one. */

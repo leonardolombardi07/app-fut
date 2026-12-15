@@ -1006,7 +1006,26 @@ export function simulatedChecks(): boolean {
  * (docs/operations.md). Read per write, like `SIMULATED_CHECKS`.
  */
 export function openAreas(): OpenAreas {
-  return { bookings: process.env.OPEN_BOOKINGS === '1', erasures: erasuresWritable() }
+  return {
+    bookings: process.env.OPEN_BOOKINGS === '1',
+    erasures: erasuresWritable(),
+    voiceCount: voiceCountWritable(),
+  }
+}
+
+/** The shape the count of a ranked vote's voices writes (decision 68): the groups' log, a closed vote's `voices`. */
+const voiceCountShape = 14
+
+/**
+ * Whether the groups' log of organizers and a closed vote's voices may be
+ * written here: a build whose `writes` covers shape 14, so a rollback to a
+ * build that would strip them is refused instead (rule 2). Until then every
+ * vote counts with two voices (C27.24).
+ */
+export function voiceCountWritable(): boolean {
+  /* Widened: the shape is a constant of the build, and the test must survive the release that raises it. */
+  const written: number = rowShape.writes
+  return written >= voiceCountShape
 }
 
 /** A change made by the operator, outside any command. `work` returns the resources it changed. */

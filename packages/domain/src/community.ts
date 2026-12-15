@@ -10,7 +10,7 @@ import {
   SessionId,
   TeamId,
 } from './ids'
-import { BestOf, bestOfServed, BestShown, bestOfWinner, RankedBallot } from './best-of'
+import { BestOf, bestOfServed, BestShown, bestOfWinner, RankedBallot, Voices } from './best-of'
 import { Centavos } from './money'
 import { EntryRule } from './trust'
 
@@ -52,6 +52,13 @@ export const Poll = z.discriminatedUnion('kind', [
      * the release after this one.
      */
     result: z.object({ shown: BestShown, best: BestOf }).optional(),
+    /**
+     * How it was counted, fixed when it closed (decision 68): the group's
+     * organizers then (`voicesAt`), never changed by a role changed later.
+     * Absent while open, and on a vote closed before the release that writes
+     * it: counted with two voices. Row shape 14.
+     */
+    voices: Voices.optional(),
   }),
   z.object({
     ...pollBase,
@@ -94,7 +101,9 @@ export function tallyPoll(poll: {
  */
 export function pollWinner(poll: Poll): PlayerId | null {
   if (poll.status !== 'closed') return null
-  if (poll.kind === 'bestPlayer') return bestOfWinner(bestOfServed(poll).standings)
+  if (poll.kind === 'bestPlayer') {
+    return bestOfWinner(bestOfServed(poll, poll.voices ?? 'two').standings)
+  }
   const [first, second] = tallyPoll(poll)
   if (first === undefined) return null
   return second?.votes === first.votes ? null : first.choiceId

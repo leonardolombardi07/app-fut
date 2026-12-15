@@ -1,6 +1,7 @@
 import {
   caixaSeen,
   competitionPollAsRead,
+  competitionVoices,
   groupAsRead,
   personAsRead,
   playerAsRead,
@@ -19,6 +20,7 @@ import {
 } from '@repo/domain'
 import { type Db } from './db'
 import { visibleRows } from './deletions'
+import { voicesOfGroupAt } from './organizers'
 import { scopeOfRow, sessionOfRow } from './row-scope'
 import { listedRows } from './standing'
 
@@ -174,14 +176,32 @@ export function listAsRead(reader: Reader, db: Db, resource: ResourceName, at: I
       sessionAsRead(reader, row),
     )
   }
+  /* A ranked vote counts with its group's organizers, as a subject counts it (decision 68). */
   if (resource === 'polls') {
     return visibleTo(reader, db, 'polls', listedRows(db, 'polls'), at).map((row) =>
-      pollAsRead(reader.selves, row),
+      pollAsRead(
+        reader.selves,
+        row,
+        voicesOfGroupAt(db, db.get('sessions', row.sessionId)?.groupId, at),
+      ),
     )
   }
   if (resource === 'competitionPolls') {
     return visibleTo(reader, db, 'competitionPolls', listedRows(db, 'competitionPolls'), at).map(
-      (row) => competitionPollAsRead(reader.selves, row),
+      (row) => {
+        const competition = db.get('competitions', row.competitionId)
+        const voices =
+          competition === undefined
+            ? voicesOfGroupAt(db, undefined, at)
+            : competitionVoices(
+                competition,
+                competition.groupId === undefined
+                  ? undefined
+                  : db.get('groups', competition.groupId),
+                at,
+              )
+        return competitionPollAsRead(reader.selves, row, voices)
+      },
     )
   }
   return visibleTo(reader, db, resource, listedRows(db, resource), at)
