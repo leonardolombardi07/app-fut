@@ -77,6 +77,10 @@ jobs:
             if node scripts/backend.mjs health > /dev/null 2>&1; then break; fi
             sleep 1
           done
+          # An empty store has every row upgrade of this build to run (each finds nothing), and
+          # starts on the typed tables, as production's did; only then is it a finished release.
+          node scripts/migrate.mjs upgrade
+          node scripts/backend.mjs setup
           node scripts/backend.mjs health --expect current
           # The seed's sign-in link is of no use to anyone: previews make their own.
           node scripts/backend.mjs seed | grep -v 'sign-in'
