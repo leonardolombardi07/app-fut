@@ -9,6 +9,7 @@ import {
   bestShown,
   competitionPollAsRead,
   competitionVoices,
+  GroupId,
   oneVoiceShownBallots,
   pollAsRead,
   voicesAt,
@@ -871,8 +872,10 @@ describe('a group of fewer than two organizers has one voice (C27.24, decision 6
         place: index + 1,
       })),
     })
-    expect(bestShown(poll(anaAlone.slice(0, 2)).ballots, 'one').detail).toBe('single')
-    expect(oneVoiceShownBallots).toBe(2)
+    /* With two, each voter would work out the other's ranking from their own (the owner, 2026-12-15). */
+    expect(bestShown(poll(anaAlone.slice(0, 2)).ballots, 'one').detail).toBe('order')
+    expect(bestShown(poll(anaAlone).ballots, 'one').detail).toBe('single')
+    expect(oneVoiceShownBallots).toBe(3)
   })
 
   it('sends every reader, Ana included, the same one-voice result of a vote closed with one voice', () => {
@@ -891,15 +894,51 @@ describe('a group of fewer than two organizers has one voice (C27.24, decision 6
   })
 
   it("counts an open vote with the group's voices now, and a closed one with its own", () => {
+    function detailOf(row: Poll, voices: 'one' | 'two'): string | undefined {
+      const seen = pollAsRead(new Set(['bruno']), row, voices)
+      return seen.kind === 'bestPlayer' ? seen.result?.shown.detail : undefined
+    }
     const open = { ...poll(anaAlone), status: 'open' as const }
-    expect(pollAsRead(new Set(['bruno']), open, 'one').result?.shown.detail).toBe('single')
-    expect(pollAsRead(new Set(['bruno']), open, 'two').result?.shown.detail).toBe('order')
+    expect(detailOf(open, 'one')).toBe('single')
+    expect(detailOf(open, 'two')).toBe('order')
     /* A vote closed with two voices stays so, whatever the group has become. */
-    expect(pollAsRead(new Set(['bruno']), poll(anaAlone, 'two'), 'one').result?.shown.detail).toBe(
-      'order',
-    )
-    /* A vote closed before this release has no stamp: two voices, as it was counted then. */
-    expect(pollAsRead(new Set(['bruno']), poll(anaAlone), 'one').result?.shown.detail).toBe('order')
+    expect(detailOf(poll(anaAlone, 'two'), 'one')).toBe('order')
+    /* A vote closed before the log has no stamp: two voices, as it was counted then (decision A). */
+    expect(detailOf(poll(anaAlone), 'one')).toBe('order')
+  })
+
+  it('gives an older tab (f849ab12) a one-voice result as a vote no organizer ranked', () => {
+    const OldStanding = z.object({
+      playerId: z.string(),
+      place: z.number().int().positive(),
+      score: z.number().nonnegative(),
+      firsts: z.number().nonnegative(),
+    })
+    const OldPart = z.object({
+      voice: z.enum(['organizer', 'player']),
+      ballots: z.number().int().nonnegative(),
+      weight: z.number().nonnegative(),
+      standings: z.array(OldStanding),
+    })
+    const OldResult = z.object({
+      best: z.object({
+        standings: z.array(OldStanding),
+        parts: z.object({ organizer: OldPart, player: OldPart }),
+      }),
+    })
+    const seen = pollAsRead(new Set(['bruno']), poll(anaAlone, 'one'), 'one')
+    if (seen.kind !== 'bestPlayer') throw new Error(seen.kind)
+    const old = OldResult.parse(JSON.parse(JSON.stringify(seen.result)))
+    const shown = bestShown(poll(anaAlone).ballots, 'one')
+    expect(old.best.standings).toEqual(shown.standings)
+    /* No organizer part to subtract: all of it is the players'. */
+    expect(old.best.parts.organizer).toEqual({
+      voice: 'organizer',
+      ballots: 0,
+      weight: 0,
+      standings: [],
+    })
+    expect(old.best.parts.player).toMatchObject({ ballots: 3, weight: 1 })
   })
 
   it('reads the voices from the log line in force, and two where no line is (never guessed)', () => {
@@ -930,13 +969,17 @@ describe('a group of fewer than two organizers has one voice (C27.24, decision 6
       { at: Instant.parse('2026-08-01T00:00:00.000Z'), count: 1 },
     ]
     /* Its vote ran out a week after it finished, with two organizers: a later loss changes nothing. */
-    expect(competitionVoices({ ...finished, groupId: quinta }, { organizers: log }, now)).toBe(
-      'two',
-    )
+    expect(
+      competitionVoices({ ...finished, groupId: GroupId.parse(quinta) }, { organizers: log }, now),
+    ).toBe('two')
     /* Closed by hand after the second left: one voice. */
     expect(
       competitionVoices(
-        { ...finished, groupId: quinta, voteClosedAt: Instant.parse('2026-08-02T00:00:00.000Z') },
+        {
+          ...finished,
+          groupId: GroupId.parse(quinta),
+          voteClosedAt: Instant.parse('2026-08-02T00:00:00.000Z'),
+        },
         { organizers: log },
         now,
       ),

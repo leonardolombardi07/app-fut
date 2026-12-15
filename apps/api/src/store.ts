@@ -166,6 +166,14 @@ const cache = {
  * erasures write them, so they stay shut (`erasuresWritable`) until a later
  * release raises `writes` to 14, after shape 13's write half. No row
  * upgrade: nothing older holds any.
+ * Also in shape 14, a ranked vote's count of voices (C27.24, decision 68):
+ * each group's log of organizers (`Group.organizers`) and a closed vote's
+ * `voices`. A build that does not know them drops them when it writes the
+ * row: a closed vote would be counted again with two voices. Learned with
+ * erasure; written from the release that raises `writes` to 14
+ * (`voiceCountWritable`), whose upgrade starts every group's log
+ * (`startOrganizerLogs` in @repo/mocks) at that moment. Until then every vote
+ * counts with two voices, as decision 60 built it.
  */
 export const rowShape = { reads: 14, writes: 13 } as const
 

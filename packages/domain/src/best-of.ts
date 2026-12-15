@@ -214,10 +214,10 @@ export const twoVoicesFrom = 2
 
 /**
  * With one voice, the scores show from this many ballots in all (decision
- * 68). The owner weighs it: with exactly two, each voter can work out the
- * other's, as decision 60 already says of a voice of two.
+ * 68): with two, each voter would work out the other's ranking from their
+ * own, so the owner set three (2026-12-15).
  */
-export const oneVoiceShownBallots = 2
+export const oneVoiceShownBallots = 3
 
 /**
  * How a ranked vote is counted (decision 68). `two`: the organizers and the

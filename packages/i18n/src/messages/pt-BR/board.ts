@@ -199,17 +199,17 @@ export const board = {
     'Cada ranking dá 5 pontos ao 1º, 4 ao 2º e assim até 1 ao 5º, mesmo que tenha só um nome. A nota é a parte do máximo que a pessoa recebeu: 100 é ser o 1º de todo mundo. Os rankings dos organizadores valem juntos como uma voz que pesa tudo quando só ela votou e vai cedendo espaço conforme os jogadores votam, sem passar de 80% para os jogadores.',
   'recap.best.how.single':
     'Cada ranking dá 5 pontos ao 1º, 4 ao 2º e assim até 1 ao 5º, mesmo que tenha só um nome. A nota é a parte do máximo que a pessoa recebeu: 100 é ser o 1º de todo mundo. Com menos de dois organizadores, o grupo tem uma voz só: todos os rankings valem o mesmo. Com dois organizadores ou mais, organizadores e jogadores contam como duas vozes, cada uma com seu peso.',
-  'recap.best.orderOnly': 'Por enquanto, só a ordem.',
+  'recap.best.orderOnly': 'Só a ordem.',
   'recap.best.orderOnly.closed': 'Só a ordem.',
   'recap.best.hiddenLabel': 'Por que não aparecem as notas',
   'recap.best.hidden':
-    'Com um ranking só de organizador ou só de jogador, as notas e o ranking de cada lado mostrariam o voto de alguém. Por isso, enquanto um dos lados tiver menos de dois rankings, aparece só a ordem, contada do mesmo jeito. As notas voltam quando cada lado tiver pelo menos dois.',
+    'Com um ranking só de organizador ou só de jogador, as notas e o ranking de cada lado mostrariam o voto de alguém. Por isso, enquanto um dos lados tiver menos de dois rankings, aparece só a ordem, contada do mesmo jeito. As notas só aparecem se cada lado chegar a dois rankings antes de a votação fechar.',
   'recap.best.hidden.closed':
-    'Com um ranking só de organizador ou só de jogador, as notas e o ranking de cada lado mostrariam o voto de alguém. Por isso, quando um dos lados tem menos de dois rankings, aparece só a ordem, contada do mesmo jeito.',
+    'Com um ranking só de organizador ou só de jogador, as notas e o ranking de cada lado mostrariam o voto de alguém. Por isso, quando um dos lados tem menos de dois rankings, aparece só a ordem, contada do mesmo jeito. A votação fechou assim, e o resultado fica só com a ordem.',
   'recap.best.hidden.one':
-    'Com poucos rankings, as notas mostrariam o voto de alguém. Por isso, enquanto houver menos de {min, plural, one {# ranking} other {# rankings}}, aparece só a ordem, contada do mesmo jeito. As notas aparecem a partir daí.',
+    'Com poucos rankings, as notas mostrariam o voto de alguém. Por isso, enquanto houver menos de {min, plural, one {# ranking} other {# rankings}}, aparece só a ordem, contada do mesmo jeito. Se a votação chegar a esse número antes de fechar, as notas aparecem.',
   'recap.best.hidden.one.closed':
-    'Com poucos rankings, as notas mostrariam o voto de alguém. Por isso, com menos de {min, plural, one {# ranking} other {# rankings}}, aparece só a ordem, contada do mesmo jeito.',
+    'Com poucos rankings, as notas mostrariam o voto de alguém. Por isso, com menos de {min, plural, one {# ranking} other {# rankings}}, aparece só a ordem, contada do mesmo jeito. A votação fechou assim, e o resultado fica só com a ordem.',
   'recap.best.empty.all': 'Ninguém montou um ranking ainda.',
   'recap.best.empty.organizer': 'Os organizadores ainda não montaram o ranking deles.',
   'recap.best.empty.player': 'A democracia ainda não falou: nenhum jogador montou um ranking.',

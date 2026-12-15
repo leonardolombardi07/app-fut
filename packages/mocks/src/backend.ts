@@ -7015,7 +7015,7 @@ function notingPlayers(db: Db, touched: { players: Set<string>; created: Set<str
             const { id } = row as Row<'groups'>
             if (target.get('groups', id) === undefined) touched.created.add(id)
           }
-          target.put(name, row as never)
+          target.put(name, row)
         }
       }
       if (property === 'remove') {

@@ -4876,28 +4876,30 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     return (world.db.get('groups', ids.group)?.organizers ?? []).map((line) => line.count)
   }
 
-  it("counts Ada's ranking as any player's, with scores from two rankings, on every path", async () => {
+  it("counts Ada's ranking as any player's, with scores from three rankings, on every path", async () => {
     const world = aloneTonight()
     expect(logOf(world)).toEqual([1])
     rank(world, 'admin', [people.monthly, people.member])
+    /* Two rankings: each voter could work the other's out, so still the order alone. */
+    rank(world, 'hired', [people.member])
     const held = new Map<Person, Awaited<ReturnType<typeof whole>>>()
     for (const as of readers) {
       const opened = await whole(world, as, day)
       held.set(as, opened)
-      /* Her ranking alone: the order, said as one voice's. */
+      /* Fewer than three rankings: the order, said as one voice's. */
       const shown = shownTo(world, as, opened.rows.polls)
       expect(shown, as).toEqual({
         detail: 'order',
         voices: 'one',
         standings: [
-          { playerId: people.monthly, place: 1 },
-          { playerId: people.member, place: 2 },
+          { playerId: people.member, place: 1 },
+          { playerId: people.monthly, place: 2 },
         ],
       })
       expect(shownTo(world, as, listed(world, as)), as).toEqual(shown)
     }
 
-    /* A player ranks: two rankings in all, the scores show, and no part does. */
+    /* A third player ranks: three rankings in all, the scores show, and no part does. */
     const answered = await world.backend.executeBatch(
       {
         commands: [
@@ -4908,20 +4910,20 @@ describe('a group of fewer than two organizers has one voice, by command and sub
           },
         ],
       },
-      people.hired,
+      people.dropIn,
     )
     if (answered.status !== 200) throw new Error(JSON.stringify(answered.body))
     const [outcome] = answered.body.outcomes
     if (outcome?.outcome !== 'applied') throw new Error(JSON.stringify(outcome))
     const wrote = shownTo(
       world,
-      'hired',
+      'dropIn',
       outcome.wrote.find((entry) => entry.subject === day)?.changed.polls,
     )
     if (wrote.detail !== 'single') throw new Error(wrote.detail)
-    expect(wrote.ballots).toBe(2)
+    expect(wrote.ballots).toBe(3)
     expect(JSON.stringify(wrote)).not.toMatch(parts)
-    /* Equal weight: Bruno's 4 + 5 beat Caio's 5, though the organizer put Caio first. */
+    /* Equal weight: Bruno's 4 + 5 + 5 beat Caio's 5, though the organizer put Caio first. */
     expect(wrote.standings.map((row) => row.playerId)).toEqual([people.member, people.monthly])
     for (const as of readers) {
       const from = held.get(as)
@@ -4937,13 +4939,13 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     const stored = world.db.get('polls', 'poll-v')
     expect(
       stored?.kind === 'bestPlayer' ? stored.ballots.map((ballot) => ballot.voice) : [],
-    ).toEqual(['organizer', 'player'])
+    ).toEqual(['organizer', 'player', 'player'])
     /* An older tab (f849ab12) draws it as a vote nobody organizes: all of it in the players' part. */
     const sent = (await whole(world, 'member', day)).rows.polls?.map((row) => Poll.parse(row))
     const best = sent?.find((row) => row.id === 'poll-v')
     if (best?.kind !== 'bestPlayer') throw new Error('no ranked vote')
     expect(best.result?.best.parts.organizer.ballots).toBe(0)
-    expect(best.result?.best.parts.player.ballots).toBe(2)
+    expect(best.result?.best.parts.player.ballots).toBe(3)
     expect(best.result?.best.standings).toEqual(wrote.standings)
   })
 
@@ -5079,9 +5081,89 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     }
   })
 
+  it("counts a championship's award vote with its group's organizers, alike by list, subject and since", async () => {
+    const world = aloneTonight()
+    const fit = presetFor('knockout', 4, stageNames)
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId: 'cup-voice',
+        name: 'Copa',
+        format: 'society',
+        groupId: ids.group,
+        startsAt: '2026-12-20T09:00',
+        endsAt: '2026-12-30T18:00',
+        stages: fit.stages,
+        teams: ['a', 'b', 'c', 'd'].map((letter) => ({ teamId: `voice-${letter}`, name: letter })),
+      },
+      'admin',
+    )
+    const at = finished
+    world.db.put('competitionPolls', {
+      id: 'poll-cup-voice',
+      competitionId: CompetitionId.parse('cup-voice'),
+      award: 'bestPlayer',
+      ballots: [
+        { voterId: people.admin, voice: 'organizer', ranking: [people.member], at },
+        { voterId: people.member, voice: 'player', ranking: [people.monthly], at },
+        { voterId: people.hired, voice: 'player', ranking: [people.member], at },
+      ],
+    } as unknown as Row<'competitionPolls'>)
+    const key = 'cup:cup-voice'
+    function cupShown(rows: readonly unknown[] | undefined) {
+      const [poll] = (rows ?? []) as Row<'competitionPolls'>[]
+      return poll?.result?.shown.detail
+    }
+    function cupListed(as: Person) {
+      return listAsRead(
+        readerOf(world.db, people[as]),
+        world.db,
+        'competitionPolls',
+        Instant.parse(world.now().toISOString()),
+      ).filter((row) => (row as Row<'competitionPolls'>).id === 'poll-cup-voice')
+    }
+    const held = new Map<Person, Awaited<ReturnType<typeof whole>>>()
+    for (const as of readers) {
+      const opened = await whole(world, as, key)
+      held.set(as, opened)
+      expect(cupShown(opened.rows.competitionPolls), as).toBe('single')
+      expect(cupShown(cupListed(as)), as).toBe('single')
+    }
+    world.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
+    for (const as of readers) {
+      const from = held.get(as)
+      if (from === undefined) throw new Error(as)
+      const [again] = (await read(world, as, [{ key, since: from.version, access: from.access }]))
+        .subjects
+      if (again?.kind !== 'whole') throw new Error(`${as}: ${String(again?.kind)}`)
+      expect(cupShown(again.rows.competitionPolls), as).toBe('order')
+      expect(cupShown(cupListed(as)), as).toBe('order')
+    }
+  })
+
   it('never sends a group its log of organizers', async () => {
     const world = aloneTonight()
-    world.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
+    const answered = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'updatePlayer',
+            commandId: 'c-second-organizer',
+            input: { playerId: people.monthly, role: 'admin' },
+          },
+        ],
+      },
+      people.admin,
+    )
+    if (answered.status !== 200) throw new Error(JSON.stringify(answered.body))
+    const [outcome] = answered.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error(JSON.stringify(outcome))
+    const wroteGroups = outcome.wrote.flatMap((entry) => entry.changed.groups ?? [])
+    expect(wroteGroups.length).toBeGreaterThan(0)
+    for (const group of wroteGroups)
+      expect(Object.keys(group as object)).not.toContain('organizers')
+    expect(logOf(world)).toEqual([1, 2])
     for (const as of readers) {
       const groups = (await whole(world, as, core)).rows.groups ?? []
       expect(groups.length, as).toBeGreaterThan(0)
@@ -5093,7 +5175,9 @@ describe('a group of fewer than two organizers has one voice, by command and sub
         'groups',
         Instant.parse(world.now().toISOString()),
       )
-      for (const group of list) expect(Object.keys(group), as).not.toContain('organizers')
+      for (const group of list) {
+        expect(Object.keys(group as object), as).not.toContain('organizers')
+      }
     }
   })
 })
