@@ -305,14 +305,15 @@ export function rowKey<Name extends ResourceName>(name: Name, row: Row<Name>): s
 const name = z.string().trim().min(2)
 const amount = EntryCentavos.refine((value) => value > 0, 'Amount must be positive')
 
-/** What a match event needs besides its payload: identity and client-side ordering. */
 /**
  * A goal of `recordMatch` as an older web build sends it (before C30.4):
  * `teamId` is the team the goal counts for, and with `ownGoal` the scorer is
  * of the other team, the opposite of the log. Still taken, read as the log's
  * shape (`recordedGoalOf`); removed once no build that sends it can be served.
+ * Strict like `RecordedGoal`: a goal of the new shape that the new one refuses
+ * must not be taken here as a plain goal with its other keys dropped.
  */
-const GoalBeforeC304 = z.object({
+const GoalBeforeC304 = z.strictObject({
   eventId: MatchEventId,
   teamId: TeamId,
   scorerId: PlayerId.optional(),
@@ -355,6 +356,7 @@ export function recordedGoalOf(
   }
 }
 
+/** What a match event needs besides its payload: identity and client-side ordering. */
 const eventStamp = {
   eventId: MatchEventId,
   matchId: MatchId,
