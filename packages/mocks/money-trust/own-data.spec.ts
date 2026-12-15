@@ -1,4 +1,4 @@
-import { Instant } from '@repo/domain'
+import { AttachmentId, GroupId, Instant, PlayerId } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { ownRows, type OwnRows } from '../src/own-data'
 import { mockSubjectReader, mockSubjectSource } from '../src/subjects'
@@ -72,6 +72,29 @@ describe('a person downloading their own data', () => {
     const file = await fileOf(world(), 'outsider')
     expect(file.groups).toEqual([])
     expect(JSON.stringify(file.theirs)).not.toContain(people.member)
+  })
+
+  it("holds the files they uploaded, and not a group-mate's", async () => {
+    const store = world()
+    /* Uploaded before anything names it: only the uploader may see it. */
+    function upload(id: string, by: string) {
+      store.db.put('attachments', {
+        id: AttachmentId.parse(id),
+        groupId: GroupId.parse(ids.group),
+        name: 'comprovante.jpg',
+        contentType: 'image/jpeg',
+        size: 1000,
+        uploadedBy: PlayerId.parse(by),
+        at: Instant.parse(store.now().toISOString()),
+      })
+    }
+    upload('member-receipt', people.member)
+    upload('monthly-receipt', people.monthly)
+    const file = await fileOf(store, 'member')
+    expect(file.groups[0]?.rows.attachments).toEqual([
+      expect.objectContaining({ id: 'member-receipt' }),
+    ])
+    expect(JSON.stringify(file)).not.toContain('monthly-receipt')
   })
 
   it('reads only: the store is the same after', async () => {

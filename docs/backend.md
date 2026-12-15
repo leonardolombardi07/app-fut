@@ -65,7 +65,7 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
   `GET /api/account/data` is one JSON file of the account (never a token or a session's id),
   their own subject whole, and in each group, day and championship the rows about them, each as
   the subjects send it to them (`ownRows` in `@repo/mocks`), so it never holds what the app would
-  not show them; a row that names them only as who did something is the group's. Their commands
+  not show them; a row that names them only as who did something is the group's, while a file they uploaded is theirs. Their commands
   by name and time only. `actorOf(request)` answers the session's player; on `/api/mcp` an OAuth
   access token instead ("Agents").
 - **Realtime**: signals ("Signals") tell a page which subjects moved; the page asks "since". The

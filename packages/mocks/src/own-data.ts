@@ -32,11 +32,14 @@ const perRequest = 20
 /**
  * A key that names who did something (who recorded a charge, who edited an
  * attribute, who undid it): the row is the group's record of its own
- * business, about whoever else it names. Who paid is the one whose money it
- * is, so `paidBy` names them as its subject.
+ * business, about whoever else it names. Two are the subject's own: who paid
+ * is the one whose money it is, and an uploaded file is its uploader's (as
+ * erasure counts it).
  */
+const ownedBy = new Set(['paidBy', 'uploadedBy'])
+
 function namesTheActor(key: string): boolean {
-  return key === 'by' || key === 'actor' || (key.endsWith('By') && key !== 'paidBy')
+  return key === 'by' || key === 'actor' || (key.endsWith('By') && !ownedBy.has(key))
 }
 
 /** Whether a value names one of these ids other than as who did something, at any depth. */
