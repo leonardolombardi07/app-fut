@@ -884,14 +884,32 @@ async function write(
     db: Db,
     publish: (names: readonly ResourceName[]) => void,
   ) => ApiResponse | Promise<ApiResponse>,
+  /**
+   * Set when `work` is only the named command with this body (a command or
+   * its dry run): with `SCOPED_WRITES` on it then runs through the scoped
+   * runner instead, which runs the command by name from the arrival.
+   */
+  named?: { body: unknown },
 ): Promise<Written> {
   const typed = await typedEngine()
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
+      const { arrival } = options
       const written =
-        engine === 'typed'
-          ? await typed.typedWrite(origin, options, work)
-          : await rowsWrite(origin, options, work)
+        engine !== 'typed'
+          ? await rowsWrite(origin, options, work)
+          : named !== undefined &&
+              arrival !== undefined &&
+              options.upgrade === undefined &&
+              options.replay === undefined &&
+              scopedWrites()
+            ? await (
+                await import('./scoped-runner')
+              ).scopedWrite(origin, {
+                ...options,
+                arrival: { ...arrival, body: JSON.stringify(named.body) },
+              })
+            : await typed.typedWrite(origin, options, work)
       /* Committed: tell the subjects' channels, without holding the answer back (`signals.ts`). */
       if (written.signals.length > 0) await tellCommitted(written.signals, origin)
       return written
@@ -947,6 +965,7 @@ export async function preview(
       arrival: { commandId, name, actor, body: '', channel: { kind: 'web' } },
     },
     (backend) => backend.execute(name, body, actor),
+    { body },
   )
   const { response } = written
   if (response.status === 204) {
@@ -986,9 +1005,26 @@ export async function execute(
       ...(confirmed === undefined ? {} : { confirmed }),
     },
     (backend) => backend.execute(name, body, actor),
+    { body },
   )
   onWrote?.(written.wrote)
   return written.response
+}
+
+/**
+ * The switch (C22.8 step 7): whether a command, and asking for one without
+ * applying it, runs through the scoped runner (`scoped-runner.ts`), which
+ * reads only the rows its scopes hold, instead of over this instance's
+ * whole-store cache, and whether the polls past their deadline close the
+ * same way. Read per write, like `SCOPED_SHADOW`. Off, everything is as
+ * before: both ways take the same locks and store through the same
+ * `storePlan`, so an instance on either way writes beside one on the other,
+ * and turning it off needs no change to the data. Uploads, the operator's
+ * changes, upgrades and replays stay on the typed engine's own way. With it
+ * on, the shadow has nothing to compare: it hangs off the old way's write.
+ */
+export function scopedWrites(): boolean {
+  return process.env.SCOPED_WRITES === '1'
 }
 
 /** An upload: the bytes and the row that names them, together. */

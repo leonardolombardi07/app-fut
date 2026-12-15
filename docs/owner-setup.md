@@ -303,6 +303,7 @@ Values are not shown here; a Sensitive value cannot be read back, only replaced.
 - `SIGNALS` (= `appsync`), `SIGNALS_KEY`, `SIGNALS_APPSYNC_HTTP`, `SIGNALS_APPSYNC_REALTIME`,
   `SIGNALS_APPSYNC_API_KEY` (item 13)
 - `SCOPED_SHADOW` (= `1`), set with the release (step 7 above), not before
+- `SCOPED_WRITES` (= `1`), the switch: only after the shadow's week (`docs/release-plan.md`, "Switch"), and with it `SCOPED_SHADOW` unset; never with a build before `claude/c22-8-switch`'s (it would be ignored)
 
 **`app-fut-api`, Preview:** `FORWARD_SECRET`, `AUTH_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`.
 
