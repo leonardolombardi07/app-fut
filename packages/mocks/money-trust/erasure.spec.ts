@@ -1,4 +1,15 @@
-import { balances } from '@repo/domain'
+import {
+  Attachment,
+  balances,
+  ErasureId,
+  erasureCommandId,
+  GroupInvitation,
+  Media,
+  MediaFile,
+  OpenCall,
+  Photo,
+  PhotoId,
+} from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { appendsOnly, harness, ids, people, subjectEpoch, type Harness } from './fixture'
 
@@ -237,5 +248,297 @@ describe('signing in again cancels it', () => {
       'member',
       'conflict',
     )
+  })
+})
+
+/*
+ * Day 8 (C27.14 P3): the irreversible part, run by the server as the person
+ * once the grace has passed. Their Players stay in each group as the group
+ * recorded them, with every row of history and money, unlinked for good; the
+ * Person and what was theirs alone goes.
+ */
+
+const due = '2026-12-17T23:30:00.000Z'
+const photoId = 'photo-member'
+
+/** What the member has around the two groups, though a Player only in ours. */
+function seedTheirs(world: Harness): void {
+  world.ok(
+    'addCharge',
+    { entryId: 'c-1', groupId: group, playerId: people.member, amount: 3000, reason: 'other' },
+    'admin',
+  )
+  world.ok(
+    'postAvailability',
+    {
+      availabilityId: 'post-1',
+      role: 'outfield',
+      weekdays: [2],
+      periods: ['evening'],
+      area: 'Tijuca',
+      note: 'Depois das 19h',
+    },
+    'member',
+  )
+  world.ok('vouchFor', { vouchId: 'vouch-1', groupId: group, playerId: people.guest }, 'member')
+  const at = world.now().toISOString()
+  world.db.put(
+    'photos',
+    Photo.parse({
+      id: photoId,
+      playerId: people.member,
+      personId: people.member,
+      contentType: 'image/jpeg',
+      size: 100,
+      uploadedBy: people.member,
+      at,
+    }),
+  )
+  const player = world.db.get('players', people.member)
+  if (player !== undefined) world.db.put('players', { ...player, photo: PhotoId.parse(photoId) })
+  world.db.put(
+    'media',
+    Media.parse({
+      id: 'media-1',
+      groupId: group,
+      context: { kind: 'session', sessionId: ids.live },
+      source: { kind: 'image', fileId: 'file-1', width: 10, height: 10 },
+      players: [people.member, people.admin],
+      addedBy: people.admin,
+      addedAt: at,
+    }),
+  )
+  /* In the other group, where they have no Player: an invitation and an application waiting. */
+  world.db.put(
+    'groupInvitations',
+    GroupInvitation.parse({
+      id: 'invitation-1',
+      groupId: other,
+      playerId: people.member,
+      personId: people.member,
+      membershipId: 'membership-new',
+      role: 'member',
+      invitedBy: people.otherAdmin,
+      invitedAt: at,
+      status: 'pending',
+    }),
+  )
+  world.db.put(
+    'openCalls',
+    OpenCall.parse({
+      id: 'call-1',
+      groupId: other,
+      policy: { kind: 'open' },
+      status: 'open',
+      openedAt: at,
+      spots: 1,
+      kind: 'session',
+      sessionId: ids.otherLive,
+      role: 'outfield',
+      applications: [{ playerId: people.member, status: 'pending', at }],
+    }),
+  )
+}
+
+function erase(
+  world: Harness,
+  input: {
+    erasureId?: string
+    groupIds?: string[]
+    photoIds?: string[]
+    unusedUploads?: unknown[]
+    early?: true
+  } = {},
+) {
+  const erasureId = input.erasureId ?? 'erasure-1'
+  world.ok(
+    'erasePerson',
+    {
+      erasureId,
+      groupIds: input.groupIds ?? [group, other],
+      photoIds: input.photoIds ?? [photoId],
+      ...(input.unusedUploads === undefined ? {} : { unusedUploads: input.unusedUploads }),
+      ...(input.early === undefined ? {} : { early: input.early }),
+    },
+    'member',
+    erasureCommandId(ErasureId.parse(erasureId)),
+  )
+}
+
+describe('day 8: erasing for good', () => {
+  it('ends each link for good and takes what was theirs; history and money stay', () => {
+    const world = harness()
+    seedTheirs(world)
+    ask(world, 'erasure-1', [group])
+    world.at(due)
+    const owed = balances(world.ledger())
+    const added = appendsOnly(world, () => {
+      erase(world)
+    })
+    expect(added).toEqual([])
+    expect(balances(world.ledger())).toEqual(owed)
+    expect(world.person('member')).toBeUndefined()
+    const player = world.db.get('players', people.member)
+    /* The group's record of them stays: the name it knew them by, nobody behind it. */
+    expect(player?.firstName).toBe('Bruno')
+    expect(player?.personId).toBeUndefined()
+    expect(player?.erasureHold).toBeUndefined()
+    expect(player?.linkedAt).toBeUndefined()
+    expect(player?.photo).toBeUndefined()
+    const lines = world.db.rows('playerLinks').filter((line) => line.playerId === people.member)
+    expect(lines.at(-1)).toMatchObject({ kind: 'unlinked', personId: people.member, erased: true })
+    expect(world.db.get('photos', photoId)).toBeUndefined()
+    expect(world.db.get('availabilities', 'post-1')).toBeUndefined()
+    expect(world.db.get('vouches', 'vouch-1')).toBeUndefined()
+    expect(world.db.get('groupInvitations', 'invitation-1')).toMatchObject({
+      status: 'withdrawn',
+      closedAt: due,
+    })
+    expect(world.db.get('openCalls', 'call-1')?.applications).toEqual([
+      expect.objectContaining({ playerId: people.member, status: 'withdrawn' }),
+    ])
+    expect(world.db.get('media', 'media-1')?.players).toEqual([people.admin])
+    /* Their membership and every game stay the group's. */
+    expect(player?.standing?.kind).toBe('member')
+  })
+
+  it('waits out the grace unless the operator erases early, and runs once', () => {
+    const world = harness()
+    seedTheirs(world)
+    ask(world, 'erasure-1', [group])
+    const input = { erasureId: 'erasure-1', groupIds: [group, other], photoIds: [photoId] }
+    world.refused('erasePerson', input, 'member', 'conflict')
+    erase(world, { early: true })
+    const rows = world.snapshot()
+    /* The job stopped after it and ran again: the same command id changes nothing. */
+    erase(world, { early: true })
+    expect(world.snapshot()).toBe(rows)
+  })
+
+  it('is refused with no request, another request, a group or a photo left out', () => {
+    const world = harness()
+    seedTheirs(world)
+    const input = { erasureId: 'erasure-1', groupIds: [group, other], photoIds: [photoId] }
+    world.refused('erasePerson', input, 'member', 'conflict')
+    ask(world, 'erasure-1', [group])
+    world.at(due)
+    world.refused('erasePerson', { ...input, erasureId: 'erasure-9' }, 'member', 'conflict')
+    world.refused('erasePerson', { ...input, groupIds: [other] }, 'member', 'invalid')
+    world.refused('erasePerson', { ...input, photoIds: [] }, 'member', 'invalid')
+    world.refused('erasePerson', input, 'admin', 'conflict')
+    world.refused('erasePerson', input, null, 'unauthenticated')
+  })
+
+  it('finds a held Player in a group the cancel left out, as the erasure does', () => {
+    const world = harness({ shared: true })
+    ask(world, 'erasure-1', [group, other])
+    world.refused(
+      'cancelErasure',
+      { erasureId: 'erasure-1', groupIds: [group] },
+      'member',
+      'invalid',
+    )
+  })
+
+  it("takes what they uploaded that nothing uses; what a group uses stays the group's", () => {
+    const world = harness()
+    seedTheirs(world)
+    const at = world.now().toISOString()
+    /* A face for a player never added, and a receipt no entry took: theirs, shown nowhere. */
+    world.db.put(
+      'photos',
+      Photo.parse({
+        id: 'photo-never',
+        playerId: 'p-never',
+        contentType: 'image/jpeg',
+        size: 100,
+        uploadedBy: people.member,
+        at,
+      }),
+    )
+    world.db.put(
+      'attachments',
+      Attachment.parse({
+        id: 'receipt-1',
+        groupId: group,
+        name: 'recibo.pdf',
+        contentType: 'application/pdf',
+        size: 100,
+        uploadedBy: people.member,
+        at,
+      }),
+    )
+    /* The picture in the group's media is theirs too, and the group still shows it. */
+    world.db.put(
+      'mediaFiles',
+      MediaFile.parse({
+        id: 'file-1',
+        owner: { kind: 'group', groupId: group },
+        contentType: 'image/jpeg',
+        size: 100,
+        uploadedBy: people.member,
+        at,
+      }),
+    )
+    ask(world, 'erasure-1', [group])
+    world.at(due)
+    const unused = [
+      { kind: 'photo', id: 'photo-never', playerId: 'p-never' },
+      { kind: 'attachment', id: 'receipt-1', groupId: group },
+    ]
+    const input = { erasureId: 'erasure-1', groupIds: [group, other], photoIds: [photoId] }
+    world.refused(
+      'erasePerson',
+      {
+        ...input,
+        unusedUploads: [
+          ...unused,
+          { kind: 'mediaFile', id: 'file-1', owner: { kind: 'group', groupId: group } },
+        ],
+      },
+      'member',
+      'conflict',
+    )
+    /* Named where it is not kept: refused, so the scope read is the one the row is in. */
+    world.refused(
+      'erasePerson',
+      { ...input, unusedUploads: [{ kind: 'photo', id: photoId, playerId: 'p-never' }] },
+      'member',
+      'invalid',
+    )
+    /* Someone else's upload is never theirs to take, used or not. */
+    world.db.put(
+      'photos',
+      Photo.parse({
+        id: 'photo-admin',
+        playerId: 'p-other',
+        contentType: 'image/jpeg',
+        size: 100,
+        uploadedBy: people.admin,
+        at,
+      }),
+    )
+    world.refused(
+      'erasePerson',
+      { ...input, unusedUploads: [{ kind: 'photo', id: 'photo-admin', playerId: 'p-other' }] },
+      'member',
+      'invalid',
+    )
+    erase(world, { unusedUploads: unused })
+    expect(world.db.get('photos', 'photo-admin')).toBeDefined()
+    expect(world.db.get('photos', 'photo-never')).toBeUndefined()
+    expect(world.db.get('attachments', 'receipt-1')).toBeUndefined()
+    expect(world.db.get('mediaFiles', 'file-1')).toBeDefined()
+  })
+
+  it('never gives the id of an erased person to someone claiming their old profile', () => {
+    const world = harness()
+    seedTheirs(world)
+    ask(world, 'erasure-1', [group])
+    world.at(due)
+    erase(world)
+    /* The member's Player shares their id (a profile from before Person and Player). */
+    world.refused('claimProfile', { playerId: people.member }, null, 'conflict')
+    expect(world.db.get('people', people.member)).toBeUndefined()
   })
 })

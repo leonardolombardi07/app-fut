@@ -57,6 +57,8 @@ function Lines({ groupId, player }: { groupId: GroupId; player: Player }) {
       )
     }
     if (line.kind === 'unlinked') {
+      /* Never who: the account is gone, and the group keeps only its own record (C27.14). */
+      if (line.erased === true) return <FormattedMessage id="link.log.unlinked.erased" />
       return line.by === undefined ? (
         <FormattedMessage id="link.log.unlinked.self" values={{ person: nameOf(line.personId) }} />
       ) : (

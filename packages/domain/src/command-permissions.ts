@@ -219,6 +219,7 @@ export const commandPermissions = {
   verifyIdentity: { kind: 'person' },
   requestErasure: { kind: 'person' },
   cancelErasure: { kind: 'person' },
+  erasePerson: { kind: 'person' },
   openCall: { kind: 'group', action: 'call.manage' },
   closeCall: { kind: 'group', action: 'call.manage' },
   applyToCall: { kind: 'rule', rule: 'callEntry' },

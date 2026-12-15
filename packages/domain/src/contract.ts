@@ -14,6 +14,7 @@ import {
   TeamApplication,
 } from './community'
 import { CountryCode } from './country'
+import { ErasedUpload } from './erasure'
 import {
   Competition,
   CompetitionSettings,
@@ -1698,6 +1699,45 @@ export const commands = {
     }),
     touches: ['people', 'players'],
   }),
+  /**
+   * The erasure itself, past the grace (or at once, `early`, when the
+   * operator erases on a verified request by the contact). Irreversible: each
+   * held Player ends its link for good with a line saying so, keeping the
+   * group's names and every row of history and money; the Person goes, with
+   * their availabilities, their own photos, the vouches they gave, open
+   * invitations to them, their pending applications and their tags in media.
+   * Run by the server as the person, never sent by a client.
+   */
+  erasePerson: command({
+    input: z.object({
+      erasureId: ErasureId,
+      /** Every group where something of theirs is: their Players, an invitation, an application. */
+      groupIds: z.array(GroupId).max(500),
+      /** Their own photos, by id: the server also stops keeping the files. */
+      photoIds: z.array(PhotoId).max(500),
+      /**
+       * What they uploaded that no row uses (a photo for a player never added,
+       * a receipt or a picture left behind), each where it is kept. What a
+       * row of a group still uses stays with the group (decision F).
+       */
+      unusedUploads: z.array(ErasedUpload).max(500).default([]),
+      /** Before the grace ends: the operator, on a request by the contact. */
+      early: z.literal(true).optional(),
+    }),
+    touches: [
+      'people',
+      'players',
+      'playerLinks',
+      'photos',
+      'availabilities',
+      'vouches',
+      'groupInvitations',
+      'openCalls',
+      'media',
+      'attachments',
+      'mediaFiles',
+    ],
+  }),
 
   /* Discovery */
   /** Ask the network for a player for a session or a championship team, or for teams. */
@@ -2501,6 +2541,7 @@ export const commandNames = Object.keys(commands) as CommandName[]
 export const accountRouteCommands: ReadonlySet<CommandName> = new Set<CommandName>([
   'requestErasure',
   'cancelErasure',
+  'erasePerson',
 ])
 
 export type CommandInput<Name extends CommandName> = z.input<(typeof commands)[Name]['input']>

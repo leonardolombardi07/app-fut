@@ -232,6 +232,32 @@ export const commandScopes = {
     probes: ['codeFree'],
     writes: ['me'],
   }),
+  /*
+   * Every group where something of theirs is, whole: their Players, the
+   * vouches they gave, invitations, applications and tags in media.
+   */
+  erasePerson: (input) => ({
+    whole: [
+      ...input.groupIds,
+      ...input.unusedUploads.flatMap((upload) =>
+        upload.kind === 'attachment'
+          ? [upload.groupId]
+          : upload.kind === 'mediaFile' && upload.owner.kind === 'group'
+            ? [upload.owner.groupId]
+            : [],
+      ),
+    ].map(group),
+    /* An unused photo is kept under the Player it was taken for, who may not exist. */
+    people: input.unusedUploads.flatMap((upload) =>
+      upload.kind === 'photo' ? [upload.playerId] : [],
+    ),
+    venues: input.unusedUploads.flatMap((upload) =>
+      upload.kind === 'mediaFile' && upload.owner.kind === 'venue'
+        ? [row('venues', upload.owner.venueId)]
+        : [],
+    ),
+    writes: ['me'],
+  }),
 
   /* A group's core */
   removeMember: (input) => ({

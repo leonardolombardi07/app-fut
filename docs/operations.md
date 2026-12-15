@@ -172,7 +172,7 @@ client reports (last request id)  <- x-request-id, server-timing, x-web-commit
 | What | Where | Kept |
 | --- | --- | --- |
 | Every request to `/api/*`, `/entrar/pronto`, `/sair`, and every call the web app's server makes for a page: one line | The API's stdout, so the API project's runtime logs | Vercel: 1 hour on Hobby, 1 day on Pro, longer with Observability Plus or a log drain (check the plan's current terms) |
-| Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out) |
+| Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out). An erased person's own commands keep their shape without what they said about themselves ("Erasures") |
 | Every refused command or upload (4xx), every server failure (5xx), every sign-in step (asked, succeeded, failed) and account change | `store_events` | 30 days |
 | Browser errors, each page's web vitals and what its subject store counted | `store_events` (`client.error`, `client.vitals`, `client.data`) | 30 days |
 | While `SCOPED_SHADOW=1`: each arriving command's name, status, how it ended and what the scoped runner's shadow planned differently (C22.8 step 6) | `store_events` (`shadow`: no actor, id or input) | 30 days |
@@ -818,6 +818,11 @@ From `apps/api`, with Neon's CLI signed in (`neon`), `ADMIN_TOKEN` set and `APP_
 8. **`node scripts/backend.mjs epoch` once more**, so that every open page reads everything
    again now that the replay is in.
 9. `node scripts/backend.mjs health --expect current`, and look at what was wrong.
+10. **Empty the kept branch once the replay is checked.** It holds everyone as they were at the
+    moment of the restore, people erased since included, and Neon will not delete it (below).
+    With its compute from step 5: `psql` on its address, `TRUNCATE` every table of the `public`
+    schema, then remove its compute. Its history past Neon's window goes by itself. The erasure
+    page promises that copies go within 30 days (`docs/owner-setup.md`, item 15).
 
 The order is enforced where it can be:
 
@@ -843,6 +848,51 @@ uploaded after it (they are in `before.ndjson`; ask for a session's help to copy
 
 The kept branch becomes the parent of `production` and cannot be deleted while `production`
 lives, so every restore uses one of the project's 10 branches for good.
+
+## Erasures
+
+A person asks on `/entrar/apagar` (C27.14, `docs/design/notes/erasure.md`). At once they are
+signed out everywhere and hidden: each group sees their Player unlinked, nobody finds them by
+their code. Signing in within 7 days cancels it, with everything as it was. On day 8 the daily job
+erases them: `.github/workflows/erasures.yml`, `node scripts/backend.mjs erasures run`.
+
+What the job does, for each request past its 7 days, then for every erasure in the log:
+
+1. **The command** `erasePerson`, as the person, with an id made from the request's. Their
+   Players stay in each group with the group's names, every game and every money row, unlinked
+   for good; their profile, photos, availability, the vouches they gave, open invitations,
+   pending applications and their tags in media go, and so does what they uploaded that no row
+   uses (a face for a player never added, a receipt no entry took); an upload a group still uses
+   stays the group's. Organizers see a notice on the roster for
+   30 days, never naming anyone.
+2. **The rows:** the typed tables keep a removed row's body beside its `gone` mark, so their
+   Person, photos, availability and vouches, removed now or by them long before, keep only their
+   ids.
+3. **The log:** their own profile, code, contact and availability commands keep their shape
+   without what they said about themselves, in a transaction that touches only `store_commands`.
+4. **The files:** their photos' bytes leave Postgres; in S3 they are tagged `erased` and the
+   bucket's rule removes them (`docs/owner-setup.md`, item 15).
+5. **Sign-in:** their claim links, old sign-in links and any email link waiting go.
+6. **The account** last, and with it its sessions, providers and grants.
+
+Every step is safe to repeat, and each run finishes what an earlier one left: a run cut anywhere
+(`--through <step>` stops after one, to prove it) ends the same on the next. Before the account
+goes the job reads the store whole and stops if anything still names the person. Between the
+command and the account's deletion nobody can sign in to that account.
+
+**A red run** names each request it held or step that failed:
+
+- **held, `signedIn`:** the person has a session made after asking, so the sign-in should have
+  cancelled the request. Look at `store_events` for that account's sign-in around then; nothing
+  is erased until it is understood.
+- **held, `cancelFailed`:** they signed in and the cancel failed (the sign-in failed too). The
+  request is theirs to cancel: ask them, by the contact they used, whether to go on.
+- **failed, `Still theirs: people, players`** after the API was rolled back past this feature:
+  while rolled back, an older build let a new account claim a Player that shared the erased
+  person's id. Nothing is deleted; the new account is someone else's. Look at that claim in
+  `store_commands` and decide with the owner.
+- **failed:** the step and the error. The next run tries again; a step that keeps failing is a
+  bug to fix, and the account stays until it is.
 
 ## Export and import
 

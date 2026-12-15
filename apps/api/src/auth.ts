@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
-import { createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { genericOAuth, magicLink, type GenericOAuthConfig } from 'better-auth/plugins'
 import { confirmPath } from '@repo/domain/wire'
 import { authDatabase } from './auth-database'
@@ -22,7 +22,7 @@ import {
 import { callerHeader } from './caller'
 import { describeError, note, writeLine } from './context'
 import { emailWay, mayMail, sendEmail } from './email'
-import { cancelWaitingErasure } from './erasure'
+import { AccountErased, cancelWaitingErasure } from './erasure'
 import { messageText as text } from './messages'
 import { agentPlugins, providerOptions, resourceOf, unusedOauthPaths } from './oauth'
 import { database, whole } from './sql'
@@ -439,7 +439,14 @@ function build(config: Configured) {
            * still waiting to erase them.
            */
           before: async (session) => {
-            await cancelWaitingErasure(session.userId)
+            try {
+              await cancelWaitingErasure(session.userId)
+            } catch (error) {
+              /* Erased, its account not yet removed: a refusal, not a fault. */
+              if (error instanceof AccountErased)
+                throw new APIError('FORBIDDEN', { message: error.message })
+              throw error
+            }
           },
         },
       },

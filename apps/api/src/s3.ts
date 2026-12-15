@@ -326,6 +326,36 @@ export async function keepObject(place: S3Place, key: string): Promise<void> {
   }
 }
 
+/** The tag the owner's second lifecycle rule expires by: the photo of a person erased (C27.14). */
+export const erasedTag = { key: 'erased', value: '1' } as const
+
+/**
+ * Tags an object as an erased person's: the bucket's lifecycle rule on that
+ * tag removes it and its old versions within days (docs/owner-setup.md). The
+ * API itself never deletes bytes from S3. `false`: there was no such object,
+ * already gone; it is safe to ask again.
+ */
+export async function markObjectErased(place: S3Place, key: string): Promise<boolean> {
+  const body = new TextEncoder().encode(
+    `<Tagging><TagSet><Tag><Key>${erasedTag.key}</Key><Value>${erasedTag.value}</Value></Tag></TagSet></Tagging>`,
+  )
+  const response = await s3Fetch(place, {
+    method: 'PUT',
+    key,
+    query: { tagging: '' },
+    headers: {
+      'content-type': 'application/xml',
+      'content-md5': createHash('md5').update(body).digest('base64'),
+    },
+    body,
+  })
+  if (response.status === 404) return false
+  if (response.status !== 200 && response.status !== 204) {
+    throw new FileStoreFailed(`PUT ?tagging answered ${String(response.status)}`)
+  }
+  return true
+}
+
 /**
  * Stores bytes the API holds (a `PUT` through the function, or a file moved
  * out of Postgres). Never over an object already there. Answers whether it

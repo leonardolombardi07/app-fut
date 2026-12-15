@@ -30,6 +30,7 @@ release, and the item is checked after it.
 | 12 | Google OAuth client, published | in "Testing"; publishing deferred by the owner | before inviting more people (C21.15) | Fill the policy links, publish |
 | 13 | Signals in production (AppSync) | stack and variables set 2026-12-13 | on with the release | Look after the release; rotate the key by 2027-12-01 |
 | 14 | `ADMIN_TOKEN` rotation | held until after the release | right after the release | Rotate it |
+| 15 | Before setting `ERASURES=on` | not started | after the release that carries C27.14 | Four settings, then the switch |
 
 The release itself, in order, is the next section. Item 8 is the only decision left before it.
 Items 3, 4, 6, 7 and 13 are checked during or after it, and items 11 and 14 come after it.
@@ -435,6 +436,70 @@ it is replaced by a long random one.
 - **How you know it worked:** `node scripts/backend.mjs upgrades` with the new token answers (a
   read that changes nothing; `health` proves nothing here, it needs no token); the next "Export"
   run, started by hand on `main`, is green.
+
+## 15. Before setting `ERASURES=on`
+
+**What it is for:** the page where a person asks to be erased (`/entrar/apagar`, C27.14) promises
+three things before they confirm: from the date shown their data is erased; "As cópias de segurança
+que guardamos se apagam sozinhas em até 30 dias"; other people's devices drop it when they connect
+again. The first is the daily job's. The second is true only with the four settings below, and
+says nothing they do not make true. Until all four are done the page offers no button: it says to
+write to the contact in the privacy policy.
+
+- **Needed by:** the API's `ERASURES=on` (Vercel, `app-fut-api`, Production), and only after the
+  release that carries C27.14 is in production. Set the API's variable and the GitHub variable
+  together, last, after a., b. and c.
+- **What counts as a copy here:** the history Neon keeps (6 hours on Free, 7 days on Launch, item
+  8), the `pre-release/<commit>` branch a release keeps, the one-day branch it rehearses on, a
+  copy of production (3 days), the nightly exports, and the old versions of a photo in the upload
+  bucket. Sentry and Vercel keep logs, not copies of the data.
+
+a. **The upload bucket's rule for erased photos** (AWS, S3, `app-fut-files`, Management,
+   Lifecycle rules, Create lifecycle rule). The API never deletes bytes from S3 (it holds no
+   `s3:DeleteObject`); it tags an erased person's photos `erased` = `1`, and this rule removes them.
+   - Name `erased`. Scope: limit with a filter, object tag `erased` with value `1`.
+   - Actions: "Expire current versions of objects" after **1** day; "Permanently delete
+     noncurrent versions of objects" **1** day after they become noncurrent. Nothing else.
+   - The rule from item 3 (`pending` after 1 day, old versions after 30 days) stays as it is.
+   - **What you see:** the bucket's Lifecycle rules list `erased`, Enabled, beside the existing
+     one.
+   - **How you know it worked:** upload any small file to `objects/` by hand, add the tag `erased`
+     = `1` to it (Properties, Tags), and turn on "Show versions". Within four days both the file
+     and its versions are gone (S3 runs lifecycle once a day and may lag a day).
+
+b. **The export bucket keeps exports 28 days at most** (AWS, S3, `app-fut-exports-<account id>`,
+   Management, Lifecycle rules). Item 4 set 180 days; an export holds every person who was there
+   that night.
+   - Edit the rule: "Expire current versions of objects" after **28** days (30 less the day S3
+     may lag, and the day the export was taken before an erasure).
+   - Versioning stays off (Properties, Bucket Versioning: Disabled). If it was ever on, also
+     "Permanently delete noncurrent versions" after 1 day.
+   - **What you see:** the rule says 28 days; Properties shows versioning Disabled.
+   - **How you know it worked:** in a few days, the bucket holds no `.ndjson.gz` older than 28
+     days (sort by Last modified).
+
+c. **Neon keeps copies for days, not weeks** (Neon console, the project, Branches).
+   - The release's `pre-release/<commit>` branches expire 7 days after the run
+     (`apps/api/scripts/pre-release.mjs`), its rehearsal branch after 1 day, a copy of production
+     after 3. Never remove an expiry, and never keep a branch of production by hand past 30 days.
+   - History retention (item 8) stays at 7 days or less.
+   - A restore keeps the replaced state as a branch Neon will not delete: `docs/operations.md`,
+     "Restoring", step 10, empties it once the replay is checked.
+   - **What you see:** every branch but `production` and the restore's kept ones shows an
+     expiry date at most 7 days away.
+   - **How you know it worked:** a week after a release, its `pre-release/` branch is gone from
+     the list.
+
+d. **The switch itself:** GitHub, repository settings, Actions, Variables: `ERASURES` = `on`;
+   and Vercel, `app-fut-api`, Production: `ERASURES` = `on`, then a new deployment of the API
+   (the "Release" run, item 14 step 4 says why).
+   - It uses the existing `API_PRODUCTION_URL` and `ADMIN_TOKEN`.
+   - **Cost:** a minute of Actions a day.
+   - **What you see:** `/entrar/apagar`, signed in, shows "Apagar meus dados" with its button.
+     Actions, "Erasures", runs every morning.
+   - **How you know it worked:** run "Erasures" by hand on `main`: it is green and says
+     `0 erased, 0 finished, 0 held, 0 failed.` A red run names a request held (the person came
+     back) or a step that failed: `docs/operations.md`, "Erasures", says what to do.
 
 ## Not in this list
 

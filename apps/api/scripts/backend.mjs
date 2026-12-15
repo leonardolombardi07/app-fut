@@ -46,6 +46,10 @@
  *   node scripts/backend.mjs prune                    drop the subject log past 30 days (daily, by
  *                                                     subjects-prune.yml); a device holding less
  *                                                     reads its subjects whole
+ *   node scripts/backend.mjs erasures run [--through <step>]
+ *                                                     day 8 of each request to be erased, and the
+ *                                                     finish of every erasure logged (daily, by
+ *                                                     erasures.yml); exit 1 when one is held or failed
  *   node scripts/backend.mjs shadow [--days <n>]      what the scoped runner's shadow saw (C22.8 step 6):
  *                                                     counts by command, the money and trust commands
  *                                                     not seen yet, and whether the window is clean
@@ -150,6 +154,7 @@ const usage = `Usage: node scripts/backend.mjs [--url <origin>] <action>
   (person, link and seed print a claim link: --web <origin> for an API before C27.19)
   export [--out <file>] | import <file> | upgrades | prune | epoch | store | verify | move [--back]
   files copy|prune [--apply]
+  erasures run [--through command|rows|log|files|sign-in|account]
   shadow [--days <n>]
   replay <file> --after <seq> [--skip <seq,seq>] [--dry]
   simulated [--file <export>] | reverse-pix <entryId> --as <playerId> [--apply]
@@ -873,6 +878,23 @@ if (action === 'health') {
   console.log(`${String(known.length)} known, ${String(pending.length)} pending`)
   for (const name of pending) console.log(`pending  ${name}`)
   if (pending.length > 0) console.log('Run them with: node scripts/migrate.mjs upgrade')
+} else if (action === 'erasures') {
+  const [step] = rest
+  if (step !== 'run') stop('erasures run [--through command|rows|log|files|sign-in|account]')
+  const through = options.get('through')
+  const run = await call('POST', 'erasures/run', through === undefined ? {} : { through })
+  if (asJson) console.log(JSON.stringify(run, null, 2))
+  else {
+    console.log(
+      `${String(run.erased.length)} erased, ${String(run.finished.length)} finished, ${String(run.held.length)} held, ${String(run.failed.length)} failed.`,
+    )
+    for (const held of run.held) console.log(`held    ${held.personId}  ${held.reason}`)
+    for (const failed of run.failed) {
+      console.log(`failed  ${failed.personId}  ${failed.step}: ${failed.error}`)
+    }
+  }
+  /* Something to look at: the scheduled run goes red. */
+  if (run.held.length > 0 || run.failed.length > 0) process.exit(1)
 } else if (action === 'prune') {
   const pruned = await call('POST', 'subjects/prune')
   console.log(

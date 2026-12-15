@@ -355,3 +355,42 @@ A request is never left waiting with nothing to finish it.
 
 **`/privacidade`** gains one sentence in "Seus direitos", naming no channel that could stop being true: "Você também pode pedir que sua conta e seus dados pessoais sejam apagados. O contato no começo desta página atende esse pedido."
 
+
+## 10. Day 8, as built (C27.14 P3, 2026-12-14)
+
+The daily job (`erasures.yml`, `backend.mjs erasures run`, `POST /api/admin/erasures/run`; `apps/api/src/erasure.ts`) refines (b) in three ways.
+
+**The rest is finished from the log, not from the request.** Once `erasePerson` commits, the request is gone with the Person, so a list of due requests never finds a run cut after it. So the job runs in two passes. The first carries out each request past its grace with the command. The second takes every `erasePerson` the log holds and finishes it, each step safe to repeat:
+1. the rows the command removed;
+2. the log;
+3. the files;
+4. the sign-in rows;
+5. the account, last.
+
+The same pass finishes an erasure that a replay applied again after a restore. It stops looking at an erasure once its account is gone and 40 days have passed: a restore reaches back 7 at most, and brings the account back with it. Before the account goes, the job reads the store whole and stops if anything still names the person.
+
+**The log is rewritten in a step of its own.** It is not part of the command, and it runs in a transaction that touches only `store_commands`, because the database's guard (`app.rewrite`) opens the money rows too. It covers the person's own commands that say who they are: profile, code, contact, availability. Their shape stays, so the log still parses and can be replayed (`erasedCommandInput`). What a group recorded of its Players is the group's and stays, names included (decision 4).
+
+**A removed row keeps only its ids.** The typed tables keep a removed row's body beside its `gone` mark: the keys and scope checks read it. So the Person, their photos, availability and vouches (removed by the command, or by them long before) still said what they said. That step leaves each only `id` and its `...Id` fields.
+
+**Between the command and the account, nobody signs in to it.** The sign-in hook finds the account's Person gone with an `erasePerson` in the log, and refuses the link as used (403, the page asks for a new one).
+
+What the command takes, in every group where something of theirs is (the API names them by reading the store whole):
+- the link of each held Player, ended with an `unlinked` line marked `erased`;
+- their Person, photos and availability;
+- the vouches they gave;
+- open invitations to them (withdrawn) and their pending applications (withdrawn, or gone for a team's);
+- their tags in media, while the media stays;
+- what they uploaded that no row uses (a face for a player never added, a receipt no entry took, a picture nothing shows), rows and bytes, by the same route as their photo. An upload a row of a group still uses stays the group's (decision F).
+
+A face the group showed through the link goes with it.
+
+Three findings fixed on the way:
+- **An import of a store with an erasure in it stopped the typed tables.** The link log keeps the erased person's id (it is what refuses a claim of a Player that shared it), and its key to `people` failed once the export, which carries no removed row, was read back. Migration `20261215003946_erased_person_links` drops that key: a line may name a person who is no longer kept.
+  - **Why this is the model, not a shortcut.** The link log is history: each line says what was true when it was written, and history outlives the people in it, as the command log's `actor` does. A key says the Person exists now, which a line cannot promise. The other ways keep a removed person in every copy: the export would have to carry the Person's tombstone (the copy that outlives everything, saying someone with this id existed), or the import would have to make tombstones up.
+  - **What still holds while a Person exists.** Every line is written by a handler, in the transaction that reads the acting Person (a claim, an invitation, a link), and a Person is removed only by `erasePerson`, which writes their last line. The keys to `groups` and `players` stay.
+  - **Rollback.** Production's build runs on a store with it applied (its health reads `ahead`, as in any release), after an erasure too, and imports an export taken after one. Undoing it adds the key back `NOT VALID`, which leaves the erased lines and checks only new ones. While rolled back, that build does not refuse a claim of a Player that shares an erased id; the job then stops with "Still theirs" and deletes nothing (`docs/operations.md`, "Erasures").
+- **A held Player is now in its person's own subject** (`me`). Before, the scoped runner could not see a group the API left out of a cancel, so the check that every group is named passed when it should not have. The person's extent now loads held Players, which never act as them.
+- **A Player that shares the erased person's id** (a profile from before Person and Player) can no longer be claimed. A claim starts a Person with the Player's id, which would bring that id back for someone else. The group offers the Player instead.
+
+(d) under the real settings: the export bucket kept exports 180 days, so the owner's item 15 sets it to 28. A restore keeps the replaced state as a branch Neon will not delete, so `docs/operations.md`, "Restoring", step 10 empties it. The page's sentence on copies is true under exactly item 15's settings.

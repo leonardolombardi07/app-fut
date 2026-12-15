@@ -34,6 +34,11 @@ export const PlayerLink = z.discriminatedUnion('kind', [
     kind: z.literal('unlinked'),
     personId: PersonId,
     by: PlayerId.optional(),
+    /**
+     * The person was erased (C27.14): the link ended with their account, for
+     * good. Read as the person's own ending by a build that does not know it.
+     */
+    erased: z.literal(true).optional(),
   }),
   /**
    * Another Player of the group became this one (`mergePlayers`, or a link

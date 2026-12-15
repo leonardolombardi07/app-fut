@@ -1,6 +1,9 @@
 import { z } from 'zod'
-import { ErasureId, Instant } from './ids'
+import { AttachmentId, ErasureId, GroupId, Instant, MediaFileId, PhotoId, PlayerId } from './ids'
+import { MediaFileOwner } from './media'
+import { type ResourceName } from './contract'
 import { PlayerCode } from './player'
+import { type PlayerLink } from './player-link'
 
 /*
  * A person asks to have their data erased (C27.14, docs/design/notes/erasure.md;
@@ -65,4 +68,107 @@ export function soleOrganizerGroups(
     else others.add(organizer.groupId)
   }
   return [...theirs].filter((group) => !others.has(group)).sort()
+}
+
+/**
+ * The command id of a request's erasure, from the request's own id: the job
+ * that runs it may stop anywhere and run again, and the store applies one id
+ * once, so a request is never erased twice.
+ */
+export function erasureCommandId(erasureId: ErasureId): string {
+  return `erasure:${erasureId}`
+}
+
+/** Days the organizers of a group are told that an account linked to one of its players was erased. */
+export const erasureNoticeDays = 30
+
+/** An upload of the erased person's that no row uses, and where it is kept (its scope). */
+export const ErasedUpload = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('photo'), id: PhotoId, playerId: PlayerId }),
+  z.object({ kind: z.literal('attachment'), id: AttachmentId, groupId: GroupId }),
+  z.object({ kind: z.literal('mediaFile'), id: MediaFileId, owner: MediaFileOwner }),
+])
+export type ErasedUpload = z.infer<typeof ErasedUpload>
+
+/**
+ * Where a row that uses an upload is: a face on a Player or a Person; a
+ * receipt on a money row; a picture in media, a group's, a day's, a
+ * championship's or a venue's look.
+ */
+export const uploadUsers = {
+  photo: ['players', 'people'],
+  attachment: ['ledger'],
+  mediaFile: ['media', 'mediaNotes', 'groups', 'sessions', 'competitions', 'venues', 'venueMedia'],
+} as const satisfies Record<ErasedUpload['kind'], readonly ResourceName[]>
+
+/** Whether a row other than the upload's own names it: what a group still uses stays (decision F). */
+export function namesUpload(row: unknown, id: string): boolean {
+  if (typeof row === 'string') return row === id
+  if (Array.isArray(row)) return row.some((item) => namesUpload(item, id))
+  if (typeof row === 'object' && row !== null) {
+    return Object.values(row).some((value) => namesUpload(value, id))
+  }
+  return false
+}
+
+/** A value that keeps a required text field valid once what it said is gone. */
+const erasedText = '-'
+
+function withoutKeys(
+  input: Record<string, unknown>,
+  keys: readonly string[],
+): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(input).filter(([key]) => !keys.includes(key)))
+}
+
+/** What the person said of themself in a profile edit: who they are, never how a game went. */
+const aboutThemself = [
+  'firstName',
+  'lastName',
+  'nickname',
+  'birthDate',
+  'country',
+  'club',
+  'heightCm',
+  'weightKg',
+  'photo',
+] as const
+
+/**
+ * A command the person sent, as the log keeps it once they are erased: what
+ * it said about them goes, its shape stays, so the log still parses and can
+ * be sent again (a replay after a restore, then this erasure again, ends the
+ * same). `undefined`: the command carries nothing about the person and stays
+ * as it is. Only the person's own commands come here: what a group recorded
+ * of its Players is the group's, and stays.
+ */
+export function erasedCommandInput(name: string, input: unknown): unknown {
+  const parsed = z.record(z.string(), z.unknown()).safeParse(input)
+  if (!parsed.success) return undefined
+  const fields = parsed.data
+  switch (name) {
+    case 'updatePerson':
+    case 'updatePlayer':
+      return withoutKeys(fields, aboutThemself)
+    case 'setPersonCode':
+      return { ...fields, code: null }
+    case 'setContact':
+      return { ...fields, entry: null }
+    case 'postAvailability':
+      return { ...withoutKeys(fields, ['note']), area: erasedText }
+    default:
+      return undefined
+  }
+}
+
+/**
+ * Whether a group's organizers are still told that an account linked to one
+ * of its Players was erased: within `erasureNoticeDays` of its line. The
+ * notice says that much and never who (answer (f)).
+ */
+export function erasedRecently(lines: readonly PlayerLink[], at: Instant): boolean {
+  const since = Date.parse(at) - erasureNoticeDays * dayMs
+  return lines.some(
+    (line) => line.kind === 'unlinked' && line.erased === true && Date.parse(line.at) >= since,
+  )
 }

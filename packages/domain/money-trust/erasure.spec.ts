@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { Instant, erasureDueAt, mayAskErasure, soleOrganizerGroups } from '../src/index'
+import {
+  ErasureId,
+  Instant,
+  erasedCommandInput,
+  erasureCommandId,
+  erasureDueAt,
+  mayAskErasure,
+  soleOrganizerGroups,
+} from '../src/index'
 
 /*
  * The rules of asking to be erased (C27.14, decision 65): how fresh a sign-in
@@ -48,5 +56,51 @@ describe('the only organizer', () => {
 
   it('names nothing when they organize nothing', () => {
     expect(soleOrganizerGroups(selves, [{ groupId: 'g3', playerId: 'someone' }])).toEqual([])
+  })
+})
+
+describe('what the log keeps of an erased person', () => {
+  it('drops who they said they are from their own commands, and keeps the shape', () => {
+    expect(
+      erasedCommandInput('updatePerson', {
+        firstName: 'Bruno',
+        nickname: 'Bru',
+        birthDate: '1990-01-01',
+        position: 'ST',
+        foot: 'right',
+      }),
+    ).toEqual({ position: 'ST', foot: 'right' })
+    expect(erasedCommandInput('setPersonCode', { code: 'BRUN2345' })).toEqual({ code: null })
+    expect(erasedCommandInput('setContact', { channel: 'phone', entry: '+5521999990000' })).toEqual(
+      { channel: 'phone', entry: null },
+    )
+    expect(
+      erasedCommandInput('postAvailability', {
+        availabilityId: 'a',
+        role: 'outfield',
+        weekdays: [2],
+        periods: ['evening'],
+        area: 'Tijuca',
+        note: 'Depois das 19h',
+      }),
+    ).toEqual({
+      availabilityId: 'a',
+      role: 'outfield',
+      weekdays: [2],
+      periods: ['evening'],
+      area: '-',
+    })
+  })
+
+  it('leaves alone a command that says nothing about them', () => {
+    expect(erasedCommandInput('registerPayment', { amount: 3000 })).toBeUndefined()
+    expect(erasedCommandInput('updatePerson', 'not an object')).toBeUndefined()
+  })
+
+  it('names one command id per request, so a run cut short is never a second erasure', () => {
+    expect(erasureCommandId(ErasureId.parse('e-1'))).toBe(erasureCommandId(ErasureId.parse('e-1')))
+    expect(erasureCommandId(ErasureId.parse('e-1'))).not.toBe(
+      erasureCommandId(ErasureId.parse('e-2')),
+    )
   })
 })

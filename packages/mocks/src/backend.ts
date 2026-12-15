@@ -192,6 +192,7 @@ import {
   type Membership,
   type MembershipId,
   type OpenCall,
+  type PlayerApplication,
   type PlayerCall,
   type TeamApplication,
   type Action,
@@ -283,6 +284,9 @@ import {
   erasureDueAt,
   soleOrganizerGroups,
   type ErasureRequest,
+  type ErasedUpload,
+  namesUpload,
+  uploadUsers,
 } from '@repo/domain'
 import {
   admittedProbes,
@@ -1616,6 +1620,74 @@ function taken(player: Player): boolean {
   return player.personId !== undefined || player.erasureHold !== undefined
 }
 
+/**
+ * An open call without what the erased person still had pending in it: a
+ * player's application is withdrawn, as they could have done; a team's,
+ * which has no such state, goes.
+ */
+/**
+ * An upload the erasure names as theirs and unused: uploaded by them, kept
+ * where the name says, and named by no row that would show it. Anything else
+ * refuses the erasure: what a group still uses stays with the group.
+ */
+function unusedUpload(
+  ctx: Context,
+  upload: ErasedUpload,
+  selves: ReadonlySet<string>,
+): { table: 'photos' | 'attachments' | 'mediaFiles'; id: string } {
+  const row =
+    upload.kind === 'photo'
+      ? ctx.db.get('photos', upload.id)
+      : upload.kind === 'attachment'
+        ? ctx.db.get('attachments', upload.id)
+        : ctx.db.get('mediaFiles', upload.id)
+  if (row === undefined || !selves.has(row.uploadedBy)) {
+    refuse('invalid', 'An upload named is not theirs')
+  }
+  const where =
+    upload.kind === 'photo'
+      ? 'playerId' in row && row.playerId === upload.playerId
+      : upload.kind === 'attachment'
+        ? 'groupId' in row && row.groupId === upload.groupId
+        : 'owner' in row && JSON.stringify(row.owner) === JSON.stringify(upload.owner)
+  if (!where) refuse('invalid', 'An upload named is kept elsewhere')
+  for (const resource of uploadUsers[upload.kind]) {
+    if (ctx.db.rows(resource).some((user) => namesUpload(user, upload.id))) {
+      refuse('conflict', 'An upload named is in use')
+    }
+  }
+  const table =
+    upload.kind === 'photo' ? 'photos' : upload.kind === 'attachment' ? 'attachments' : 'mediaFiles'
+  return { table, id: upload.id }
+}
+
+function withoutPendingOf(call: OpenCall, selves: ReadonlySet<string>): OpenCall {
+  if (call.kind === 'competitionEntry') {
+    return {
+      ...call,
+      applications: call.applications.filter(
+        (application) => !(selves.has(application.playerId) && application.status === 'pending'),
+      ),
+    }
+  }
+  return {
+    ...call,
+    applications: call.applications.map((application): PlayerApplication => {
+      const open = application.status === 'pending' || application.status === 'invited'
+      return selves.has(application.playerId) && open
+        ? { ...application, status: 'withdrawn' }
+        : application
+    }),
+  }
+}
+
+/** Whether a person of this id was erased: their links ended for good, each with a line saying so. */
+function erasedHere(db: Db, personId: string): boolean {
+  return db
+    .rows('playerLinks')
+    .some((line) => line.kind === 'unlinked' && line.erased === true && line.personId === personId)
+}
+
 function actingPerson(ctx: Context): Person {
   return personOf(ctx.db, signedIn(ctx)) ?? refuse('forbidden', 'This needs a person')
 }
@@ -2558,6 +2630,76 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...without(person, ['erasure']),
       ...(code !== undefined && free ? { code } : {}),
     })
+  },
+
+  erasePerson(ctx, input) {
+    const person = actingPerson(ctx)
+    const request = person.erasure ?? refuse('conflict', 'No request to erase this person')
+    if (request.id !== input.erasureId) refuse('conflict', 'Another request is waiting')
+    if (input.early !== true && Date.parse(ctx.now) < Date.parse(request.dueAt)) {
+      refuse('conflict', 'The grace has not ended')
+    }
+    const held = ctx.db.rows('players').filter((row) => row.erasureHold === person.id)
+    everyGroupNamed(held, input.groupIds)
+    const selves = new Set<string>([person.id, ...held.map((row) => row.id)])
+    /* Their photos, every one named: the server stops keeping the files of exactly these. */
+    const photos = ctx.db
+      .rows('photos')
+      .filter((photo) => photo.personId === person.id || sameId(photo.playerId, person.id))
+    const named = new Set<string>(input.photoIds)
+    if (photos.some((photo) => !named.has(photo.id))) {
+      refuse('invalid', 'Every photo of this person must be named')
+    }
+    const gone = new Set<string>(photos.map((photo) => photo.id))
+    const unused = input.unusedUploads.map((upload) => unusedUpload(ctx, upload, selves))
+    /*
+     * Each Player stays the group's, as the group recorded it, with all its
+     * history and money: only the link ends, for good, and a face of theirs
+     * the group showed through it goes with them.
+     */
+    for (const player of held) {
+      const kept = without(player, ['erasureHold', 'linkedAt'])
+      ctx.db.put(
+        'players',
+        kept.photo !== undefined && gone.has(kept.photo) ? without(kept, ['photo']) : kept,
+      )
+      if (player.groupId === undefined) continue
+      logLink(ctx, {
+        kind: 'unlinked',
+        groupId: player.groupId,
+        playerId: player.id,
+        personId: person.id,
+        erased: true,
+      })
+    }
+    for (const photo of photos) ctx.db.remove('photos', photo.id)
+    for (const upload of unused) ctx.db.remove(upload.table, upload.id)
+    for (const post of ctx.db.rows('availabilities')) {
+      if (selves.has(post.playerId)) ctx.db.remove('availabilities', post.id)
+    }
+    /* What they vouched is their word: it goes with them. Vouches for their Players are the group's. */
+    for (const vouch of ctx.db.rows('vouches')) {
+      if (selves.has(vouch.voucherId)) ctx.db.remove('vouches', vouch.id)
+    }
+    for (const invitation of ctx.db.rows('groupInvitations')) {
+      const theirs = invitation.personId === person.id || selves.has(invitation.playerId)
+      if (!theirs || invitation.status !== 'pending') continue
+      ctx.db.put('groupInvitations', { ...invitation, status: 'withdrawn', closedAt: ctx.now })
+    }
+    for (const call of ctx.db.rows('openCalls')) {
+      const open = call.applications.some(
+        (application) =>
+          selves.has(application.playerId) &&
+          (application.status === 'pending' || application.status === 'invited'),
+      )
+      if (!open) continue
+      ctx.db.put('openCalls', withoutPendingOf(call, selves))
+    }
+    for (const item of ctx.db.rows('media')) {
+      if (!item.players.some((id) => selves.has(id))) continue
+      ctx.db.put('media', { ...item, players: item.players.filter((id) => !selves.has(id)) })
+    }
+    ctx.db.remove('people', person.id)
   },
 
   setEntryPolicy(ctx, input) {
@@ -4737,6 +4879,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (player.personId !== undefined) return
     if (player.erasureHold !== undefined) refuse('conflict', 'Someone is linked to this player')
     if (ctx.db.get('people', player.id) !== undefined) refuse('conflict', 'This id is taken')
+    /*
+     * A profile from before Person and Player shares its id with the person
+     * who had it. Once they are erased, starting a Person here would bring
+     * that id back for someone else: the group offers the Player instead.
+     */
+    if (erasedHere(ctx.db, player.id)) refuse('conflict', 'This id is taken')
     const person = personFrom(player)
     ctx.db.put('people', person)
     if (player.groupId === undefined) {

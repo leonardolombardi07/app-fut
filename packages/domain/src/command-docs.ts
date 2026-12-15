@@ -600,6 +600,12 @@ export const commandDocs = {
       "Cancels the person's waiting request to be erased: their players are linked again and their code comes back, everything as it was. Run by signing in again within the grace; refused to assistants and to POST /commands.",
     trust: true,
   },
+  erasePerson: {
+    description:
+      "Carries out a person's request to be erased, past the seven days of grace (or earlier, by the operator, on a request made by the contact). Irreversible: their players stay in each group as the group recorded them, with every game, tally and money entry, and are unlinked for good; their profile, photos, availability, the vouches they gave, open invitations, pending applications and tags in media go. Run by the server's daily job; refused to assistants and to POST /commands.",
+    trust: true,
+    destructive: true,
+  },
   verifyIdentity: {
     description:
       "Marks the signed-in player's own profile as claimed with identity verified, recording only the result of the check, never the document. The player themself only. The check is simulated: the real API refuses it (code simulated) until a provider makes it.",

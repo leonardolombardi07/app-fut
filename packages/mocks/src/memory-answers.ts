@@ -108,8 +108,16 @@ function extent(db: Db, scope: string): Found[] {
 function person(db: Db, id: string): Found[] {
   const players = db.rows('players').filter((player) => player.id === id || player.personId === id)
   const selves = new Set<string>([id, ...players.map((player) => player.id)])
+  /* Held aside while their erasure waits: still read with them, never acting as them (C27.14). */
+  const held = new Set<string>(
+    db
+      .rows('players')
+      .filter((player) => player.erasureHold === id)
+      .map((player) => player.id),
+  )
   return every(db, (resource, key) => {
-    if (resource === 'people' || resource === 'players') return selves.has(key)
+    if (resource === 'players') return selves.has(key) || held.has(key)
+    if (resource === 'people') return selves.has(key)
     if (resource === 'groupInvitations') {
       const invited = db.get('groupInvitations', key)?.playerId
       return invited !== undefined && selves.has(invited)

@@ -70,6 +70,9 @@ export const links = {
   'link.log.linked.claim': '{person} assumiu o perfil pelo link de vínculo',
   'link.log.unlinked.by': '{by} desfez o vínculo com {person}',
   'link.log.unlinked.self': '{person} disse que o perfil não era seu',
+  'link.log.unlinked.erased': 'A conta ligada a este jogador foi apagada',
+  'link.erased.notice':
+    'Uma conta ligada a um jogador do grupo foi apagada. O jogador continua no grupo com o nome que vocês registraram.',
   'link.log.joined.by': '{by} juntou {merged} a este perfil',
   'link.log.joined.person': '{person} juntou {merged} a este perfil ao aceitar',
   'link.log.joined.into': 'Juntado a {kept}',

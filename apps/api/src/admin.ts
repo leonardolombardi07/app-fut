@@ -215,6 +215,22 @@ async function answer(request: Request): Promise<Response> {
     return json(200, answer)
   }
 
+  /*
+   * Day 8 of each request to be erased, and the finish of every erasure the
+   * log holds (C27.14, `erasure.ts`): daily from `erasures.yml`. `through`
+   * stops after a step, as a cut would; the next run finishes it.
+   */
+  if (action === 'erasures/run' && method === 'POST') {
+    const { erasureSteps, runErasures } = await import('./erasure')
+    const input = z
+      .object({ through: z.enum(erasureSteps).optional() })
+      .optional()
+      .safeParse(await body(request))
+    if (!input.success) return json(400, { error: input.error.message })
+    const through = input.data?.through
+    return json(200, await runErasures(through === undefined ? {} : { through }))
+  }
+
   /* The daily trim of the subjects' change log (docs/backend.md, "Reading by subject"). */
   if (action === 'subjects/prune' && method === 'POST') {
     const { pruneSubjectLog } = await import('./subjects')

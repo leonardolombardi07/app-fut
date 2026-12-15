@@ -1,14 +1,21 @@
 import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
 import {
   ErasureId,
+  erasedCommandInput,
+  erasureCommandId,
+  namesUpload,
   soleOrganizerGroups,
+  uploadUsers,
+  type ErasedUpload,
   type ErasureRequest,
   type LinkOfferSummary,
 } from '@repo/domain'
-import { linkOfferOf, visibleMembershipsOf, visibleRows } from '@repo/mocks'
+import { linkOfferOf, visibleMembershipsOf, visibleRows, type Db } from '@repo/mocks'
 import { currentRequest, note } from './context'
 import { recordEvent } from './events'
-import { database, textOrNull } from './sql'
+import { markObjectErased, s3Place } from './s3'
+import { database, text, textOrNull, whole } from './sql'
 import { execute, read } from './store'
 
 /*
@@ -79,6 +86,7 @@ export async function cancelWaitingErasure(userId: string): Promise<boolean> {
   try {
     return await cancelFor(userId)
   } catch (error) {
+    if (error instanceof AccountErased) throw error
     /*
      * Kept beside the request (30 days, past any grace): no session was made,
      * so this record is what tells day 8 that the person tried to come back.
@@ -109,6 +117,7 @@ async function cancelFor(userId: string): Promise<boolean> {
   const personId = account === undefined ? null : textOrNull(account, 'person_id')
   if (personId === null || personId === '') return false
   const { result: held } = await read((_backend, db) => {
+    if (db.get('people', personId) === undefined) return 'gone' as const
     const request = db.get('people', personId)?.erasure
     if (request === undefined) return null
     const groups = db
@@ -117,7 +126,9 @@ async function cancelFor(userId: string): Promise<boolean> {
       .flatMap((row) => (row.groupId === undefined ? [] : [row.groupId]))
     return { erasureId: request.id, groupIds: [...new Set(groups)] }
   })
-  if (held === null) return false
+  /* Erased, its account not yet deleted (a run cut before its last step): nobody signs in. */
+  if (held === 'gone' && (await wasErased(personId))) throw new AccountErased()
+  if (held === null || held === 'gone') return false
   const commandId = randomUUID()
   const answer = await execute(
     'cancelErasure',
@@ -149,6 +160,14 @@ async function cancelFor(userId: string): Promise<boolean> {
   return true
 }
 
+async function wasErased(personId: string): Promise<boolean> {
+  const found = await database().query(
+    `SELECT 1 FROM store_commands WHERE name = 'erasePerson' AND actor = $1 LIMIT 1`,
+    [personId],
+  )
+  return found.length > 0
+}
+
 /** Whether signing in just now cancelled their request: the page after it says so, once. */
 export async function cancelledJustNow(personId: string): Promise<boolean> {
   const found = await database().query(
@@ -158,4 +177,448 @@ export async function cancelledJustNow(personId: string): Promise<boolean> {
     [personId],
   )
   return found.length > 0
+}
+
+/** The account is gone from the store (erased, its account not yet deleted): no session is made. */
+export class AccountErased extends Error {
+  constructor() {
+    super('This account was erased')
+    this.name = 'AccountErased'
+  }
+}
+
+/*
+ * Day 8 (C27.14 P3; erasure.md section 9 (b)): the daily job, `POST
+ * /api/admin/erasures/run` from `erasures.yml`. Each request past its grace
+ * is carried out by the store command `erasePerson` first, the one write that
+ * changes what anyone reads; then the rest is finished from the command as
+ * logged (the rows it removed, the log, the files, the sign-in rows, the
+ * account last), so a run
+ * cut anywhere is finished by the next, and so is an erasure a replay
+ * applied again after a restore. Every step is safe to repeat.
+ */
+
+/** The steps after the command, in order: a run may stop after any one (`through`), as a cut would. */
+export const erasureSteps = ['command', 'rows', 'log', 'files', 'sign-in', 'account'] as const
+export type ErasureStep = (typeof erasureSteps)[number]
+
+export type ErasureRun = {
+  /** Requests carried out by this run. */
+  erased: string[]
+  /** Erasures whose account this run deleted: nothing of the person is left. */
+  finished: string[]
+  /** Requests past their grace left waiting, and why: someone must look. */
+  held: { personId: string; reason: 'signedIn' | 'cancelFailed' }[]
+  failed: { personId: string; step: ErasureStep; error: string }[]
+}
+
+/**
+ * Days an erasure is finished again on each run: a restore reaches back at
+ * most 7 (Neon's history, a `pre-release` branch), and a photo tagged this
+ * long ago was removed by the lifecycle rule well before.
+ */
+const retagDays = 40
+
+/** Names in the log whose bodies may say who the person is (`erasedCommandInput`). */
+const rewritten = [
+  'updatePerson',
+  'updatePlayer',
+  'setPersonCode',
+  'setContact',
+  'postAvailability',
+]
+
+export async function runErasures(
+  options: { through?: ErasureStep; now?: Date } = {},
+): Promise<ErasureRun> {
+  const now = options.now ?? new Date()
+  const through = erasureSteps.indexOf(options.through ?? 'account')
+  const run: ErasureRun = { erased: [], finished: [], held: [], failed: [] }
+  for (const due of await dueRequests(now)) {
+    try {
+      const reason = await cameBack(due.personId, due.askedAt)
+      if (reason !== undefined) {
+        run.held.push({ personId: due.personId, reason })
+        continue
+      }
+      if (await erase(due)) run.erased.push(due.personId)
+    } catch (error) {
+      run.failed.push({ personId: due.personId, step: 'command', error: describe(error) })
+    }
+  }
+  if (through < 1) return run
+  for (const done of await loggedErasures()) {
+    let step: ErasureStep = 'rows'
+    try {
+      /*
+       * Finished: no account, and past the days a restore could bring
+       * anything back (a restore brings the account back too).
+       */
+      const account = await accountOf(done.personId)
+      if (account === undefined && age(done, now) > retagDays) continue
+      await leftNothing(done.personId)
+      await emptyRemovedRows(done.personId)
+      if (through < 2) continue
+      step = 'log'
+      await rewriteLog(done.personId)
+      if (through < 3) continue
+      step = 'files'
+      await dropFiles(done, now)
+      if (through < 4) continue
+      step = 'sign-in'
+      await dropSignIns(done.personId, account)
+      if (through < 5) continue
+      step = 'account'
+      if (account !== undefined) {
+        await database().query('DELETE FROM auth_user WHERE id = $1', [account.id])
+        run.finished.push(done.personId)
+      }
+    } catch (error) {
+      run.failed.push({ personId: done.personId, step, error: describe(error) })
+    }
+  }
+  return run
+}
+
+/** Whole days since the erasure was logged. */
+function age(done: Logged, now: Date): number {
+  return Math.floor((now.getTime() - done.at.getTime()) / (24 * 60 * 60 * 1000))
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+type Due = { personId: string; erasureId: string; askedAt: string }
+
+async function dueRequests(now: Date): Promise<Due[]> {
+  const { result } = await read((_backend, db) =>
+    db
+      .rows('people')
+      .flatMap((person) =>
+        person.erasure !== undefined && Date.parse(person.erasure.dueAt) <= now.getTime()
+          ? [{ personId: person.id, erasureId: person.erasure.id, askedAt: person.erasure.askedAt }]
+          : [],
+      ),
+  )
+  return result
+}
+
+/**
+ * Whether the person came back after asking: a session (the sign-in should
+ * have cancelled the request), or a sign-in whose cancel failed. Either way
+ * the request is not carried out until someone has looked.
+ */
+async function cameBack(
+  personId: string,
+  askedAt: string,
+): Promise<'signedIn' | 'cancelFailed' | undefined> {
+  const account = await accountOf(personId)
+  if (account === undefined) return undefined
+  const sessions = await database().query(
+    'SELECT 1 FROM auth_session WHERE user_id = $1 AND created_at > $2 LIMIT 1',
+    [account.id, askedAt],
+  )
+  if (sessions.length > 0) return 'signedIn'
+  const failed = await database().query(
+    `SELECT detail FROM store_events WHERE code = 'erasureCancelFailed' AND at > $1`,
+    [askedAt],
+  )
+  const theirs = failed.some((row) => {
+    const detail = textOrNull(row, 'detail')
+    if (detail === null) return false
+    const parsed = z.object({ userId: z.string() }).safeParse(JSON.parse(detail))
+    return parsed.success && parsed.data.userId === account.id
+  })
+  return theirs ? 'cancelFailed' : undefined
+}
+
+/** Every group where something of theirs is, and their photos: what `erasePerson` names. */
+async function erasureInput(
+  personId: string,
+): Promise<{ groupIds: string[]; photoIds: string[]; unusedUploads: ErasedUpload[] }> {
+  const { result } = await read((_backend, db) => {
+    const held = db.rows('players').filter((row) => row.erasureHold === personId)
+    const selves = new Set<string>([personId, ...held.map((row) => row.id)])
+    const groups = new Set<string>()
+    for (const row of held) if (row.groupId !== undefined) groups.add(row.groupId)
+    for (const vouch of db.rows('vouches'))
+      if (selves.has(vouch.voucherId)) groups.add(vouch.groupId)
+    for (const invitation of db.rows('groupInvitations')) {
+      const theirs = invitation.personId === personId || selves.has(invitation.playerId)
+      if (theirs && invitation.status === 'pending') groups.add(invitation.groupId)
+    }
+    for (const call of db.rows('openCalls')) {
+      const open = call.applications.some(
+        (application) =>
+          selves.has(application.playerId) &&
+          (application.status === 'pending' || application.status === 'invited'),
+      )
+      if (open) groups.add(call.groupId)
+    }
+    for (const item of db.rows('media')) {
+      if (item.players.some((id) => selves.has(id))) groups.add(item.groupId)
+    }
+    const photoIds = db
+      .rows('photos')
+      .filter((photo) => photo.personId === personId || photo.playerId === personId)
+      .map((photo) => photo.id)
+    const unusedUploads = unusedUploadsOf(db, selves).filter(
+      (upload) => upload.kind !== 'photo' || !photoIds.includes(upload.id),
+    )
+    for (const upload of unusedUploads) {
+      if (upload.kind === 'attachment') groups.add(upload.groupId)
+      if (upload.kind === 'mediaFile' && upload.owner.kind === 'group')
+        groups.add(upload.owner.groupId)
+    }
+    return { groupIds: [...groups].sort(), photoIds: photoIds.sort(), unusedUploads }
+  })
+  return result
+}
+
+/**
+ * What these ids uploaded that no row uses, read whole: a face for a player
+ * never added, a receipt no entry took, a picture nothing shows. What a row
+ * still uses is the group's and stays (decision F).
+ */
+function unusedUploadsOf(db: Db, selves: ReadonlySet<string>): ErasedUpload[] {
+  function unused(kind: ErasedUpload['kind'], id: string): boolean {
+    return !uploadUsers[kind].some((resource) =>
+      db.rows(resource).some((row) => namesUpload(row, id)),
+    )
+  }
+  const found: ErasedUpload[] = []
+  for (const photo of db.rows('photos')) {
+    if (selves.has(photo.uploadedBy) && unused('photo', photo.id))
+      found.push({ kind: 'photo', id: photo.id, playerId: photo.playerId })
+  }
+  for (const file of db.rows('attachments')) {
+    if (selves.has(file.uploadedBy) && unused('attachment', file.id))
+      found.push({ kind: 'attachment', id: file.id, groupId: file.groupId })
+  }
+  for (const file of db.rows('mediaFiles')) {
+    if (selves.has(file.uploadedBy) && unused('mediaFile', file.id))
+      found.push({ kind: 'mediaFile', id: file.id, owner: file.owner })
+  }
+  return found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+async function erase(due: Due): Promise<boolean> {
+  const erasureId = ErasureId.parse(due.erasureId)
+  const commandId = erasureCommandId(erasureId)
+  const input = { erasureId, ...(await erasureInput(due.personId)) }
+  const answer = await execute('erasePerson', { commandId, input }, due.personId, null, commandId, {
+    kind: 'operator',
+  })
+  if (answer.status !== 200 && answer.status !== 204) {
+    const said = 'body' in answer && 'error' in answer.body ? answer.body.error.code : ''
+    throw new Error(`erasePerson was refused (${String(answer.status)} ${said})`)
+  }
+  return true
+}
+
+/** An erasure as logged; `fileIds` are the uploads whose bytes go (their photos and unused uploads). */
+type Logged = { personId: string; at: Date; fileIds: string[] }
+
+/** Every erasure the log holds: what the steps after the command are finished from. */
+async function loggedErasures(): Promise<Logged[]> {
+  const rows = await database().query(
+    `SELECT actor, at, body FROM store_commands WHERE name = 'erasePerson' ORDER BY seq`,
+  )
+  const body = z.object({
+    input: z.object({
+      photoIds: z.array(z.string()),
+      unusedUploads: z.array(z.object({ id: z.string() })).default([]),
+    }),
+  })
+  return rows.flatMap((row) => {
+    const actor = textOrNull(row, 'actor')
+    const parsed = body.safeParse(JSON.parse(text(row, 'body')))
+    const at = row.at instanceof Date ? row.at : new Date(text(row, 'at'))
+    return actor === null || !parsed.success
+      ? []
+      : [
+          {
+            personId: actor,
+            at,
+            fileIds: [
+              ...parsed.data.input.photoIds,
+              ...parsed.data.input.unusedUploads.map((upload) => upload.id),
+            ],
+          },
+        ]
+  })
+}
+
+/**
+ * Read whole, past every scope: nothing that names the person as theirs
+ * remains. A run that finds something stops before the account goes, and
+ * says so: the command has a gap, and the account is what would let someone
+ * look into it with the person.
+ */
+async function leftNothing(personId: string): Promise<void> {
+  const { result } = await read((_backend, db) => {
+    const left: string[] = []
+    if (db.get('people', personId) !== undefined) left.push('people')
+    if (db.rows('players').some((row) => row.personId === personId || row.erasureHold === personId))
+      left.push('players')
+    if (db.rows('photos').some((row) => row.personId === personId || row.playerId === personId))
+      left.push('photos')
+    if (db.rows('availabilities').some((row) => row.playerId === personId))
+      left.push('availabilities')
+    const selves = new Set<string>([personId])
+    for (const line of db.rows('playerLinks')) {
+      if (line.kind === 'unlinked' && line.erased === true && line.personId === personId)
+        selves.add(line.playerId)
+    }
+    if (unusedUploadsOf(db, selves).length > 0) left.push('uploads')
+    return left
+  })
+  if (result.length > 0) throw new Error(`Still theirs: ${result.join(', ')}`)
+}
+
+/**
+ * The typed tables keep a removed row's body beside its `gone` mark (its keys
+ * hold the foreign keys and the scope check), so the Person, their photos,
+ * availabilities, vouches and uploads, removed by the command or by them long
+ * before, still say what they said. Each keeps only its ids (`id`, every
+ * `...Id`, a file's `owner`), which the generated columns read; a row anyone
+ * reads is never touched.
+ */
+async function emptyRemovedRows(personId: string): Promise<void> {
+  const held = await database().query(
+    `SELECT DISTINCT data::jsonb->>'playerId' AS player FROM store_rows
+     WHERE resource = 'playerLinks' AND NOT gone
+       AND data::jsonb->>'personId' = $1 AND data::jsonb->>'erased' = 'true'`,
+    [personId],
+  )
+  const selves = `{${[personId, ...held.map((row) => text(row, 'player'))].join(',')}}`
+  const ids = `(SELECT COALESCE(jsonb_object_agg(k, v), '{}'::jsonb) FROM jsonb_each(body) AS e(k, v)
+     WHERE k = 'id' OR k LIKE '%Id' OR k = 'owner')`
+  /* Each table with what marks a row as theirs, and the value it is matched on. */
+  const theirs: [string, string, string][] = [
+    ['people', `key = $1`, personId],
+    [
+      'photos',
+      `(body->>'playerId' = ANY($1::text[]) OR body->>'personId' = ANY($1::text[])
+        OR body->>'uploadedBy' = ANY($1::text[]))`,
+      selves,
+    ],
+    ['attachments', `body->>'uploadedBy' = ANY($1::text[])`, selves],
+    ['media_files', `body->>'uploadedBy' = ANY($1::text[])`, selves],
+    ['availabilities', `body->>'playerId' = ANY($1::text[])`, selves],
+    [
+      'vouches',
+      `(body->>'voucherId' = ANY($1::text[]) OR body->>'playerId' = ANY($1::text[]))`,
+      selves,
+    ],
+  ]
+  await database().transaction(async (tx) => {
+    for (const [table, where, value] of theirs) {
+      await tx.query(
+        `UPDATE "${table}" SET body = ${ids} WHERE gone AND ${where} AND body <> ${ids}`,
+        [value],
+      )
+    }
+  })
+}
+
+/**
+ * Their own commands in the log, without what they said about themselves
+ * (`erasedCommandInput`). Its own transaction, touching only the log: the
+ * one way through its guard (`app.rewrite`) also opens the money rows'.
+ */
+async function rewriteLog(personId: string): Promise<void> {
+  await database().transaction(async (tx) => {
+    const rows = await tx.query(
+      `SELECT seq, name, body FROM store_commands WHERE actor = $1 AND name = ANY($2::text[])`,
+      [personId, `{${rewritten.join(',')}}`],
+    )
+    const changes: { seq: number; body: string }[] = []
+    for (const row of rows) {
+      const was = text(row, 'body')
+      const parsed = z
+        .object({ commandId: z.string(), input: z.unknown() })
+        .loose()
+        .safeParse(JSON.parse(was))
+      if (!parsed.success) continue
+      const input = erasedCommandInput(text(row, 'name'), parsed.data.input)
+      if (input === undefined) continue
+      const body = JSON.stringify({ ...parsed.data, input })
+      if (body !== was) changes.push({ seq: whole(row, 'seq'), body })
+    }
+    if (changes.length === 0) return
+    await tx.query(`SET LOCAL app.rewrite = 'erasure'`)
+    for (const change of changes) {
+      await tx.query('UPDATE store_commands SET body = $1 WHERE seq = $2', [
+        change.body,
+        change.seq,
+      ])
+    }
+  })
+}
+
+/**
+ * Their photos' bytes: from Postgres at once; in S3, tagged for the owner's
+ * lifecycle rule, which removes them and their old versions (the API holds
+ * no right to delete there). Tagged again on later runs for a while, should
+ * a restore have brought one back.
+ */
+async function dropFiles(done: Logged, now: Date): Promise<void> {
+  if (done.fileIds.length === 0) return
+  await database().query('DELETE FROM store_files WHERE id = ANY($1::text[])', [
+    `{${done.fileIds.join(',')}}`,
+  ])
+  const place = s3Place()
+  if (place === undefined) return
+  if (age(done, now) > retagDays) return
+  const { objectKey } = await import('./files')
+  for (const id of done.fileIds) await markObjectErased(place, objectKey(id))
+}
+
+type Account = { id: string; email: string }
+
+async function accountOf(personId: string): Promise<Account | undefined> {
+  const [row] = await database().query('SELECT id, email FROM auth_user WHERE person_id = $1', [
+    personId,
+  ])
+  return row === undefined ? undefined : { id: text(row, 'id'), email: text(row, 'email') }
+}
+
+/**
+ * What would let someone in as them, or held who they were: their claim
+ * links, the old sign-in links, and any email sign-in waiting. The account
+ * itself goes last, and its sessions, providers and grants with it.
+ */
+async function dropSignIns(personId: string, account: Account | undefined): Promise<void> {
+  await database().query('DELETE FROM auth_claims WHERE player_id = $1 OR used_by = $2', [
+    personId,
+    account?.id ?? '',
+  ])
+  await database().query('DELETE FROM store_sessions WHERE player_id = $1', [personId])
+  if (account === undefined) return
+  /* An email link names its address inside its value: matched exactly before it goes. */
+  const waiting = await database().query(
+    `SELECT id, value FROM auth_verification WHERE strpos(value, $1) > 0`,
+    [account.email],
+  )
+  const theirs = waiting.flatMap((row) => {
+    const value = text(row, 'value')
+    const parsed = z.object({ email: z.string() }).safeParse(safeJson(value))
+    return parsed.success && parsed.data.email.toLowerCase() === account.email.toLowerCase()
+      ? [text(row, 'id')]
+      : []
+  })
+  if (theirs.length === 0) return
+  await database().query('DELETE FROM auth_verification WHERE id = ANY($1::text[])', [
+    `{${theirs.join(',')}}`,
+  ])
+}
+
+function safeJson(value: string): unknown {
+  try {
+    return JSON.parse(value)
+  } catch {
+    return undefined
+  }
 }

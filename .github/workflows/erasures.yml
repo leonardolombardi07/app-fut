@@ -1,0 +1,77 @@
+name: Erasures
+
+# Day 8 of each request to be erased (C27.14, docs/design/notes/erasure.md):
+# once a day the API carries out every request past its seven days of grace
+# and finishes every erasure the log holds (`backend.mjs erasures run`,
+# `POST /api/admin/erasures/run`). A run cut anywhere is finished by the next.
+# Red when a request is held (the person came back, or their sign-in failed
+# to cancel it) or a step failed: someone looks (docs/operations.md,
+# "Erasures").
+#
+# Off until the owner turns it on: the repository variable ERASURES set to
+# `on`, together with the API's own `ERASURES=on` and the settings
+# `docs/owner-setup.md` names before it. Skipped, with a notice, while that
+# switch, the address or the admin token is unset.
+on:
+  schedule:
+    # 07:10 UTC: 04:10 in Sao Paulo, when nobody plays, after the export and the prune.
+    - cron: '10 7 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: erasures
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  erase:
+    # Production's secrets: only `main`'s copy of this file runs with them, never a
+    # branch's, which could change the script they are handed to (C26.2).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Not secret: the API's own address, as the export uses.
+      APP_URL: ${{ vars.API_PRODUCTION_URL }}
+      # The owner's switch: nothing runs against production without it.
+      ERASURES: ${{ vars.ERASURES }}
+    steps:
+      - name: Can it run
+        id: gate
+        env:
+          # Only to see whether it is set.
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          if [ "$ERASURES" != "on" ]; then
+            echo "::notice::Erasures skipped: the owner has not set ERASURES to on (docs/owner-setup.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          missing=""
+          for name in APP_URL ADMIN_TOKEN; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Erasures skipped: not set:$missing (docs/owner-setup.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      # The script is plain Node with no package: no install, only its folder.
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/api/scripts
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version: 24
+      - name: Erase
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: node apps/api/scripts/backend.mjs erasures run
