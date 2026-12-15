@@ -56,13 +56,14 @@ export function noteOrganizers(db: Db, groupId: string, at: Instant, starts: boo
 
 /**
  * Start the log of every group that has none, with its organizers now as of
- * `at(group)`: the upgrade of the release that starts writing the log, and
- * the seed (which counts from each group's creation). A group that has one
- * is left, so a second run writes nothing.
+ * `at(group)`: the upgrade of the release that starts writing the log
+ * (`20261215_organizer_logs`), and the seed (which counts from each group's
+ * creation). A group that has one is left, so a second run writes nothing.
  */
 export function startOrganizerLogs(db: Db, at: (group: Group) => Instant): boolean {
   let wrote = false
   for (const group of db.rows('groups')) {
+    /* A deleted group starts one too: its tombstone hides it, and a restore finds it counted. */
     if (group.organizers !== undefined) continue
     db.put('groups', {
       ...group,

@@ -48,10 +48,12 @@ export const Poll = z.discriminatedUnion('kind', [
     /**
      * What every ballot adds up to, computed by the server for the reader;
      * never stored. `shown` is what of it the reader may see (`bestShown`);
-     * `best` is that for the web app of f849ab12 (`bestOfBefore`), sent until
-     * the release after this one.
+     * `best` is that for the web app of f849ab12 (`bestOfBefore`). Still sent:
+     * the release that reads shape 14 parses it as required, and its pages are
+     * served by the next API (docs/backend.md, version skew). Optional from
+     * C27.25, so the release after it may stop sending it.
      */
-    result: z.object({ shown: BestShown, best: BestOf }).optional(),
+    result: z.object({ shown: BestShown, best: BestOf.optional() }).optional(),
     /**
      * How it was counted, fixed when it closed (decision 68): the group's
      * organizers then (`voicesAt`), never changed by a role changed later.
