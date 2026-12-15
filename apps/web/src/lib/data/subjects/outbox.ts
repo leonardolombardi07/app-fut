@@ -9,7 +9,7 @@ import {
   isHistoryResource,
   retryAfterIn,
 } from '@repo/domain'
-import { createTransaction } from '@tanstack/react-db'
+import { createTransaction, type Transaction } from '@tanstack/react-db'
 import { reportCaught } from '@/lib/telemetry'
 import { api, ensureBackend } from '../backend'
 import { newCommandId } from '../clock'
@@ -37,6 +37,7 @@ import {
   isRereading,
   onStore,
   whenStoreOpen,
+  whenVisibleHere,
   whenWroteHere,
 } from './store'
 
@@ -206,17 +207,14 @@ function show(waiting: Waiting): void {
 }
 
 function layOver(waiting: Waiting, settledHere: Promise<Settled>): void {
-  const transaction = createTransaction({
-    autoCommit: false,
-    /* Resolves when the leader has its outcome: the layer stays until then. */
-    mutationFn: async () => {
-      const settled = await settledHere
-      if (settled.kind !== 'applied') throw new ApiRequestError('conflict', 'Not saved')
-      /* Until its rows are confirmed here, or the layer would lift onto the rows before it. */
-      await whenWroteHere(settled.wrote)
-      await whenAskedAfter(waiting.commandId)
-    },
-  })
+  const day = answeredDay(waiting)
+  /*
+   * Committed only once its outcome is here and its rows are shown. A
+   * committing (persisting) transaction holds back every synced row of its
+   * collections, so the rows a command wrote could not show before its own
+   * layer lifted; left pending, they land beneath it and it lifts onto them.
+   */
+  const transaction = createTransaction({ autoCommit: false, mutationFn: () => Promise.resolve() })
   try {
     transaction.mutate(() => {
       for (const row of waiting.rows) writeOver(row)
@@ -231,8 +229,64 @@ function layOver(waiting: Waiting, settledHere: Promise<Settled>): void {
     void settledHere.then(() => askedAfter.delete(waiting.commandId))
     return
   }
-  /* Its failure is the refusal, already counted by the leader; nothing to report here. */
-  transaction.commit().catch(() => undefined)
+  if (day !== undefined) holdWithDay(day)
+  void settledHere.then(async (settled) => {
+    if (settled.kind !== 'applied') {
+      if (day !== undefined) void liftWithDay(day)
+      /* The refusal, already counted by the leader; nothing to report here. */
+      rollBack(transaction)
+      return
+    }
+    /* Until its rows are here and shown, or the layer would lift onto the rows before it. */
+    await whenWroteHere(settled.wrote)
+    await whenVisibleHere()
+    await whenAskedAfter(waiting.commandId)
+    if (day !== undefined) await liftWithDay(day)
+    transaction.commit().catch(() => undefined)
+  })
+}
+
+function rollBack(transaction: Transaction): void {
+  try {
+    transaction.rollback()
+  } catch {
+    /* Already gone with another one over the same rows. */
+  }
+}
+
+/*
+ * The answers of one day lift together. The API stamps an answer when it
+ * applies it, later than the device's own time on a tap still waiting here:
+ * lifted alone, a confirmed answer would sort behind the answers tapped after
+ * it, and the list would jump until they are saved too (C28.1). So an answer's
+ * layer stays until every answer to its day laid over here is through, then
+ * all lift in one pass, in the order the API stamped: the order they were made.
+ */
+const answersHeld = new Map<string, { laid: number; lift: (() => void)[] }>()
+
+/** The day an answer is to, for a waiting `answerSession`. */
+function answeredDay(waiting: Waiting): string | undefined {
+  if (waiting.name !== 'answerSession') return undefined
+  const input: unknown = waiting.input
+  if (typeof input !== 'object' || input === null || !('sessionId' in input)) return undefined
+  return typeof input.sessionId === 'string' ? input.sessionId : undefined
+}
+
+function holdWithDay(day: string): void {
+  const held = answersHeld.get(day)
+  if (held === undefined) answersHeld.set(day, { laid: 1, lift: [] })
+  else held.laid += 1
+}
+
+/** One answer is through: resolves when the day's last one is, all at once. */
+function liftWithDay(day: string): Promise<void> {
+  const held = answersHeld.get(day)
+  if (held === undefined) return Promise.resolve()
+  held.laid -= 1
+  if (held.laid > 0) return new Promise((resolve) => held.lift.push(resolve))
+  answersHeld.delete(day)
+  for (const lift of held.lift) lift()
+  return Promise.resolve()
 }
 
 function writeOver(row: Mutation): void {
@@ -349,6 +403,10 @@ type Told =
   | { kind: 'settled'; account: string; commandId: string; settled: Settled }
   /* A command not sent was sent again or discarded: no longer listed. */
   | { kind: 'gone'; account: string; commandId: string }
+  /* A confirmed command waits: the leader tries what waits now, not at its next retry. */
+  | { kind: 'tryNow'; account: string }
+  /* The leader's send got no answer: what waits cannot go yet. */
+  | { kind: 'stuck'; account: string }
 
 let channel: BroadcastChannel | undefined
 
@@ -364,6 +422,14 @@ function heard(told: Told): void {
   }
   if (told.kind === 'gone') {
     if (notSent.delete(told.commandId)) changed()
+    return
+  }
+  if (told.kind === 'tryNow') {
+    if (isLeading()) tryNow()
+    return
+  }
+  if (told.kind === 'stuck') {
+    for (const listener of stuckListeners) listener()
     return
   }
   void waitingOne(told.commandId).then((waiting) => {
@@ -591,6 +657,8 @@ export function enqueue<Name extends OptimisticCommand>(
   keep(waiting).then(
     () => {
       tell({ kind: 'added', account, commandId: waiting.commandId })
+      /* The shell's count reads what is kept: shown before it was, it is counted now. */
+      changed()
       if (isLeading()) void drain()
     },
     (error: unknown) => {
@@ -725,6 +793,7 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
       failed: error instanceof Error ? error.message : String(error),
     })
     retryLater(error instanceof ApiRequestError ? error.retryAfter : undefined)
+    sendFailed(account)
     return false
   }
   failures = 0
@@ -860,17 +929,47 @@ const confirmedRetryAfterMs = 400
 export function whenDrained(ms: number): Promise<boolean> {
   if (shown.size === 0) return Promise.resolve(true)
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      stop()
-      resolve(false)
-    }, ms)
-    const stop = onOutbox(() => {
-      if (shown.size > 0) return
+    function done(drained: boolean): void {
       clearTimeout(timer)
-      stop()
-      resolve(true)
+      stopShown()
+      stuckListeners.delete(stuck)
+      resolve(drained)
+    }
+    const timer = setTimeout(() => {
+      done(false)
+    }, ms)
+    const stopShown = onOutbox(() => {
+      if (shown.size === 0) done(true)
     })
+    /*
+     * The taps before it are tried now; if that try gets no answer they
+     * cannot go, and neither can it: it fails at once, not after `ms` of
+     * silence (C28.1). Its caller says so; the taps stay and go later.
+     */
+    function stuck(): void {
+      done(false)
+    }
+    stuckListeners.add(stuck)
+    if (isLeading()) tryNow()
+    else if (shownAccount !== undefined) tell({ kind: 'tryNow', account: shownAccount })
   })
+}
+
+const stuckListeners = new Set<() => void>()
+
+/** A send got no answer: every tab's confirmed command waiting on it gives up. */
+function sendFailed(account: string): void {
+  for (const listener of stuckListeners) listener()
+  tell({ kind: 'stuck', account })
+}
+
+/** The leader sends what waits now, not at its next retry. */
+function tryNow(): void {
+  if (retryTimer !== undefined) {
+    clearTimeout(retryTimer)
+    retryTimer = undefined
+  }
+  void drain()
 }
 
 /** No answer, or the server's own failure: the command may or may not have been applied. */
