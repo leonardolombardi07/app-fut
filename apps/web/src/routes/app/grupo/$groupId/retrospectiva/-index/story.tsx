@@ -33,6 +33,8 @@ export function Story({
   year,
   soFar,
   place,
+  otherYears,
+  onYearChange,
 }: {
   group: Group
   player: Player
@@ -41,6 +43,9 @@ export function Story({
   soFar: boolean
   /** Where in the bar the place in the story goes. */
   place: HTMLElement | null
+  /** The years they are in, when this is not one: an empty year's way on. */
+  otherYears: readonly number[]
+  onYearChange: (year: number) => void
 }) {
   const period = useMemo(() => ({ kind: 'year', year }) as const, [year])
   const { stats, history } = useStats(group.id, period, allSources, 'full', player.id)
@@ -68,7 +73,16 @@ export function Story({
 
   /* Told whole or not at all: a chapter never appears under who is already reading. */
   if (waiting) return <StorySkeleton />
-  if (story === undefined) return <NothingYet name={displayName(player)} year={year} />
+  if (story === undefined) {
+    return (
+      <NothingYet
+        name={displayName(player)}
+        year={year}
+        otherYears={otherYears}
+        onYearChange={onYearChange}
+      />
+    )
+  }
   const name = displayName(player)
   const { presence, results, attack, goal, bestDay, bestGame } = story
   const { partners, rivals, positions, honours } = story

@@ -8,12 +8,13 @@ import {
 import { Link } from '@tanstack/react-router'
 import { RotateCcw } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
 import { useMetricFormat } from '../../../../../-shared/stats/metric-format'
 import { PosterShare, posterFace } from '../../../../../-shared/stats/poster-share'
-import { Chapter, Kicker, Lead } from '../chapter'
+import { Chapter, isLongName, Kicker, Lead } from '../chapter'
 import { useDayWords } from '../day-words'
 import { useGoTo } from '../go-to'
 import { metricOf, styleOf, type Place } from '../places'
@@ -211,7 +212,14 @@ export function Closing({
           values={{ year: String(year) }}
         />
       </Kicker>
-      <p className="retro-word retro-word-beside retro-zoom font-stencil break-words uppercase">
+      <p
+        className={cn(
+          'retro-zoom font-stencil break-words uppercase',
+          isLongName(name)
+            ? 'text-3xl leading-none @3xl/retro:text-5xl'
+            : 'retro-word retro-word-beside',
+        )}
+      >
         {name}
       </p>
       <div className="retro-rise flex flex-wrap items-center gap-3">
