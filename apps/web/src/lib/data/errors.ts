@@ -16,5 +16,10 @@ export function reportFailure(error: unknown): void {
     /* `backend.mjs find <code>` starts from here. */
     console.error(`Request ${error.requestId} failed: ${error.code}`)
   }
-  showFailure(error.code, reference)
+  /* An hour's budget (looking people up by code) can be far longer than "a minute": say when. */
+  const openAt =
+    error.code === 'limited' && error.retryAfter !== undefined
+      ? Date.now() + error.retryAfter * 1000
+      : undefined
+  showFailure(error.code, reference, openAt)
 }

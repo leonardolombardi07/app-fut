@@ -69,6 +69,8 @@ export type PeopleSearch = {
   byCode: boolean
   slip: boolean
   limited: boolean
+  /** When the hour's budget for codes opens again (epoch ms), if the API said; unknown in the prototype. */
+  openAt: number | undefined
 }
 
 /** How long typing rests before the search is asked: each question counts against a budget. */
@@ -88,7 +90,11 @@ export function usePeopleSearch(groupId: GroupId, query: string): PeopleSearch {
     }
   }, [query])
   const slip = codeSlip(asked)
-  const { data: answer, limited } = useNamedQueryWhileTypingState(
+  const {
+    data: answer,
+    limited,
+    openAt,
+  } = useNamedQueryWhileTypingState(
     'findPeople',
     asked.length >= peopleQueryMin && !slip ? { groupId, text: asked } : undefined,
   )
@@ -123,8 +129,9 @@ export function usePeopleSearch(groupId: GroupId, query: string): PeopleSearch {
       byCode: code !== undefined && /\d/.test(asked),
       slip,
       limited: limited && !slip,
+      openAt: limited && !slip ? openAt : undefined,
     }),
-    [people, code, slip, limited],
+    [people, code, slip, limited, openAt],
   )
 }
 
