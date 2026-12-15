@@ -13,7 +13,7 @@ import { useMonths } from '../months'
 
 function useRate(): (value: number) => string {
   const intl = useIntl()
-  return (value) => intl.formatNumber(value, { maximumFractionDigits: 2 })
+  return (value) => intl.formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 export function Results({ results }: { results: RetrospectiveResults }) {

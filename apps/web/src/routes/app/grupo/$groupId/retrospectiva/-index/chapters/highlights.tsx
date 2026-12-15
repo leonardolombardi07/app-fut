@@ -8,7 +8,7 @@ import {
 } from '@repo/domain'
 import { CatchBoundary, Link } from '@tanstack/react-router'
 import { ArrowRight, Crown, Sparkles, Trophy } from 'lucide-react'
-import { Suspense, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { mediaUrl, thumbnailOf, useNewestMediaOf } from '@/lib/data'
@@ -68,7 +68,7 @@ export function BestDay({ best, groupId }: { best: RetrospectiveBestDay; groupId
       </Kicker>
       <div className="flex flex-col gap-6 @4xl/retro:flex-row @4xl/retro:items-center @4xl/retro:gap-16">
         <div className="flex min-w-0 flex-1 flex-col gap-4 @4xl/retro:gap-6">
-          <p className="retro-word retro-accent retro-zoom font-stencil break-words uppercase">
+          <p className="retro-word retro-word-beside retro-accent retro-zoom font-stencil break-words uppercase">
             {words.date}
           </p>
           <p className="retro-rise flex flex-col gap-1 text-lg @3xl/retro:text-2xl">
@@ -104,16 +104,20 @@ function NoPhoto() {
 function DayPhoto({ groupId, sessionId }: { groupId: GroupId; sessionId: SessionId }) {
   const intl = useIntl()
   const [media] = useNewestMediaOf(groupId, { kind: 'session', sessionId })
-  if (media === undefined) return null
+  const [failed, setFailed] = useState(false)
+  if (media === undefined || failed) return null
   return (
     <img
+      onError={() => {
+        setFailed(true)
+      }}
       src={mediaUrl(thumbnailOf(media.source))}
       width={media.source.width}
       height={media.source.height}
       loading="lazy"
       decoding="async"
       alt={media.title ?? intl.formatMessage({ id: 'retrospective.bestDay.photo' })}
-      className="retro-zoom max-h-56 w-auto max-w-full self-start rounded-2xl object-contain shadow-volt @4xl/retro:max-h-128 @4xl/retro:max-w-lg @4xl/retro:self-center"
+      className="retro-zoom max-h-44 w-auto max-w-full self-start rounded-2xl object-contain shadow-volt @3xl/retro:max-h-56 @4xl/retro:max-h-128 @4xl/retro:max-w-xs @4xl/retro:self-center @6xl/retro:max-w-lg"
     />
   )
 }
