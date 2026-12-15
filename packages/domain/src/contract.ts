@@ -976,6 +976,13 @@ export const commands = {
     input: z.object({ sessionId: SessionId }),
   }),
   /**
+   * The opposite of `cancelSession`: the day is scheduled again, with the
+   * answers it had. A court given back stays given back. Only a cancelled day.
+   */
+  reinstateSession: command({
+    input: z.object({ sessionId: SessionId }),
+  }),
+  /**
    * Going or not. Open to the players while the day is scheduled; an
    * organizer may also answer for someone on a live or finished day, to put
    * the list right, never on a cancelled one. An organizer answering "in" for
@@ -1007,6 +1014,15 @@ export const commands = {
    */
   finishSession: command({
     input: z.object({ sessionId: SessionId, pollId: PollId, courtEntryId: LedgerEntryId }),
+  }),
+  /**
+   * The opposite of `finishSession`: the day is being played again, to add a
+   * match or put one right. It writes no money and leaves the day's poll as
+   * it is; finishing again records no second court expense (one stands) and
+   * opens no second poll. Only a finished day.
+   */
+  reopenSession: command({
+    input: z.object({ sessionId: SessionId }),
   }),
   /**
    * Edit the session's teams, compare-and-set: each change says what the team
@@ -2337,6 +2353,29 @@ export const accountRouteCommands: ReadonlySet<CommandName> = new Set<CommandNam
   'erasePerson',
   'restoreOrganizer',
 ])
+
+/**
+ * Commands only the operator sends (`backend.mjs restore`), never `POST
+ * /commands` nor an assistant: bringing back what was deleted, or someone
+ * removed from a group. The app offers none, because a deletion is confirmed
+ * before it is made (architecture.md section 8); a mistake is put right on
+ * request. The restores the app does call (a match, a media item, a team
+ * draft) stay public.
+ */
+export const operatorCommands: ReadonlySet<CommandName> = new Set<CommandName>([
+  'restoreSession',
+  'restoreCompetition',
+  'restoreGroup',
+  'restoreVenue',
+  'restoreMember',
+  'restoreVenueMedia',
+  'restoreMediaNote',
+])
+
+/** Whether a command is in the public contract: sent by the app or an assistant, listed in the API's description. */
+export function isPublicCommand(name: CommandName): boolean {
+  return !accountRouteCommands.has(name) && !operatorCommands.has(name)
+}
 
 /**
  * Input fields only the server's operator may send: a client or an assistant

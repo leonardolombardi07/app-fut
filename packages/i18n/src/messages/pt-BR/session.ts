@@ -92,7 +92,7 @@ export const session = {
   'session.title': 'Pelada',
   'session.cancel': 'Cancelar pelada',
   'session.cancel.title': 'Cancelar esta pelada?',
-  'session.cancel.description': 'Quem confirmou é avisado. Não dá para desfazer.',
+  'session.cancel.description': 'Quem confirmou é avisado. Dá para reativar depois, pela página da pelada.',
   'session.cancel.confirm': 'Cancelar a pelada',
   'session.cancel.keep': 'Manter a pelada',
   'session.unanswered': 'Ainda não responderam',

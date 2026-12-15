@@ -1032,6 +1032,85 @@ describe('since', () => {
     await catchUp('cancelled')
   })
 
+  /*
+   * Reopening and putting back are the only ways a day leaves the history
+   * for the core (C30.3): a device that holds both follows it there and back.
+   */
+  it('takes a day reopened or put back out of the history and into the core, and back', async () => {
+    const world = harness({ subjects: true, shared: true })
+    const readers = ['admin', 'member', 'dropIn'] as const
+    const held = new Map<
+      string,
+      { as: Person; key: string; version: number; access: string; rows: Held }
+    >()
+    for (const as of readers) {
+      for (const key of [core, history, day]) {
+        const answer = await whole(world, as, key)
+        held.set(`${as} ${key}`, {
+          as,
+          key,
+          version: answer.version,
+          access: answer.access,
+          rows: hold(answer),
+        })
+      }
+    }
+    async function catchUp(step: string) {
+      for (const [name, device] of held) {
+        const [since] = (
+          await read(world, device.as, [
+            { key: device.key, since: device.version, access: device.access },
+          ])
+        ).subjects
+        if (since?.kind !== 'since') throw new Error(`${step}: ${name}: ${String(since?.kind)}`)
+        apply(device.rows, since)
+        const now = await whole(world, device.as, device.key)
+        expect(plain(device.rows), `${step}: ${name}`).toEqual(now.rows)
+        device.version = since.version
+      }
+    }
+    function holds(key: string, resource: string, id: string): boolean {
+      return held.get(`admin ${key}`)?.rows.get(resource)?.has(id) ?? false
+    }
+    world.ok(
+      'saveTally',
+      {
+        tallyId: 'tally-r',
+        sessionId: ids.live,
+        at: world.now().toISOString(),
+        seq: 0,
+        totalGoals: 2,
+        scorers: [{ playerId: people.member, goals: 2 }],
+      },
+      'admin',
+    )
+    const finish = { sessionId: ids.live, pollId: 'poll-r', courtEntryId: 'court-r' }
+    world.ok('finishSession', finish, 'admin')
+    await catchUp('finished')
+    expect([holds(history, 'sessions', ids.live), holds(core, 'sessions', ids.live)]).toEqual([
+      true,
+      false,
+    ])
+    world.ok('reopenSession', { sessionId: ids.live }, 'admin')
+    await catchUp('reopened')
+    expect([holds(history, 'sessions', ids.live), holds(core, 'sessions', ids.live)]).toEqual([
+      false,
+      true,
+    ])
+    world.ok('finishSession', finish, 'admin')
+    await catchUp('finished again')
+    expect(holds(history, 'sessions', ids.live)).toBe(true)
+    world.ok('cancelSession', { sessionId: ids.ahead }, 'admin')
+    await catchUp('cancelled')
+    expect(holds(history, 'sessions', ids.ahead)).toBe(true)
+    world.ok('reinstateSession', { sessionId: ids.ahead }, 'admin')
+    await catchUp('put back')
+    expect([holds(history, 'sessions', ids.ahead), holds(core, 'sessions', ids.ahead)]).toEqual([
+      false,
+      true,
+    ])
+  })
+
   it('answers whole when what the reader may see changed, or the epoch is another', async () => {
     const world = harness({ subjects: true, shared: true })
     const before = await whole(world, 'member', history)
@@ -1296,6 +1375,13 @@ describe('named queries by subject', () => {
     expect(
       formOf(corrected).find((player) => player.playerId === people.member)?.record?.goals,
     ).toBe(3)
+    /* A reopened day counts no more until it finishes again (C30.3). */
+    world.ok('reopenSession', { sessionId: ids.live }, 'admin')
+    const reopened = await bySubject(world, 'admin', 'groupForm', tagOf(corrected))
+    expect(reopened.status).toBe(200)
+    expect(
+      formOf(reopened).find((player) => player.playerId === people.member)?.record?.goals,
+    ).toBeUndefined()
   })
 
   /** Tonight finished with two goals, and a championship of the group with one game played. */

@@ -134,7 +134,7 @@ Rejected: Supabase (the API-only door removes the value of its bundle); Firebase
 Everything an organizer makes can be deleted; nothing is erased.
 
 - **A deletion is a tombstone**: the row stays with who deleted it and when. Reads skip it and everything that belongs to it (a pelada takes its matches, events, teams, answers, tallies, poll, media and calls; a championship its games, rulings and log; a group every row of the group, its caixa included; a venue its media and change log). A command naming something deleted is refused as not found.
-- The restore commands stay in the contract; the app offers none, because a deletion is confirmed before it is made (section 19).
+- **Restoring is the operator's, on request** (`operatorCommands`, `backend.mjs restore`): a deletion is confirmed before it is made (section 19), so the app offers no restore, and the restores it does not call are out of the public contract, refused to the app and to assistants. The ones it calls (a match, a media item, a team draft) stay public.
 - **Append-only logs are untouched**: they are hidden with what they belong to. Projections change by reading less.
 - **A match is deleted by `discardMatch`**: status `discarded`, counted nowhere. A championship game keeps its place in the schedule as discarded, so a format change can bring it back.
 - **Money is never deleted.** A pelada or championship whose caixa entries still count cannot be deleted until they are reversed. Deleting a whole group is the exception: its caixa leaves sight with it, untouched, and comes back if the group is restored.
@@ -539,6 +539,7 @@ Rejected: a list replacing the session's venue (hundreds of readers and bookings
 - **A day is a start and a duration, never a start and an end**: one pair, the organizers' word, required on creation and edited before or after until the day is called off; its end is only derived (`sessionEndOf`). Starting and finishing a day do not touch it: what happened is the day's record.
 - The previous contract's four times and `setSessionTimes` stay readable, never written, until removed (`docs/backend.md`, rule 2).
 - Players per team is a default, filled from the court when exactly one is chosen; a different number only warns, since a day may differ on purpose.
+- **A finished day reopens and a called-off one is put back on the schedule** (`reopenSession`, `reinstateSession`), each where its opposite is. Reopening writes no money and leaves the vote as it is: finishing again finds the court split standing and the poll there, and writes neither twice. A day put back keeps its answers; a court given back on calling it off stays given back.
 
 ### One settings sheet for a pelada
 
@@ -654,7 +655,7 @@ Everything is assumed live: several organizers may manage the same session. **Ma
 
 There is no undo history.
 
-- **The way back is the opposite action, in sight**.
+- **The way back is the opposite action, in sight**: finishing a day and reopening it, calling it off and putting it back.
 - **What cannot be put back by hand asks first** (section 8, "Deleting").
 - **Money and trust have no way back but a new statement**: a reversal, a void ruling, a withdrawn review.
 

@@ -147,6 +147,10 @@ export const pelada = {
   'hub.group.back': 'Voltar ao grupo',
 
   'session.howWasIt.finish': 'Encerrar pelada',
+  'session.reopen': 'Reabrir pelada',
+  'session.reopen.hint': 'Para lançar ou corrigir partidas. Encerrar de novo não lança o campo duas vezes.',
+  'session.reinstate': 'Reativar pelada',
+  'session.reinstate.hint': 'Volta para a agenda com as respostas que já tinha.',
 
   'session.presence.title': 'Lista de presença',
   'session.presence.open': 'Ver a lista',

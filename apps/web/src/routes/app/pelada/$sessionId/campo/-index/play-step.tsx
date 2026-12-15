@@ -24,6 +24,7 @@ import {
   useNamedVenues,
 } from '@/lib/data'
 import { DayTableCard } from '../../-shared/day-table'
+import { ReopenDay } from '../../-shared/day-way-back'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { FillPlace, type FillTarget } from '../../-shared/next-match/fill-place'
 import { NextCard } from '../../-shared/next-match/next-card'
@@ -628,7 +629,10 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
             <p className="rounded-2xl border-2 border-text p-4 text-center font-semibold @max-4xl/play:order-1 @4xl/play:col-span-5">
               <FormattedMessage id="play.over" />
             </p>
-            <div className="@max-4xl/play:order-4 @4xl/play:col-span-3">{wrap}</div>
+            <div className="flex flex-col gap-3 @max-4xl/play:order-4 @4xl/play:col-span-3">
+              {wrap}
+              {day.can('board.operate') ? <ReopenDay sessionId={session.id} /> : null}
+            </div>
           </>
         ) : (
           <NextMatchSetup

@@ -26,6 +26,7 @@ import { useKeeperCalls } from '../-shared/use-keeper-calls'
 import { type SessionDay } from '../-shared/use-session-day'
 import { QuickExpense } from './quick-expense'
 import { CourtBooking } from './court-booking'
+import { ReinstateDay, ReopenDay } from '../-shared/day-way-back'
 import { SetupSteps, isSetUp } from './setup-steps'
 
 const tileClass = cn(
@@ -37,7 +38,8 @@ const iconClass = 'size-5 shrink-0 text-text-muted'
 
 /** Whether anything below would show, so the screen can leave the card out of its layout. */
 export function hasQuickActions({ session, can }: SessionDay, money: boolean): boolean {
-  if (session.status === 'cancelled') return false
+  /* A called-off day keeps only the way back. */
+  if (session.status === 'cancelled') return can('session.manage')
   if (session.status === 'finished') return can('board.operate') || money
   return can('session.manage') || can('board.operate') || money
 }
@@ -92,6 +94,16 @@ export function QuickActions({
   )
   if (!hasQuickActions(day, money)) return null
   const sessionId = session.id
+  if (session.status === 'cancelled') {
+    return (
+      <Card className="flex flex-col gap-3" data-testid="quick-actions">
+        <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+          <FormattedMessage id="session.quick.title" />
+        </h2>
+        <ReinstateDay sessionId={sessionId} />
+      </Card>
+    )
+  }
   const manages = can('session.manage')
   const records = can('board.operate')
   const open = session.status !== 'finished'
@@ -272,7 +284,7 @@ export function QuickActions({
           </button>
         ) : null}
       </div>
-      {/* Closing the day tells people and has no way back: apart from the shortcuts, like editing and calling off. */}
+      {/* Closing the day tells people: apart from the shortcuts, like editing and calling off. */}
       {manages && open && started ? (
         <div className="flex flex-col gap-1">
           <Button
@@ -300,6 +312,7 @@ export function QuickActions({
           ) : null}
         </div>
       ) : null}
+      {records && !open ? <ReopenDay sessionId={sessionId} /> : null}
       {/* Changing the day and calling it off are in its settings, from the header. */}
       {/* Booking the court is the bookings area's, hidden with it. */}
       {bookingsShown && manages && session.status === 'scheduled' ? (

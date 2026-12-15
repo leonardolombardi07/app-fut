@@ -87,6 +87,13 @@ A Pix to the pot that should not count is reversed as an organizer of its group,
 anyone still marked identity-verified), and `node scripts/backend.mjs reverse-pix <entryId> --as
 <organizer playerId>` says what it would do; the same with `--apply` does it.
 
+Something deleted by mistake (a pelada, a championship, a group, a venue, a venue photo, a media
+note) or someone removed from a group comes back on the organizer's request, never from the app:
+`node scripts/backend.mjs restore restoreSession <sessionId> --as <personId of an organizer of
+its group>` (the others: `restoreCompetition`, `restoreGroup`, `restoreVenue`, `restoreMember`
+with the membership id, `restoreVenueMedia`, `restoreMediaNote`). It runs as that person, so
+their rights decide; courts given back stay given back.
+
 If the token is lost: make a new long random value, set it as `ADMIN_TOKEN` in the Vercel
 project `app-fut-api` (Production) and in GitHub (Actions secret `ADMIN_TOKEN`), then run
 "Release" from `main` in its ordinary mode: a variable reaches only a new deployment, and
