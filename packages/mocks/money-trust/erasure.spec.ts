@@ -542,3 +542,104 @@ describe('day 8: erasing for good', () => {
     expect(world.db.get('people', people.member)).toBeUndefined()
   })
 })
+
+/** A guest the group added by hand, with all a group may know of someone and a face. */
+function addZe(world: Harness, playerId = 'p-ze', photo = 'photo-ze'): void {
+  world.db.put(
+    'photos',
+    Photo.parse({
+      id: photo,
+      playerId,
+      contentType: 'image/jpeg',
+      size: 100,
+      uploadedBy: people.admin,
+      at: world.now().toISOString(),
+    }),
+  )
+  world.ok(
+    'addPlayers',
+    {
+      groupId: group,
+      players: [
+        {
+          playerId,
+          membershipId: `m-${playerId}`,
+          firstName: 'José',
+          lastName: 'Silva',
+          nickname: 'Seu Zé',
+          role: 'guest',
+          position: 'centreBack',
+          birthDate: '1950-01-02',
+          club: 'Juventus da Mooca',
+          heightCm: 170,
+          photo,
+        },
+      ],
+    },
+    'admin',
+  )
+}
+
+describe('forgetting a guest (decision D)', () => {
+  it('leaves "Jogador N" and nothing of who they were; games, money and opinions stay', () => {
+    const world = harness()
+    addZe(world)
+    world.ok(
+      'addCharge',
+      { entryId: 'c-ze', groupId: group, playerId: 'p-ze', amount: 2500, reason: 'other' },
+      'admin',
+    )
+    const owed = balances(world.ledger())
+    const added = appendsOnly(world, () => {
+      world.ok('forgetPlayer', { playerId: 'p-ze' }, 'admin')
+    })
+    expect(added).toEqual([])
+    /* A debt stays where it was, on the label: nobody can tell who owed it. */
+    expect(balances(world.ledger())).toEqual(owed)
+    const player = world.db.get('players', 'p-ze')
+    expect(player).toMatchObject({ firstName: 'Jogador 1', forgotten: 1, position: 'centreBack' })
+    for (const gone of [
+      'lastName',
+      'nickname',
+      'birthDate',
+      'club',
+      'heightCm',
+      'photo',
+      'contact',
+    ]) {
+      expect(player, gone).not.toHaveProperty(gone)
+    }
+    expect(player?.standing?.kind).toBe('member')
+    expect(world.db.get('photos', 'photo-ze')).toBeUndefined()
+  })
+
+  it('numbers each forgotten Player of a group once, for good', () => {
+    const world = harness()
+    addZe(world)
+    addZe(world, 'p-ana', 'photo-ana')
+    world.ok('forgetPlayer', { playerId: 'p-ze' }, 'admin')
+    world.ok('forgetPlayer', { playerId: 'p-ana' }, 'admin')
+    expect(world.db.get('players', 'p-ze')?.firstName).toBe('Jogador 1')
+    expect(world.db.get('players', 'p-ana')?.firstName).toBe('Jogador 2')
+  })
+
+  it("is the organizers' alone, never on a Player a person holds, and once", () => {
+    const world = harness()
+    addZe(world)
+    world.refused('forgetPlayer', { playerId: 'p-ze' }, 'member', 'forbidden')
+    world.refused('forgetPlayer', { playerId: 'p-ze' }, null, 'unauthenticated')
+    world.refused('forgetPlayer', { playerId: people.member }, 'admin', 'conflict')
+    world.ok('forgetPlayer', { playerId: 'p-ze' }, 'admin', 'forget-ze')
+    const rows = world.snapshot()
+    /* The same command id again is acknowledged and changes nothing; a new one is refused. */
+    world.ok('forgetPlayer', { playerId: 'p-ze' }, 'admin', 'forget-ze')
+    expect(world.snapshot()).toBe(rows)
+    world.refused('forgetPlayer', { playerId: 'p-ze' }, 'admin', 'conflict')
+  })
+
+  it("never forgets a Player held for its person's erasure", () => {
+    const world = harness()
+    ask(world, 'erasure-1', [group])
+    world.refused('forgetPlayer', { playerId: people.member }, 'admin', 'conflict')
+  })
+})

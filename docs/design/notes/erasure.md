@@ -394,3 +394,22 @@ Three findings fixed on the way:
 - **A Player that shares the erased person's id** (a profile from before Person and Player) can no longer be claimed. A claim starts a Person with the Player's id, which would bring that id back for someone else. The group offers the Player instead.
 
 (d) under the real settings: the export bucket kept exports 180 days, so the owner's item 15 sets it to 28. A restore keeps the replaced state as a branch Neon will not delete, so `docs/operations.md`, "Restoring", step 10 empties it. The page's sentence on copies is true under exactly item 15's settings.
+
+## 11. Forgetting a guest, as built (C27.14 P4, 2026-12-14)
+
+Mário opens Seu Zé's Player, then "..." and "Esquecer este jogador". The sheet says what goes, what stays, that a balance still owed stays on "Jogador N" where nobody can tell whose it was, and that it cannot be undone. On confirming:
+
+- **The command** `forgetPlayer { playerId }` (`roster.edit`) rewrites the Player as `forgottenPlayer` in `@repo/domain`: the name "Jogador N" with `forgotten: N`. N is one past the highest forgotten number in the group, so it is never reused. The Player keeps its id, group, standing, age band, positions, foot, skill moves, attributes and playstyles. Everything else goes: last name, nickname, photo, contact, birth date, height, weight, country, club and code. Its photos' rows go too. Nothing else is written: every game, money row, review, tie and media tag stays as it was. It is refused for a Player a person holds (linked, or held for that person's erasure) and for one already forgotten.
+- **The daily job** (`erasures run`) finishes it for 40 days after the command, safe to repeat:
+  - the `addPlayers` and `updatePlayer` commands that named that Player keep their shape with only the label (`forgottenCommandInput`), so a replay adds "Jogador N" and forgets it again;
+  - the photos' bytes go as an erasure's do.
+- **f849ab12 on the new API** reads `forgotten` as an unknown field and shows "Jogador N" as the name.
+- **What it does not do:**
+  - It does not close an offer already sent for that Player. A group can still offer "Jogador N" to someone it knows was him (2.5).
+  - It does not stop an organizer from typing a name again: the record is the group's, and the person is not there to ask.
+- **Proven** in the money and trust suite:
+  - the label and what goes (domain);
+  - the numbering per group;
+  - money unchanged and nothing appended (handlers);
+  - organizers only, never a held Player, and once, with a resent id acknowledged.
+

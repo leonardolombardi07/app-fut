@@ -5,7 +5,12 @@ import {
   erasedCommandInput,
   erasureCommandId,
   erasureDueAt,
+  forgottenCommandInput,
+  forgottenName,
+  forgottenPlayer,
   mayAskErasure,
+  nextForgottenNumber,
+  Player,
   soleOrganizerGroups,
 } from '../src/index'
 
@@ -102,5 +107,85 @@ describe('what the log keeps of an erased person', () => {
     expect(erasureCommandId(ErasureId.parse('e-1'))).not.toBe(
       erasureCommandId(ErasureId.parse('e-2')),
     )
+  })
+})
+
+describe('forgetting a Player (decision D)', () => {
+  const ze = Player.parse({
+    id: 'p-ze',
+    firstName: 'José',
+    lastName: 'Silva',
+    nickname: 'Seu Zé',
+    ageBand: 'adult',
+    position: 'centreBack',
+    birthDate: '1950-01-02',
+    country: 'BR',
+    club: 'Juventus da Mooca',
+    heightCm: 170,
+    weightKg: 80,
+    photo: 'photo-ze',
+    contact: { phone: { value: '5521987650001', audience: 'groups' } },
+    groupId: 'g',
+    membershipId: 'm-ze',
+    standing: { kind: 'member', role: 'guest', billing: 'unset', joinedAt: '2026-01-01T00:00:00.000Z' },
+  })
+
+  it('numbers past the highest given in the group, never reusing one', () => {
+    expect(nextForgottenNumber([])).toBe(1)
+    expect(nextForgottenNumber([{}, { forgotten: 3 }, { forgotten: 1 }])).toBe(4)
+    expect(forgottenName(4)).toBe('Jogador 4')
+  })
+
+  it("keeps the label, the pitch and the group's standing; nothing of who they were", () => {
+    const forgotten = forgottenPlayer(ze, 7)
+    expect(forgotten).toEqual({
+      id: 'p-ze',
+      firstName: 'Jogador 7',
+      forgotten: 7,
+      ageBand: 'adult',
+      position: 'centreBack',
+      groupId: 'g',
+      membershipId: 'm-ze',
+      standing: { kind: 'member', role: 'guest', billing: 'unset', joinedAt: '2026-01-01T00:00:00.000Z' },
+    })
+  })
+
+  it('leaves the log saying only the label of that Player, and nothing of anyone else', () => {
+    const added = {
+      groupId: 'g',
+      players: [
+        {
+          playerId: 'p-ze',
+          membershipId: 'm-ze',
+          firstName: 'José',
+          nickname: 'Seu Zé',
+          club: 'X',
+          position: 'centreBack',
+        },
+        { playerId: 'p-ana', membershipId: 'm-ana', firstName: 'Ana' },
+      ],
+    }
+    expect(forgottenCommandInput('addPlayers', added, 'p-ze', 7)).toEqual({
+      groupId: 'g',
+      players: [
+        { playerId: 'p-ze', membershipId: 'm-ze', firstName: 'Jogador 7', position: 'centreBack' },
+        { playerId: 'p-ana', membershipId: 'm-ana', firstName: 'Ana' },
+      ],
+    })
+    expect(
+      forgottenCommandInput(
+        'updatePlayer',
+        { playerId: 'p-ze', firstName: 'Zé', foot: 'left' },
+        'p-ze',
+        7,
+      ),
+    ).toEqual({ playerId: 'p-ze', foot: 'left' })
+    expect(
+      forgottenCommandInput('updatePlayer', { playerId: 'p-ana', firstName: 'A' }, 'p-ze', 7),
+    ).toBe(undefined)
+    expect(forgottenCommandInput('addPlayers', { groupId: 'g', players: [] }, 'p-ze', 7)).toBe(
+      undefined,
+    )
+    expect(forgottenCommandInput('addCharge', { playerId: 'p-ze' }, 'p-ze', 7)).toBe(undefined)
   })
 })

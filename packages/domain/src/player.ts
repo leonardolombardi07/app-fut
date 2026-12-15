@@ -222,6 +222,13 @@ export const Player = z.object({
    * `personId`. The server's alone: every read rule leaves it out.
    */
   erasureHold: PersonId.optional(),
+  /**
+   * Forgotten by its group (`forgetPlayer`, C27.14 decision D): its name is
+   * the neutral "Jogador N" with this N, numbered per group and fixed once
+   * given, and nothing that says who they were is kept. History, money and
+   * the group's opinions stay.
+   */
+  forgotten: z.number().int().positive().optional(),
   /** The membership it absorbed: old attribute changes, and P2's widened commands, name it. */
   membershipId: MembershipId.optional(),
   /** Member (with role and billing), visitor or left. */

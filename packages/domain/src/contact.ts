@@ -146,7 +146,11 @@ export function contactAsSeen(
   const kept: PlayerContact = {}
   for (const channel of ContactChannel.options) {
     const row = contact[channel]
-    if (row !== undefined && row.audience !== 'nobody' && order[row.audience] >= order[reach[relation]]) {
+    if (
+      row !== undefined &&
+      row.audience !== 'nobody' &&
+      order[row.audience] >= order[reach[relation]]
+    ) {
       Object.assign(kept, { [channel]: row })
     }
   }

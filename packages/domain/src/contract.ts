@@ -560,6 +560,17 @@ export const commands = {
     touches: ['players', 'playerLinks'],
   }),
   /**
+   * An organizer (`roster.edit`), asked by a guest's family, forgets a Player
+   * no person holds (C27.14 decision D): it becomes "Jogador N" and keeps
+   * nothing of who they were, its photo neither; every game, money row and
+   * opinion of the group stays. Refused for a Player with a Person (held for
+   * an erasure too) and for one already forgotten. Cannot be undone.
+   */
+  forgetPlayer: command({
+    input: z.object({ playerId: PlayerId }),
+    touches: ['players', 'photos'],
+  }),
+  /**
    * Two Players of one group become one (`roster.edit`): every row of the
    * group naming `merge` names `keep`, and `merge` goes. The one write that
    * rewrites who append-only rows name. Refused when the two met on one day,

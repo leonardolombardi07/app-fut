@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { AttachmentId, ErasureId, GroupId, Instant, MediaFileId, PhotoId, PlayerId } from './ids'
 import { MediaFileOwner } from './media'
 import { type ResourceName } from './contract'
-import { PlayerCode } from './player'
+import { Player, PlayerCode } from './player'
 import { type PlayerLink } from './player-link'
 
 /*
@@ -171,4 +171,102 @@ export function erasedRecently(lines: readonly PlayerLink[], at: Instant): boole
   return lines.some(
     (line) => line.kind === 'unlinked' && line.erased === true && Date.parse(line.at) >= since,
   )
+}
+
+/*
+ * Forgetting a Player (C27.14 decision D, docs/design/notes/erasure.md
+ * section 2.3): a guest with no Person, asked about by their family, by an
+ * organizer or the operator. The group keeps the Player and everything it
+ * did; who they were goes.
+ */
+
+/**
+ * The name a forgotten Player keeps: neutral, and numbered so a day's lines
+ * stay readable ("Jogador 7 marcou"). It is the Player's record, as a name
+ * the group typed is, so every reader shows it without knowing of forgetting.
+ */
+export function forgottenName(number: number): string {
+  return `Jogador ${String(number)}`
+}
+
+/** The N the next forgotten Player of a group takes: one past the highest given, never reused. */
+export function nextForgottenNumber(players: readonly Pick<Player, 'forgotten'>[]): number {
+  return Math.max(0, ...players.map((player) => player.forgotten ?? 0)) + 1
+}
+
+/** What a forgotten Player keeps: what it does on the pitch, where it stands, the group's opinions. */
+const keptWhenForgotten: ReadonlySet<string> = new Set([
+  'id',
+  'ageBand',
+  'position',
+  'otherPositions',
+  'foot',
+  'weakFoot',
+  'skillMoves',
+  'groupId',
+  'membershipId',
+  'standing',
+  'attributes',
+  'playstyles',
+])
+
+/**
+ * The Player once forgotten: the label for its names, and nothing of its
+ * names, nickname, photo, contact, birth, body, country, club or code.
+ */
+export function forgottenPlayer(player: Player, number: number): Player {
+  const kept = Object.fromEntries(
+    Object.entries(player).filter(([key]) => keptWhenForgotten.has(key)),
+  )
+  return Player.parse({ ...kept, firstName: forgottenName(number), forgotten: number })
+}
+
+/** What an entry of `addPlayers` may still say of a forgotten Player: never who they were. */
+const addedAndKept: ReadonlySet<string> = new Set([
+  'playerId',
+  'membershipId',
+  'position',
+  'role',
+  'otherPositions',
+  'foot',
+  'weakFoot',
+  'skillMoves',
+  'attributes',
+  'playstyles',
+  'billing',
+  'from',
+])
+
+/**
+ * A command in the log once its Player is forgotten: what it said of who
+ * they were goes, its shape stays, so it still parses and replays (a replay
+ * adds "Jogador N" and forgets it again, ending the same). `undefined`: the
+ * command says nothing of that Player.
+ */
+export function forgottenCommandInput(
+  name: string,
+  input: unknown,
+  playerId: string,
+  number: number,
+): unknown {
+  const parsed = z.record(z.string(), z.unknown()).safeParse(input)
+  if (!parsed.success) return undefined
+  const fields = parsed.data
+  if (name === 'updatePlayer') {
+    return fields.playerId === playerId ? withoutKeys(fields, aboutThemself) : undefined
+  }
+  if (name !== 'addPlayers' || !Array.isArray(fields.players)) return undefined
+  const entry = z.object({ playerId: z.string() }).loose()
+  function theirs(row: unknown) {
+    const parsed = entry.safeParse(row)
+    return parsed.success && parsed.data.playerId === playerId ? parsed.data : undefined
+  }
+  if (!fields.players.some((row: unknown) => theirs(row) !== undefined)) return undefined
+  const players: unknown[] = fields.players.map((row: unknown) => {
+    const added = theirs(row)
+    if (added === undefined) return row
+    const kept = Object.fromEntries(Object.entries(added).filter(([key]) => addedAndKept.has(key)))
+    return { ...kept, firstName: forgottenName(number) }
+  })
+  return { ...fields, players }
 }

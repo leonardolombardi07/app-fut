@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   ErasureId,
   erasedCommandInput,
+  forgottenCommandInput,
   erasureCommandId,
   namesUpload,
   soleOrganizerGroups,
@@ -210,6 +211,9 @@ export type ErasureRun = {
   /** Requests past their grace left waiting, and why: someone must look. */
   held: { personId: string; reason: 'signedIn' | 'cancelFailed' }[]
   failed: { personId: string; step: ErasureStep; error: string }[]
+  /** Players forgotten by their group (`forgetPlayer`) whose log and face this run finished. */
+  forgotten: string[]
+  forgetFailed: { playerId: string; error: string }[]
 }
 
 /**
@@ -233,7 +237,14 @@ export async function runErasures(
 ): Promise<ErasureRun> {
   const now = options.now ?? new Date()
   const through = erasureSteps.indexOf(options.through ?? 'account')
-  const run: ErasureRun = { erased: [], finished: [], held: [], failed: [] }
+  const run: ErasureRun = {
+    erased: [],
+    finished: [],
+    held: [],
+    failed: [],
+    forgotten: [],
+    forgetFailed: [],
+  }
   for (const due of await dueRequests(now)) {
     try {
       const reason = await cameBack(due.personId, due.askedAt)
@@ -247,6 +258,7 @@ export async function runErasures(
     }
   }
   if (through < 1) return run
+  if (through >= erasureSteps.indexOf('files')) await finishForgets(run, now)
   for (const done of await loggedErasures()) {
     let step: ErasureStep = 'rows'
     try {
@@ -281,7 +293,7 @@ export async function runErasures(
 }
 
 /** Whole days since the erasure was logged. */
-function age(done: Logged, now: Date): number {
+function age(done: { at: Date }, now: Date): number {
   return Math.floor((now.getTime() - done.at.getTime()) / (24 * 60 * 60 * 1000))
 }
 
@@ -564,7 +576,7 @@ async function rewriteLog(personId: string): Promise<void> {
  * no right to delete there). Tagged again on later runs for a while, should
  * a restore have brought one back.
  */
-async function dropFiles(done: Logged, now: Date): Promise<void> {
+async function dropFiles(done: { at: Date; fileIds: readonly string[] }, now: Date): Promise<void> {
   if (done.fileIds.length === 0) return
   await database().query('DELETE FROM store_files WHERE id = ANY($1::text[])', [
     `{${done.fileIds.join(',')}}`,
@@ -621,4 +633,83 @@ function safeJson(value: string): unknown {
   } catch {
     return undefined
   }
+}
+
+/*
+ * A Player forgotten by its group (`forgetPlayer`, decision D): the command
+ * took the row's names and its photos' rows. What is left is finished here,
+ * by the same daily run and as safe to repeat: the log's commands that
+ * named who they were (`forgottenCommandInput`) and the face's bytes.
+ */
+
+type Forgotten = { playerId: string; at: Date }
+
+async function loggedForgets(): Promise<Forgotten[]> {
+  const rows = await database().query(
+    `SELECT at, body FROM store_commands WHERE name = 'forgetPlayer' ORDER BY seq`,
+  )
+  const body = z.object({ input: z.object({ playerId: z.string() }) })
+  return rows.flatMap((row) => {
+    const parsed = body.safeParse(JSON.parse(text(row, 'body')))
+    const at = row.at instanceof Date ? row.at : new Date(text(row, 'at'))
+    return parsed.success ? [{ playerId: parsed.data.input.playerId, at }] : []
+  })
+}
+
+async function finishForgets(run: ErasureRun, now: Date): Promise<void> {
+  for (const forgotten of await loggedForgets()) {
+    /* Past the days a restore could bring anything back: done for good. */
+    if (age(forgotten, now) > retagDays) continue
+    try {
+      const [row] = await database().query(
+        `SELECT body->>'forgotten' AS number FROM players WHERE key = $1 AND NOT gone`,
+        [forgotten.playerId],
+      )
+      const label = row === undefined ? null : textOrNull(row, 'number')
+      /* Not forgotten in the store (a restore from before the command): the replay forgets it first. */
+      if (label === null) continue
+      const number = Number(label)
+      await forgetInLog(forgotten.playerId, number)
+      const photos = await database().query(
+        `SELECT key FROM photos WHERE gone AND player_id = $1`,
+        [forgotten.playerId],
+      )
+      await dropFiles({ at: forgotten.at, fileIds: photos.map((photo) => text(photo, 'key')) }, now)
+      run.forgotten.push(forgotten.playerId)
+    } catch (error) {
+      run.forgetFailed.push({ playerId: forgotten.playerId, error: describe(error) })
+    }
+  }
+}
+
+/** The commands that added or edited the Player, saying only its label. */
+async function forgetInLog(playerId: string, number: number): Promise<void> {
+  await database().transaction(async (tx) => {
+    const rows = await tx.query(
+      `SELECT seq, name, body FROM store_commands
+       WHERE name IN ('addPlayers', 'updatePlayer') AND strpos(body, $1) > 0`,
+      [playerId],
+    )
+    const changes: { seq: number; body: string }[] = []
+    for (const row of rows) {
+      const was = text(row, 'body')
+      const parsed = z
+        .object({ commandId: z.string(), input: z.unknown() })
+        .loose()
+        .safeParse(JSON.parse(was))
+      if (!parsed.success) continue
+      const input = forgottenCommandInput(text(row, 'name'), parsed.data.input, playerId, number)
+      if (input === undefined) continue
+      const body = JSON.stringify({ ...parsed.data, input })
+      if (body !== was) changes.push({ seq: whole(row, 'seq'), body })
+    }
+    if (changes.length === 0) return
+    await tx.query(`SET LOCAL app.rewrite = 'forget'`)
+    for (const change of changes) {
+      await tx.query('UPDATE store_commands SET body = $1 WHERE seq = $2', [
+        change.body,
+        change.seq,
+      ])
+    }
+  })
 }

@@ -1388,6 +1388,15 @@ export function unlinkPlayer(input: { playerId: string }): Promise<boolean> {
 }
 
 /**
+ * By an organizer, for a guest's family: the Player no person holds becomes
+ * "Jogador N", and nothing of who they were stays. Games, money and the
+ * group's opinions stay. It cannot be undone.
+ */
+export function forgetPlayer(input: { playerId: string }): Promise<boolean> {
+  return send('forgetPlayer', { playerId: PlayerId.parse(input.playerId) })
+}
+
+/**
  * By an organizer: two unlinked Players of the group are one person. Every
  * row naming `merge`, money included, names `keep`, and `merge` goes. It
  * cannot be undone.

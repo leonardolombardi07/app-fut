@@ -114,6 +114,7 @@ export const commandPermissions = {
   linkPlayer: { kind: 'person' },
   unlinkPlayer: { kind: 'rule', rule: 'profile' },
   mergePlayers: { kind: 'group', action: 'roster.edit' },
+  forgetPlayer: { kind: 'group', action: 'roster.edit' },
   setPersonCode: { kind: 'person' },
   setEntryPolicy: { kind: 'group', action: 'policy.edit' },
   setKeeperView: { kind: 'group', action: 'policy.edit' },

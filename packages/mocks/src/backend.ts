@@ -287,6 +287,8 @@ import {
   type ErasedUpload,
   namesUpload,
   uploadUsers,
+  forgottenPlayer,
+  nextForgottenNumber,
 } from '@repo/domain'
 import {
   admittedProbes,
@@ -2558,6 +2560,25 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       personId,
       ...(by === undefined ? {} : { by }),
     })
+  },
+
+  forgetPlayer(ctx, input) {
+    const player = found(ctx.db.get('players', input.playerId), 'Player')
+    const groupId = player.groupId ?? refuse('notFound', 'Player not found')
+    allow(ctx, groupId, 'roster.edit')
+    /* An account holder erases their own account; an organizer never does it for them. */
+    if (player.personId !== undefined || player.erasureHold !== undefined) {
+      refuse('conflict', 'A person holds this player')
+    }
+    if (player.forgotten !== undefined) refuse('conflict', 'Already forgotten')
+    const number = nextForgottenNumber(
+      ctx.db.rows('players').filter((row) => row.groupId === groupId),
+    )
+    ctx.db.put('players', forgottenPlayer(player, number))
+    /* Every face of them, the one shown and any left over: the server stops keeping the files. */
+    for (const photo of ctx.db.rows('photos')) {
+      if (photo.playerId === player.id) ctx.db.remove('photos', photo.id)
+    }
   },
 
   mergePlayers(ctx, input) {

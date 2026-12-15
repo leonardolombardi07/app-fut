@@ -886,15 +886,18 @@ if (action === 'health') {
   if (asJson) console.log(JSON.stringify(run, null, 2))
   else {
     console.log(
-      `${String(run.erased.length)} erased, ${String(run.finished.length)} finished, ${String(run.held.length)} held, ${String(run.failed.length)} failed.`,
+      `${String(run.erased.length)} erased, ${String(run.finished.length)} finished, ${String(run.held.length)} held, ${String(run.failed.length)} failed; ${String(run.forgotten.length)} forgotten players finished, ${String(run.forgetFailed.length)} failed.`,
     )
     for (const held of run.held) console.log(`held    ${held.personId}  ${held.reason}`)
     for (const failed of run.failed) {
       console.log(`failed  ${failed.personId}  ${failed.step}: ${failed.error}`)
     }
+    for (const failed of run.forgetFailed) {
+      console.log(`failed  player ${failed.playerId}: ${failed.error}`)
+    }
   }
   /* Something to look at: the scheduled run goes red. */
-  if (run.held.length > 0 || run.failed.length > 0) process.exit(1)
+  if (run.held.length > 0 || run.failed.length > 0 || run.forgetFailed.length > 0) process.exit(1)
 } else if (action === 'prune') {
   const pruned = await call('POST', 'subjects/prune')
   console.log(

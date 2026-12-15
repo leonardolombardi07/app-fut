@@ -12,6 +12,7 @@ export const links = {
   'link.menu.join': 'Juntar com...',
   'link.menu.log': 'Histórico de vínculos',
   'link.menu.notMe': 'Este perfil não é meu',
+  'link.menu.forget': 'Esquecer este jogador',
 
   'link.offer.title': 'Enviar o perfil de {name}',
   'link.offer.description':
@@ -34,6 +35,11 @@ export const links = {
   'link.undo.description':
     'O perfil volta a ser só do grupo, com os mesmos jogos e o mesmo saldo. A pessoa fica sabendo. Depois dá para enviar o perfil a quem for de fato.',
   'link.undo.confirm': 'Desfazer o vínculo',
+
+  'link.forget.title': 'Esquecer {name}?',
+  'link.forget.description':
+    'Para quem pediu para sair do app sem nunca ter tido conta. O nome vira "Jogador N" e saem a foto, o apelido, o contato, a data de nascimento, a altura, o peso e o clube. Ficam os jogos, as notas do grupo e o dinheiro: um saldo em aberto fica em "Jogador N", e ninguém mais saberá de quem era. Não dá para desfazer.',
+  'link.forget.confirm': 'Esquecer o jogador',
 
   'link.notMe.title': 'Este perfil não é seu?',
   'link.notMe.description':

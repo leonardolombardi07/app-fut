@@ -880,6 +880,11 @@ Every step is safe to repeat, and each run finishes what an earlier one left: a 
 goes the job reads the store whole and stops if anything still names the person. Between the
 command and the account's deletion nobody can sign in to that account.
 
+**A guest forgotten by their group** (`forgetPlayer`, "Esquecer este jogador" on the Player's
+menu) is finished by the same run, for 40 days after the command: the commands that added or
+edited that Player keep only "Jogador N" in the log, and the face's bytes go as an erasure's do.
+A run that fails there names the player (`failed  player <id>`).
+
 **A red run** names each request it held or step that failed:
 
 - **held, `signedIn`:** the person has a session made after asking, so the sign-in should have

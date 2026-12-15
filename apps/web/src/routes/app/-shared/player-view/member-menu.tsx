@@ -6,22 +6,31 @@ import {
   type GroupId,
   type Player,
 } from '@repo/domain'
-import { History, Merge, Send, Unlink, UserMinus, UserX } from 'lucide-react'
+import { EyeOff, History, Merge, Send, Unlink, UserMinus, UserX } from 'lucide-react'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { MenuItem } from '@/components/ui/menu'
-import { removeMember, unlinkPlayer, useGroup, useNow, useStanding, useViewer } from '@/lib/data'
+import {
+  forgetPlayer,
+  removeMember,
+  unlinkPlayer,
+  useGroup,
+  useNow,
+  useStanding,
+  useViewer,
+} from '@/lib/data'
 import { ConfirmDelete, MoreMenu } from '../confirm-delete'
 import { JoinSheet } from './join-sheet'
 import { LinkLogSheet } from './link-log-sheet'
 import { OfferSheet } from './offer-sheet'
 
-type Open = 'remove' | 'offer' | 'undo' | 'join' | 'log' | 'notMe'
+type Open = 'remove' | 'offer' | 'undo' | 'join' | 'log' | 'notMe' | 'forget'
 
 /**
  * The rare acts on one member, under "...": who the record is (send it to
  * the person, undo a link while the 30 days last, join two records of one
- * person, the log of it) and taking them out. Each asks first or opens its
+ * person, the log of it), forgetting a guest no person holds, and taking
+ * them out. Each asks first or opens its
  * sheet. For organizers (`roster.edit`); a person looking at a group's record
  * linked to them finds "this is not me" here instead. Never shown on an
  * account's own profile, which shares its Person's id: there, leaving the
@@ -53,6 +62,8 @@ export function MemberMenu({
   if (!membership || (!organizes && !mine)) return null
   const undoable = organizes && linked && !mine && organizerMayUnlink(player.linkedAt, at)
   const daysLeft = unlinkDaysLeft(player.linkedAt, at)
+  /* A record nobody holds, not forgotten yet: a person erases their own account instead. */
+  const forgettable = organizes && player.personId === undefined && player.forgotten === undefined
 
   function shut(next: boolean) {
     if (!next) setOpen(undefined)
@@ -122,6 +133,18 @@ export function MemberMenu({
             {intl.formatMessage({ id: 'link.menu.notMe' })}
           </MenuItem>
         ) : null}
+        {forgettable ? (
+          <MenuItem
+            tone="danger"
+            icon={<EyeOff />}
+            testId="member-more-forget"
+            onSelect={() => {
+              setOpen('forget')
+            }}
+          >
+            {intl.formatMessage({ id: 'link.menu.forget' })}
+          </MenuItem>
+        ) : null}
         {organizes ? (
           <MenuItem
             tone="danger"
@@ -147,6 +170,15 @@ export function MemberMenu({
           if (removed) onRemoved()
           return removed
         }}
+      />
+      <ConfirmDelete
+        open={open === 'forget'}
+        onOpenChange={shut}
+        title={intl.formatMessage({ id: 'link.forget.title' }, { name })}
+        description={intl.formatMessage({ id: 'link.forget.description' })}
+        confirm={intl.formatMessage({ id: 'link.forget.confirm' })}
+        testId="member-more-forget-dialog"
+        onConfirm={() => forgetPlayer({ playerId: player.id })}
       />
       <ConfirmDelete
         open={open === 'undo'}

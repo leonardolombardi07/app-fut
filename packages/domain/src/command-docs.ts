@@ -81,6 +81,12 @@ export const commandDocs = {
     trust: true,
     destructive: true,
   },
+  forgetPlayer: {
+    description:
+      "Forgets a player of the group whom no person holds, for good: its name becomes the neutral 'Jogador N' (N numbered per group, fixed once given) and its last name, nickname, photo, contact, birth date, body, country, club and code go; position, attributes and playstyles stay, and so does every game, money row and opinion of the group. For a guest's family asking to remove them. Organizers only (roster.edit). Refused for a player linked to a person or held for an erasure (the person erases their own account) and for one already forgotten. A balance still owed stays on 'Jogador N'.",
+    trust: true,
+    destructive: true,
+  },
   mergePlayers: {
     description:
       "Joins two players of one group into one: every row of the group naming merge then names keep, and merge is gone. Organizers only (roster.edit). Refused when the two appear on one day (one pelada, one match, one poll), and when either is linked to a person (offer them the other player with inviteToGroup's linkPlayerId instead: accepting joins the two). Writes a line to the group's log of links (playerLinks) naming the merged player and who joined them; tells no one else.",
