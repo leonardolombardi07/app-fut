@@ -622,7 +622,12 @@ export function answerSession(
  * The row an answer stores, when this device can tell it exactly and no rule
  * of trust or money weighs it; `undefined` sends it confirmed first.
  */
-function answerShown(input: CommandInput<'answerSession'>): Attendance | 'same' | undefined {
+function answerShown(input: {
+  sessionId: SessionId
+  playerId: PlayerId
+  answer: 'in' | 'out'
+  attendanceId: AttendanceId
+}): Attendance | 'same' | undefined {
   const session = rowNow('sessions', input.sessionId)
   if (session === undefined || session.status === 'cancelled') return undefined
   const group = rowNow('groups', session.groupId)
@@ -664,7 +669,7 @@ function standingNow(playerId: PlayerId): Standing {
 /** Whether a player is the account acting: its own id, or a Player linked to it. */
 function isOwnPlayer(playerId: PlayerId): boolean {
   const account = currentPlayerId()
-  return playerId === account || rowNow('players', playerId)?.personId === account
+  return playerId === account || rowNow('players', playerId)?.personId === PersonId.parse(account)
 }
 
 /** Optimistic: on court, the tap has to answer at once. */
