@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { limitedMessage, retryAfterIn } from '@repo/domain'
 import { callerAddress, isPageQuery } from './caller'
 import { describeError, note, writeLine } from './context'
 import { database } from './sql'
@@ -199,16 +200,8 @@ export async function limitedAnswer(request: Request, seconds: number): Promise<
   return limitedResponse(seconds)
 }
 
-/** What a `limited` refusal says: `retryAfterIn` reads the seconds back for the header. */
-export function limitedMessage(seconds: number): string {
-  return `Too many requests: retry in ${String(seconds)} s`
-}
-
-/** The seconds a `limited` refusal's message names, for `Retry-After`. */
-export function retryAfterIn(message: string): number | undefined {
-  const found = /retry in (\d+) s$/.exec(message)
-  return found ? Number(found[1]) : undefined
-}
+/* The refusal's words, shared with the clients (`@repo/domain`), which read the seconds back. */
+export { limitedMessage, retryAfterIn }
 
 /** The answer to a request over its budget: 429, `limited`, and when to try again. */
 export function limitedResponse(seconds: number): Response {

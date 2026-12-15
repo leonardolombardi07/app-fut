@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FieldHelp, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
+import { useFormat } from '@/lib/format'
 import {
   coreSubject,
   useGroupInvitations,
@@ -73,6 +74,7 @@ export function FindExisting({
   onCreateNew: (name: string) => void
 }) {
   const intl = useIntl()
+  const format = useFormat()
   const settled = useDeferredValue(query)
   const search = usePeopleSearch(groupId, settled)
   const found = search.people
@@ -88,10 +90,7 @@ export function FindExisting({
       : search.byCode
         ? 'create.player.existing.noCode'
         : 'create.player.existing.empty'
-  const until =
-    search.openAt === undefined
-      ? undefined
-      : intl.formatTime(search.openAt, { hour: '2-digit', minute: '2-digit' })
+  const until = search.openAt === undefined ? undefined : format.retryTime(search.openAt)
   return (
     <section
       className="flex flex-col gap-2 rounded-xl border border-border p-3"

@@ -25,6 +25,7 @@ import {
   type FoundPerson,
 } from '@/lib/data'
 import { prototypeEnabled } from '@/lib/data/prototype'
+import { useFormat } from '@/lib/format'
 import { PlayerAvatar } from '../player-avatar'
 import { ClaimLink } from './claim-link'
 
@@ -74,6 +75,7 @@ function OfferBody({
   role: MemberRole
 }) {
   const intl = useIntl()
+  const format = useFormat()
   const today = useToday()
   const [query, setQuery] = useState('')
   const settled = useDeferredValue(query)
@@ -89,10 +91,7 @@ function OfferBody({
       : search.byCode
         ? 'create.player.existing.noCode'
         : 'link.offer.empty'
-  const until =
-    search.openAt === undefined
-      ? undefined
-      : intl.formatTime(search.openAt, { hour: '2-digit', minute: '2-digit' })
+  const until = search.openAt === undefined ? undefined : format.retryTime(search.openAt)
   const searched = settled.trim().length >= peopleQueryMin
   const waiting = useGroupInvitations(groupId).filter(
     (invitation) => invitation.linkPlayerId === player.id,

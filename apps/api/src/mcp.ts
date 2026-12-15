@@ -27,7 +27,7 @@ import { agentCallerOf, clientLabel, type AgentGrant, type Channel } from './cha
 import { currentRequest, note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
-import { overLimit } from './limit'
+import { limitedMessage, overLimit } from './limit'
 import { type AgentScope } from './oauth'
 import { agentsSignIn, challenge, challengeScopes } from './oauth-http'
 import { NotConfigured, database } from './sql'
@@ -578,7 +578,7 @@ async function answer(request: Request): Promise<Response> {
     /* Read and dropped first, as `limitedAnswer` does: an unread body resets the connection. */
     if (request.body !== null && !request.bodyUsed)
       await request.arrayBuffer().catch(() => undefined)
-    return rpcError(429, `Too many requests: retry in ${String(wait)} s`, {
+    return rpcError(429, limitedMessage(wait), {
       'retry-after': String(wait),
     })
   }

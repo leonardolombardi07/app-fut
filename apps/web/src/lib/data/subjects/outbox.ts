@@ -7,6 +7,7 @@ import {
   type CommandName,
   type Wrote,
   isHistoryResource,
+  retryAfterIn,
 } from '@repo/domain'
 import { createTransaction } from '@tanstack/react-db'
 import { reportCaught } from '@/lib/telemetry'
@@ -953,9 +954,13 @@ export async function sendConfirmed<Name extends CommandName>(
 /** A refused outcome as the error a single command's refusal throws. */
 export function refusalError(outcome: BatchOutcome & { outcome: 'refused' }): ApiRequestError {
   const code = ApiError.shape.error.shape.code.safeParse(outcome.error.code)
+  const said = code.success ? code.data : 'invalid'
   return new ApiRequestError(
-    code.success ? code.data : 'invalid',
+    said,
     outcome.error.message,
     outcome.status,
+    undefined,
+    /* A batch's refusal has no `Retry-After` of its own: its message names the seconds. */
+    said === 'limited' ? retryAfterIn(outcome.error.message) : undefined,
   )
 }
