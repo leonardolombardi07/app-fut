@@ -132,10 +132,12 @@ describe('an open call asked for by id', () => {
     const row = listed[0]
     /* The two totals that help decide (the owner, 2026-12-11): days played and people hired. */
     /* `capacity` only where the day has a limit. */
+    /* `booked`: of the confirmed, how many hold a place through a call, a count like `confirmed` (C28.4). */
     const limited = world.db.get('sessions', ids.ahead)?.capacity !== undefined
     expect(Object.keys(typeof row === 'object' && row !== null ? row : {}).sort()).toEqual(
       [
         'askerIn',
+        'booked',
         'callId',
         'capacity',
         'confirmed',

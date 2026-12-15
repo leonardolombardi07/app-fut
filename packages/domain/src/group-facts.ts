@@ -5,6 +5,7 @@ import { type CompetitionId, type MatchId, type PlayerId, type TeamId } from './
 import { scoringEvents, type Match, type MatchEvent } from './match'
 import {
   currentTallies,
+  fillOf,
   rosterOf,
   type Attendance,
   type Session,
@@ -143,6 +144,7 @@ export function groupFactsOf(
           .filter((attendance) => attendance.present !== false)
           .map((attendance) => attendance.playerId),
         confirmed: roster.confirmed.length,
+        booked: fillOf(roster).booked,
         matches: day.matches,
         goals: day.goals,
         scorers: day.scorers,

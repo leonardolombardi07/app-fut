@@ -221,7 +221,10 @@ function OpenInvite({
    */
   const needsPhone = prototypeEnabled && view.requires !== 'nothing' && phoneStep !== 'verified'
   const validName = name.trim().length >= 1
-  const full = session.capacity !== undefined && session.confirmed >= session.capacity
+  /* A place booked through a call is on top of the capacity; an older API does not say (0). */
+  const booked = session.booked ?? 0
+  const taken = session.confirmed - booked
+  const full = session.capacity !== undefined && taken >= session.capacity
   /*
    * The server's word on their place when it gives one, else what this
    * browser sent, and only for the pelada it was sent for: a link to the
@@ -321,12 +324,19 @@ function OpenInvite({
         ) : (
           <Meter
             label={intl.formatMessage({ id: 'session.progress.label' })}
-            value={session.confirmed}
+            value={taken}
             max={session.capacity}
-            valueText={intl.formatMessage(
-              { id: 'session.progress' },
-              { confirmed: session.confirmed, capacity: session.capacity },
-            )}
+            valueText={
+              booked > 0
+                ? intl.formatMessage(
+                    { id: 'session.progress.booked' },
+                    { confirmed: taken, capacity: session.capacity, booked },
+                  )
+                : intl.formatMessage(
+                    { id: 'session.progress' },
+                    { confirmed: taken, capacity: session.capacity },
+                  )
+            }
           />
         )}
       </Card>

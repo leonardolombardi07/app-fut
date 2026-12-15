@@ -178,6 +178,15 @@ function SessionFacts({ session }: { session: CallSession }) {
               id="discover.details.confirmedValue.open"
               values={{ count: session.confirmed }}
             />
+          ) : (session.booked ?? 0) > 0 ? (
+            <FormattedMessage
+              id="discover.details.confirmedValue.booked"
+              values={{
+                count: session.confirmed - (session.booked ?? 0),
+                capacity: session.capacity,
+                booked: session.booked ?? 0,
+              }}
+            />
           ) : (
             <FormattedMessage
               id="discover.details.confirmedValue"

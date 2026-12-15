@@ -178,6 +178,8 @@ const sessionBrief = z.object({
   startsAt: z.string(),
   venue: z.object({ venueId: z.string(), name: z.string() }),
   confirmed: z.number().int(),
+  /** Of `confirmed`, how many hold a place booked through a call, on top of the capacity (`fillOf`). Absent: an API before it. */
+  booked: z.number().int().optional(),
   waitlisted: z.number().int(),
   /** `null`: no limit on places. */
   capacity: z.number().int().nullable(),
@@ -916,6 +918,8 @@ export const queries = {
           /** Confirmed and not marked absent: who played. */
           players: z.array(PlayerId),
           confirmed: z.number().int(),
+          /** Of `confirmed`, how many hold a place booked through a call, on top of the capacity (`fillOf`). Absent: an API before it. */
+          booked: z.number().int().optional(),
           matches: z.number().int(),
           goals: z.number().int(),
           scorers: z.array(
@@ -1426,6 +1430,8 @@ export const queries = {
           capacity: z.number().int().optional(),
           /** How many are confirmed now: a count, never who. */
           confirmed: z.number().int(),
+          /** Of `confirmed`, how many hold a place booked through a call, on top of the capacity (`fillOf`). Absent: an API before it. */
+          booked: z.number().int().optional(),
           /** The group's record on the app: peladas it finished, and keepers or players it hired for them. */
           groupDays: z.number().int(),
           groupHired: z.number().int(),
@@ -1669,6 +1675,8 @@ export const queries = {
               .optional(),
             capacity: z.number().int().optional(),
             confirmed: z.number().int(),
+            /** Of `confirmed`, how many hold a place booked through a call, on top of the capacity (`fillOf`). Absent: an API before it. */
+            booked: z.number().int().optional(),
             /** How many wait for a place: a count. */
             waitlisted: z.number().int(),
             /** Display names only, no ids, in roster order: the previous release's form of `goingCards`. */

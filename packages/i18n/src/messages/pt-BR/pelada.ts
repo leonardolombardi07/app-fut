@@ -9,6 +9,8 @@ export const pelada = {
   'sessions.players': '{count, plural, one {# jogador} other {# jogadores}}',
   'sessions.day': '{weekday}, {date}',
   'sessions.confirmed': '{count} de {capacity} confirmados',
+  'sessions.confirmed.booked':
+    '{count} de {capacity} confirmados + {booked, plural, one {# pela vaga} other {# pelas vagas}}',
   'sessions.confirmed.open':
     '{count, plural, =0 {Ninguém confirmado} one {# confirmado} other {# confirmados}}',
   'sessions.matches': '{count, plural, one {# partida} other {# partidas}}',
