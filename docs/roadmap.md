@@ -5,7 +5,7 @@ What is still open, and ideas for later. Work ready to be built is a row of [bac
 ## Next
 
 - **Notifications outside the app**: in-app notices per person first, then push, then paid channels (WhatsApp, SMS) with a budget. Needs the worker (below). First: a hiring offer answered, payment claims, booking requests and answers.
-- **A group's weekly pelada has one fixed address** (C29.4).
+- **A group's weekly pelada has one fixed address** (C29.4); **the model changes** (C30.1 to C30.10), those that touch every handler after C22.8.
 - **Security review** ([reviews/2026-12-12-security.md](reviews/2026-12-12-security.md)): what is open is there. Next in code: refuse new invite codes under 32 characters once no build mints 8 (C29.3).
 
 ## Before leaving beta
@@ -16,32 +16,9 @@ Production is a beta: one invited group, Google sign-in only, invite only.
 - **Its own domain**, once, at the launch, with a sending domain for email: it changes `AUTH_URL` (also the agents' OAuth issuer) and the cookies' host, so everyone is signed out, connectors break and shared links need redirects. `VITE_SITE_URL` changes in the same release.
 - **Neon's paid plan** (history beyond 6 hours): Free is enough while in beta.
 - **The legal consultation**: minors (ECA Digital, Lei 15.211/2025; LGPD art. 14, while age is ignored), a group keeping a deleted account's Player and debts under LGPD, the no-custody question if money ever moves, and the terms.
-- **Account erasure switched on** (C27.14) and a person downloading their own data (LGPD access).
+- **Account erasure switched on** (C27.14) and a person downloading their own data (C29.5).
 - **The tests come back** (architecture.md section 12): the Playwright suite from git history up to `1ef24ab` and branch `parked/e2e-browser-test-edits`, the parked Vitest unit and contract tests brought up to date, Linux visual baselines in CI.
 - The owner's settings still to do are in [owner-setup.md](owner-setup.md).
-
-## Decided, not built (2026-12-13)
-
-The owner accepted these; none has a backlog row yet.
-
-- **Money and trust first**:
-  - A drop-in can be charged twice for one day (the wrap step offers the court split and "Avulsos de hoje" side by side). Decided: one way per group to charge per-day players (a court part, a fixed fee, or the group's choice); a usual day may have its own fee.
-  - Finishing a day writes money depending on who taps: it should stop, the court split becoming its own tap (`splitCourt`). The "in case" ids of `decideApplication` and `answerInvitation` become a union.
-  - `recordDecider` is accepted before kick-off: refuse it like the other match events, with a case in the suite.
-  - One `Occasion` (a pelada or a championship, never both), the caixa first; an entry naming both is refused.
-  - To confirm: whether a keeper hired from outside may be charged a court part (`courtLeftOut` answers nothing for someone with no membership).
-- **The model**:
-  - Formations kept per team size; a match sized by its court.
-  - The venue owns the time zone (settable), the group keeps its calendar, `Competition.timeZone` goes. Bookings stay on the venue's clock.
-  - Rename the fields that name a person: `PlayerId` fields that hold a Person (`Club.managers`, `Venue.addedBy`, applications, availabilities), `membershipId` in the contract, `groupId` beside a Player.
-  - A typed `reason` on every refusal; `conflict` split into `stale` and `refused`.
-  - `reopenSession` and `reinstateSession`; restore commands no screen calls leave the public contract.
-  - The verb table applied to old commands (architecture.md section 5): `updateSession` and the duplicate capacity go, one compare-and-set command per pelada setting.
-  - `recordMatch` takes its goals in the log's shape; an own goal's `teamId` means the same everywhere.
-  - Ballots, applications and a championship's teams become rows of their own; one poll model with a context, the championship vote's close written, not derived.
-  - One word per thing (invitation, guest, hired, "in contract", code), the glossary first; `competition` and `match` throughout the API (subject `cup` becomes `competition`); "campo" has one meaning on screen.
-  - A `deprecated` mark with a removal release, enforced by lint; agent queries kept apart from page queries.
-- A championship game started with no date gets its start as its date.
 
 ## Person and Player, left open
 
