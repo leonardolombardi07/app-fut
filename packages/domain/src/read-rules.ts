@@ -578,11 +578,7 @@ function isSelf(reader: Reader, row: { id: string; personId?: string | undefined
  * more than the real one, short by one at most inside the birthday's month)
  * without the day. `exactBirth`: the reader edits it.
  */
-function othersView<Row extends Player | Person>(
-  row: Row,
-  at: Instant,
-  exactBirth = false,
-): Row {
+function othersView<Row extends Player | Person>(row: Row, at: Instant, exactBirth = false): Row {
   const rest = { ...row }
   delete rest.adultFrom
   delete rest.code
