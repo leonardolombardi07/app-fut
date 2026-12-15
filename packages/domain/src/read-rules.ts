@@ -574,8 +574,9 @@ function isSelf(reader: Reader, row: { id: string; personId?: string | undefined
  * What a full profile shows to someone else (rule 4): every field but what is
  * the person's alone, `adultFrom` (a birthday) and their code, each contact
  * channel only to its audience (they share a group: `groups`), and of the
- * birth date only its year, enough for an age (`shownAge`, never more than the
- * real one) without the birthday. `exactBirth`: the reader edits it.
+ * birth date only its year and month, enough for an age (`shownAge`, never
+ * more than the real one, short by one at most inside the birthday's month)
+ * without the day. `exactBirth`: the reader edits it.
  */
 function othersView<Row extends Player | Person>(
   row: Row,
@@ -585,7 +586,7 @@ function othersView<Row extends Player | Person>(
   const rest = { ...row }
   delete rest.adultFrom
   delete rest.code
-  if (rest.birthDate !== undefined && !exactBirth) rest.birthDate = rest.birthDate.slice(0, 4)
+  if (rest.birthDate !== undefined && !exactBirth) rest.birthDate = rest.birthDate.slice(0, 7)
   const contact = contactAsSeen(row, 'groups', at)
   if (contact === undefined) delete rest.contact
   else rest.contact = contact

@@ -249,9 +249,9 @@ describe('rule 4: a card for anyone signed in, the profile for a group in common
   it('shows Ana, in a group with Bruno, his profile: contact to its audience, never his code or birthday', () => {
     expect(seesRow(as.ana, 'people', brunoPerson, facts('p:bruno'))).toBe(true)
     const seen = personAsRead(as.ana, brunoPerson, today)
-    /* The year, enough for an age never more than his own; the day is his. */
-    expect(seen.birthDate).toBe('1990')
-    expect(shownAge(seen, today)).toBe(35)
+    /* The year and month, enough for his age; the day is his. */
+    expect(seen.birthDate).toBe('1990-03')
+    expect(shownAge(seen, today)).toBe(36)
     expect(seen.heightCm).toBe(180)
     expect(seen.contact).toEqual({ whatsapp: { value: '5521987654321', audience: 'groups' } })
     expect(seen.code).toBeUndefined()
@@ -357,9 +357,29 @@ describe('a birth date: the age to group-mates, the date to who edits it', () =>
   })
 
   it("gives a group-mate the year only, and a linked Player's date to its person alone", () => {
-    expect(playerAsRead(as.bruno, unlinked, today).birthDate).toBe('1995')
-    expect(playerAsRead(as.ana, linked, today).birthDate).toBe('1990')
+    expect(playerAsRead(as.bruno, unlinked, today).birthDate).toBe('1995-07')
+    expect(playerAsRead(as.ana, linked, today).birthDate).toBe('1990-03')
     expect(playerAsRead(as.bruno, linked, today).birthDate).toBe('1990-03-01')
+  })
+
+  it('shows group-mates the right age, wrong by one at most inside the birthday month', () => {
+    const turned18 = Player.parse({ ...linked, birthDate: '2008-03-10' })
+    const seen = playerAsRead(as.ana, turned18, today)
+    expect(seen.birthDate).toBe('2008-03')
+    expect(shownAge(seen, today)).toBe(18)
+    /* In the birthday's month the age waits for its last day. */
+    const inMonth = Player.parse({ ...linked, birthDate: '2008-12-05' })
+    expect(shownAge(playerAsRead(as.ana, inMonth, today), today)).toBe(17)
+    expect(shownAge(inMonth, today)).toBe(18)
+  })
+
+  it('leaves a date known only to its year or month as it is', () => {
+    expect(
+      playerAsRead(as.ana, Player.parse({ ...linked, birthDate: '1990' }), today).birthDate,
+    ).toBe('1990')
+    expect(
+      playerAsRead(as.ana, Player.parse({ ...linked, birthDate: '1990-03' }), today).birthDate,
+    ).toBe('1990-03')
   })
 })
 

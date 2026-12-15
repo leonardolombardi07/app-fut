@@ -385,6 +385,29 @@ describe("copying a photo when starting from another group's Player (decision 6)
     expect(JSON.stringify(world.ledger())).not.toContain('p-new')
   })
 
+  it('copies a birth date from the stored row whole, never from what a reader was shown (C29.3)', async () => {
+    const world = await pictured()
+    const guest = world.db.get('players', people.guest)
+    if (guest === undefined) throw new Error('fixture: no guest')
+    world.db.put('players', { ...guest, birthDate: '1994-08-17' })
+    world.ok(
+      'addPlayers',
+      {
+        groupId: other,
+        players: [
+          {
+            playerId: 'p-new',
+            membershipId: 'm-p-new',
+            firstName: 'Gil',
+            from: { playerId: people.guest, take: ['birthDate'] },
+          },
+        ],
+      },
+      'member',
+    )
+    expect(world.db.get('players', 'p-new')?.birthDate).toBe('1994-08-17')
+  })
+
   it('is refused, as no such Player, from a group the actor does not run, and writes nothing', async () => {
     const world = await pictured()
     const before = world.snapshot()
