@@ -244,10 +244,10 @@ export function assignReferees(input: {
 }
 
 /** A clash with another game: the same court, a team in both, too little rest, the same referee. */
-export type PairClash = Extract<Clash, { with: MatchId }>
+type PairClash = Extract<Clash, { with: MatchId }>
 
 /** A clash of a game's own time and place: a closed court, a team away or outside its hours. */
-export type PlaceClash = Exclude<Clash, { with: MatchId }>
+type PlaceClash = Exclude<Clash, { with: MatchId }>
 
 /**
  * What is wrong with a game's schedule, as people count it: one conflict per

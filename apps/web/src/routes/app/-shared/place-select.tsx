@@ -9,7 +9,7 @@ import { PlacePickerSheet } from './places/place-picker'
 
 export type Place = { venueId: Venue['id']; courtId?: Court['id'] }
 
-export function courtOf(
+function courtOf(
   venues: readonly Venue[],
   place: { venueId: Venue['id']; courtId?: Court['id'] | undefined },
 ): Court | undefined {

@@ -22,7 +22,7 @@ const sheets = {
   person: lazySheet(() => import('../add-person-sheet').then((module) => module.AddPersonSheet)),
 }
 
-export type QuickSheet = keyof typeof sheets
+type QuickSheet = keyof typeof sheets
 
 type QuickAction = {
   id: QuickActionId

@@ -134,7 +134,7 @@ export function listedRows<Name extends ResourceName>(db: Db, name: Name): Row<N
 }
 
 /** The actor's membership in a group: their Player's there, while a member. */
-export function membershipIn(db: Db, groupId: GroupId, actor: Actor): Membership | undefined {
+function membershipIn(db: Db, groupId: GroupId, actor: Actor): Membership | undefined {
   const playerId = playerIn(db, groupId, actor)
   return membershipsOf(db).find((row) => row.groupId === groupId && row.playerId === playerId)
 }

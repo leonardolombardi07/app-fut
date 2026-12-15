@@ -160,11 +160,11 @@ export const Club = z.object({
 export type Club = z.infer<typeof Club>
 
 /** Whether a club runs the venue's page. */
-export const VenueClaim = z.discriminatedUnion('kind', [
+const VenueClaim = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('unclaimed') }),
   z.object({ kind: z.literal('claimed'), clubId: ClubId, claimedAt: Instant }),
 ])
-export type VenueClaim = z.infer<typeof VenueClaim>
+type VenueClaim = z.infer<typeof VenueClaim>
 
 export const VenueName = z.string().trim().min(2).max(60)
 
@@ -278,7 +278,7 @@ function covers(rate: CourtRate, weekday: number, minute: number): boolean {
 }
 
 /** The line that prices a court at a minute of a weekday: the court's own first, in list order. */
-export function rateAt(
+function rateAt(
   rates: readonly CourtRate[],
   courtId: CourtId,
   weekday: number,

@@ -9,7 +9,7 @@ import { neutralScore, skillScore, type SkillScore } from './score'
 
 export type RatingSource = 'admin' | 'peer' | 'results'
 
-export type RatingPart = {
+type RatingPart = {
   source: RatingSource
   /** This source's own estimate, 0 to 100; `null` when it has no data yet. */
   value: number | null

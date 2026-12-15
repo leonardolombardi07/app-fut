@@ -47,7 +47,7 @@ const bandsForLines: Record<number, readonly number[]> = {
 }
 
 /** The band a depth falls in, 0 to 4 from the back; `-1` is the goal. */
-export function bandOf(y: number): number {
+function bandOf(y: number): number {
   if (y < goalDepth) return -1
   let band = 0
   bandStarts.forEach((start, index) => {
@@ -77,7 +77,7 @@ const zonePositions: readonly Record<Lane, Position>[] = [
 const secondStrikerDepth = 82
 
 /** The position a spot is in. */
-export function positionAt(spot: Spot): Position {
+function positionAt(spot: Spot): Position {
   const band = bandOf(spot.y)
   if (band < 0) return 'goalkeeper'
   const lane = laneOf(spot.x)
@@ -86,7 +86,7 @@ export function positionAt(spot: Spot): Position {
 }
 
 /** Keep a spot on the half: the goalkeeper in the goal, everyone else out of it. */
-export function clampSpot(spot: Spot, goalkeeper: boolean): Spot {
+function clampSpot(spot: Spot, goalkeeper: boolean): Spot {
   const x = Math.round(Math.min(100, Math.max(0, spot.x)))
   const y = Math.round(spot.y)
   return {
@@ -99,7 +99,7 @@ export function clampSpot(spot: Spot, goalkeeper: boolean): Spot {
 const goalRest: Spot = { x: 50, y: 5 }
 
 /** Where a formation's places stand when nobody moved anyone: each line in its band, spread evenly. */
-export function defaultSpots(formation: Formation): Spot[] {
+function defaultSpots(formation: Formation): Spot[] {
   const bands = bandsForLines[formation.length] ?? bandsForLines[5] ?? []
   const spots: Spot[] = [goalRest]
   formation.forEach((count, line) => {
@@ -112,7 +112,7 @@ export function defaultSpots(formation: Formation): Spot[] {
 }
 
 /** The formation people's spots make: how many stand in each band, empty bands left out. */
-export function formationOfSpots(spots: readonly Spot[]): Formation | undefined {
+function formationOfSpots(spots: readonly Spot[]): Formation | undefined {
   const counts = [0, 0, 0, 0, 0]
   for (const spot of spots.slice(1)) {
     const band = Math.max(0, bandOf(spot.y))

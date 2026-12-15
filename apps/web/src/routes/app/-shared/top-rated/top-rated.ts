@@ -1,7 +1,7 @@
 import { type Player, type PlayerId, type Rating } from '@repo/domain'
 
 /** How many the group home names: the podium. */
-export const podium = 3
+const podium = 3
 
 /**
  * The group's best rated, best first: only settled ratings, as a provisional

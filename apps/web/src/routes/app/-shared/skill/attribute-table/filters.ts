@@ -26,7 +26,7 @@ export const details: readonly { name: AttributeName; group: AttributeGroup }[] 
     attributesIn(group).map(({ name }) => ({ name, group })),
   )
 
-export const scoreColumnIds: readonly ScoreColumnId[] = [
+const scoreColumnIds: readonly ScoreColumnId[] = [
   'overall',
   'general',
   ...AttributeGroup.options.flatMap((group) => [
@@ -46,7 +46,7 @@ export function scoreColumnOf(value: string): ScoreColumnId | undefined {
 export const facts = ['standing', 'billing', 'country', 'age', 'foot', 'joined'] as const
 export type Fact = (typeof facts)[number]
 
-export function factOf(value: string): Fact | undefined {
+function factOf(value: string): Fact | undefined {
   return facts.find((fact) => fact === value)
 }
 

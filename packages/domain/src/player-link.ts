@@ -101,7 +101,7 @@ export function organizerMayUnlink(linkedAt: Instant | undefined, at: Instant): 
  * How long a person's Voce tells them an organizer undid their link: the
  * line stays theirs to read, the notice is only for the weeks after.
  */
-export const unlinkNoticeDays = 30
+const unlinkNoticeDays = 30
 
 /** The organizers' undoing of a person's links they should still be told of, newest first. */
 export function unlinkNotices(

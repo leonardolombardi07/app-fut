@@ -9,7 +9,6 @@ import {
 import { type ApiResponse, type PhotoCopy } from '@repo/mocks'
 import { note } from './context'
 import {
-  FileStoreFailed,
   firstBytes,
   getObject,
   headObject,
@@ -149,7 +148,7 @@ export async function confirm(
 }
 
 /** Whether the first bytes are what the type says (a file's magic number). */
-export function looksLike(contentType: string, bytes: Uint8Array): boolean {
+function looksLike(contentType: string, bytes: Uint8Array): boolean {
   function at(offset: number, expected: string | readonly number[]): boolean {
     const wanted =
       typeof expected === 'string'
@@ -401,5 +400,3 @@ export async function moveFiles(
   const last = records.at(-1)
   return { next: records.length < movePage || !last ? null : text(last, 'id'), files }
 }
-
-export { FileStoreFailed }

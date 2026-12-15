@@ -24,10 +24,10 @@ export type BalancerPlayer = {
   otherPositions?: readonly Position[] | undefined
 }
 
-export type Pair = readonly [PlayerId, PlayerId]
+type Pair = readonly [PlayerId, PlayerId]
 
 /** A pair that would rather share a team, and how many points of balance that is worth. */
-export type Preference = { pair: Pair; weight: number }
+type Preference = { pair: Pair; weight: number }
 
 /**
  * How much each aim counts, 0 for not at all; 1 each is the balancer's own
@@ -43,7 +43,7 @@ export type BalanceWeights = {
   positions: number
 }
 
-export const defaultBalanceWeights: BalanceWeights = { level: 1, affinity: 1, positions: 1 }
+const defaultBalanceWeights: BalanceWeights = { level: 1, affinity: 1, positions: 1 }
 
 export type BalancerInput = {
   /** In priority order: when not everyone fits, the last ones wait. */
@@ -66,7 +66,7 @@ export type BalancerInput = {
   variant?: number
 }
 
-export type BalancedTeam = {
+type BalancedTeam = {
   playerIds: PlayerId[]
   total: number
   average: number

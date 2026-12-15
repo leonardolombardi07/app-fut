@@ -36,7 +36,7 @@ const formNamed = 4
 /** Games with or against someone before it is the viewer's story. */
 const storyGames = 3
 
-export type RecordState = 'equal' | 'near' | 'far'
+type RecordState = 'equal' | 'near' | 'far'
 
 export type Pulse = {
   /** The longest winning run still alive, and where it stands against the group's best ever. */

@@ -29,7 +29,7 @@ import { rowShape, writeLock } from './store'
  * Bump when a record's fields change in a way an older `import` cannot read,
  * or when it holds records an older one would skip. 2: accounts. 3: agents' grants.
  */
-export const exportFormat = 3
+const exportFormat = 3
 
 const pageSize = 500
 

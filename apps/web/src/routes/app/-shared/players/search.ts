@@ -43,7 +43,7 @@ export const AffinityView = z.enum(['lista', 'matriz'])
 export type AffinityView = z.infer<typeof AffinityView>
 
 /** Its view is `modo`, as `ver` is the Voce tab's. */
-export const AffinitySearch = z.object({
+const AffinitySearch = z.object({
   nivel: Level.optional().catch(undefined),
   modo: AffinityView.optional().catch(undefined),
 })

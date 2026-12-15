@@ -3,7 +3,7 @@ import { Instant } from './ids'
 import { sessionEndOf, type Session } from './session'
 
 /** How long a finished day's polls stay open (the owner, 2026-12-11). */
-export const pollOpenHours = 48
+const pollOpenHours = 48
 
 type DayTimes = Pick<Session, 'startsAt' | 'durationMinutes'>
 type Day = Pick<Session, 'status' | 'startsAt' | 'durationMinutes'>

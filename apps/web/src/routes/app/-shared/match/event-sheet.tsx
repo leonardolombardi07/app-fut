@@ -106,7 +106,7 @@ const fallbackLength = 60
  * By the match's real start and end when known, else by the planned length.
  * A minute already logged or reached by a live clock always fits.
  */
-export function minuteRange(
+function minuteRange(
   match: Match,
   session: MatchLength,
   known: number | null,

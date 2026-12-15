@@ -88,7 +88,7 @@ function authPattern(rest: readonly string[]): string {
  * placeholder, anything else `:other`. A raw path never reaches a log; above
  * all not one that carries a secret.
  */
-export function routePattern(pathname: string): string {
+function routePattern(pathname: string): string {
   const parts = pathname.split('/').filter((part) => part !== '')
   const [first, second, third, fourth] = parts
   if (first === 'api' && second === 'v1') {

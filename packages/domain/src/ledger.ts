@@ -572,7 +572,7 @@ export const LedgerSettings = z.object({
   visibility: z.enum(['own', 'spending', 'everything']),
 })
 export type LedgerSettings = z.infer<typeof LedgerSettings>
-export type LedgerVisibility = LedgerSettings['visibility']
+type LedgerVisibility = LedgerSettings['visibility']
 
 export const defaultLedgerSettings: LedgerSettings = {
   recording: 'organizers',

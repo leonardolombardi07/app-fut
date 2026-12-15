@@ -11,7 +11,7 @@ function format(seconds: number): string {
 }
 
 /** Made in the browser, so there is no file to load. Also the goal limit's announcement. */
-export function soundHorn(): void {
+function soundHorn(): void {
   try {
     const context = new AudioContext()
     const oscillator = context.createOscillator()

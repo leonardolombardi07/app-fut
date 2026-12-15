@@ -150,7 +150,7 @@ export function filesOf(source: MediaSource): MediaFileId[] {
 }
 
 /** The most lines one media item can show: a whole day's highlights. */
-export const maxMediaLines = 20
+const maxMediaLines = 20
 
 /**
  * A line of play the media shows, and where in a video it happens, if
@@ -176,7 +176,7 @@ export type MediaMatch = z.infer<typeof MediaMatch>
 export const MediaTitle = z.string().trim().min(1).max(80)
 
 /** People shown, at most two full sides of eleven and their benches. */
-export const maxMediaPlayers = 30
+const maxMediaPlayers = 30
 
 export const MediaPlayers = z
   .array(PlayerId)
@@ -231,7 +231,7 @@ export function shownMedia(rows: readonly Media[]): Media[] {
 export const Fraction = z.number().min(0).max(1)
 
 /** How long a note shows on a video when nobody said until when. */
-export const noteShownMs = 4000
+const noteShownMs = 4000
 
 export const maxNoteLength = 280
 

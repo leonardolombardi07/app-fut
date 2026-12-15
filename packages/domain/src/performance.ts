@@ -21,7 +21,7 @@ import {
  * on the shape, and show these numbers as the explanation.
  */
 
-export const performanceRules = {
+const performanceRules = {
   base: 6,
   goal: 1,
   assist: 0.6,

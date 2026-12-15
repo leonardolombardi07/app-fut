@@ -65,7 +65,7 @@ export function playText(intl: IntlShape, play: Pick<Play, 'format' | 'playersPe
   )
 }
 
-export function courtsText(
+function courtsText(
   intl: IntlShape,
   venues: readonly Venue[],
   courts: CourtPlay['courts'],

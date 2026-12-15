@@ -2,7 +2,7 @@ import { type ReviewItem } from '@repo/domain'
 import { type IntlShape } from 'react-intl'
 
 /** How many things an item is about: lines, matches, players or goals. */
-export function countOf(item: ReviewItem): number {
+function countOf(item: ReviewItem): number {
   switch (item.kind) {
     case 'nothingLogged':
     case 'logMatches':

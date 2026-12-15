@@ -116,7 +116,7 @@ export function noticesSeenKey(competitionId: CompetitionId, playerId: PlayerId)
 }
 
 /** Entries that change something for the teams: what notices are made of. */
-export function isNotice(body: LogBody): boolean {
+function isNotice(body: LogBody): boolean {
   switch (body.kind) {
     case 'planned':
     case 'walkover':

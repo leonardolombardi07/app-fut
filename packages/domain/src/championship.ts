@@ -522,7 +522,7 @@ export function tableOf(
 }
 
 /** Whether places `from` to `to` (1-based) of a table are settled: no tie crosses either edge. */
-export function placesSettled(table: readonly TableRow[], from: number, to: number): boolean {
+function placesSettled(table: readonly TableRow[], from: number, to: number): boolean {
   return [from - 1, to].every((edge) => {
     const before = table[edge - 1]
     const after = table[edge]
@@ -558,7 +558,7 @@ function shuffled<T>(items: readonly T[], next: () => number): T[] {
 }
 
 /** Teams in the order a stage places them: as they entered, or drawn within pots of `pot`. */
-export function seeded<T>(teamIds: readonly T[], seeding: Seeding, pot: number): T[] {
+function seeded<T>(teamIds: readonly T[], seeding: Seeding, pot: number): T[] {
   if (seeding.kind === 'order') return [...teamIds]
   const next = random(seeding.seed)
   const result: T[] = []
@@ -572,11 +572,7 @@ export function seeded<T>(teamIds: readonly T[], seeding: Seeding, pot: number):
  * Groups from teams in seed order: one pot per `groupCount` teams, placed in
  * a snake so the best of each pot are spread across the groups.
  */
-export function drawGroups(
-  teamIds: readonly TeamId[],
-  groupCount: number,
-  seeding: Seeding,
-): TeamId[][] {
+function drawGroups(teamIds: readonly TeamId[], groupCount: number, seeding: Seeding): TeamId[][] {
   const order = seeded(teamIds, seeding, groupCount)
   const groups: TeamId[][] = Array.from({ length: groupCount }, () => [])
   order.forEach((teamId, index) => {
@@ -605,7 +601,7 @@ function rounds(teamIds: readonly TeamId[], legs: 1 | 2, gamesEach?: number): Pa
 /* --------------------------------- Fixtures ------------------------------- */
 
 /** A game the format says should exist now. */
-export type Fixture = {
+type Fixture = {
   key: string
   stageId: StageId
   round: number
@@ -853,7 +849,7 @@ function pairsOf<T>(items: readonly T[]): [T | undefined, T | undefined][] {
 }
 
 /** The rounds of a knockout stage: ties from the seeding, then the winners of each round. */
-export function bracketOf(
+function bracketOf(
   stage: KnockoutStage,
   entrants: readonly TeamId[],
   games: readonly Match[],
@@ -890,7 +886,7 @@ export function bracketOf(
   return bracket
 }
 
-export type DoubleBracket = {
+type DoubleBracket = {
   upper: KnockoutTie[][]
   lower: KnockoutTie[][]
   /** The grand final, and its replay when the lower-bracket team won the first. */
@@ -904,7 +900,7 @@ export type DoubleBracket = {
  * drop into the lower bracket, in reverse order every other round so they do
  * not meet again at once; the two brackets' winners play the grand final.
  */
-export function doubleEliminationOf(
+function doubleEliminationOf(
   stage: DoubleEliminationStage,
   entrants: readonly TeamId[],
   games: readonly Match[],
@@ -1619,7 +1615,7 @@ function pairedFixtures(stage: ManualStage, groups: readonly TeamId[][]): Fixtur
  * team below it it has not met, backing up when the rest cannot be paired.
  * With an odd count, the lowest-placed team without a bye rests.
  */
-export function pairSwiss(
+function pairSwiss(
   ranked: readonly TeamId[],
   met: ReadonlySet<string>,
   hadBye: ReadonlySet<TeamId>,

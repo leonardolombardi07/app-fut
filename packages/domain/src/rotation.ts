@@ -110,7 +110,7 @@ export type NextMatch = {
 }
 
 export type NextLots = { leaves?: number; enters?: number }
-export type NextCount = { count: number; most: number }
+type NextCount = { count: number; most: number }
 
 /** A finished (or live) match with its log. */
 export type PlayedMatch = { match: Match; events: readonly MatchEvent[] }
@@ -186,7 +186,7 @@ export function withLoansMarked(
 }
 
 /** Who on a side is there on loan: not of the board team it plays for. */
-export function loansOf(sheet: TeamSheet, teams: readonly TeamSheet[]): PlayerId[] {
+function loansOf(sheet: TeamSheet, teams: readonly TeamSheet[]): PlayerId[] {
   const team = teams.find((row) => row.id === sheet.id)
   const squad = squadOf(sheet.lineup)
   if (!team) return squad.filter((id) => teams.some((row) => squadOf(row.lineup).includes(id)))
@@ -195,7 +195,7 @@ export function loansOf(sheet: TeamSheet, teams: readonly TeamSheet[]): PlayerId
 }
 
 /** A team that can come in: of the board, or made of the people with no team. */
-export type Entrant = {
+type Entrant = {
   team: TeamSheet
   /** Its own people who are here. */
   own: PlayerId[]
@@ -1062,7 +1062,7 @@ export type NextPreview = {
 }
 
 /** What the day's rules make of a level match, for the screen that asks at the whistle. */
-export type DrawVerdict =
+type DrawVerdict =
   /** One shirt gives the pitch; the other stays. */
   | { kind: 'leaves'; teamId: TeamId }
   | { kind: 'bothOut' }

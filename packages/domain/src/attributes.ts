@@ -10,7 +10,7 @@ import { SkillScore, neutralScore, skillScore } from './score'
  */
 
 /** Each group's details and what share of the group each is. Shares add up to 100. */
-export const attributeWeights = {
+const attributeWeights = {
   pace: { acceleration: 45, sprintSpeed: 55 },
   shooting: {
     attackPositioning: 5,
@@ -400,7 +400,7 @@ export function attributeKey(ref: AttributeRef): AttributeGroup | AttributeName 
 }
 
 /** The value of a group or of a detail, or `null` when nobody rated it. */
-export function attributeValue(attributes: Attributes, ref: AttributeRef): SkillScore | null {
+function attributeValue(attributes: Attributes, ref: AttributeRef): SkillScore | null {
   return ref.kind === 'group'
     ? groupValue(attributes, ref.group)
     : detailValue(attributes, ref.group, ref.name)

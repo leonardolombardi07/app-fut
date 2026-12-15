@@ -60,7 +60,7 @@ export function TitleLoading() {
 }
 
 /** The body of a panel or sheet whose own shape is not drawn: a heading and a few blocks. */
-export function BodySkeleton() {
+function BodySkeleton() {
   return (
     <div className="flex flex-col gap-4">
       <Bar className="h-4 w-40" />

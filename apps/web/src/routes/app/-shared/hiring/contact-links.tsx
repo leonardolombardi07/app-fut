@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn'
 
 const icons = { whatsapp: MessageCircle, phone: Phone, instagram: AtSign } as const
 
-export function ContactText({ link }: { link: ContactLink }) {
+function ContactText({ link }: { link: ContactLink }) {
   switch (link.channel) {
     case 'whatsapp':
       return <FormattedMessage id="contact.open.whatsapp" />

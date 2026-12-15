@@ -8,11 +8,11 @@ import { rowNow } from './subjects/rows'
  */
 
 /** `null`: nothing was said, the next match is the proposal. */
-export function currentNextPlan(sessionId: SessionId): NextMatchPlan | null {
+function currentNextPlan(sessionId: SessionId): NextMatchPlan | null {
   return rowNow('nextMatches', sessionId) ?? null
 }
 
-export function applyNextPlan(
+function applyNextPlan(
   sessionId: SessionId,
   before: NextMatchPlan | null,
   after: NextMatchPlan | null,

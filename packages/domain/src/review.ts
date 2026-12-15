@@ -155,8 +155,8 @@ export function aboutNamesOf(
 }
 
 /** Whose view a review is, stamped by the server from the reviewer's standing when sent. */
-export const ReviewVoice = z.enum(['organizer', 'player'])
-export type ReviewVoice = z.infer<typeof ReviewVoice>
+const ReviewVoice = z.enum(['organizer', 'player'])
+type ReviewVoice = z.infer<typeof ReviewVoice>
 
 export const Review = z.object({
   id: ReviewId,

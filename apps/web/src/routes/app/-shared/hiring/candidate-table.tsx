@@ -298,7 +298,7 @@ export function PostWhen({ post }: { post: PlayerAvailability }) {
 const aSunday = Date.UTC(2026, 10, 22, 12)
 const dayMs = 24 * 60 * 60_000
 
-export function weekdaysText(intl: ReturnType<typeof useIntl>, weekdays: readonly number[]) {
+function weekdaysText(intl: ReturnType<typeof useIntl>, weekdays: readonly number[]) {
   return intl.formatList(
     weekdays.map((weekday) =>
       intl.formatDate(aSunday + weekday * dayMs, { weekday: 'short', timeZone: 'UTC' }),

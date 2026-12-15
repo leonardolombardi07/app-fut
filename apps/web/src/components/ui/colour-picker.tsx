@@ -42,7 +42,7 @@ function toHsv(hex: string): Hsv {
 }
 
 /** `#abc`, `abc`, `#AABBCC` and `aabbcc` all read; anything else does not. */
-export function readHex(text: string): string | undefined {
+function readHex(text: string): string | undefined {
   const raw = text.trim().replace(/^#/, '').toLowerCase()
   if (/^[0-9a-f]{6}$/.test(raw)) return `#${raw}`
   if (/^[0-9a-f]{3}$/.test(raw)) return `#${raw.replace(/./g, (c) => c + c)}`
@@ -59,7 +59,7 @@ function readChannel(text: string): number | undefined {
  * `rgb(26, 43, 60)`, `rgb(26 43 60)`, `26, 43, 60` and `26 43 60` all read,
  * as `#1a2b3c`; anything else does not.
  */
-export function readRgb(text: string): string | undefined {
+function readRgb(text: string): string | undefined {
   const inner = text
     .trim()
     .toLowerCase()
@@ -73,7 +73,7 @@ export function readRgb(text: string): string | undefined {
 }
 
 /** What a person typed, as `#rrggbb`: hex first, then rgb, then a colour's name. */
-export function readColour(
+function readColour(
   text: string,
   readName: (name: string) => string | undefined,
 ): string | undefined {

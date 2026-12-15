@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn'
 import { type SessionDay } from '../-shared/use-session-day'
 
 /** Where a new pelada stands: who plays, then the teams. The day opens with both. */
-export function setupOf({ roster, play }: SessionDay): { players: number; teams: number } {
+function setupOf({ roster, play }: SessionDay): { players: number; teams: number } {
   return {
     players: roster.confirmed.length,
     teams: play.teams.filter((team) => squadOf(team.lineup).length > 0).length,

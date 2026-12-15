@@ -40,7 +40,7 @@ export type Play = {
 }
 
 /** What is played where no court says: the one fallback. */
-export const fallbackFormat: GameFormat = 'society'
+const fallbackFormat: GameFormat = 'society'
 
 type Courts = Pick<Venue, 'id' | 'courts'>
 
@@ -76,7 +76,7 @@ export function playOn(court: Court | undefined): Play {
 }
 
 /** What is played at the first of these places a court can be found for. */
-export function placePlay(places: readonly PlayedAt[], venues: readonly Courts[]): Play {
+function placePlay(places: readonly PlayedAt[], venues: readonly Courts[]): Play {
   return playOn(courtPlayedOn(places, venues))
 }
 
@@ -84,7 +84,7 @@ export function placePlay(places: readonly PlayedAt[], venues: readonly Courts[]
  * What a usual day plays: its court's format, and its own team size when it
  * says one (the group's override), else the court's.
  */
-export function slotPlay(
+function slotPlay(
   slot: Pick<UsualSlot, 'venueId' | 'courtId' | 'playersPerTeam'>,
   venues: readonly Courts[],
 ): Play {

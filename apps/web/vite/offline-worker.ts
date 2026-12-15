@@ -36,7 +36,7 @@ const workerSource = resolve(app, 'worker/sw.ts')
 const retireSource = resolve(app, 'worker/retire.ts')
 
 /** The worker's address: at the root, so its scope may be `/app`. */
-export const workerFile = 'sw.js'
+const workerFile = 'sw.js'
 
 /** Where TanStack Start writes its shell, the one page for every address under `/app` (`vite.config.ts`). */
 export const shellOutput = '/app-shell'

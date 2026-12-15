@@ -18,7 +18,7 @@ import { metricIds, type MetricId } from './metric-ids'
 export { metricIds, type MetricId }
 
 /** `duration`: minutes, as hours and minutes. `signedRate`: a rate that may be below zero. */
-export type MetricFormat = 'count' | 'rate' | 'percent' | 'signed' | 'signedRate' | 'duration'
+type MetricFormat = 'count' | 'rate' | 'percent' | 'signed' | 'signedRate' | 'duration'
 
 export type Metric = {
   id: MetricId
@@ -197,7 +197,7 @@ export const metrics: Record<MetricId, Metric> = {
  * page) lists them in this order and these families, and leaves one out only
  * for a reason written in `leftOut`.
  */
-export const metricGroups = {
+const metricGroups = {
   presence: ['days', 'sessions', 'competitions', 'games', 'minutes'],
   results: ['won', 'drawn', 'lost', 'points', 'pointsRate', 'winRate', 'bestRun', 'currentRun'],
   attack: [
@@ -227,8 +227,8 @@ export const metricGroups = {
   honours: ['crowns', 'bestGoals'],
   conduct: ['yellow', 'red'],
 } as const satisfies Record<string, readonly MetricId[]>
-export type MetricGroup = keyof typeof metricGroups
-export const metricGroupIds: readonly MetricGroup[] = [
+type MetricGroup = keyof typeof metricGroups
+const metricGroupIds: readonly MetricGroup[] = [
   'presence',
   'results',
   'attack',
@@ -307,7 +307,7 @@ export function metricFamiliesFor(
 }
 
 /** A keeper's games for what keepers let in, the timed games for a rate per minute. */
-export function gamesFor(metric: Metric, row: PlayerStats): number {
+function gamesFor(metric: Metric, row: PlayerStats): number {
   if (metric.id === 'concededPerGame') return row.keeperGames
   return metric.format === 'duration' ? row.timedGames : row.games
 }

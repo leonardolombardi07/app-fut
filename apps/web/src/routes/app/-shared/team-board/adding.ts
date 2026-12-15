@@ -16,7 +16,7 @@ export type BoardAdding = {
   create?: BoardCreate | undefined
 }
 
-export type BoardCreate = {
+type BoardCreate = {
   groupId: GroupId
   /** Someone the sheet just added to the group, into the column. */
   place: (playerId: PlayerId, column: TeamId | null) => void

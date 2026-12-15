@@ -49,7 +49,7 @@ const goalGap = 5
  * midfielder out wide); 5 is the far end of the outfield (a right-back as a
  * left winger); a goalkeeper is 6 from a centre-back and 10 from a striker.
  */
-export function positionDistance(a: Position, b: Position): number {
+function positionDistance(a: Position, b: Position): number {
   if (a === b) return 0
   if (a === 'goalkeeper' || b === 'goalkeeper') {
     const other = a === 'goalkeeper' ? b : a

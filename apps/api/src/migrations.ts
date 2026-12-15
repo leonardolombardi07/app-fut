@@ -18,7 +18,7 @@ import { database, text, type Queryable } from './sql'
  */
 
 /** The migrations this build expects, oldest first. */
-export const expectedMigrations: readonly string[] = buildMigrations
+const expectedMigrations: readonly string[] = buildMigrations
 
 export type MigrationState = {
   state: 'current' | 'ahead' | 'behind'

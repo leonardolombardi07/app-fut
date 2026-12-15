@@ -62,8 +62,8 @@ const refreshSeconds = 60 * 60 * 24 * 30
 export const mcpPath = '/api/mcp'
 
 /** Where the person signs in, then says yes or no: pages of the web app (`/conectar`). */
-export const consentPath = '/conectar'
-export const consentSignInPath = '/conectar/entrar'
+const consentPath = '/conectar'
+const consentSignInPath = '/conectar/entrar'
 
 /** What the API is, for the metadata a connector reads. Fixed, in English, as protocol fields are. */
 const resourceName = 'Football groups and championships (MCP)'
@@ -219,7 +219,7 @@ export const unusedOauthPaths = [
 ] as const
 
 /** What a valid access token says, as the provider checked it. */
-export type CheckedToken =
+type CheckedToken =
   | {
       active: true
       userId: string

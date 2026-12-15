@@ -233,7 +233,7 @@ function Reliability({ card }: { card: NetworkFacts }) {
   return <>{card.reliability === null ? unknownValue : format.percent(card.reliability)}</>
 }
 
-export function Post({ post, now }: { post: PlayerAvailability; now: string }) {
+function Post({ post, now }: { post: PlayerAvailability; now: string }) {
   const intl = useIntl()
   return (
     <section className="flex flex-col gap-1 rounded-xl border border-border p-3">

@@ -12,7 +12,7 @@ import { space } from '@/lib/punctuation'
  */
 
 /** A few, so each is a class (`board-zoom-*` in styles.css). */
-export const zoomSteps = [70, 80, 90, 100, 110, 125] as const
+const zoomSteps = [70, 80, 90, 100, 110, 125] as const
 export type BoardZoom = (typeof zoomSteps)[number]
 
 const normal: BoardZoom = 100

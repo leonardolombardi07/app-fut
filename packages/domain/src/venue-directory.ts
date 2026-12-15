@@ -21,7 +21,7 @@ export function venueMatches(venue: Venue, needles: readonly string[]): boolean 
 }
 
 /** Kilometres between two points: an equirectangular estimate, exact enough to order a city's venues. */
-export function distanceKm(from: GeoPoint, to: GeoPoint): number {
+function distanceKm(from: GeoPoint, to: GeoPoint): number {
   const radians = Math.PI / 180
   const meanLat = ((from.lat + to.lat) / 2) * radians
   const x = (to.lng - from.lng) * radians * Math.cos(meanLat)
@@ -29,7 +29,7 @@ export function distanceKm(from: GeoPoint, to: GeoPoint): number {
   return 6371 * Math.sqrt(x * x + y * y)
 }
 
-export const venueDirectoryMax = 50
+const venueDirectoryMax = 50
 
 export const VenueDirectoryInput = z.object({
   /** Words to find; none: every venue. */

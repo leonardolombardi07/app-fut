@@ -96,7 +96,7 @@ export function seesClaim(
   return access.manage || claim.playerId === viewer
 }
 
-export function isPending(claim: PaymentClaim): claim is PendingClaim {
+function isPending(claim: PaymentClaim): claim is PendingClaim {
   return claim.state === 'pending'
 }
 
@@ -124,7 +124,7 @@ export function claimedCharges(claims: readonly PaymentClaim[]): Set<LedgerEntry
 }
 
 /** How many of their own refused claims a player is sent back: the device shows the recent ones. */
-export const refusalsSent = 10
+const refusalsSent = 10
 
 /**
  * The claims still open for a reader, as `groupMoney` sends them: every

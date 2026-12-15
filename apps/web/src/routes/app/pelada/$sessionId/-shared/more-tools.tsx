@@ -18,14 +18,7 @@ import { useHeaderReview, useReviewable } from './review/use-session-review'
 import { LevelCard, useLevel, useLevelTitle } from '../../../-shared/hub-level'
 
 /** The header's tools that may fold, by their `data-fold` (`foldAttribute`). */
-export const sessionTools = [
-  'settings',
-  'review',
-  'participants',
-  'places',
-  'level',
-  'kept',
-] as const
+const sessionTools = ['settings', 'review', 'participants', 'places', 'level', 'kept'] as const
 export type SessionTool = (typeof sessionTools)[number]
 
 /**

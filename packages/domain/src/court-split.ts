@@ -4,7 +4,7 @@ import { type Party, type Share } from './ledger'
 import { centavos, splitEvenly, type Centavos } from './money'
 
 /** Why someone who played is left out of the court split. */
-export type CourtLeftOut = 'monthly' | 'hired'
+type CourtLeftOut = 'monthly' | 'hired'
 
 /**
  * A day's court cost among who played (decided 2026-12-08, C20.5): everyone

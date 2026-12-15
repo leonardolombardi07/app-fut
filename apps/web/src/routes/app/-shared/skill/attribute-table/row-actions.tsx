@@ -17,7 +17,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { type TableMeta } from './columns'
 
-export type RowAction = {
+type RowAction = {
   key: string
   icon: LucideIcon
   label: MessageKey

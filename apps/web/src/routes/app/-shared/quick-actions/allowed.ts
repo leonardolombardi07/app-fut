@@ -4,7 +4,7 @@ import { type useStanding } from '@/lib/data'
 type Can = ReturnType<typeof useStanding>['can']
 
 /** In the order they are offered. */
-export const quickActionIds = ['session', 'person', 'championship', 'expense', 'invite'] as const
+const quickActionIds = ['session', 'person', 'championship', 'expense', 'invite'] as const
 export type QuickActionId = (typeof quickActionIds)[number]
 
 /**

@@ -34,7 +34,7 @@ type Budget = { person: number; address: number }
  * everyone behind one carrier NAT or a field's Wi-Fi, so its budgets for what
  * a visitor reads are higher than a person's; it sends no commands at all.
  */
-export const defaultBudgets: Readonly<Record<LimitKind, Budget>> = {
+const defaultBudgets: Readonly<Record<LimitKind, Budget>> = {
   commands: { person: 180, address: 60 },
   lists: { person: 600, address: 2400 },
   feed: { person: 300, address: 1200 },
@@ -51,7 +51,7 @@ export const defaultBudgets: Readonly<Record<LimitKind, Budget>> = {
 }
 
 /** The environment variable that overrides a kind's budgets: `RATE_LIMIT_FEED=300,1200`. */
-export function budgetVariable(kind: LimitKind): string {
+function budgetVariable(kind: LimitKind): string {
   return `RATE_LIMIT_${kind.toUpperCase()}`
 }
 

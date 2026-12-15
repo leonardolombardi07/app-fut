@@ -13,7 +13,7 @@ import { effectiveEvents, sideStart, type Match, type MatchEvent } from './match
  * never a refusal.
  */
 
-export type SuspensionReason = 'yellows' | 'red' | 'ruling'
+type SuspensionReason = 'yellows' | 'red' | 'ruling'
 
 export type Suspension = {
   playerId: PlayerId

@@ -34,7 +34,7 @@ export type BoardFilter = {
 
 export const noFilter: BoardFilter = { query: '', lines: [], scores: [], hiddenTeams: [] }
 
-export function bandOf(person: SquadPlayer): ScoreBand {
+function bandOf(person: SquadPlayer): ScoreBand {
   const { score } = person
   if (score === null) return 'unknown'
   if (score >= 90) return 'top'

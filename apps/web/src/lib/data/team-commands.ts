@@ -43,10 +43,7 @@ export function boardTeam({
 }
 
 /** Resolves to whether the API took them. */
-export function applyTeamChanges(
-  sessionId: SessionId,
-  changes: readonly TeamChange[],
-): Promise<boolean> {
+function applyTeamChanges(sessionId: SessionId, changes: readonly TeamChange[]): Promise<boolean> {
   if (changes.length === 0) return Promise.resolve(true)
   /* Put whole: a field taken off, such as its colours, must go. */
   const rows = changes.flatMap(({ teamId, after }) =>

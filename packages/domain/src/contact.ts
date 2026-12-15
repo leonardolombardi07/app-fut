@@ -76,7 +76,7 @@ export function parseInstagram(typed: string): InstagramHandle | undefined {
 }
 
 /** Where a channel opens: a WhatsApp chat, a call, the Instagram profile. */
-export function contactHref(link: Omit<ContactLink, 'href'>): string {
+function contactHref(link: Omit<ContactLink, 'href'>): string {
   switch (link.channel) {
     /* wa.me takes the full number in digits, with no plus and no punctuation. */
     case 'whatsapp':

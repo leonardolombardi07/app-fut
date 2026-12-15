@@ -40,9 +40,9 @@ import { publishUploadSummary } from './upload-summary'
  * that follows a batch is confirmed first, which never waits for a restart.
  */
 
-export type FailureCode = ApiRequestError['code'] | 'unknown'
+type FailureCode = ApiRequestError['code'] | 'unknown'
 
-export type UploadState =
+type UploadState =
   | { kind: 'waiting' }
   /** `sent` is the share of the bytes gone, where the upload can tell. */
   | { kind: 'sending'; sent: number | undefined }
@@ -67,7 +67,7 @@ export type UploadItem = {
 export type UploadPart = { declared: UploadDeclaration; bytes: Blob }
 
 /** Sent once every part is stored, under one command id on every try. */
-export type Finish = (commandId: string) => Promise<Delivered>
+type Finish = (commandId: string) => Promise<Delivered>
 
 /** One entry of a batch: its files (a video and its poster), and what then puts them to use. */
 export type QueuedFile = {

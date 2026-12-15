@@ -42,7 +42,7 @@ export type DayDraft = {
 }
 
 /** Someone made an organizer along with the group: a profile without an account, claimed later. */
-export type OrganizerDraft = { key: string; firstName: string; lastName?: string }
+type OrganizerDraft = { key: string; firstName: string; lastName?: string }
 
 export type GroupDraft = {
   name: string

@@ -25,7 +25,7 @@ import { TeamMark } from '@/lib/team-mark'
  * 5-minute columns from 06:00 to 24:00. The column classes are safelisted in
  * styles.css, so a bar's place is a class, never an inline style.
  */
-export const firstHour = 6
+const firstHour = 6
 const columns = 216
 const step = 5
 const noCourt = 'none'

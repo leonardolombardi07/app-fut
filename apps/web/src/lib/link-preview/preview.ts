@@ -34,7 +34,7 @@ import { type Picture } from './share-image'
  */
 
 /** The text and picture of one page's preview, ready to place in the head. */
-export type Preview = SharedPreview
+type Preview = SharedPreview
 
 /**
  * A championship's address as the server answers it: its page, the address

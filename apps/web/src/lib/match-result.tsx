@@ -58,7 +58,7 @@ export function resultText(
 }
 
 /** {@link useResultNote} outside a component. */
-export function resultNoteParts(
+function resultNoteParts(
   intl: IntlShape,
   result: MatchResult,
   names: Record<Side, string>,

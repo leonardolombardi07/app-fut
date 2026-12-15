@@ -39,7 +39,7 @@ function text(row: unknown, key: string): string | undefined {
 }
 
 /** The group a row belongs to; `undefined` for a row outside any group or an open championship's. */
-export function groupOfRow(db: Db, name: ResourceName, row: unknown): string | undefined {
+function groupOfRow(db: Db, name: ResourceName, row: unknown): string | undefined {
   if (outside.has(name)) return undefined
   if (name === 'groups') return text(row, 'id')
   const own = text(row, 'groupId')
@@ -105,7 +105,7 @@ function repointed(
  * tie, a notice seen) moves to its new key; a tie left between one Player
  * and itself means nothing and goes; a tie keeps its pair in id order.
  */
-export function putRepointed<Name extends ResourceName>(
+function putRepointed<Name extends ResourceName>(
   db: Db,
   name: Name,
   before: Row<Name>,

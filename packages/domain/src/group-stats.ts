@@ -215,7 +215,7 @@ export type ComboStats = {
   points: number
 }
 
-export const maxComboSquad = 14
+const maxComboSquad = 14
 
 /** Two players on opposite sides: `won` is the first one's, `lost` the second's wins. */
 export type RivalryStats = {
@@ -256,7 +256,7 @@ export type GroupTotals = {
   averagePlayers: number | null
 }
 
-export type GroupRecords = {
+type GroupRecords = {
   /** The widest margin. Equal ones: the first stands until beaten. */
   biggestWin: MatchMoment | undefined
   mostGoalsMatch: MatchMoment | undefined

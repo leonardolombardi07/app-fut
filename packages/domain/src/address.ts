@@ -16,7 +16,7 @@ import { z } from 'zod'
  * else; it may take one back.
  */
 
-export const minSlugLength = 3
+const minSlugLength = 3
 export const maxSlugLength = 40
 
 /** Lowercase letters, digits and single hyphens between them. */
@@ -32,7 +32,7 @@ export type Slug = z.infer<typeof Slug>
  * those a person could mistake for the app's own pages. A slug lives under
  * `/c/` or `/p/` today, but reserving these keeps a shorter address possible.
  */
-export const reservedSlugs: ReadonlySet<string> = new Set([
+const reservedSlugs: ReadonlySet<string> = new Set([
   'app',
   'api',
   'assets',

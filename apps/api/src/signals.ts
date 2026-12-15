@@ -32,10 +32,10 @@ import { database, text } from './sql'
  */
 
 /** A token lives this long; the page asks again a minute before it ends. */
-export const tokenSeconds = 15 * 60
+const tokenSeconds = 15 * 60
 
 /** The audience of every token: what the vendor checks it was issued for. */
-export const tokenAudience = 'app-fut-signals'
+const tokenAudience = 'app-fut-signals'
 
 /** AppSync takes at most five events in one publish. */
 const perPublish = 5
@@ -158,7 +158,7 @@ function base64url(bytes: Uint8Array | string): string {
 }
 
 /** The address tokens name as their issuer; the vendor fetches its keys from there. */
-export function issuer(): string | undefined {
+function issuer(): string | undefined {
   const given =
     env('SIGNALS_ISSUER') ??
     (env('AUTH_URL') === undefined ? undefined : `${env('AUTH_URL') ?? ''}/api/signals`)
@@ -265,7 +265,7 @@ function appsync(): Adapter | undefined {
 }
 
 /** What the fake adapter was told, oldest first: read by proofs, never served. */
-export type Told = { name: string; signals: readonly Signal[]; at: number }
+type Told = { name: string; signals: readonly Signal[]; at: number }
 
 const told: Told[] = []
 const listeners = new Set<(message: Told) => void>()

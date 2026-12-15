@@ -21,7 +21,7 @@ import { automaticGames, sameGames } from './games-filter'
 
 type Preset = { id: string; filter: GamesFilter; label: string }
 
-export function useGamesPresets(): readonly Preset[] {
+function useGamesPresets(): readonly Preset[] {
   const intl = useIntl()
   const format = useFormat()
   return useMemo(
@@ -193,7 +193,7 @@ export function useSummaryText(stats: GroupStats, range: GamesRange): string {
   ].join(dot)
 }
 
-export function Summary({ stats, range }: { stats: GroupStats; range: GamesRange }) {
+function Summary({ stats, range }: { stats: GroupStats; range: GamesRange }) {
   return <>{useSummaryText(stats, range)}</>
 }
 

@@ -50,7 +50,7 @@ const defaults: Record<StandingsColumn, { from: number; className: string } | un
 const Choice = z.enum(['shown', 'hidden'])
 type Choice = z.infer<typeof Choice>
 const Choices = z.partialRecord(z.enum(standingsColumns), Choice)
-export type ColumnChoices = z.infer<typeof Choices>
+type ColumnChoices = z.infer<typeof Choices>
 
 const storageKey = 'table:standings:columns'
 const none: ColumnChoices = {}

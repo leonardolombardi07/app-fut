@@ -34,7 +34,7 @@ import { type MediaScope } from './scope'
 import { VideoControls, type Rate, type TimeMark } from './video-controls'
 import { useMediaViewer } from './viewer-search'
 
-export type Panel = 'details' | 'notes'
+type Panel = 'details' | 'notes'
 
 /** Kept from one item to the next, and from one opening to the next. */
 export type Preferences = {

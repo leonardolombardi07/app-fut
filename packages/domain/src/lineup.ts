@@ -12,7 +12,7 @@ import { PlayerId } from './ids'
 export { TeamSize }
 
 /** At most this many lines, and this many players across one: what a pitch can draw. */
-export const maxLines = 5
+const maxLines = 5
 export const maxLineWidth = 5
 
 /** Outfield players per line, from the back: [3, 2, 1]. */
@@ -189,20 +189,7 @@ export function sharedPlayers(a: Lineup, b: Lineup): PlayerId[] {
   return squadOf(b).filter((id) => first.has(id))
 }
 
-export const slotRoles = [
-  'GK',
-  'LB',
-  'CB',
-  'RB',
-  'DM',
-  'LM',
-  'CM',
-  'RM',
-  'AM',
-  'LW',
-  'ST',
-  'RW',
-] as const
+const slotRoles = ['GK', 'LB', 'CB', 'RB', 'DM', 'LM', 'CM', 'RM', 'AM', 'LW', 'ST', 'RW'] as const
 export type SlotRole = (typeof slotRoles)[number]
 
 /** The role of each slot, in slot order. */

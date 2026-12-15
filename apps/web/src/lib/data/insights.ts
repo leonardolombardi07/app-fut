@@ -50,7 +50,7 @@ export type GroupInsights = {
   history: GroupHistory
 }
 
-export type GroupHistory = {
+type GroupHistory = {
   matches: Match[]
   eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>
   /** The tally that stands for each session. */

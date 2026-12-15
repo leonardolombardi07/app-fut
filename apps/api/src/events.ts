@@ -3,7 +3,7 @@ import { database, text, textOrNull, whole, type Param, type Row } from './sql'
 
 /* Vercel keeps function logs for a short while only; these stay for 30 days in Postgres. */
 
-export type EventKind =
+type EventKind =
   | 'refused'
   | 'error'
   | 'client.error'

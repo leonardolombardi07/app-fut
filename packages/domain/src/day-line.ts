@@ -92,7 +92,7 @@ export function runsOf(played: readonly PlayedMatch[]): Map<PlayerId, number> {
   return run
 }
 
-export type LineStanding =
+type LineStanding =
   | { where: 'playing'; side: Side }
   /** In the next match, as it stands. */
   | { where: 'next'; side: Side }
@@ -115,7 +115,7 @@ export type DayLineRow = {
 }
 
 /** The two sides of a match, as far as the line needs them. */
-export type LineSides = { home: TeamSheet; away: TeamSheet }
+type LineSides = { home: TeamSheet; away: TeamSheet }
 
 export type DayLineInput = Omit<RotationInput, 'rules'> & {
   /** The match being played. */
