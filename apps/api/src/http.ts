@@ -306,7 +306,7 @@ async function listenerOf(
   actor: string,
   from: ListenFrom,
 ): Promise<{ scopes: string[]; channels: SignalChannel[] }> {
-  const { feedScopes, readerOf } = await import('./scope')
+  const { feedScopes, readerOf } = await import('@repo/mocks')
   const reader =
     from === 'sql'
       ? await typedOnly(async () => (await import('./subjects')).listenerOf(actor))
@@ -443,7 +443,7 @@ async function readerFor(
       ? await typedOnly(async () => (await import('./subjects')).listenerOf(actor))
       : undefined
   if (reader !== undefined) return reader
-  const { readerOf } = await import('./scope')
+  const { readerOf } = await import('@repo/mocks')
   return (await read((_backend, db) => readerOf(db, actor))).result
 }
 
@@ -663,7 +663,7 @@ async function rest(
     if (actor === null) return signedOut()
     const id = second
     if (method === 'GET') {
-      const { mayReadFile, readerOf } = await import('./scope')
+      const { mayReadFile, readerOf } = await import('@repo/mocks')
       const at = Instant.parse(new Date().toISOString())
       const allowed = (
         await read((_backend, db) => mayReadFile(readerOf(db, actor), db, first, id, at))
@@ -794,7 +794,7 @@ async function list(
 ): Promise<Response> {
   const { visibleRows } = await import('@repo/mocks')
   if (actor !== null) {
-    const { listAsRead, readerOf } = await import('./scope')
+    const { listAsRead, readerOf } = await import('@repo/mocks')
     const at = Instant.parse(new Date().toISOString())
     const { result, seq } = await read((backend, db): ApiResponse => {
       const listed = backend.list(first)

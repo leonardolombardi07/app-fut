@@ -226,7 +226,7 @@ Rejected: own Server-Sent Events endpoint (Vercel's WebSockets were ruled out as
 
 ### Who reads what
 
-**Decided by the owner on 2026-12-10, built (C24.6).** Four rules answer every read, in `@repo/domain` `read-rules.ts`, applied by the API to every list, file and change (`apps/api/src/scope.ts`) and by the named queries to what they serve. Nothing is read that no rule allows. There is no switch and no second mode.
+**Decided by the owner on 2026-12-10, built (C24.6).** Four rules answer every read, in `@repo/domain` `read-rules.ts`, applied by the API to every list, file and change (`@repo/mocks` `list-as-read.ts`, which the money and trust suite runs too) and by the named queries to what they serve. Nothing is read that no rule allows. There is no switch and no second mode.
 
 1. **A group's data is read only by its members.** Its days, matches, money, media, calls and its own record of each player. Some of it only to roles inside it: ties to `ties.view`, drafts to who may make them, everyone's payment claims to the caixa's managers, invitations to the roster's managers.
 2. **What is about you is yours**: your own record in every group, your invitations, your payment claims, what you posted, your games and the events you take part in, a career in a group you left and a day played as a guest or a hired keeper (the last two by query).
