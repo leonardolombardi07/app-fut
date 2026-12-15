@@ -156,7 +156,7 @@ const appCards: readonly (readonly [RegExp, CardName])[] = [
   [/^\/app\/pelada\/[^/]+\/estatisticas(\/|$)/, 'stats'],
   [/^\/app\/pelada\//, 'session'],
   [
-    /^\/app\/grupo\/[^/]+\/(estatisticas|ranking|comparar|habilidades|jogadores\/evolucao)(\/|$)/,
+    /^\/app\/grupo\/[^/]+\/(estatisticas|ranking|retrospectiva|comparar|habilidades|jogadores\/evolucao)(\/|$)/,
     'stats',
   ],
   [/^\/app\/grupo\//, 'group'],

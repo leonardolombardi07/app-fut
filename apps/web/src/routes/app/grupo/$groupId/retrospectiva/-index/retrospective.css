@@ -1,0 +1,177 @@
+/*
+ * The retrospective's text, loaded with the page only. It holds what utilities
+ * cannot say: type sized by the story's own frame, and motion driven by the
+ * scroll itself (no script, no library). Token colours only.
+ */
+
+/* The one container: type and columns follow its width and its height alike. */
+.retro-story {
+  container: retro / size;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.retro-story::-webkit-scrollbar {
+  display: none;
+}
+
+.retro-chapter {
+  min-height: 100cqb;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  view-timeline: --retro-chapter block;
+  --retro-quiet: var(--token-on-stage-muted);
+  --retro-accent: var(--token-volt);
+}
+
+.retro-chapter[data-tone='volt'] {
+  --retro-quiet: var(--token-on-volt);
+  --retro-accent: var(--token-on-volt);
+}
+
+/* The muted ink is not readable on grass. */
+.retro-chapter[data-tone='pitch'] {
+  --retro-quiet: var(--token-on-pitch);
+}
+
+.retro-quiet {
+  color: var(--retro-quiet);
+}
+
+.retro-accent {
+  color: var(--retro-accent);
+}
+
+.retro-number {
+  font-size: clamp(5rem, min(34cqi, 34cqb), 20rem);
+  line-height: 0.85;
+}
+
+.retro-year {
+  font-size: clamp(6rem, min(41cqi, 40cqb), 26rem);
+  line-height: 0.8;
+}
+
+.retro-word {
+  font-size: clamp(2.5rem, min(13cqi, 20cqb), 10rem);
+  /* Room for a cedilla over the next line's capitals. */
+  line-height: 1.05;
+}
+
+.retro-score {
+  font-size: clamp(5rem, min(26cqi, 30cqb), 16rem);
+  line-height: 0.8;
+}
+
+.retro-photo {
+  width: min(56cqi, 33cqb, 26rem);
+}
+
+@container retro (width >= 56rem) {
+  .retro-number {
+    font-size: clamp(8rem, min(20cqi, 46cqb), 24rem);
+  }
+  .retro-year {
+    font-size: clamp(9rem, min(20cqi, 50cqb), 23rem);
+  }
+  .retro-word {
+    font-size: clamp(5rem, min(11cqi, 26cqb), 13rem);
+  }
+  /* In one of two columns: the longest single word ("centroavante") still fits whole. */
+  .retro-word-beside {
+    font-size: clamp(3.5rem, min(6.5cqi, 24cqb), 9rem);
+  }
+  .retro-photo {
+    width: min(34cqi, 64cqb, 42rem);
+  }
+}
+
+/*
+ * Each piece comes in with its chapter and has arrived by the time the
+ * chapter is in place, then leaves with it. Without support, or with reduced
+ * motion, everything simply is there.
+ */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .retro-rise {
+      animation:
+        retro-rise linear both,
+        retro-leave linear forwards;
+      animation-timeline: --retro-chapter, --retro-chapter;
+      animation-range:
+        entry 30% entry 85%,
+        exit 10% exit 75%;
+    }
+
+    .retro-rise-late {
+      animation-range:
+        entry 50% entry 98%,
+        exit 10% exit 75%;
+    }
+
+    .retro-zoom {
+      animation: retro-zoom linear both;
+      animation-timeline: --retro-chapter;
+      animation-range: entry 10% entry 95%;
+    }
+
+    /* Bars of a chart, from its foot and from its left. */
+    .retro-grow-up,
+    .retro-grow-across {
+      transform-box: fill-box;
+      animation: retro-grow-up linear both;
+      animation-timeline: --retro-chapter;
+      animation-range: entry 45% entry 100%;
+    }
+
+    .retro-grow-up {
+      transform-origin: bottom;
+    }
+
+    .retro-grow-across {
+      transform-origin: left;
+      animation-name: retro-grow-across;
+    }
+
+    /* The cover is already in place when the page opens: it only leaves. */
+    .retro-chapter[data-chapter='cover'] :is(.retro-rise, .retro-zoom) {
+      animation: retro-leave linear forwards;
+      animation-timeline: --retro-chapter;
+      animation-range: exit 10% exit 75%;
+    }
+  }
+}
+
+@keyframes retro-rise {
+  from {
+    opacity: 0;
+    translate: 0 4rem;
+  }
+}
+
+@keyframes retro-leave {
+  to {
+    opacity: 0;
+    translate: 0 -3rem;
+  }
+}
+
+@keyframes retro-zoom {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+
+@keyframes retro-grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes retro-grow-across {
+  from {
+    transform: scaleX(0);
+  }
+}
