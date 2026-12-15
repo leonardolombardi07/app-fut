@@ -12,6 +12,7 @@ import {
 import { CompetitionId, GroupId, MatchId, PlayerId, SessionId, type Instant } from './ids'
 import { CardColour, Match, MatchMinute, MatchSide, type MatchEvent } from './match'
 import { playerHistory, type PlayerHistoryDay } from './player-history'
+import { Position } from './player'
 import { calendarDay } from './schedule'
 import { currentTallies, Session, type Attendance, type SessionTally } from './session'
 import { type ZonedStatsPeriod } from './stats-period'
@@ -517,6 +518,8 @@ const PlayerMatchAnswer = z.object({
   cards: z.record(CardColour, count),
   minutes: amount.optional(),
   keeper: z.boolean(),
+  /** Where the lineup had them start; absent from an API before it. */
+  position: Position.optional(),
 })
 
 /** One day of a player's in the group (`playerHistory`), as it travels. */

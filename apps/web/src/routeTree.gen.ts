@@ -83,6 +83,7 @@ import { Route as AppGrupoGroupIdHabilidadesIndexRouteImport } from './routes/ap
 import { Route as AppGrupoGroupIdJogadoresIndexRouteImport } from './routes/app/grupo/$groupId/jogadores/index'
 import { Route as AppGrupoGroupIdPeladasIndexRouteImport } from './routes/app/grupo/$groupId/peladas/index'
 import { Route as AppGrupoGroupIdRankingIndexRouteImport } from './routes/app/grupo/$groupId/ranking/index'
+import { Route as AppGrupoGroupIdRetrospectivaIndexRouteImport } from './routes/app/grupo/$groupId/retrospectiva/index'
 import { Route as AppGrupoGroupIdSobreIndexRouteImport } from './routes/app/grupo/$groupId/sobre/index'
 import { Route as AppPeladaSessionIdCaixaIndexRouteImport } from './routes/app/pelada/$sessionId/caixa/index'
 import { Route as AppPeladaSessionIdCampoIndexRouteImport } from './routes/app/pelada/$sessionId/campo/index'
@@ -501,6 +502,12 @@ const AppGrupoGroupIdRankingIndexRoute =
     path: '/ranking/',
     getParentRoute: () => AppGrupoGroupIdRouteRoute,
   } as any)
+const AppGrupoGroupIdRetrospectivaIndexRoute =
+  AppGrupoGroupIdRetrospectivaIndexRouteImport.update({
+    id: '/retrospectiva/',
+    path: '/retrospectiva/',
+    getParentRoute: () => AppGrupoGroupIdRouteRoute,
+  } as any)
 const AppGrupoGroupIdSobreIndexRoute =
   AppGrupoGroupIdSobreIndexRouteImport.update({
     id: '/sobre/',
@@ -673,6 +680,7 @@ export interface FileRoutesByFullPath {
   '/app/grupo/$groupId/jogadores/': typeof AppGrupoGroupIdJogadoresIndexRoute
   '/app/grupo/$groupId/peladas/': typeof AppGrupoGroupIdPeladasIndexRoute
   '/app/grupo/$groupId/ranking/': typeof AppGrupoGroupIdRankingIndexRoute
+  '/app/grupo/$groupId/retrospectiva/': typeof AppGrupoGroupIdRetrospectivaIndexRoute
   '/app/grupo/$groupId/sobre/': typeof AppGrupoGroupIdSobreIndexRoute
   '/app/pelada/$sessionId/caixa/': typeof AppPeladaSessionIdCaixaIndexRoute
   '/app/pelada/$sessionId/campo/': typeof AppPeladaSessionIdCampoIndexRoute
@@ -760,6 +768,7 @@ export interface FileRoutesByTo {
   '/app/grupo/$groupId/jogadores': typeof AppGrupoGroupIdJogadoresIndexRoute
   '/app/grupo/$groupId/peladas': typeof AppGrupoGroupIdPeladasIndexRoute
   '/app/grupo/$groupId/ranking': typeof AppGrupoGroupIdRankingIndexRoute
+  '/app/grupo/$groupId/retrospectiva': typeof AppGrupoGroupIdRetrospectivaIndexRoute
   '/app/grupo/$groupId/sobre': typeof AppGrupoGroupIdSobreIndexRoute
   '/app/pelada/$sessionId/caixa': typeof AppPeladaSessionIdCaixaIndexRoute
   '/app/pelada/$sessionId/campo': typeof AppPeladaSessionIdCampoIndexRoute
@@ -853,6 +862,7 @@ export interface FileRoutesById {
   '/app/grupo/$groupId/jogadores/': typeof AppGrupoGroupIdJogadoresIndexRoute
   '/app/grupo/$groupId/peladas/': typeof AppGrupoGroupIdPeladasIndexRoute
   '/app/grupo/$groupId/ranking/': typeof AppGrupoGroupIdRankingIndexRoute
+  '/app/grupo/$groupId/retrospectiva/': typeof AppGrupoGroupIdRetrospectivaIndexRoute
   '/app/grupo/$groupId/sobre/': typeof AppGrupoGroupIdSobreIndexRoute
   '/app/pelada/$sessionId/caixa/': typeof AppPeladaSessionIdCaixaIndexRoute
   '/app/pelada/$sessionId/campo/': typeof AppPeladaSessionIdCampoIndexRoute
@@ -947,6 +957,7 @@ export interface FileRouteTypes {
     | '/app/grupo/$groupId/jogadores/'
     | '/app/grupo/$groupId/peladas/'
     | '/app/grupo/$groupId/ranking/'
+    | '/app/grupo/$groupId/retrospectiva/'
     | '/app/grupo/$groupId/sobre/'
     | '/app/pelada/$sessionId/caixa/'
     | '/app/pelada/$sessionId/campo/'
@@ -1034,6 +1045,7 @@ export interface FileRouteTypes {
     | '/app/grupo/$groupId/jogadores'
     | '/app/grupo/$groupId/peladas'
     | '/app/grupo/$groupId/ranking'
+    | '/app/grupo/$groupId/retrospectiva'
     | '/app/grupo/$groupId/sobre'
     | '/app/pelada/$sessionId/caixa'
     | '/app/pelada/$sessionId/campo'
@@ -1126,6 +1138,7 @@ export interface FileRouteTypes {
     | '/app/grupo/$groupId/jogadores/'
     | '/app/grupo/$groupId/peladas/'
     | '/app/grupo/$groupId/ranking/'
+    | '/app/grupo/$groupId/retrospectiva/'
     | '/app/grupo/$groupId/sobre/'
     | '/app/pelada/$sessionId/caixa/'
     | '/app/pelada/$sessionId/campo/'
@@ -1695,6 +1708,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGrupoGroupIdRankingIndexRouteImport
       parentRoute: typeof AppGrupoGroupIdRouteRoute
     }
+    '/app/grupo/$groupId/retrospectiva/': {
+      id: '/app/grupo/$groupId/retrospectiva/'
+      path: '/retrospectiva'
+      fullPath: '/app/grupo/$groupId/retrospectiva/'
+      preLoaderRoute: typeof AppGrupoGroupIdRetrospectivaIndexRouteImport
+      parentRoute: typeof AppGrupoGroupIdRouteRoute
+    }
     '/app/grupo/$groupId/sobre/': {
       id: '/app/grupo/$groupId/sobre/'
       path: '/sobre'
@@ -1904,6 +1924,7 @@ interface AppGrupoGroupIdRouteRouteChildren {
   AppGrupoGroupIdJogadoresIndexRoute: typeof AppGrupoGroupIdJogadoresIndexRoute
   AppGrupoGroupIdPeladasIndexRoute: typeof AppGrupoGroupIdPeladasIndexRoute
   AppGrupoGroupIdRankingIndexRoute: typeof AppGrupoGroupIdRankingIndexRoute
+  AppGrupoGroupIdRetrospectivaIndexRoute: typeof AppGrupoGroupIdRetrospectivaIndexRoute
   AppGrupoGroupIdSobreIndexRoute: typeof AppGrupoGroupIdSobreIndexRoute
   AppGrupoGroupIdJogadoresEvolucaoIndexRoute: typeof AppGrupoGroupIdJogadoresEvolucaoIndexRoute
 }
@@ -1920,6 +1941,8 @@ const AppGrupoGroupIdRouteRouteChildren: AppGrupoGroupIdRouteRouteChildren = {
   AppGrupoGroupIdJogadoresIndexRoute: AppGrupoGroupIdJogadoresIndexRoute,
   AppGrupoGroupIdPeladasIndexRoute: AppGrupoGroupIdPeladasIndexRoute,
   AppGrupoGroupIdRankingIndexRoute: AppGrupoGroupIdRankingIndexRoute,
+  AppGrupoGroupIdRetrospectivaIndexRoute:
+    AppGrupoGroupIdRetrospectivaIndexRoute,
   AppGrupoGroupIdSobreIndexRoute: AppGrupoGroupIdSobreIndexRoute,
   AppGrupoGroupIdJogadoresEvolucaoIndexRoute:
     AppGrupoGroupIdJogadoresEvolucaoIndexRoute,

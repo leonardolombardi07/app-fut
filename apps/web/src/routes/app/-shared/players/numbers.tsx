@@ -34,6 +34,7 @@ import { absoluteUrl } from '@/lib/share'
 import { PlayerAvatar } from '../player-avatar'
 import { scrollPageTo } from '../page-scroll'
 import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../player-panel'
+import { RetrospectiveLink } from '../retrospective-link'
 import {
   PeekProvider,
   useCloseSide,
@@ -602,15 +603,31 @@ export function Numbers({
           days={days}
           row={stats.players.get(subject)}
           picker={
-            <YouPicker
-              stats={stats}
-              players={players}
-              viewerId={viewer.playerId}
-              value={subject}
-              onValueChange={(next) => {
-                go({ jogador: next })
-              }}
-            />
+            <>
+              <YouPicker
+                stats={stats}
+                players={players}
+                viewerId={viewer.playerId}
+                value={subject}
+                onValueChange={(next) => {
+                  go({ jogador: next })
+                }}
+              />
+              {/* The group's year only: a pelada or a championship has none of its own. */}
+              {place.scope !== 'group' ||
+              member === undefined ||
+              !stats.players.has(subject) ? null : (
+                <RetrospectiveLink
+                  groupId={member.groupId}
+                  playerId={subject}
+                  year={
+                    days.kind === 'served' && days.period.kind === 'year'
+                      ? days.period.year
+                      : undefined
+                  }
+                />
+              )}
+            </>
           }
         >
           {(recent) => (

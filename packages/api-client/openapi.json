@@ -98981,6 +98981,24 @@
                                     },
                                     "keeper": {
                                       "type": "boolean"
+                                    },
+                                    "position": {
+                                      "type": "string",
+                                      "enum": [
+                                        "goalkeeper",
+                                        "centreBack",
+                                        "rightBack",
+                                        "leftBack",
+                                        "defensiveMidfielder",
+                                        "centralMidfielder",
+                                        "attackingMidfielder",
+                                        "rightMidfielder",
+                                        "leftMidfielder",
+                                        "rightWinger",
+                                        "leftWinger",
+                                        "secondStriker",
+                                        "striker"
+                                      ]
                                     }
                                   },
                                   "required": [

@@ -41,6 +41,7 @@ import { prototypeEnabled } from '@/lib/data/prototype'
 import { useFormat } from '@/lib/format'
 import { DebtBadge } from '../ledger/debt'
 import { useOpenSide } from '../player-peek'
+import { RetrospectiveLink } from '../retrospective-link'
 import { sectionOf } from '../roster-section'
 import { type MatchFilter } from '../stats/match-history'
 import { allSources } from '../stats/scope'
@@ -98,7 +99,7 @@ function Heading({
   const format = useFormat()
   const { membership } = useStanding(groupId, player.id)
   const viewerId = useViewer().playerId
-  const { can: viewerCan } = useStanding(groupId, viewerId)
+  const { can: viewerCan, standing: viewerStanding } = useStanding(groupId, viewerId)
   const overall = membership ? overallOf(membership.attributes, player.position) : null
   const today = useToday()
   return (
@@ -190,6 +191,9 @@ function Heading({
           )
         })}
       </ul>
+      {record === undefined || viewerStanding === 'outsider' ? null : (
+        <RetrospectiveLink groupId={groupId} playerId={player.id} className="self-start" />
+      )}
     </div>
   )
 }

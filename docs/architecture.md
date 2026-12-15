@@ -1074,3 +1074,15 @@ The rules above are the defence. Not built: setting a reviewer's reviews aside, 
 ### Trust: confirmed, not undone
 
 `reviewPlayer` and `withdrawReview` are confirmed first and never optimistic: others read them and the rating moves with them. The way back is withdrawing, after a short question. Base register everywhere.
+
+## 27. The retrospective
+
+One player's year in one group, told as a story: `/app/grupo/$groupId/retrospectiva?jogador=&ano=` (the viewer and the newest year with games when left out). One idea per screen, in the celebration register.
+
+- **Nothing is stored.** `retrospectiveOf` (`@repo/domain`) projects the year from the answers the statistics already give: the year's `groupStats` with the player's own days, and `groupFacts` for championships won. No new query, table or permission: who reads the group's statistics reads this, an outsider reads nothing. The only addition to the contract is `position` on a player's games, optional, so an older API leaves that chapter out.
+- **Places come from the Rankings tab's own lists**, so the two never disagree. A place is told only when it says something: among the first five, shared by few, in a list with enough people.
+- **A chapter with no data is left out**, never shown as zeros; a year with nothing says so and keeps the pickers. A partner or a rival needs a real sample, and a rival a losing side.
+- **Never in it**: money, trust, ties between players, reviews, or a photo the app would not show: faces follow `shownPhoto`, so never a minor's, on the share card too.
+- **It costs the other pages nothing**: a lazily loaded route with its own message area (`retrospective.*`) and its own CSS, imported by the page. A link to it uses a message its host page already loads (`yearStory.action`).
+- **Motion is the scroll's** (CSS scroll snap and view timelines, no library), off with reduced motion; without support everything is simply in place. Arrow keys, Page Up and Down, Home and End, the buttons and the chapter list move by chapter; a status line says which.
+- It owns the whole screen, as the board and the scoreboard do (`isImmersive` in `routes/app/route.tsx`): no other address may end in `/retrospectiva`.

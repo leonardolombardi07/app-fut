@@ -154,7 +154,21 @@ export function SkeletonFor({ pathname }: { pathname: string }) {
   ) {
     return <HubSkeleton areas={6} />
   }
+  /* A dark screen from the first frame: a light one first would flash. */
+  if (pathname.endsWith('/retrospectiva')) return <StageSkeleton />
   return <ScreenSkeleton />
+}
+
+function StageSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="fixed inset-0 flex flex-col justify-center gap-6 bg-stage px-6 md:px-16"
+    >
+      <span className="h-32 w-4/5 max-w-2xl animate-pulse rounded-2xl bg-stage-raised motion-reduce:animate-none md:h-64" />
+      <span className="h-12 w-3/5 max-w-lg animate-pulse rounded-xl bg-stage-raised motion-reduce:animate-none" />
+    </div>
+  )
 }
 
 export function CardsSkeleton() {

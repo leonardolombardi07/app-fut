@@ -304,6 +304,22 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'organizer',
       },
       { title: 'Mano a mano (nobody chosen)', path: `${group}/comparar`, persona: 'player' },
+      { title: 'Retrospective: your year', path: `${group}/retrospectiva`, persona: 'player' },
+      {
+        title: 'Retrospective: another player, a chosen year',
+        path: `${group}/retrospectiva?jogador=player-gabriel&ano=2026`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Retrospective: real group',
+        path: `${realGroup}/retrospectiva`,
+        persona: 'macacos',
+      },
+      {
+        title: 'Retrospective: nothing played yet',
+        path: `${emptyGroup}/retrospectiva`,
+        persona: 'organizer',
+      },
       {
         title: 'Session players and attributes',
         path: `${nextSession}/jogadores`,

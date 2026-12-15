@@ -29,6 +29,8 @@ import {
   type Score,
   type Side,
 } from './match'
+import { positionsOf } from './pitch-zones'
+import { type Position } from './player'
 import { type Session } from './session'
 
 /*
@@ -72,6 +74,11 @@ export type PlayerMatch = {
   minutes: number | undefined
   /** Whether they started in goal. */
   keeper: boolean
+  /**
+   * Where the lineup had them start (`positionsOf`). Absent for who came in
+   * later, with no lineup, and from an API before it.
+   */
+  position?: Position | undefined
 }
 
 /** One occasion a player played, with their matches of it. */
@@ -189,6 +196,9 @@ export function playerHistory(
         continue
       }
       lineupSides.forEach((side, index) => {
+        const lineup = sideStart(match, events, side)?.lineup
+        const slot = lineup?.slots.indexOf(playerId) ?? -1
+        const position = lineup === undefined ? undefined : positionsOf(lineup)[slot]
         matches.push({
           match,
           teams,
@@ -197,7 +207,8 @@ export function playerHistory(
           result: outcome === 'draw' ? 'drawn' : outcome === side ? 'won' : 'lost',
           ...(index === 0 ? did : { goals: 0, assists: 0, ownGoals: 0, cards: noCards() }),
           minutes: timedMinutes(match),
-          keeper: sideStart(match, events, side)?.lineup.slots[0] === playerId,
+          keeper: slot === 0,
+          ...(position === undefined ? {} : { position }),
         })
       })
     }

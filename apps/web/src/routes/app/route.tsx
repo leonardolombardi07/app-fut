@@ -184,9 +184,9 @@ function AppLayout() {
   )
 }
 
-/* The session-day board and the scoreboard own the whole screen. */
+/* The session-day board, the scoreboard and a player's retrospective own the whole screen. */
 function isImmersive(pathname: string): boolean {
-  return pathname.endsWith('/campo') || pathname.endsWith('/placar')
+  return /\/(campo|placar|retrospectiva)$/.test(pathname)
 }
 
 /**
@@ -213,8 +213,10 @@ function Shell() {
       ? undefined
       : (behind ?? null)
   const pathname = useLocation({ select: (location) => location.pathname })
-  /* A pelada that is not there, or not the viewer's to see, says so inside the shell, with its way home. */
-  const immersive = isImmersive(pathname) && behind !== undefined
+  /* A pelada or a group that is not there, or not the viewer's to see, says so inside the shell, with its way home. */
+  const theirs =
+    behind !== undefined || (params.groupId !== undefined && params.groupId === groupId)
+  const immersive = isImmersive(pathname) && theirs
   const [dock, setDock] = useState<HTMLElement | null>(null)
   /* A screen's header may offer the queue indicator a place (the board: its lower edge is the goal buttons). */
   const [indicatorHome, setIndicatorHome] = useState<HTMLElement | null>(null)

@@ -225,6 +225,7 @@ export const teams = {
 
   'compare.title': 'Mano a mano',
   'compare.action': 'Mano a mano',
+  'yearStory.action': 'Retrospectiva',
   'compare.with': 'Mano a mano com {name}',
   'compare.first': 'Primeiro jogador',
   'compare.second': 'Segundo jogador',

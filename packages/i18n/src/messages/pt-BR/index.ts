@@ -33,6 +33,7 @@ import { photo } from './photo'
 import { privacy } from './privacy'
 import { legal } from './legal'
 import { terms } from './terms'
+import { retrospective } from './retrospective'
 import { review } from './review'
 import { signIn } from './sign-in'
 import { dataReview } from './data-review'
@@ -95,6 +96,7 @@ export const ptBR = {
   ...places,
   ...photo,
   ...playerView,
+  ...retrospective,
   ...review,
   ...dataReview,
   ...quick,
