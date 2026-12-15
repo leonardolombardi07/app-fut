@@ -83,10 +83,16 @@ function OfferBody({
   const empty = search.slip
     ? 'create.player.existing.slip'
     : search.limited
-      ? 'create.player.existing.limited'
+      ? search.openAt === undefined
+        ? 'create.player.existing.limited'
+        : 'create.player.existing.limitedUntil'
       : search.byCode
         ? 'create.player.existing.noCode'
         : 'link.offer.empty'
+  const until =
+    search.openAt === undefined
+      ? undefined
+      : intl.formatTime(search.openAt, { hour: '2-digit', minute: '2-digit' })
   const searched = settled.trim().length >= peopleQueryMin
   const waiting = useGroupInvitations(groupId).filter(
     (invitation) => invitation.linkPlayerId === player.id,
@@ -163,7 +169,7 @@ function OfferBody({
         />
         {!searched ? null : found.length === 0 ? (
           <p role="status" className="text-sm text-text-muted" data-testid="link-offer-empty">
-            <FormattedMessage id={empty} />
+            <FormattedMessage id={empty} values={{ time: until }} />
           </p>
         ) : (
           <ul

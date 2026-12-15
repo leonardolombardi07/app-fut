@@ -35,7 +35,12 @@ export function ToastCard({ toast }: { toast: Shown }) {
           onDismiss={dismissToast}
           testId="failure-notice"
         >
-          {intl.formatMessage({ id: failureOf[toast.code] })}
+          {toast.code === 'limited' && toast.openAt !== undefined
+            ? intl.formatMessage(
+                { id: 'failure.limitedUntil' },
+                { time: intl.formatTime(toast.openAt, { hour: '2-digit', minute: '2-digit' }) },
+              )
+            : intl.formatMessage({ id: failureOf[toast.code] })}
           {toast.reference === undefined ? null : (
             <span
               className="block text-xs font-normal text-text-muted tabular-nums select-all"

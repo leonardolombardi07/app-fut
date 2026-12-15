@@ -81,6 +81,8 @@ export const create = {
   'create.player.existing.slip': 'Códigos não têm 0, O, 1 nem I; confira com quem mandou.',
   'create.player.existing.limited':
     'Muitas buscas por código nesta hora. Espere um pouco e tente de novo; pelo nome a busca continua.',
+  'create.player.existing.limitedUntil':
+    'Muitas buscas por código sem achar ninguém nesta hora. Tente de novo às {time}; pelo nome a busca continua.',
   'create.player.existing.new': 'Cadastrar {name} como novo jogador',
   'create.player.existing.common': 'Com você em {groups}',
   'create.player.existing.byCode': 'Encontrado pelo código',

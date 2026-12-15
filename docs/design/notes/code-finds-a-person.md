@@ -182,8 +182,8 @@ holds it.
 
   Each extra account multiplies this, and creating an account is cheap while sign-up is open.
 - **Needed:** a budget of its own for **code lookups**, counted per account and per group,
-  shared by `findPeople` with a code and `inviteToGroup` with a code. Example: 30 an hour.
-  - At 30 an hour (720 a day), the 1,000,000-code case falls to about 0.0007 hits a day per
+  shared by `findPeople` with a code and `inviteToGroup` with a code. 10 misses an hour per account and 20 per group (owner decision 69); a lookup that finds the person costs nothing.
+  - At 10 an hour (240 a day), the 1,000,000-code case falls to about 0.0002 hits a day per
     account, and an organizer typing a dozen codes on a busy evening never meets the limit.
   - It is a new kind in `limit.ts` (`codes`), kept in `store_limits` under its key, so no
     migration.

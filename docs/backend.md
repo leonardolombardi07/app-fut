@@ -1111,12 +1111,12 @@ a card in a few seconds, and every phone watching hears of it.
 that carries a code spend it when they **find nobody** (no card reached by the code; a refused
 invitation or dry run), through any channel (the web's queries and commands, a batch, an
 agent's tools; it is counted in `agent.ts`). A lookup that finds the person costs nothing.
-**30 misses an hour per account and 60 per group**, the group's count spent only by that
+**10 misses an hour per account and 20 per group** (owner decision 69), the group's count spent only by that
 group's own organizers, so nobody else can use it up. A code is the only key to someone
-outside the groups the asker shares, and a guess is almost always a miss: at 30 an hour,
-guessing one of a million live codes among 32^8 takes about four years an account. An
+outside the groups the asker shares, and a guess is almost always a miss: at 10 an hour,
+guessing one of a million live codes among 32^8 takes about twelve years an account. An
 organizer adding a whole team by code in one evening spends a lookup and an invitation per
-person, all hits, and only their typos count. Over it, `limited` (429) with `Retry-After`
+person, all hits, and only their typos count: ten in an hour before a refusal. Over it, `limited` (429) with `Retry-After`
 (`retryAfterIn` reads the seconds back from the refusal). Kept in `store_limits` as
 `w:hour:codes:{account}` and `w:hour:codes:g:{group}` (`countOne`), so no migration.
 `RATE_LIMIT_CODES=<account>,<group>` tunes it; `RATE_LIMITS=off` turns it off with the rest.

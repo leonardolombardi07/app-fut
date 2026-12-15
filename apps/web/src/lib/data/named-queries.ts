@@ -536,15 +536,16 @@ export function useNamedQueryWhileTyping<Name extends ScreenQuery>(
 
 /**
  * The same, and whether the API said this input is over a budget
- * (`limited`): a search says so in place of "nobody found".
+ * (`limited`): a search says so in place of "nobody found", and when it
+ * opens again (`openAt`, epoch ms) once the API named the wait (`Retry-After`).
  */
 export function useNamedQueryWhileTypingState<Name extends ScreenQuery>(
   name: Name,
   input: QueryInput<Name> | undefined,
-): { data: QueryResult<Name> | undefined; limited: boolean } {
+): { data: QueryResult<Name> | undefined; limited: boolean; openAt: number | undefined } {
   const viewer = useViewer().playerId
   const queryKey = keyOf(name, viewer, input ?? null)
-  const { data, error, isPlaceholderData } = useQuery(
+  const { data, error, errorUpdatedAt, isPlaceholderData } = useQuery(
     {
       queryKey,
       queryFn: input === undefined ? skipToken : () => ask(name, input, { queryKey }),
@@ -553,8 +554,13 @@ export function useNamedQueryWhileTypingState<Name extends ScreenQuery>(
     namedQueryClient,
   )
   const limited = error instanceof Error && 'code' in error && error.code === 'limited'
+  /* Counted from when the refusal came, so the time shown stays put while the screen stays open. */
+  const openAt =
+    limited && error instanceof ApiRequestError && error.retryAfter !== undefined
+      ? errorUpdatedAt + error.retryAfter * 1000
+      : undefined
   /* A refused input keeps no other input's answer on screen. */
-  return { data: limited && isPlaceholderData ? undefined : data, limited }
+  return { data: limited && isPlaceholderData ? undefined : data, limited, openAt }
 }
 
 /**

@@ -495,6 +495,12 @@ c. **Neon keeps copies for days, not weeks** (Neon console, the project, Branche
    - **How you know it worked:** a week after a release, its `pre-release/` branch is gone from
      the list.
 
+**Before d, you look at it on staging first** (decision 73, 2026-12-15). On staging, with sample
+data only, ask for an erasure as a sample person, let the grace pass (or have an erasure run early
+by the operator), and look at day 8: the person gone, their games and money still the group's, the
+organizers' notice. d. waits for that look, for a., b. and c. done, and for a.'s tagged-file test to
+pass with the old versions gone too. It does not wait for the lawyer's answer to 65 E.
+
 d. **The switch itself:** GitHub, repository settings, Actions, Variables: `ERASURES` = `on`;
    Vercel, `app-fut-api`, Production: `ERASURES` = `on`; and Vercel, the web app's project,
    Production: `VITE_SHOW_ERASURES` = `1`. Then a new deployment of both (the "Release" run, item
