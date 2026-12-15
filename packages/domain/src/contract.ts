@@ -56,9 +56,9 @@ import {
   GameFormat,
   GeoPoint,
   OpeningHours,
+  SentVenueContact,
   Venue,
   VenueChange,
-  VenueContact,
   VenueName,
   VenueStaff,
 } from './venue'
@@ -775,7 +775,7 @@ export const commands = {
       address: Venue.shape.address.unwrap().nullable().optional(),
       hours: OpeningHours.optional(),
       amenities: z.array(Amenity).optional(),
-      contact: VenueContact.optional(),
+      contact: SentVenueContact.optional(),
       /** The pin on the map. `null` takes it off. */
       location: GeoPoint.nullable().optional(),
     }),
