@@ -31,6 +31,7 @@ release, and the item is checked after it.
 | 13 | Signals in production (AppSync) | stack and variables set 2026-12-13 | on with the release | Look after the release; rotate the key by 2027-12-01 |
 | 14 | `ADMIN_TOKEN` rotation | held until after the release | right after the release | Rotate it |
 | 15 | Before setting `ERASURES=on` | not started | after the release that writes row shape 14 (C27.25) | Four settings, then the switch |
+| 16 | Narrower tokens, previews re-seeded | not started | after the release that carries C29.3 | Four short steps |
 
 The release itself, in order, is the next section. Item 8 is the only decision left before it.
 Items 3, 4, 6, 7 and 13 are checked during or after it, and items 11 and 14 come after it.
@@ -513,6 +514,28 @@ d. **The switch itself:** GitHub, repository settings, Actions, Variables: `ERAS
    - **How you know it worked:** run "Erasures" by hand on `main`: it is green and says
      `0 erased, 0 finished, 0 held, 0 failed.` A red run names a request held (the person came
      back) or a step that failed: `docs/operations.md`, "Erasures", says what to do.
+
+## 16. Narrower tokens, previews re-seeded (C29.3)
+
+**What it is for:** a token that leaks from a branch's run reaches as little as possible. GitHub
+Environments would keep production's secrets to `main`, but GitHub Free offers them only on a
+public repository (GitHub Pro does on a private one); without paying, these steps are what is
+left.
+
+1. **Vercel:** Account Settings, Tokens. Make two tokens with an expiration (90 days): one for
+   `VERCEL_TOKEN` in GitHub (previews, the copy), one kept for releases only if you ever split
+   them. Delete any token without an expiration you no longer use. A Vercel token cannot be
+   limited to previews: a leaked one can deploy production until you revoke it.
+2. **Neon:** Organization or account settings, API keys. Prefer a key scoped to the `app-fut`
+   project over a personal key for `NEON_API_KEY`. It still reaches the `production` branch.
+3. **After the release:** Actions, "Seed preview", Run workflow on `main`, so previews hold the
+   invented people instead of the old ones.
+4. **If the API's logs show `admin.tokenShort`**: rotate `ADMIN_TOKEN` to 32 random characters
+   or more (item 14).
+
+- **Cost:** none.
+- **How you know it worked:** a preview lists no one you know by name; the next release and
+  export run green with the new tokens.
 
 ## Not in this list
 
