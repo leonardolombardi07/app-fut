@@ -51,6 +51,8 @@ export const session = {
   'session.when': '{day} · {time}',
   'session.headline': '{weekday}, {time}',
   'session.progress': '{confirmed} de {capacity} confirmados',
+  'session.progress.booked':
+    '{confirmed} de {capacity} confirmados e mais {booked, plural, one {# pela vaga} other {# pelas vagas}}',
   'session.progress.open':
     '{confirmed, plural, =0 {Ninguém confirmado} one {# confirmado} other {# confirmados}}, sem limite de vagas',
   'session.progress.label': 'Vagas preenchidas',

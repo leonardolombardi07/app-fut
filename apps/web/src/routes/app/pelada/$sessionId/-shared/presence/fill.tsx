@@ -23,10 +23,14 @@ export const fillText: Record<FillTone, string> = {
 /** One text for eyes and ears alike. Inline, so it can be a heading's text. */
 export function FillCount({
   confirmed,
+  booked = 0,
   capacity,
   className,
 }: {
+  /** Places of the capacity taken. */
   confirmed: number
+  /** Confirmed through a call, on top of the capacity (`fillOf`). */
+  booked?: number
   capacity: number | undefined
   className?: string
 }) {
@@ -39,8 +43,10 @@ export function FillCount({
       data-tone={tone}
     >
       {capacity === undefined
-        ? intl.formatMessage({ id: 'participants.count.open' }, { confirmed })
-        : intl.formatMessage({ id: 'participants.count' }, { confirmed, capacity })}
+        ? intl.formatMessage({ id: 'participants.count.open' }, { confirmed: confirmed + booked })
+        : booked > 0
+          ? intl.formatMessage({ id: 'participants.count.booked' }, { confirmed, capacity, booked })
+          : intl.formatMessage({ id: 'participants.count' }, { confirmed, capacity })}
     </span>
   )
 }

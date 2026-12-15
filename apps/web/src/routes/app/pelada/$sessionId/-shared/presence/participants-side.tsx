@@ -1,5 +1,6 @@
 import {
   displayName,
+  fillOf,
   type Attendance,
   type Player,
   type PlayerId,
@@ -96,7 +97,9 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
   /* Answers on their way: the box waits for the API instead of guessing. */
   const [pending, setPending] = useState<ReadonlySet<PlayerId>>(() => new Set())
 
-  const full = session.capacity !== undefined && roster.confirmed.length >= session.capacity
+  const fill = fillOf(roster)
+  /* A booked place is on top of the capacity: only the others fill it. */
+  const full = session.capacity !== undefined && fill.taken >= session.capacity
   const guests = useMemo(
     () => new Set(memberships.filter((row) => row.role === 'guest').map((row) => row.playerId)),
     [memberships],
@@ -263,7 +266,8 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
         <section className="flex flex-col gap-2">
           <h2 className="flex items-baseline">
             <FillCount
-              confirmed={roster.confirmed.length}
+              confirmed={fill.taken}
+              booked={fill.booked}
               capacity={session.capacity}
               className="tracking-wide uppercase"
             />

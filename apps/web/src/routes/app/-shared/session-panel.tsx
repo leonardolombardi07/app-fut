@@ -1,5 +1,6 @@
 import {
   evaluateEntry,
+  fillOf,
   placeOf,
   ruleForStanding,
   type Group,
@@ -39,6 +40,7 @@ export function SessionSummary({
 }) {
   const intl = useIntl()
   const format = useFormat()
+  const fill = fillOf(roster)
   return (
     <div className="flex flex-col gap-3">
       <div>
@@ -87,12 +89,19 @@ export function SessionSummary({
       ) : (
         <Meter
           label={intl.formatMessage({ id: 'session.progress.label' })}
-          value={roster.confirmed.length}
+          value={fill.taken}
           max={session.capacity}
-          valueText={intl.formatMessage(
-            { id: 'session.progress' },
-            { confirmed: roster.confirmed.length, capacity: session.capacity },
-          )}
+          valueText={
+            fill.booked > 0
+              ? intl.formatMessage(
+                  { id: 'session.progress.booked' },
+                  { confirmed: fill.taken, capacity: session.capacity, booked: fill.booked },
+                )
+              : intl.formatMessage(
+                  { id: 'session.progress' },
+                  { confirmed: fill.taken, capacity: session.capacity },
+                )
+          }
         />
       )}
       {roster.waitlist.length === 0 ? null : (
@@ -227,7 +236,7 @@ export function AnswerPanel({
     )
   }
 
-  const full = session.capacity !== undefined && roster.confirmed.length >= session.capacity
+  const full = session.capacity !== undefined && fillOf(roster).taken >= session.capacity
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">

@@ -1,5 +1,6 @@
 import {
   displayName,
+  fillOf,
   squadOf,
   type BoardTarget,
   type BoardTeam,
@@ -37,7 +38,7 @@ export function useBoardAdding(
   /* Only an organizer answers for someone; on a live or finished day, to put the list right. */
   const takesAnswers = session.status !== 'cancelled' && can('session.manage')
   /* A full day puts a new "in" on the waiting list, where no team can take them. */
-  const full = session.capacity !== undefined && roster.confirmed.length >= session.capacity
+  const full = session.capacity !== undefined && fillOf(roster).taken >= session.capacity
 
   function teamOf(playerId: PlayerId): BoardTeam | undefined {
     return teams.find((team) => squadOf(team.lineup).includes(playerId))
