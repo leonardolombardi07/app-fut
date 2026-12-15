@@ -31,7 +31,13 @@
  *   `@repo/design-tokens`, the fonts and resvg in the web app's dependencies.
  *   Rather than list those and risk missing one, it runs whenever the web app
  *   is affected, which every package change makes it; it takes seconds;
- * - the lint of the root scripts when `scripts/` changed.
+ * - the lint of the root scripts when `scripts/` changed;
+ * - the lockfile against every manifest (`pnpm install --frozen-lockfile`,
+ *   lockfile only, about a second) when any package changed: a package's own
+ *   `package.json` is light, and the release installs frozen;
+ * - `pnpm db:check` when `@repo/api` is among them: the migrations' journal,
+ *   the row shape, that no migration of `origin/main` changed, and Squawk on
+ *   the new ones, as the release refuses them (`apps/api/scripts/squawk.mjs`).
  * Every package depends on nothing outside its own folder and its declared
  * workspace dependencies (lint refuses an app import in a package; the web
  * app reads `@repo/i18n` and `@repo/design-tokens` by path, both declared).
@@ -66,6 +72,9 @@ const shell = process.platform === 'win32'
  * Measured on 2026-12-12 (the notes' w25-light-check.md), with a margin.
  */
 const peakMb = { full: 5632, web: 5632, api: 2048, scripts: 1024 }
+
+/** The release's `pnpm install --frozen-lockfile`, without installing: refuses a stale lockfile. */
+const lockfileCheck = ['install', '--frozen-lockfile', '--lockfile-only', '--ignore-scripts']
 
 /** Paths that no part of `pnpm check` reads. */
 const inert = [/^docs\//, /^\.github\//, /^\.claude\//, /^[^/]+\.md$/]
@@ -181,6 +190,7 @@ function main() {
   const names = packages.map((pkg) => pkg.name).filter((name) => affected.has(name))
   const skipped = packages.map((pkg) => pkg.name).filter((name) => !affected.has(name))
   const web = affected.has('@repo/web')
+  const api = affected.has('@repo/api')
   const suite = ['@repo/domain', '@repo/mocks', '@repo/api'].some((name) => affected.has(name))
   const peak = web ? peakMb.web : affected.size > 0 ? peakMb.api : scripts ? peakMb.scripts : 0
 
@@ -192,6 +202,8 @@ function main() {
     `Money and trust suite: ${suite ? 'yes' : 'NOT run, @repo/domain, @repo/mocks and @repo/api unaffected'}`,
   )
   console.log(`Route-tree guard: ${web ? 'yes' : 'NOT run, @repo/web unaffected'}`)
+  console.log(`Lockfile check: ${changed.size > 0 ? 'yes' : 'NOT run, no package changed'}`)
+  console.log(`Migrations (db:check, Squawk): ${api ? 'yes' : 'NOT run, @repo/api unaffected'}`)
   console.log(`Share cards check: ${web ? 'yes' : 'NOT run, @repo/web unaffected'}`)
   if (inertFiles.length > 0) {
     console.log(`Read by no part of pnpm check: ${inertFiles.join(', ')}`)
@@ -205,6 +217,7 @@ function main() {
 
   const filters = names.map((name) => `--filter=${name}`)
   const results = []
+  if (changed.size > 0) results.push(run('lockfile check', 'pnpm', lockfileCheck))
   if (names.length > 0) {
     // As in the full check: lint first, then type-check beside the build.
     results.push(run('lint', 'pnpm', ['exec', 'turbo', 'run', 'lint', '--continue', ...filters]))
@@ -231,6 +244,7 @@ function main() {
     results.push(run('root scripts lint', 'pnpm', ['exec', 'turbo', 'run', 'lint-root']))
   }
   if (suite) results.push(run('money and trust suite', 'pnpm', ['test:money-trust']))
+  if (api) results.push(run('migrations (db:check, Squawk)', 'pnpm', ['db:check']))
   if (web) {
     results.push(
       run('route-tree guard', 'git', [
