@@ -3,6 +3,8 @@ import {
   GroupId,
   VenueId,
   groupTimeZone,
+  inviteCodeBytes,
+  inviteCodeFrom,
   presetFor,
   trialCompetition,
   type Competition,
@@ -308,6 +310,22 @@ describe('the directory by id', () => {
     expect(response).toMatchObject({ status: 200 })
     expect(JSON.stringify(response)).toContain('venue-2')
     expect(JSON.stringify(response)).not.toContain(ids.venue)
+  })
+})
+
+describe("an invite's code", () => {
+  it('opens a link by the long code a new build mints, and by the short one an older build minted', () => {
+    const world = harness()
+    const long = inviteCodeFrom(Array.from({ length: inviteCodeBytes }, (_, index) => index * 7))
+    expect(long).toHaveLength(32)
+    world.ok('createInvite', { inviteId: long, groupId: group, requires: 'nothing' }, 'admin')
+    world.ok('createInvite', { inviteId: 'abcd0009', groupId: group, requires: 'nothing' }, 'admin')
+    for (const inviteId of [long, 'abcd0009']) {
+      expect(world.query('invite', { inviteId }, 'outsider')).toMatchObject({
+        status: 200,
+        body: { result: { state: 'open' } },
+      })
+    }
   })
 })
 
