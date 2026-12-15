@@ -1,67 +1,33 @@
-import { PersonId, PlayerId, type GroupId } from '@repo/domain'
-import { personas, type Persona } from '@repo/mocks/ids'
+import { PersonId, type GroupId, type PlayerId } from '@repo/domain'
+import { type Persona } from '@repo/mocks/ids'
 import { createContext, useMemo, useSyncExternalStore } from 'react'
+import {
+  accountOf,
+  changeEvent,
+  currentPlayerId,
+  defaultPersona,
+  playerPrefix,
+  read,
+  storageKey,
+  subscribe,
+  type Account,
+} from './account'
 import { pickedGroupId } from './current-group'
 import { prototypeEnabled } from './prototype'
 import { subjectCollections } from './subjects/collections'
 import { dismissToast } from './toast-store'
-import { cookieValue, viewerCookie } from '@repo/domain/wire'
 
-/*
- * In the prototype the dev screen picks a seeded person: a named persona or
- * any one player by id. With the real API (`VITE_PROTOTYPE=0`) it is the
- * player named by the session's `viewer` cookie.
- */
+export { currentPlayerId, type Account } from './account'
 
-/** Who the viewer is where nobody is signed in: an id no row carries. */
-const nobody = PlayerId.parse('signed-out')
-
-const storageKey = 'mock:persona'
-const changeEvent = 'mock:persona-change'
-/** Stored before a player id, to tell it from a persona's name. */
-const playerPrefix = 'player:'
-
-/** The organizer, who is in every seeded group, until someone else is picked. */
-const defaultPersona: Persona = 'organizer'
-
-function isPersona(value: string): value is Persona {
-  return value in personas
-}
-
-/** The stored choice as a string, so `useSyncExternalStore` sees a stable snapshot. */
-function read(): string {
-  if (!prototypeEnabled) return cookieValue(document.cookie, viewerCookie) ?? ''
-  return window.localStorage.getItem(storageKey) ?? defaultPersona
-}
-
-export type Viewer = {
-  /** The named persona acted as, or `undefined` when logged in as a player picked by id. */
-  persona: Persona | undefined
+export type Viewer = Account & {
   /**
    * Who they are in the page's group (`PageGroup`), else the group picked: their Player there. A person has one
    * per group (docs/design/person-player.md), so outside that group, or in
    * none, it is the account's own id, which their first Player keeps.
    */
   playerId: PlayerId
-  /** The account's own id: their Person's, the one a code, a profile and a sign-in name. */
-  accountId: PlayerId
   /** Who they are in any group: for screens across groups (their week, their invitations). */
   playerInGroup: (groupId: string | undefined) => PlayerId
-}
-
-export type Account = Omit<Viewer, 'playerId' | 'playerInGroup'>
-
-function accountOf(stored: string): Account {
-  if (!prototypeEnabled) {
-    const playerId = PlayerId.safeParse(stored)
-    return { persona: undefined, accountId: playerId.success ? playerId.data : nobody }
-  }
-  if (isPersona(stored)) return { persona: stored, accountId: PlayerId.parse(personas[stored]) }
-  if (stored.startsWith(playerPrefix)) {
-    const playerId = PlayerId.safeParse(stored.slice(playerPrefix.length))
-    if (playerId.success) return { persona: undefined, accountId: playerId.data }
-  }
-  return { persona: defaultPersona, accountId: PlayerId.parse(personas[defaultPersona]) }
 }
 
 /**
@@ -78,15 +44,6 @@ function playerIn(accountId: PlayerId, groupId: string | null): PlayerId {
   return accountId
 }
 
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener(changeEvent, onChange)
-  window.addEventListener('storage', onChange)
-  return function unsubscribe() {
-    window.removeEventListener(changeEvent, onChange)
-    window.removeEventListener('storage', onChange)
-  }
-}
-
 function write(stored: string): void {
   if (read() !== stored) dismissToast()
   window.localStorage.setItem(storageKey, stored)
@@ -99,11 +56,6 @@ export function setPersona(persona: Persona): void {
 
 export function setActingPlayer(playerId: PlayerId): void {
   write(`${playerPrefix}${playerId}`)
-}
-
-/** The account acting, for code outside React (the API client's header). */
-export function currentPlayerId(): PlayerId {
-  return accountOf(read()).accountId
 }
 
 /**
