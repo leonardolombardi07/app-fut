@@ -492,13 +492,12 @@ describe('the court split', () => {
  * moves no money, and finishing again finds both there.
  */
 describe('reopening and reinstating a day', () => {
-  const finish = (court: string, poll: string) => ({
-    sessionId: ids.live,
-    pollId: poll,
-    courtEntryId: court,
-  })
-  const pollsOf = (world: Harness) =>
-    world.db.rows('polls').filter((poll) => poll.sessionId === ids.live)
+  function finish(court: string, poll: string) {
+    return { sessionId: ids.live, pollId: poll, courtEntryId: court }
+  }
+  function pollsOf(world: Harness) {
+    return world.db.rows('polls').filter((poll) => poll.sessionId === ids.live)
+  }
 
   it('writes no money and no second court split or vote when the day finishes again', () => {
     const world = harness()
