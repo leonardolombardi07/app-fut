@@ -4,6 +4,7 @@ import {
   ErasureId,
   erasureCommandId,
   GroupInvitation,
+  idErased,
   Instant,
   Media,
   MediaFile,
@@ -573,9 +574,16 @@ describe('day 8: erasing for good', () => {
     const world = harness()
     seedTheirs(world)
     ask(world, 'erasure-1', [group, other])
+    /* Held, not erased: the id is still theirs, and a cancel gives it back. */
+    expect(idErased(world.db.rows('playerLinks'), people.member)).toBe(false)
     world.at(due)
     erase(world)
-    /* The member's Player shares their id (a profile from before Person and Player). */
+    /*
+     * The member's Player shares their id (a profile from before Person and
+     * Player). The API refuses a claim link for it, made or used, by the same
+     * rule (`idErased`), before it binds an account to that id.
+     */
+    expect(idErased(world.db.rows('playerLinks'), people.member)).toBe(true)
     world.refused('claimProfile', { playerId: people.member }, null, 'conflict')
     expect(world.db.get('people', people.member)).toBeUndefined()
   })

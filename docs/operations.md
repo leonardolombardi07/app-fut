@@ -946,6 +946,10 @@ A run that fails there names the player (`failed  player <id>`).
   while rolled back, an older build let a new account claim a Player that shared the erased
   person's id. Nothing is deleted; the new account is someone else's. Look at that claim in
   `store_commands` and decide with the owner.
+- **failed at `sign-in`, `Another account holds this id`:** an account other than the erased
+  person's is bound to their id (a claim of their old profile that should have been refused).
+  The run deleted nothing of it. Look at that account's claim in `store_events` and decide with
+  the owner; it is not theirs to delete.
 - **failed:** the step and the error. The next run tries again; a step that keeps failing is a
   bug to fix, and the account stays until it is.
 

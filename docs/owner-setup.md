@@ -5,7 +5,8 @@ Written 2026-12-12 and brought in line on 2026-12-14 with the release as it now 
 commit (`docs/release-plan.md`; `docs/operations.md`, "Deploying" and "Two hops in one release").
 Sources: those two documents, `docs/backend.md`, the workflows `release.yml`, `copy.yml` and
 `export.yml`, and the backlog rows C21.15, C22.4, C23.4, C23.5 and C23.8. Nothing here was run by
-an agent: no cloud service was touched to write it. Values are names, regions and addresses read
+an agent, except item 15 a. and b. (two S3 lifecycle rules, set and read back on 2026-12-15) and
+its c. (read only); no other cloud service was touched to write it. Values are names, regions and addresses read
 from the code, never a secret. Account ids are written as `<account id>`.
 
 The earlier plan of 28 releases is now one release. Where an item below says "piece N", it is
@@ -30,7 +31,7 @@ release, and the item is checked after it.
 | 12 | Google OAuth client, published | in "Testing"; publishing deferred by the owner | before inviting more people (C21.15) | Fill the policy links, publish |
 | 13 | Signals in production (AppSync) | stack and variables set 2026-12-13 | on with the release | Look after the release; rotate the key by 2027-12-01 |
 | 14 | `ADMIN_TOKEN` rotation | held until after the release | right after the release | Rotate it |
-| 15 | Before setting `ERASURES=on` | not started | after the release that writes row shape 14 (C27.25) | Four settings, then the switch |
+| 15 | Before setting `ERASURES=on` | a. and b. set, c. read 2026-12-15; the claim fix (C27.14) not yet released | after the release that writes row shape 14 (C27.25) and the one that carries the claim fix | Look at the screenshots, decide on `dev`, then the switch |
 
 The release itself, in order, is the next section. Item 8 is the only decision left before it.
 Items 3, 4, 6, 7 and 13 are checked during or after it, and items 11 and 14 come after it.
@@ -162,13 +163,13 @@ database outside Neon (C23.5).
   the first export after the candidate reaches `main` is also this item's check.
 - **State:** done 2026-12-10.
   - The bucket `app-fut-exports-<account id>` is in `sa-east-1`: private, SSE-S3, objects expire
-    after 180 days.
+    after 28 days (180 until 2026-12-15, item 15 b.).
   - The IAM user `app-fut-export` may only `s3:PutObject` on it.
 - **Values (GitHub, repository settings, Actions):**
   - Variables: `EXPORT_BUCKET` (the bucket's name) and `EXPORT_REGION` = `sa-east-1`.
   - Secrets: `EXPORT_ACCESS_KEY_ID` and `EXPORT_SECRET_ACCESS_KEY`.
   - Never `EXPORT_ENDPOINT` (it is for non-AWS stores).
-- **Cost:** a few small files a day, deleted after 180 days. Negligible (an estimate).
+- **Cost:** a few small files a day, deleted after 28 days. Negligible (an estimate).
 - **How you know it worked:**
   1. Actions, "Export", Run workflow on `main`: the run is green.
   2. In S3 the bucket holds a new `.ndjson.gz`.
@@ -460,26 +461,36 @@ log and the files only through the same daily job and the same rule on the bucke
   bucket. Sentry and Vercel keep logs, not copies of the data.
 
 a. **The upload bucket's rule for erased photos** (AWS, S3, `app-fut-files`, Management,
-   Lifecycle rules, Create lifecycle rule). The API never deletes bytes from S3 (it holds no
-   `s3:DeleteObject`); it tags an erased person's photos `erased` = `1`, and this rule removes them.
-   - Name `erased`. Scope: limit with a filter, object tag `erased` with value `1`.
-   - Actions: "Expire current versions of objects" after **1** day; "Permanently delete
-     noncurrent versions of objects" **1** day after they become noncurrent. Nothing else.
-   - The rule from item 3 (`pending` after 1 day, old versions after 30 days) stays as it is.
-   - **What you see:** the bucket's Lifecycle rules list `erased`, Enabled, beside the existing
-     one.
-   - **How you know it worked:** upload any small file to `objects/` by hand, add the tag `erased`
-     = `1` to it (Properties, Tags), and turn on "Show versions". Within four days both the file
-     and its versions are gone (S3 runs lifecycle once a day and may lag a day).
+   Lifecycle rules). The API never deletes bytes from S3 (it holds no `s3:DeleteObject`); it tags
+   an erased person's photos `erased` = `1`, and this rule removes them.
+   - **State:** done 2026-12-15 by a session with the CLI (`put-bucket-lifecycle-configuration`,
+     which replaces the whole list: `pending` and `housekeeping` were sent back unchanged and read
+     back byte for byte).
+   - The rule: name `erased`, filter object tag `erased` = `1`; "Expire current versions" after
+     **1** day; "Permanently delete noncurrent versions" **1** day after they become noncurrent.
+     Nothing else.
+   - **What you see:** the bucket's Lifecycle rules list `pending`, `housekeeping` and `erased`,
+     all Enabled.
+   - **How you know it worked:** a test file, `objects/zz-lifecycle-test-erased-rule-2026-12-15.txt`
+     (plain text, no personal data), was uploaded and tagged on 2026-12-15 at 17:34 UTC. Its
+     current version expires from 2026-12-17 and its old version a day after; S3 may lag a day.
+     **From 2026-12-20**, this read-only command shows no `Versions` (a `DeleteMarkers` entry may
+     stay: no rule removes an expired delete marker, and it holds no bytes):
+
+     ```
+     aws s3api list-object-versions --bucket app-fut-files --prefix objects/zz-lifecycle-test-erased-rule-2026-12-15.txt --profile app-fut --region sa-east-1 --query "{Versions:Versions[].VersionId,DeleteMarkers:DeleteMarkers[].VersionId}"
+     ```
 
 b. **The export bucket keeps exports 28 days at most** (AWS, S3, `app-fut-exports-<account id>`,
    Management, Lifecycle rules). Item 4 set 180 days; an export holds every person who was there
    that night.
-   - Edit the rule: "Expire current versions of objects" after **28** days (30 less the day S3
-     may lag, and the day the export was taken before an erasure).
-   - Versioning stays off (Properties, Bucket Versioning: Disabled). If it was ever on, also
-     "Permanently delete noncurrent versions" after 1 day.
-   - **What you see:** the rule says 28 days; Properties shows versioning Disabled.
+   - **State:** done 2026-12-15 by the same session, read back. The rule `expire-exports` now
+     expires current objects after **28** days (30 less the day S3 may lag, and the day the export
+     was taken before an erasure); its 7-day abort of incomplete uploads stays. The oldest export
+     then was from 2026-12-14, so the change deleted nothing.
+   - Versioning was never turned on (Properties, Bucket Versioning: Disabled), so there are no
+     old versions to expire. If it is ever turned on, also add "Permanently delete noncurrent
+     versions" after 1 day.
    - **How you know it worked:** in a few days, the bucket holds no `.ndjson.gz` older than 28
      days (sort by Last modified).
 
@@ -490,16 +501,29 @@ c. **Neon keeps copies for days, not weeks** (Neon console, the project, Branche
    - History retention (item 8) stays at 7 days or less.
    - A restore keeps the replaced state as a branch Neon will not delete: `docs/operations.md`,
      "Restoring", step 10, empties it once the replay is checked.
-   - **What you see:** every branch but `production` and the restore's kept ones shows an
-     expiry date at most 7 days away.
+   - `preview` is not a copy: `seed-preview.yml` empties it and fills it with sample data only.
+   - **Read on 2026-12-15:** history 6 hours; `production` without expiry; one
+     `pre-release/` branch, expiring 7 days after its run; no `before-restore-` branch; `preview`
+     without expiry (sample data, reseeded on 2026-12-08). **`dev` does not comply**: cut from
+     `production` on 2026-12-07, kept by hand, no expiry. Production started empty and real people
+     came from 2026-12-08, so it should hold none of them, but nobody read it. Delete it in the
+     console (or confirm it holds no real person) before 2027-01-06, when it turns 30 days.
    - **How you know it worked:** a week after a release, its `pre-release/` branch is gone from
      the list.
 
-**Before d, you look at it on staging first** (decision 73, 2026-12-15). On staging, with sample
-data only, ask for an erasure as a sample person, let the grace pass (or have an erasure run early
-by the operator), and look at day 8: the person gone, their games and money still the group's, the
-organizers' notice. d. waits for that look, for a., b. and c. done, and for a.'s tagged-file test to
-pass with the old versions gone too. It does not wait for the lawyer's answer to 65 E.
+**Before d, you look at it** (decision 73, 2026-12-15). Done on 2026-12-15 on a machine with the
+real API on PGlite and sample data only, at 360 and 1280 wide: a sample person asked, the API's
+clock was run 8 days ahead and the daily job (`erasures run`) erased them; their games and money
+were byte for byte the same, their Person, account and vouch gone, the organizers' notice on the
+roster; another sample person cancelled by signing in again. The screenshots are with the
+coordinator; d. waits for you to look at them. That look found that an organizer could still make
+a claim link for the erased person's Player, and that the account taking it was later deleted by
+the daily job; and that the page named the person by their nickname, which goes with them, where
+the group keeps their full name. Both are fixed (C27.14) and looked at again the same day: the
+erased person's profile has no "Link de vínculo", making one is refused, the job refuses to delete
+an account it did not erase, and forgetting a guest leaves "Jogador N". d. waits for a release that
+carries the fix. A hosted look on a preview is not needed for d. d. also waits for a.'s test file (from
+2026-12-20). It does not wait for the lawyer's answer to 65 E.
 
 d. **The switch itself:** GitHub, repository settings, Actions, Variables: `ERASURES` = `on`;
    Vercel, `app-fut-api`, Production: `ERASURES` = `on`; and Vercel, the web app's project,
