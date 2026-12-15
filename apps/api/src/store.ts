@@ -156,8 +156,32 @@ const cache = {
  * written from the next, which raises `writes` to 13 and adds
  * `recordOpening` and `recordExpense`'s `payee`. No row upgrade: nothing
  * older holds either.
+ *
+ * Shape 14: erasure (C27.14): a Player held for its person's request
+ * (`erasureHold`), the request on the Person (`erasure`, with the code it
+ * held), a link ended for good (`PlayerLink.erased`) and a forgotten guest
+ * (`Player.forgotten`). A build that does not know them drops them when it
+ * writes the row: a cancel could not link back, a request would vanish, a
+ * forgotten guest would be offered again. Learned one release; only
+ * erasures write them, so they stay shut (`erasuresWritable`) until a later
+ * release raises `writes` to 14, after shape 13's write half. No row
+ * upgrade: nothing older holds any.
  */
-export const rowShape = { reads: 13, writes: 12 } as const
+export const rowShape = { reads: 14, writes: 12 } as const
+
+/** The shape erasures write (shape 14): they stay shut until this build writes it. */
+const erasureShape = 14
+
+/**
+ * Whether erasures and forgetting may write here: the operator's switch
+ * (`ERASURES=on`) and a build whose `writes` covers shape 14, so a rollback
+ * to a build that would strip their fields is refused instead (rule 2).
+ */
+export function erasuresWritable(): boolean {
+  /* Widened: the shape is a constant of the build, and the test must survive the release that raises it. */
+  const written: number = rowShape.writes
+  return process.env.ERASURES === 'on' && written >= erasureShape
+}
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
@@ -697,8 +721,7 @@ async function rowsWrite(
       const copy = privateCopy()
       const db = dbOver(copy)
       /* A command id applied before asks for no ids and changes nothing: it is not a mismatch. */
-      const repeated =
-        arrival !== undefined && wasApplied(db, arrival.actor, arrival.commandId)
+      const repeated = arrival !== undefined && wasApplied(db, arrival.actor, arrival.commandId)
       stored.repeated = repeated
       const changed = new Set<ResourceName>()
       const minted: string[] = []
@@ -869,7 +892,10 @@ async function write(
 }
 
 /** Publishing a committed write's signals never turns it into a failure: the poll covers a lost one. */
-export async function tellCommitted(signals: PlannedSignal[], origin: string | null): Promise<void> {
+export async function tellCommitted(
+  signals: PlannedSignal[],
+  origin: string | null,
+): Promise<void> {
   try {
     const { publishAfterCommit } = await import('./signals')
     publishAfterCommit(signals, origin)
@@ -977,7 +1003,7 @@ export function simulatedChecks(): boolean {
  * (docs/operations.md). Read per write, like `SIMULATED_CHECKS`.
  */
 export function openAreas(): OpenAreas {
-  return { bookings: process.env.OPEN_BOOKINGS === '1' }
+  return { bookings: process.env.OPEN_BOOKINGS === '1', erasures: erasuresWritable() }
 }
 
 /** A change made by the operator, outside any command. `work` returns the resources it changed. */

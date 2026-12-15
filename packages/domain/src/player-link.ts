@@ -52,6 +52,8 @@ export const PlayerLink = z.discriminatedUnion('kind', [
     merged: PlayerId,
     /** `displayName` of the Player that went: a nickname, else first and last name. */
     mergedName: z.string().trim().min(1).max(81),
+    /** The N of a forgotten Player that went (`forgetPlayer`): its number is never given again. */
+    mergedForgotten: z.number().int().positive().optional(),
     personId: PersonId.optional(),
     by: PlayerId.optional(),
   }),

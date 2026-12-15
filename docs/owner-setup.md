@@ -30,7 +30,7 @@ release, and the item is checked after it.
 | 12 | Google OAuth client, published | in "Testing"; publishing deferred by the owner | before inviting more people (C21.15) | Fill the policy links, publish |
 | 13 | Signals in production (AppSync) | stack and variables set 2026-12-13 | on with the release | Look after the release; rotate the key by 2027-12-01 |
 | 14 | `ADMIN_TOKEN` rotation | held until after the release | right after the release | Rotate it |
-| 15 | Before setting `ERASURES=on` | not started | after the release that carries C27.14 | Four settings, then the switch |
+| 15 | Before setting `ERASURES=on` | not started | after the release that writes row shape 14 (the one after C27.14's) | Four settings, then the switch |
 
 The release itself, in order, is the next section. Item 8 is the only decision left before it.
 Items 3, 4, 6, 7 and 13 are checked during or after it, and items 11 and 14 come after it.
@@ -446,8 +446,13 @@ again. The first is the daily job's. The second is true only with the four setti
 says nothing they do not make true. Until all four are done the page offers no button: it says to
 write to the contact in the privacy policy.
 
+The same switch opens "Esquecer este jogador" for organizers: a guest's photo and name leave the
+log and the files only through the same daily job and the same rule on the bucket.
+
 - **Needed by:** the API's `ERASURES=on` (Vercel, `app-fut-api`, Production), and only after the
-  release that carries C27.14 is in production. Set the API's variable and the GitHub variable
+  release that writes row shape 14 is in production: C27.14's own release only learns it, and the
+  API keeps erasures shut until a build writes it (`docs/backend.md`, rule 2), whatever the
+  variable says. Set the API's variable and the GitHub variable
   together, last, after a., b. and c.
 - **What counts as a copy here:** the history Neon keeps (6 hours on Free, 7 days on Launch, item
   8), the `pre-release/<commit>` branch a release keeps, the one-day branch it rehearses on, a
@@ -491,11 +496,13 @@ c. **Neon keeps copies for days, not weeks** (Neon console, the project, Branche
      the list.
 
 d. **The switch itself:** GitHub, repository settings, Actions, Variables: `ERASURES` = `on`;
-   and Vercel, `app-fut-api`, Production: `ERASURES` = `on`, then a new deployment of the API
-   (the "Release" run, item 14 step 4 says why).
+   Vercel, `app-fut-api`, Production: `ERASURES` = `on`; and Vercel, the web app's project,
+   Production: `VITE_SHOW_ERASURES` = `1`. Then a new deployment of both (the "Release" run, item
+   14 step 4 says why).
    - It uses the existing `API_PRODUCTION_URL` and `ADMIN_TOKEN`.
    - **Cost:** a minute of Actions a day.
    - **What you see:** `/entrar/apagar`, signed in, shows "Apagar meus dados" with its button.
+     An organizer finds "Esquecer este jogador" under "..." on a guest's profile.
      Actions, "Erasures", runs every morning.
    - **How you know it worked:** run "Erasures" by hand on `main`: it is green and says
      `0 erased, 0 finished, 0 held, 0 failed.` A red run names a request held (the person came

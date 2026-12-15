@@ -19,6 +19,7 @@ import {
   useStanding,
   useViewer,
 } from '@/lib/data'
+import { erasuresShown } from '@/lib/unfinished'
 import { ConfirmDelete, MoreMenu } from '../confirm-delete'
 import { JoinSheet } from './join-sheet'
 import { LinkLogSheet } from './link-log-sheet'
@@ -63,7 +64,8 @@ export function MemberMenu({
   const undoable = organizes && linked && !mine && organizerMayUnlink(player.linkedAt, at)
   const daysLeft = unlinkDaysLeft(player.linkedAt, at)
   /* A record nobody holds, not forgotten yet: a person erases their own account instead. */
-  const forgettable = organizes && player.personId === undefined && player.forgotten === undefined
+  const forgettable =
+    erasuresShown && organizes && player.personId === undefined && player.forgotten === undefined
 
   function shut(next: boolean) {
     if (!next) setOpen(undefined)
@@ -178,7 +180,7 @@ export function MemberMenu({
         description={intl.formatMessage({ id: 'link.forget.description' })}
         confirm={intl.formatMessage({ id: 'link.forget.confirm' })}
         testId="member-more-forget-dialog"
-        onConfirm={() => forgetPlayer({ playerId: player.id })}
+        onConfirm={() => forgetPlayer({ groupId, playerId: player.id })}
       />
       <ConfirmDelete
         open={open === 'undo'}

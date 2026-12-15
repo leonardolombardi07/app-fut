@@ -269,8 +269,8 @@ export const commandScopes = {
     people: [membership(input.membershipId)],
   }),
   unlinkPlayer: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
-  /* The group's Players for the next N; the Player's own scope for its photos. */
-  forgetPlayer: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
+  /* The group whole: its Players and log of links give the next N; the Player's own scope for its photos. */
+  forgetPlayer: (input) => ({ whole: [group(input.groupId)], people: [input.playerId] }),
   setEntryPolicy: (input) => coreOf(group(input.groupId)),
   setGroupTimeZone: (input) => coreOf(group(input.groupId)),
   setKeeperView: (input) => coreOf(group(input.groupId)),

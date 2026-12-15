@@ -189,9 +189,20 @@ export function forgottenName(number: number): string {
   return `Jogador ${String(number)}`
 }
 
-/** The N the next forgotten Player of a group takes: one past the highest given, never reused. */
-export function nextForgottenNumber(players: readonly Pick<Player, 'forgotten'>[]): number {
-  return Math.max(0, ...players.map((player) => player.forgotten ?? 0)) + 1
+/**
+ * The N the next forgotten Player of a group takes: one past the highest
+ * given, never reused, a forgotten Player joined into another included
+ * (its log line keeps the number).
+ */
+export function nextForgottenNumber(
+  players: readonly Pick<Player, 'forgotten'>[],
+  lines: readonly PlayerLink[],
+): number {
+  const given = [
+    ...players.map((player) => player.forgotten ?? 0),
+    ...lines.map((line) => (line.kind === 'joined' ? (line.mergedForgotten ?? 0) : 0)),
+  ]
+  return Math.max(0, ...given) + 1
 }
 
 /** What a forgotten Player keeps: what it does on the pitch, where it stands, the group's opinions. */

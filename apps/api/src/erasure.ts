@@ -17,7 +17,7 @@ import { currentRequest, note } from './context'
 import { recordEvent } from './events'
 import { markObjectErased, s3Place } from './s3'
 import { database, text, textOrNull, whole } from './sql'
-import { execute, read } from './store'
+import { erasuresWritable, execute, read } from './store'
 
 /*
  * A person's request to be erased, as the API holds it (C27.14,
@@ -28,13 +28,14 @@ import { execute, read } from './store'
  */
 
 /**
- * Whether the app offers the request (`ERASURES=on`, read per request). The
+ * Whether the app offers the request (`ERASURES=on` on a build that writes
+ * shape 14, `erasuresWritable`; read per request). The
  * owner turns it on with the day-8 job (`erasures.yml`), never before: a
  * request the app takes must be carried out. Off, the page says to write to
  * the privacy contact, and asking is refused.
  */
 export function erasuresOffered(): boolean {
-  return process.env.ERASURES === 'on'
+  return erasuresWritable()
 }
 
 /** A group the person is the only organizer of: they hand it over or delete it first. */
@@ -661,18 +662,34 @@ async function finishForgets(run: ErasureRun, now: Date): Promise<void> {
     /* Past the days a restore could bring anything back: done for good. */
     if (age(forgotten, now) > retagDays) continue
     try {
+      /* Its tombstone too: joined into another Player since, it was still forgotten. */
       const [row] = await database().query(
-        `SELECT body->>'forgotten' AS number FROM players WHERE key = $1 AND NOT gone`,
+        `SELECT body->>'forgotten' AS number FROM players WHERE key = $1`,
         [forgotten.playerId],
       )
       const label = row === undefined ? null : textOrNull(row, 'number')
       /* Not forgotten in the store (a restore from before the command): the replay forgets it first. */
       if (label === null) continue
       const number = Number(label)
-      await forgetInLog(forgotten.playerId, number)
-      const photos = await database().query(
-        `SELECT key FROM photos WHERE gone AND player_id = $1`,
+      /* The Players joined into it were the same person: their old names go too. */
+      const joined = await database().query(
+        `SELECT DISTINCT body->>'merged' AS merged FROM player_links
+         WHERE player_id = $1 AND body->>'kind' = 'joined'`,
         [forgotten.playerId],
+      )
+      const merged = joined.map((line) => text(line, 'merged'))
+      for (const id of [forgotten.playerId, ...merged]) await forgetInLog(id, number)
+      if (merged.length > 0) {
+        const ids = `(SELECT COALESCE(jsonb_object_agg(k, v), '{}'::jsonb) FROM jsonb_each(body) AS e(k, v)
+           WHERE k = 'id' OR k LIKE '%Id')`
+        await database().query(
+          `UPDATE players SET body = ${ids} WHERE gone AND key = ANY($1::text[]) AND body <> ${ids}`,
+          [`{${merged.join(',')}}`],
+        )
+      }
+      const photos = await database().query(
+        `SELECT key FROM photos WHERE gone AND player_id = ANY($1::text[])`,
+        [`{${[forgotten.playerId, ...merged].join(',')}}`],
       )
       await dropFiles({ at: forgotten.at, fileIds: photos.map((photo) => text(photo, 'key')) }, now)
       run.forgotten.push(forgotten.playerId)

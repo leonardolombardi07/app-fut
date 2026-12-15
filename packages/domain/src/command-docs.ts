@@ -83,7 +83,7 @@ export const commandDocs = {
   },
   forgetPlayer: {
     description:
-      "Forgets a player of the group whom no person holds, for good: its name becomes the neutral 'Jogador N' (N numbered per group, fixed once given) and its last name, nickname, photo, contact, birth date, body, country, club and code go; position, attributes and playstyles stay, and so does every game, money row and opinion of the group. For a guest's family asking to remove them. Organizers only (roster.edit). Refused for a player linked to a person or held for an erasure (the person erases their own account) and for one already forgotten. A balance still owed stays on 'Jogador N'.",
+      "Forgets a player of the group whom no person holds, for good: its name becomes the neutral 'Jogador N' (N numbered per group, fixed once given) and its last name, nickname, photo, contact, birth date, body, country, club and code go; position, attributes and playstyles stay, and so does every game, money row and opinion of the group. For a guest's family asking to remove them. Organizers only (roster.edit). The players joined into it earlier were the same person: the group's log of links names them by the label too. Refused for a player linked to a person or held for an erasure (the person erases their own account) and for one already forgotten, and with the code unavailable (nothing written) until erasures are open on this server, since their daily run finishes it. A balance still owed stays on 'Jogador N'.",
     trust: true,
     destructive: true,
   },

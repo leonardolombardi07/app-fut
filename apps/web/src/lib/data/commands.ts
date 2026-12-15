@@ -1392,8 +1392,8 @@ export function unlinkPlayer(input: { playerId: string }): Promise<boolean> {
  * "Jogador N", and nothing of who they were stays. Games, money and the
  * group's opinions stay. It cannot be undone.
  */
-export function forgetPlayer(input: { playerId: string }): Promise<boolean> {
-  return send('forgetPlayer', { playerId: PlayerId.parse(input.playerId) })
+export function forgetPlayer(input: { groupId: GroupId; playerId: string }): Promise<boolean> {
+  return send('forgetPlayer', { groupId: input.groupId, playerId: PlayerId.parse(input.playerId) })
 }
 
 /**

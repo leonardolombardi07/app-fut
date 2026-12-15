@@ -11,6 +11,7 @@ import {
   mayAskErasure,
   nextForgottenNumber,
   Player,
+  PlayerLink,
   soleOrganizerGroups,
 } from '../src/index'
 
@@ -127,12 +128,29 @@ describe('forgetting a Player (decision D)', () => {
     contact: { phone: { value: '5521987650001', audience: 'groups' } },
     groupId: 'g',
     membershipId: 'm-ze',
-    standing: { kind: 'member', role: 'guest', billing: 'unset', joinedAt: '2026-01-01T00:00:00.000Z' },
+    standing: {
+      kind: 'member',
+      role: 'guest',
+      billing: 'unset',
+      joinedAt: '2026-01-01T00:00:00.000Z',
+    },
   })
 
   it('numbers past the highest given in the group, never reusing one', () => {
-    expect(nextForgottenNumber([])).toBe(1)
-    expect(nextForgottenNumber([{}, { forgotten: 3 }, { forgotten: 1 }])).toBe(4)
+    expect(nextForgottenNumber([], [])).toBe(1)
+    expect(nextForgottenNumber([{}, { forgotten: 3 }, { forgotten: 1 }], [])).toBe(4)
+    /* A forgotten Player joined into another keeps its number given. */
+    const joined = PlayerLink.parse({
+      id: 'l1',
+      at: '2026-12-14T12:00:00.000Z',
+      groupId: 'g',
+      playerId: 'p-keep',
+      kind: 'joined',
+      merged: 'p-gone',
+      mergedName: 'Jogador 5',
+      mergedForgotten: 5,
+    })
+    expect(nextForgottenNumber([{ forgotten: 3 }], [joined])).toBe(6)
     expect(forgottenName(4)).toBe('Jogador 4')
   })
 
@@ -146,7 +164,12 @@ describe('forgetting a Player (decision D)', () => {
       position: 'centreBack',
       groupId: 'g',
       membershipId: 'm-ze',
-      standing: { kind: 'member', role: 'guest', billing: 'unset', joinedAt: '2026-01-01T00:00:00.000Z' },
+      standing: {
+        kind: 'member',
+        role: 'guest',
+        billing: 'unset',
+        joinedAt: '2026-01-01T00:00:00.000Z',
+      },
     })
   })
 

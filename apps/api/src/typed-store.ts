@@ -624,7 +624,10 @@ export async function readWhole(db: Queryable, way: WholeLoad): Promise<Map<stri
   const rows = new Map<string, Record_[]>()
   if (way === 'each') {
     for (const resource of resourceNames) {
-      rows.set(resource, await db.query(`SELECT ${columnsOf(resource)} FROM ${tableName(resource)}`))
+      rows.set(
+        resource,
+        await db.query(`SELECT ${columnsOf(resource)} FROM ${tableName(resource)}`),
+      )
     }
     return rows
   }
@@ -1359,6 +1362,8 @@ export const maxAttempts = 4
  */
 const joining: ReadonlySet<string> = new Set([
   'mergePlayers',
+  /* Forgetting a Player renames the Players joined into it in the log of links. */
+  'forgetPlayer',
   'linkPlayer',
   'answerGroupInvitation',
 ])

@@ -567,8 +567,8 @@ export const commands = {
    * an erasure too) and for one already forgotten. Cannot be undone.
    */
   forgetPlayer: command({
-    input: z.object({ playerId: PlayerId }),
-    touches: ['players', 'photos'],
+    input: z.object({ groupId: GroupId, playerId: PlayerId }),
+    touches: ['players', 'photos', 'playerLinks'],
   }),
   /**
    * Two Players of one group become one (`roster.edit`): every row of the

@@ -287,6 +287,7 @@ import {
   type ErasedUpload,
   namesUpload,
   uploadUsers,
+  forgottenName,
   forgottenPlayer,
   nextForgottenNumber,
 } from '@repo/domain'
@@ -430,6 +431,12 @@ function probesOf(ctx: Context): Probes {
 export type OpenAreas = {
   /** Holding a court: asking for a booking and confirming one. Giving one up is always open. */
   bookings: boolean
+  /**
+   * Forgetting a guest (`forgetPlayer`, C27.14): open with the erasures, whose
+   * daily run finishes it (the log and the face's bytes). A forget the run
+   * never finishes would leave both behind.
+   */
+  erasures: boolean
 }
 
 type Handler<Name extends CommandName> = (ctx: Context, input: CommandData<Name>) => void
@@ -1890,6 +1897,7 @@ function joinPlayers(
     playerId: next.id,
     merged: merge.id,
     mergedName: displayName(merge),
+    ...(merge.forgotten === undefined ? {} : { mergedForgotten: merge.forgotten }),
     ...who,
   })
   return next
@@ -2563,9 +2571,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   forgetPlayer(ctx, input) {
-    const player = found(ctx.db.get('players', input.playerId), 'Player')
-    const groupId = player.groupId ?? refuse('notFound', 'Player not found')
+    const groupId = input.groupId
     allow(ctx, groupId, 'roster.edit')
+    const player = found(ctx.db.get('players', input.playerId), 'Player')
+    if (player.groupId !== groupId) refuse('notFound', 'Player is not in this group')
+    if (!ctx.open.erasures) refuse('unavailable', 'Forgetting a player is not open yet')
     /* An account holder erases their own account; an organizer never does it for them. */
     if (player.personId !== undefined || player.erasureHold !== undefined) {
       refuse('conflict', 'A person holds this player')
@@ -2573,8 +2583,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (player.forgotten !== undefined) refuse('conflict', 'Already forgotten')
     const number = nextForgottenNumber(
       ctx.db.rows('players').filter((row) => row.groupId === groupId),
+      ctx.db.rows('playerLinks').filter((line) => line.groupId === groupId),
     )
     ctx.db.put('players', forgottenPlayer(player, number))
+    /*
+     * The names of the Players joined into it, which the log of links kept:
+     * they were the same person. The one rewrite of that log besides a join's.
+     */
+    for (const line of ctx.db.rows('playerLinks')) {
+      if (line.kind === 'joined' && line.playerId === player.id) {
+        ctx.db.put('playerLinks', { ...line, mergedName: forgottenName(number) })
+      }
+    }
     /* Every face of them, the one shown and any left over: the server stops keeping the files. */
     for (const photo of ctx.db.rows('photos')) {
       if (photo.playerId === player.id) ctx.db.remove('photos', photo.id)
@@ -7074,7 +7094,10 @@ export function createMockBackend(options: {
   const db = recorder?.db ?? options.db
   const files = options.files ?? memoryFileStore()
   const simulatedChecks = options.simulatedChecks === true
-  const open: OpenAreas = { bookings: options.open?.bookings === true }
+  const open: OpenAreas = {
+    bookings: options.open?.bookings === true,
+    erasures: options.open?.erasures === true,
+  }
 
   function at(): Instant {
     return Instant.parse(options.now().toISOString())

@@ -591,7 +591,7 @@ describe('forgetting a guest (decision D)', () => {
     )
     const owed = balances(world.ledger())
     const added = appendsOnly(world, () => {
-      world.ok('forgetPlayer', { playerId: 'p-ze' }, 'admin')
+      world.ok('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin')
     })
     expect(added).toEqual([])
     /* A debt stays where it was, on the label: nobody can tell who owed it. */
@@ -617,8 +617,8 @@ describe('forgetting a guest (decision D)', () => {
     const world = harness()
     addZe(world)
     addZe(world, 'p-ana', 'photo-ana')
-    world.ok('forgetPlayer', { playerId: 'p-ze' }, 'admin')
-    world.ok('forgetPlayer', { playerId: 'p-ana' }, 'admin')
+    world.ok('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin')
+    world.ok('forgetPlayer', { groupId: group, playerId: 'p-ana' }, 'admin')
     expect(world.db.get('players', 'p-ze')?.firstName).toBe('Jogador 1')
     expect(world.db.get('players', 'p-ana')?.firstName).toBe('Jogador 2')
   })
@@ -626,20 +626,50 @@ describe('forgetting a guest (decision D)', () => {
   it("is the organizers' alone, never on a Player a person holds, and once", () => {
     const world = harness()
     addZe(world)
-    world.refused('forgetPlayer', { playerId: 'p-ze' }, 'member', 'forbidden')
-    world.refused('forgetPlayer', { playerId: 'p-ze' }, null, 'unauthenticated')
-    world.refused('forgetPlayer', { playerId: people.member }, 'admin', 'conflict')
-    world.ok('forgetPlayer', { playerId: 'p-ze' }, 'admin', 'forget-ze')
+    world.refused('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'member', 'forbidden')
+    world.refused('forgetPlayer', { groupId: group, playerId: 'p-ze' }, null, 'unauthenticated')
+    world.refused('forgetPlayer', { groupId: group, playerId: people.member }, 'admin', 'conflict')
+    world.ok('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin', 'forget-ze')
     const rows = world.snapshot()
     /* The same command id again is acknowledged and changes nothing; a new one is refused. */
-    world.ok('forgetPlayer', { playerId: 'p-ze' }, 'admin', 'forget-ze')
+    world.ok('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin', 'forget-ze')
     expect(world.snapshot()).toBe(rows)
-    world.refused('forgetPlayer', { playerId: 'p-ze' }, 'admin', 'conflict')
+    world.refused('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin', 'conflict')
+  })
+
+  it('is refused, writing nothing, while erasures are not open: its finish runs with them', () => {
+    const world = harness({ open: { erasures: false } })
+    addZe(world)
+    const rows = world.snapshot()
+    world.refused('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin', 'unavailable')
+    expect(world.snapshot()).toBe(rows)
+  })
+
+  it('takes the names of the Players joined into it, and never gives a number twice', () => {
+    const world = harness()
+    addZe(world)
+    addZe(world, 'p-ana', 'photo-ana')
+    addZe(world, 'p-bia', 'photo-bia')
+    /* Joined, then forgotten: the line that kept the old name says the label. */
+    world.ok('mergePlayers', { groupId: group, keep: 'p-ze', merge: 'p-ana' }, 'admin')
+    /* Forgotten, then joined away: its number stays given. */
+    world.ok('forgetPlayer', { groupId: group, playerId: 'p-bia' }, 'admin')
+    world.ok('mergePlayers', { groupId: group, keep: 'p-ze', merge: 'p-bia' }, 'admin')
+    world.ok('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin')
+    expect(world.db.get('players', 'p-ze')?.firstName).toBe('Jogador 2')
+    const joined = world.db
+      .rows('playerLinks')
+      .filter((line) => line.kind === 'joined' && line.playerId === 'p-ze')
+    expect(joined.map((line) => (line.kind === 'joined' ? line.mergedName : ''))).toEqual([
+      'Jogador 2',
+      'Jogador 2',
+    ])
+    expect(JSON.stringify(world.db.rows('playerLinks'))).not.toContain('Seu Zé')
   })
 
   it("never forgets a Player held for its person's erasure", () => {
     const world = harness()
     ask(world, 'erasure-1', [group])
-    world.refused('forgetPlayer', { playerId: people.member }, 'admin', 'conflict')
+    world.refused('forgetPlayer', { groupId: group, playerId: people.member }, 'admin', 'conflict')
   })
 })

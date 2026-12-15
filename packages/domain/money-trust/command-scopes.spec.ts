@@ -119,13 +119,14 @@ describe('what each command reads', () => {
     }
   })
 
-  it('reads a whole group only where a Player is folded into another, or a group is deleted or restored', () => {
+  it('reads a whole group only where a Player is folded into another or forgotten, or a group is deleted or restored', () => {
     const whole = commandNames.filter((name) => (declared(name).whole ?? []).length > 0)
     expect(whole.sort()).toEqual(
       [
         'answerGroupInvitation',
         'deleteGroup',
         'erasePerson',
+        'forgetPlayer',
         'linkPlayer',
         'mergePlayers',
         'restoreGroup',
