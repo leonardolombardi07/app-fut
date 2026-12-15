@@ -31,6 +31,7 @@ import {
   isGuest,
   personAsRead,
   playerAsRead,
+  shownAge,
   readerFrom,
   readsCall,
   readsNetworkCard,
@@ -248,7 +249,9 @@ describe('rule 4: a card for anyone signed in, the profile for a group in common
   it('shows Ana, in a group with Bruno, his profile: contact to its audience, never his code or birthday', () => {
     expect(seesRow(as.ana, 'people', brunoPerson, facts('p:bruno'))).toBe(true)
     const seen = personAsRead(as.ana, brunoPerson, today)
-    expect(seen.birthDate).toBe('1990-03-01')
+    /* The year, enough for an age never more than his own; the day is his. */
+    expect(seen.birthDate).toBe('1990')
+    expect(shownAge(seen, today)).toBe(35)
     expect(seen.heightCm).toBe(180)
     expect(seen.contact).toEqual({ whatsapp: { value: '5521987654321', audience: 'groups' } })
     expect(seen.code).toBeUndefined()
@@ -329,6 +332,34 @@ describe('rule 4: a card for anyone signed in, the profile for a group in common
     expect(readsCardPhoto({ id: 'photo-old', playerId: 'bruno' }, shownPhotoOf)).toBe(false)
     expect(readsCardPhoto({ id: 'photo-carlos', playerId: 'carlos' }, shownPhotoOf)).toBe(false)
     expect(readsCardPhoto({ id: 'photo-bruno' }, shownPhotoOf)).toBe(false)
+  })
+})
+
+describe('a birth date: the age to group-mates, the date to who edits it', () => {
+  const linked = Player.parse({
+    id: 'bruno',
+    groupId: quinta,
+    personId: 'bruno',
+    firstName: 'Bruno',
+    ageBand: 'adult',
+    birthDate: '1990-03-01',
+  })
+  const unlinked = Player.parse({
+    id: 'gui',
+    groupId: quinta,
+    firstName: 'Gui',
+    ageBand: 'adult',
+    birthDate: '1995-07-20',
+  })
+
+  it("gives the organizer an unlinked Player's whole date, the record they keep", () => {
+    expect(playerAsRead(as.ana, unlinked, today).birthDate).toBe('1995-07-20')
+  })
+
+  it("gives a group-mate the year only, and a linked Player's date to its person alone", () => {
+    expect(playerAsRead(as.bruno, unlinked, today).birthDate).toBe('1995')
+    expect(playerAsRead(as.ana, linked, today).birthDate).toBe('1990')
+    expect(playerAsRead(as.bruno, linked, today).birthDate).toBe('1990-03-01')
   })
 })
 

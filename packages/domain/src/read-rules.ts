@@ -554,6 +554,15 @@ function groupView(reader: Reader, row: Player): boolean {
   return row.groupId !== undefined && reader.groups.has(row.groupId)
 }
 
+/**
+ * Whether the reader edits this Player's birth date: an unlinked Player's own
+ * record, by who manages its group's roster. A linked Player's is its person's
+ * alone to change.
+ */
+function editsBirth(reader: Reader, row: Player): boolean {
+  return row.personId === undefined && row.groupId !== undefined && reader.roster.has(row.groupId)
+}
+
 /** Whether the row is the reader's own. */
 function isSelf(reader: Reader, row: { id: string; personId?: string | undefined }): boolean {
   return (
@@ -563,13 +572,20 @@ function isSelf(reader: Reader, row: { id: string; personId?: string | undefined
 
 /**
  * What a full profile shows to someone else (rule 4): every field but what is
- * the person's alone, `adultFrom` (a birthday) and their code, and each
- * contact channel only to its audience (they share a group: `groups`).
+ * the person's alone, `adultFrom` (a birthday) and their code, each contact
+ * channel only to its audience (they share a group: `groups`), and of the
+ * birth date only its year, enough for an age (`shownAge`, never more than the
+ * real one) without the birthday. `exactBirth`: the reader edits it.
  */
-function othersView<Row extends Player | Person>(row: Row, at: Instant): Row {
+function othersView<Row extends Player | Person>(
+  row: Row,
+  at: Instant,
+  exactBirth = false,
+): Row {
   const rest = { ...row }
   delete rest.adultFrom
   delete rest.code
+  if (rest.birthDate !== undefined && !exactBirth) rest.birthDate = rest.birthDate.slice(0, 4)
   const contact = contactAsSeen(row, 'groups', at)
   if (contact === undefined) delete rest.contact
   else rest.contact = contact
@@ -585,7 +601,7 @@ function othersView<Row extends Player | Person>(row: Row, at: Instant): Row {
 export function playerAsRead(reader: Reader, stored: Player, at: Instant): Player {
   const row = withoutHold(stored)
   if (isSelf(reader, row)) return row
-  if (fullView(reader, row)) return othersView(row, at)
+  if (fullView(reader, row)) return othersView(row, at, editsBirth(reader, row))
   const photo = shownPhoto(row, at)
   const card: Player = {
     id: row.id,
