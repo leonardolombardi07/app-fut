@@ -294,6 +294,7 @@ import {
   nextForgottenNumber,
   identityIsPersons,
   whoSomeoneIs,
+  idErased,
 } from '@repo/domain'
 import {
   admittedProbes,
@@ -1709,13 +1710,6 @@ function withoutPendingOf(call: OpenCall, selves: ReadonlySet<string>): OpenCall
         : application
     }),
   }
-}
-
-/** Whether a person of this id was erased: their links ended for good, each with a line saying so. */
-function erasedHere(db: Db, personId: string): boolean {
-  return db
-    .rows('playerLinks')
-    .some((line) => line.kind === 'unlinked' && line.erased === true && line.personId === personId)
 }
 
 function actingPerson(ctx: Context): Person {
@@ -5055,7 +5049,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
      * who had it. Once they are erased, starting a Person here would bring
      * that id back for someone else: the group offers the Player instead.
      */
-    if (erasedHere(ctx.db, player.id)) refuse('conflict', 'This id is taken')
+    if (idErased(ctx.db.rows('playerLinks'), player.id)) refuse('conflict', 'This id is taken')
     const person = personFrom(player)
     ctx.db.put('people', person)
     if (player.groupId === undefined) {

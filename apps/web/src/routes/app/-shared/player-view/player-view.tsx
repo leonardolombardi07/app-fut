@@ -31,6 +31,7 @@ import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import {
   useGroup,
   useGroupForm,
+  useIdErased,
   useStanding,
   useToday,
   useViewer,
@@ -102,6 +103,7 @@ function Heading({
   const { can: viewerCan, standing: viewerStanding } = useStanding(groupId, viewerId)
   const overall = membership ? overallOf(membership.attributes, player.position) : null
   const today = useToday()
+  const idErased = useIdErased(groupId, player.id)
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-3 @xl:gap-4">
       <div className="flex min-w-0 flex-col gap-1.5 @xl:gap-2">
@@ -133,10 +135,14 @@ function Heading({
               <FormattedMessage id="profile.guest" />
             </Badge>
           ) : null}
-          {/* Real API only: someone added by hand gets a link to take this profile. */}
+          {/*
+           * Real API only: someone added by hand gets a link to take this
+           * profile; never one an erased person had (the group offers it).
+           */}
           {!prototypeEnabled &&
           membership !== undefined &&
           isGuest(player) &&
+          !idErased &&
           !isMinorOn(player, today) &&
           viewerCan('roster.edit') ? (
             <ClaimLink player={player} />

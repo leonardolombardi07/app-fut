@@ -17,6 +17,7 @@ import {
   coreSubject,
   offerPlayer,
   useGroupInvitations,
+  useIdErased,
   useInvitees,
   usePeopleSearch,
   usePlayers,
@@ -77,6 +78,7 @@ function OfferBody({
   const intl = useIntl()
   const format = useFormat()
   const today = useToday()
+  const idErased = useIdErased(groupId, player.id)
   const [query, setQuery] = useState('')
   const settled = useDeferredValue(query)
   const search = usePeopleSearch(groupId, settled)
@@ -202,8 +204,8 @@ function OfferBody({
           </ul>
         )}
       </section>
-      {/* Real API only: the prototype has no accounts to claim with. */}
-      {!prototypeEnabled && isGuest(player) && !isMinorOn(player, today) ? (
+      {/* Real API only: the prototype has no accounts to claim with; never an erased person's id. */}
+      {!prototypeEnabled && isGuest(player) && !isMinorOn(player, today) && !idErased ? (
         <section className="flex flex-col gap-2" data-testid="link-offer-claim">
           <h3 className="font-semibold">
             <FormattedMessage id="link.offer.noAccount" />

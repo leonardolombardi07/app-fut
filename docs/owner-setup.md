@@ -18,7 +18,7 @@ where".
 | 12 | Google OAuth client, published | in "Testing" | Fill the policy links, publish |
 | 13 | Signals in production (AppSync) | on | Rotate the key by 2027-12-01 |
 | 14 | `ADMIN_TOKEN` rotation | to confirm | Rotate it to a long random value |
-| 15 | Before setting `ERASURES=on` | not started | Four settings, then the switch |
+| 15 | Before setting `ERASURES=on` | a. and b. set, c. read 2026-12-15; waits for the claim fix's release | Decide on `dev`, look at the screenshots, then the switch |
 | 16 | Narrower tokens, previews re-seeded | not started | Four short steps, after the release with C29.3 |
 
 ## 3. AWS: the S3 upload bucket (files)
@@ -44,7 +44,7 @@ past Vercel's 4.5 MB request cap.
 of the database outside Neon.
 
 - **Set up:** the bucket `app-fut-exports-<account id>` in `sa-east-1`: private, SSE-S3,
-  objects expire after 180 days. The IAM user `app-fut-export` may only `s3:PutObject` on it.
+  objects expire after 28 days (item 15 b.). The IAM user `app-fut-export` may only `s3:PutObject` on it.
 - **Values (GitHub, repository settings, Actions):** variables `EXPORT_BUCKET` and
   `EXPORT_REGION` = `sa-east-1`; secrets `EXPORT_ACCESS_KEY_ID` and `EXPORT_SECRET_ACCESS_KEY`.
   Never `EXPORT_ENDPOINT` (it is for non-AWS stores).
@@ -183,80 +183,46 @@ replaced if it may have leaked. **To confirm** whether it was already replaced b
 
 ## 15. Before setting `ERASURES=on`
 
-**What it is for:** the page where a person asks to be erased (`/entrar/apagar`, C27.14) promises
-three things before they confirm: from the date shown their data is erased; "As cópias de segurança
-que guardamos se apagam sozinhas em até 30 dias"; other people's devices drop it when they connect
-again. The first is the daily job's. The second is true only with the four settings below, and
-says nothing they do not make true. Until all four are done the page offers no button: it says to
-write to the contact in the privacy policy.
+**What it is for:** `/entrar/apagar` (C27.14) promises that the person's data goes from the date
+shown, that backups go "em até 30 dias", and that other devices drop it on reconnecting. The
+settings below make the backups part true; until the switch, the page offers no button. The same
+switch opens "Esquecer este jogador" for organizers.
 
-The same switch opens "Esquecer este jogador" for organizers: a guest's photo and name leave the
-log and the files only through the same daily job and the same rule on the bucket.
+- **Needed by:** `ERASURES=on`, only after the release that writes row shape 14 (C27.25) and the
+  one that carries the claim fix (C27.14) are in production; the API keeps erasures shut until a
+  build writes shape 14 (`docs/backend.md`, rule 2).
+- **Copies that count:** Neon's history (item 8), `pre-release/` and rehearsal branches, a copy
+  of production, the nightly exports, old versions of a photo. Sentry and Vercel keep logs only.
 
-- **Needed by:** the API's `ERASURES=on` (Vercel, `app-fut-api`, Production), and only after the
-  release that writes row shape 14 (C27.25) is in production: C27.14's own release only learns it, and the
-  API keeps erasures shut until a build writes it (`docs/backend.md`, rule 2), whatever the
-  variable says. Set the API's variable and the GitHub variable
-  together, last, after a., b. and c.
-- **What counts as a copy here:** the history Neon keeps (6 hours on Free, 7 days on Launch, item
-  8), the `pre-release/<commit>` branch a release keeps, the one-day branch it rehearses on, a
-  copy of production (3 days), the nightly exports, and the old versions of a photo in the upload
-  bucket. Sentry and Vercel keep logs, not copies of the data.
+a. **Done 2026-12-15:** the upload bucket `app-fut-files` has the lifecycle rule `erased` (tag
+   `erased` = `1`: current and old versions expire after 1 day) beside `pending` and
+   `housekeeping`. The API never deletes from S3; it tags an erased person's photos. **Check from
+   2026-12-20:** the test file `objects/zz-lifecycle-test-erased-rule-2026-12-15.txt` has no
+   versions left (`aws s3api list-object-versions --bucket app-fut-files --prefix
+   objects/zz-lifecycle-test-erased-rule-2026-12-15.txt --profile app-fut --region sa-east-1`; a
+   delete marker may stay).
 
-a. **The upload bucket's rule for erased photos** (AWS, S3, `app-fut-files`, Management,
-   Lifecycle rules, Create lifecycle rule). The API never deletes bytes from S3 (it holds no
-   `s3:DeleteObject`); it tags an erased person's photos `erased` = `1`, and this rule removes them.
-   - Name `erased`. Scope: limit with a filter, object tag `erased` with value `1`.
-   - Actions: "Expire current versions of objects" after **1** day; "Permanently delete
-     noncurrent versions of objects" **1** day after they become noncurrent. Nothing else.
-   - The rule from item 3 (`pending` after 1 day, old versions after 30 days) stays as it is.
-   - **What you see:** the bucket's Lifecycle rules list `erased`, Enabled, beside the existing
-     one.
-   - **How you know it worked:** upload any small file to `objects/` by hand, add the tag `erased`
-     = `1` to it (Properties, Tags), and turn on "Show versions". Within four days both the file
-     and its versions are gone (S3 runs lifecycle once a day and may lag a day).
+b. **Done 2026-12-15:** the export bucket's rule `expire-exports` expires exports after **28**
+   days. Versioning stays off.
 
-b. **The export bucket keeps exports 28 days at most** (AWS, S3, `app-fut-exports-<account id>`,
-   Management, Lifecycle rules). Item 4 set 180 days; an export holds every person who was there
-   that night.
-   - Edit the rule: "Expire current versions of objects" after **28** days (30 less the day S3
-     may lag, and the day the export was taken before an erasure).
-   - Versioning stays off (Properties, Bucket Versioning: Disabled). If it was ever on, also
-     "Permanently delete noncurrent versions" after 1 day.
-   - **What you see:** the rule says 28 days; Properties shows versioning Disabled.
-   - **How you know it worked:** in a few days, the bucket holds no `.ndjson.gz` older than 28
-     days (sort by Last modified).
+c. **Read 2026-12-15:** history 6 hours; `pre-release/` branches expire after 7 days; `preview`
+   holds sample data only. **`dev` does not comply:** cut from `production` on 2026-12-07, no
+   expiry. Delete it (or confirm it holds no real person) before 2027-01-06. Never remove an
+   expiry, and never keep a branch of production past 30 days.
 
-c. **Neon keeps copies for days, not weeks** (Neon console, the project, Branches).
-   - The release's `pre-release/<commit>` branches expire 7 days after the run
-     (`apps/api/scripts/pre-release.mjs`), its rehearsal branch after 1 day, a copy of production
-     after 3. Never remove an expiry, and never keep a branch of production by hand past 30 days.
-   - History retention (item 8) stays at 7 days or less.
-   - A restore keeps the replaced state as a branch Neon will not delete: `docs/operations.md`,
-     "Restoring", step 10, empties it once the replay is checked.
-   - **What you see:** every branch but `production` and the restore's kept ones shows an
-     expiry date at most 7 days away.
-   - **How you know it worked:** a week after a release, its `pre-release/` branch is gone from
-     the list.
+**Looked at 2026-12-15** (decision 73) on the real API with PGlite and sample data, at 360 and
+1280: a sample person erased on day 8, their games and money unchanged, the organizers' notice;
+another cancelled by signing in again. The screenshots are with the coordinator. Two faults found
+then are fixed in C27.14: an erased person's Player can no longer get a claim link, and the page
+names them as the group keeps them. d. does not wait for the lawyer's answer to 65 E.
 
-**Before d, you look at it on staging first** (decision 73, 2026-12-15). On staging, with sample
-data only, ask for an erasure as a sample person, let the grace pass (or have an erasure run early
-by the operator), and look at day 8: the person gone, their games and money still the group's, the
-organizers' notice. d. waits for that look, for a., b. and c. done, and for a.'s tagged-file test to
-pass with the old versions gone too. It does not wait for the lawyer's answer to 65 E.
-
-d. **The switch itself:** GitHub, repository settings, Actions, Variables: `ERASURES` = `on`;
-   Vercel, `app-fut-api`, Production: `ERASURES` = `on`; and Vercel, the web app's project,
-   Production: `VITE_SHOW_ERASURES` = `1`. Then a new deployment of both (the "Release" run, item
-   14 step 4 says why).
-   - It uses the existing `API_PRODUCTION_URL` and `ADMIN_TOKEN`.
-   - **Cost:** a minute of Actions a day.
-   - **What you see:** `/entrar/apagar`, signed in, shows "Apagar meus dados" with its button.
-     An organizer finds "Esquecer este jogador" under "..." on a guest's profile.
-     Actions, "Erasures", runs every morning.
-   - **How you know it worked:** run "Erasures" by hand on `main`: it is green and says
-     `0 erased, 0 finished, 0 held, 0 failed.` A red run names a request held (the person came
-     back) or a step that failed: `docs/operations.md`, "Erasures", says what to do.
+d. **The switch:** GitHub, Actions variables, `ERASURES` = `on`; Vercel, `app-fut-api`,
+   Production, `ERASURES` = `on`; the web project, Production, `VITE_SHOW_ERASURES` = `1`; then a
+   new deployment of both (item 14 step 4 says why).
+   - **What you see:** `/entrar/apagar` shows "Apagar meus dados" with its button; Actions,
+     "Erasures", runs every morning.
+   - **How you know it worked:** "Erasures" run by hand on `main` is green and says `0 erased, 0
+     finished, 0 held, 0 failed.` A red run: `docs/operations.md`, "Erasures".
 
 ## 16. Narrower tokens, previews re-seeded (C29.3)
 

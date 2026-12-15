@@ -12,9 +12,10 @@ import {
   GroupId,
   type Membership,
   erasureDueAt,
+  idErased,
   mayAskErasure,
 } from '@repo/domain'
-import { actorFrom, linkOfferOf, membershipsOf, standingIn } from '@repo/mocks'
+import { actorFrom, linkOfferOf, membershipsOf, standingIn, type Db } from '@repo/mocks'
 import { z } from 'zod'
 import {
   claimPath,
@@ -219,7 +220,11 @@ function homeGroups(memberships: readonly Membership[], playerId: string): Set<s
 }
 
 /** Why a player cannot be claimed now, or `null`: asked when a link is made and again when used. */
-function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Refusal | null {
+function unclaimable(
+  db: Db,
+  player: Player,
+  claim: Pick<Claim, 'kind' | 'madeBy'>,
+): Refusal | null {
   /* A minor (`isMinorOn`, nobody while age is ignored) does not sign in: guardian links are not built. */
   if (isMinorOn(player, Instant.parse(new Date().toISOString()))) return 'minor'
   /*
@@ -233,6 +238,8 @@ function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Ref
   }
   /* Held for a person whose erasure waits: a cancel gives it back to them (C27.14). */
   if (player.erasureHold !== undefined) return 'taken'
+  /* An erased person's id (`idErased`): the group offers the Player instead. */
+  if (idErased(db.rows('playerLinks'), player.id)) return 'taken'
   return null
 }
 
@@ -240,9 +247,10 @@ function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Ref
 export async function claimableNow(claim: Claim): Promise<Refusal | null> {
   const { result } = await read((_backend, db) => {
     const id = PlayerId.safeParse(claim.playerId)
-    return id.success ? db.get('players', id.data) : undefined
+    const player = id.success ? db.get('players', id.data) : undefined
+    return player === undefined ? 'notFound' : unclaimable(db, player, claim)
   })
-  return result === undefined ? 'notFound' : unclaimable(result, claim)
+  return result
 }
 
 /** An organizer of the guest's home group asks for a claim link for them. */
@@ -262,7 +270,7 @@ async function claimLinkFor(actor: string, playerId: string): Promise<Response> 
       })
     /* The same answer as for someone who is not there: an outsider learns nothing. */
     if (!organizes) return 'notFound'
-    return unclaimable(player, { kind: 'claim', madeBy: actor }) ?? 'ok'
+    return unclaimable(db, player, { kind: 'claim', madeBy: actor }) ?? 'ok'
   })
   if (result !== 'ok') throw new Refused(result)
   if (await accountOfPlayer(playerId)) throw new Refused('taken')
@@ -292,10 +300,12 @@ async function claimPreview(account: Account, secret: string): Promise<Response>
   )
   const claim = claimOf(record)
   if (claim === null) throw new Refused('badLink')
-  const { result: player } = await read((_backend, db) => {
+  const { result: looked } = await read((_backend, db) => {
     const id = PlayerId.safeParse(claim.playerId)
-    return id.success ? db.get('players', id.data) : undefined
+    const player = id.success ? db.get('players', id.data) : undefined
+    return { player, refusal: player === undefined ? null : unclaimable(db, player, claim) }
   })
+  const player = looked.player
   /* Theirs: the player their Person took the id of, or one linked to their Person. */
   if (
     account.personId !== null &&
@@ -305,8 +315,7 @@ async function claimPreview(account: Account, secret: string): Promise<Response>
   }
   if (hasPlayer(account)) throw new Refused('hasPlayer')
   if (!player) throw new Refused('badLink')
-  const refusal = unclaimable(player, claim)
-  if (refusal !== null) throw new Refused(refusal)
+  if (looked.refusal !== null) throw new Refused(looked.refusal)
   /*
    * What the person takes with it, served as the invitation's `linkOffer`
    * serves it (owner's decision 4, 2026-12-12): the group, the name it uses,
@@ -410,6 +419,18 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
   await keep(claim.kind === 'rebind' ? 'rebound' : 'claimed', claim.playerId, {
     command: claimed.status,
   })
+  if (claimed.status !== 200 && claimed.status !== 204) {
+    /*
+     * The store refused what the check above let through (the profile changed
+     * meanwhile): the account must not stay bound to an id no Person of its
+     * has, or the daily run could take it for an erased person's.
+     */
+    await database().query('UPDATE auth_user SET person_id = NULL WHERE id = $1 AND person_id = $2', [
+      account.userId,
+      personId ?? claim.playerId,
+    ])
+    throw new Refused('taken')
+  }
   return json(200, { playerId: claim.playerId, next: nextOf(request) }, [
     viewerCookieText(claim.playerId, isSecure(request)),
     returnCookieGone,

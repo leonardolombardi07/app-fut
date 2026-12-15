@@ -58,6 +58,7 @@ profile and prints its claim link.
 | --- | --- |
 | A claim link expired or was already used | Make a new one (`link <playerId>`); the old ones stop working |
 | Someone claimed with the wrong Google account, or lost theirs | `node scripts/backend.mjs link <playerId> --rebind`: the old account loses the profile and is signed out; send the new link |
+| `link` answers "This id was an erased person's" | The Player shares an erased person's id and is never claimed again: an organizer offers it to the person's new account ("Enviar o perfil à pessoa") |
 | Google says the app is blocked or "access denied" | Their address is not a test user yet (step 1 above) |
 | A blank page right after signing in | Open `https://app-fut-beta.vercel.app/app` (an old address remembered by the browser) |
 | You lost access yourself | Operator: `link <your playerId> --rebind`, open the link, sign in |
@@ -828,6 +829,10 @@ A run that fails there names the player (`failed  player <id>`).
   while rolled back, an older build let a new account claim a Player that shared the erased
   person's id. Nothing is deleted; the new account is someone else's. Look at that claim in
   `store_commands` and decide with the owner.
+- **failed at `sign-in`, `Another account holds this id`:** an account other than the erased
+  person's is bound to their id (a claim of their old profile that should have been refused).
+  The run deleted nothing of it. Look at that account's claim in `store_events` and decide with
+  the owner; it is not theirs to delete.
 - **failed:** the step and the error. The next run tries again; a step that keeps failing is a
   bug to fix, and the account stays until it is.
 
