@@ -151,7 +151,7 @@ moves to containers when the worker (queue, scheduled jobs) is built, which Verc
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
 | `execute` / `read` / `changesSince` in `store.ts` | two engines behind them (`store_meta.engine`): `rows` (`store_rows`) and `typed` (`typed-store.ts`, a table per resource), both running the prototype's handlers | `typed` only (release N+2); handlers per aggregate |
-| `scope.ts` (`readerOf`, `listAsRead`, `mayReadFile`, `feedScopes`) over `@repo/domain` `read-rules.ts` | who reads which rows, files and changes: the four read rules, on every request | the remaining field cuts of architecture.md section 10 inside a group |
+| `@repo/mocks` `list-as-read.ts` (`listAsRead`, `mayReadFile`, `feedScopes`) and `row-scope.ts` (`scopeOfRow`) over `@repo/domain` `read-rules.ts` | who reads which rows, files and changes: the four read rules, on every request | the remaining field cuts of architecture.md section 10 inside a group |
 | `actorOf(request)` in `session.ts` | Better Auth session cookie; on `/api/mcp`, an agent's OAuth access token through `agentGrantOf` (`channel.ts`) | the same |
 | `app.ts` and its two entries (`node.ts`, `vercel.ts`) | Hono on Node; a Vercel function | the same app in a container |
 | `forward.ts` and `ask.ts` in `apps/web/src/lib/api-link` | the web app's only ways to the API | same |
@@ -366,7 +366,7 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
   `competition_id`, `match_id`, `player_id`, `venue_id`, `membership_id`, `media_id` where the
   row has them; on `ledger` also `kind` and `amount` (`bigint` centavos). Rows that reach their
   group through a parent (an event through its match) get `group_id` and `scope` from the store,
-  written by one function (`scopeOfRow`) and checked by `verify`.
+  written by one function (`scopeOfRow`, `@repo/mocks` `row-scope.ts`) and checked by `verify`.
 - **Constraints** (the list is `typed-schema.ts`): foreign keys from child to parent, all
   `DEFERRABLE INITIALLY DEFERRED`, since a handler may put a child before its parent; unique
   among rows not `gone` (a person once per group, a person's answer once per pelada,
@@ -467,7 +467,7 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
   That is this release's ceiling: memory grows with the data. The way past it is to load per
   scope, which needs each command to say what it reads, a contract change of its own.
 - **The four read rules, on every request** (architecture.md section 10, "Who reads what";
-  C24.6). The rules are pure, in `@repo/domain` `read-rules.ts`; `scope.ts` gathers the facts
+  C24.6). The rules are pure, in `@repo/domain` `read-rules.ts`; `@repo/mocks` `list-as-read.ts` gathers the facts
   they ask (the reader's groups and roles, their Players, the rows' scopes, who a row names) and
   applies them to every list (`GET /api/v1/{resource}`), every file (`GET files|photos|media/{id}`)
   and the change feed, for both engines. Deny by default: a resource no rule names reads nothing,

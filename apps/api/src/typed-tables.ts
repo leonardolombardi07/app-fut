@@ -30,12 +30,6 @@ export type TableSpec = {
    * none for a shared thing).
    */
   derived?: readonly Derived[]
-  /**
-   * Whose a row is. `group`: the row says it (`groupId`); `self`: the row is
-   * the group; `parent`: through the row it belongs to (`scopeOfRow`); the
-   * rest are shared things, each its own scope.
-   */
-  owner: 'group' | 'self' | 'parent' | 'player' | 'venue' | 'club'
 }
 
 /** What `markDeleted` can name, and the table that holds its tombstone. */
@@ -52,44 +46,44 @@ const playerId = text('player_id', 'playerId')
 const venueId = text('venue_id', 'venueId')
 
 export const tables = {
-  players: { table: 'players', owner: 'player', derived: [text('code', 'code')] },
-  people: { table: 'people', owner: 'player', derived: [text('code', 'code')] },
-  venues: { table: 'venues', owner: 'venue', deletable: 'venue' },
-  venueChanges: { table: 'venue_changes', owner: 'venue', derived: [venueId] },
-  clubs: { table: 'clubs', owner: 'club' },
-  bookings: { table: 'bookings', owner: 'venue', derived: [venueId, groupId] },
-  venueMedia: { table: 'venue_media', owner: 'venue', derived: [venueId] },
-  groups: { table: 'groups', owner: 'self', deletable: 'group', derived: [text('group_id', 'id')] },
+  players: { table: 'players', derived: [text('code', 'code')] },
+  people: { table: 'people', derived: [text('code', 'code')] },
+  venues: { table: 'venues', deletable: 'venue' },
+  venueChanges: { table: 'venue_changes', derived: [venueId] },
+  clubs: { table: 'clubs' },
+  bookings: { table: 'bookings', derived: [venueId, groupId] },
+  venueMedia: { table: 'venue_media', derived: [venueId] },
+  groups: { table: 'groups', deletable: 'group', derived: [text('group_id', 'id')] },
   attributeChanges: {
     table: 'attribute_changes',
-    owner: 'group',
+
     appendOnly: true,
     derived: [groupId, text('membership_id', 'membershipId')],
   },
-  invites: { table: 'invites', owner: 'group', derived: [groupId] },
+  invites: { table: 'invites', derived: [groupId] },
   sessions: {
     table: 'sessions',
-    owner: 'group',
+
     deletable: 'session',
     derived: [groupId, text('slug', 'slug')],
   },
-  attendances: { table: 'attendances', owner: 'parent', derived: [sessionId, playerId] },
-  teams: { table: 'teams', owner: 'parent', derived: [sessionId] },
-  nextMatches: { table: 'next_matches', owner: 'parent', derived: [sessionId] },
+  attendances: { table: 'attendances', derived: [sessionId, playerId] },
+  teams: { table: 'teams', derived: [sessionId] },
+  nextMatches: { table: 'next_matches', derived: [sessionId] },
   teamDrafts: {
     table: 'team_drafts',
-    owner: 'parent',
+
     deletable: 'teamDraft',
     derived: [
       text('session_id', 'context,sessionId'),
       text('competition_id', 'context,competitionId'),
     ],
   },
-  tallies: { table: 'tallies', owner: 'parent', appendOnly: true, derived: [sessionId] },
-  ties: { table: 'ties', owner: 'group', derived: [groupId] },
+  tallies: { table: 'tallies', appendOnly: true, derived: [sessionId] },
+  ties: { table: 'ties', derived: [groupId] },
   matches: {
     table: 'matches',
-    owner: 'parent',
+
     derived: [
       text('session_id', 'context,sessionId'),
       text('competition_id', 'context,competitionId'),
@@ -97,13 +91,13 @@ export const tables = {
   },
   matchEvents: {
     table: 'match_events',
-    owner: 'parent',
+
     appendOnly: true,
     derived: [text('match_id', 'matchId')],
   },
   ledger: {
     table: 'ledger',
-    owner: 'group',
+
     appendOnly: true,
     derived: [
       groupId,
@@ -111,49 +105,49 @@ export const tables = {
       { column: 'amount', from: `(body #>> '{amount}')::bigint`, type: 'bigint' },
     ],
   },
-  attachments: { table: 'attachments', owner: 'group', derived: [groupId] },
-  photos: { table: 'photos', owner: 'player', derived: [playerId] },
+  attachments: { table: 'attachments', derived: [groupId] },
+  photos: { table: 'photos', derived: [playerId] },
   mediaFiles: {
     table: 'media_files',
-    owner: 'parent',
+
     derived: [text('group_id', 'owner,groupId'), text('venue_id', 'owner,venueId')],
   },
-  media: { table: 'media', owner: 'group', derived: [groupId] },
-  mediaNotes: { table: 'media_notes', owner: 'parent', derived: [text('media_id', 'mediaId')] },
-  pools: { table: 'pools', owner: 'group', derived: [groupId] },
+  media: { table: 'media', derived: [groupId] },
+  mediaNotes: { table: 'media_notes', derived: [text('media_id', 'mediaId')] },
+  pools: { table: 'pools', derived: [groupId] },
   /* Updated in place once (pending to decided): not append-only, unlike the ledger it feeds. */
-  paymentClaims: { table: 'payment_claims', owner: 'group', derived: [groupId, playerId] },
+  paymentClaims: { table: 'payment_claims', derived: [groupId, playerId] },
   competitions: {
     table: 'competitions',
-    owner: 'group',
+
     deletable: 'competition',
     derived: [groupId, text('slug', 'slug')],
   },
-  rulings: { table: 'rulings', owner: 'parent', appendOnly: true, derived: [competitionId] },
+  rulings: { table: 'rulings', appendOnly: true, derived: [competitionId] },
   competitionLog: {
     table: 'competition_log',
-    owner: 'parent',
+
     appendOnly: true,
     derived: [competitionId],
   },
-  noticesSeen: { table: 'notices_seen', owner: 'parent', derived: [competitionId, playerId] },
-  series: { table: 'series', owner: 'group', derived: [groupId] },
-  polls: { table: 'polls', owner: 'parent', derived: [sessionId] },
-  competitionPolls: { table: 'competition_polls', owner: 'parent', derived: [competitionId] },
-  vouches: { table: 'vouches', owner: 'group', derived: [groupId, playerId] },
-  openCalls: { table: 'open_calls', owner: 'group', derived: [groupId] },
-  availabilities: { table: 'availabilities', owner: 'player', derived: [playerId] },
-  reviews: { table: 'reviews', owner: 'group', derived: [groupId, playerId] },
-  overrides: { table: 'overrides', owner: 'group', appendOnly: true, derived: [groupId] },
+  noticesSeen: { table: 'notices_seen', derived: [competitionId, playerId] },
+  series: { table: 'series', derived: [groupId] },
+  polls: { table: 'polls', derived: [sessionId] },
+  competitionPolls: { table: 'competition_polls', derived: [competitionId] },
+  vouches: { table: 'vouches', derived: [groupId, playerId] },
+  openCalls: { table: 'open_calls', derived: [groupId] },
+  availabilities: { table: 'availabilities', derived: [playerId] },
+  reviews: { table: 'reviews', derived: [groupId, playerId] },
+  overrides: { table: 'overrides', appendOnly: true, derived: [groupId] },
   groupInvitations: {
     table: 'group_invitations',
-    owner: 'group',
+
     derived: [groupId, playerId],
   },
   /* A log: a line is never changed, except re-pointed by a join (`app.rewrite`). */
   playerLinks: {
     table: 'player_links',
-    owner: 'group',
+
     appendOnly: true,
     derived: [groupId, playerId, text('person_id', 'personId')],
   },

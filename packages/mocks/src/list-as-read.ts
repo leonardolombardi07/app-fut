@@ -17,20 +17,19 @@ import {
   type CaixaSeen,
   type RowFacts,
 } from '@repo/domain'
-import { listedRows, readerOf, visibleRows, type Db } from '@repo/mocks'
-import { scopeOfRow, sessionOfRow } from './typed-store'
+import { type Db } from './db'
+import { visibleRows } from './deletions'
+import { scopeOfRow, sessionOfRow } from './row-scope'
+import { listedRows } from './standing'
 
 /*
  * Who reads what (architecture.md section 10, "Who reads what"): the four
- * read rules of `@repo/domain` `read-rules.ts`, on every request. Every list
- * (`GET /api/v1/{resource}`), every file and the change feed pass through
- * here; this module only gathers the facts the rules ask. The named queries
- * answer the same rules in `@repo/mocks` `queries.ts`; a visitor's reads are
- * `publicRows`.
+ * read rules of `@repo/domain` `read-rules.ts`, on every request. The API runs
+ * every list (`GET /api/v1/{resource}`), every file and the change feed
+ * through here, and the money and trust suite runs the same cut; this module
+ * only gathers the facts the rules ask. The named queries answer the same
+ * rules in `queries.ts`; a visitor's reads are `publicRows`.
  */
-
-export type { Reader }
-export { readerOf }
 
 /**
  * The scopes a reader hears of in the change feed: their groups' and

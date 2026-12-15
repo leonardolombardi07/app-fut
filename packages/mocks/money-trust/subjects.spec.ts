@@ -61,6 +61,7 @@ import { seedIds } from '../src/ids'
 import { visibleRows } from '../src/deletions'
 import { closeReads, duePollIds } from '../src/poll-close'
 import { rowsDb } from '../src/rows-db'
+import { listAsRead } from '../src/list-as-read'
 import { readerOf } from '../src/standing'
 import { harness, ids, people, start, subjectEpoch, type Harness, type Person } from './fixture'
 
@@ -4650,7 +4651,13 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
     return shown
   }
 
-  it("sends nobody Ada's ballot, on any path, while she is the one organizer who ranked", async () => {
+  /** The list the API sends (`GET /api/v1/polls`): the same cut as a subject's. */
+  function listed(world: Harness, as: Person) {
+    const at = Instant.parse(world.now().toISOString())
+    return listAsRead(readerOf(world.db, people[as]), world.db, 'polls', at)
+  }
+
+  it("sends nobody Ada's ballot, on any path (the list included), while she is the one organizer who ranked", async () => {
     const world = harness({ subjects: true, shared: true })
     world.ok(
       'finishSession',
@@ -4674,6 +4681,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       before.set(as, opened)
       const shown = shownTo(world, as, opened.rows.polls)
       expect(shown.detail, as).toBe('order')
+      expect(shownTo(world, as, listed(world, as)), as).toEqual(shown)
       /* No "Organizadores: Bruno 5o": the older tab's organizers' part is empty too. */
       const sent = (opened.rows.polls ?? []).map((row) => Poll.parse(row))
       for (const poll of sent) {
@@ -4721,6 +4729,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       ).subjects
       if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
       expect(shownTo(world, as, since.changed.polls).detail, as).toBe('full')
+      expect(shownTo(world, as, listed(world, as)).detail, as).toBe('full')
       held.set(as, await whole(world, as, day))
     }
 
@@ -4735,6 +4744,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
       expect(shownTo(world, as, since.changed.polls).detail, as).toBe('order')
       expect(shownTo(world, as, (await whole(world, as, day)).rows.polls).detail, as).toBe('order')
+      expect(shownTo(world, as, listed(world, as)).detail, as).toBe('order')
     }
   })
 })
