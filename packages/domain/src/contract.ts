@@ -2643,7 +2643,9 @@ export type CommandEnvelope = z.infer<typeof CommandEnvelope>
  * `unavailable`: a command of an area the real API has not opened yet (court
  * bookings, C24.11); nothing was done.
  * `limited`: too many requests of one kind from one account or address in a
- * minute (status 429, with `Retry-After` in seconds); nothing was done.
+ * window (status 429, with `Retry-After` in seconds); nothing was done. Its
+ * message names the seconds too (`limitedMessage`), so a refusal inside a
+ * command batch, which has no header of its own, still says when.
  */
 export const ApiError = z.object({
   error: z.object({
@@ -2662,6 +2664,17 @@ export const ApiError = z.object({
 })
 export type ApiError = z.infer<typeof ApiError>
 export type ApiErrorCode = ApiError['error']['code']
+
+/** What a `limited` refusal says: `retryAfterIn` reads the seconds back. */
+export function limitedMessage(seconds: number): string {
+  return `Too many requests: retry in ${String(seconds)} s`
+}
+
+/** The seconds a `limited` refusal's message names, for `Retry-After` or a client that says when. */
+export function retryAfterIn(message: string): number | undefined {
+  const found = /retry in (\d+) s$/.exec(message)
+  return found ? Number(found[1]) : undefined
+}
 
 export const apiPaths = {
   resource: (resource: ResourceName) => `/api/v1/${resource}`,

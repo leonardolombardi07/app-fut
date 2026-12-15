@@ -38,6 +38,17 @@ export function useFormat() {
       time(instant: string): string {
         return intl.formatTime(instant, { hour: '2-digit', minute: '2-digit' })
       },
+      /**
+       * When a refusal opens again (epoch ms) as "21:43", rounded up to the
+       * whole minute: a time shown without seconds is never early.
+       */
+      retryTime(openAt: number): string {
+        const minute = 60_000
+        return intl.formatTime(Math.ceil(openAt / minute) * minute, {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      },
       /** A 0 to 100 score: "87". An unknown one is a dash, never a zero. */
       score(value: number | null): string {
         return value === null

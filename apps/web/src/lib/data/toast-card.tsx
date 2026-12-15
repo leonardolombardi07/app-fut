@@ -1,6 +1,7 @@
 import { type MessageKey } from '@repo/i18n'
 import { useIntl } from 'react-intl'
 import { Toast } from '@/components/ui/toast'
+import { useFormat } from '@/lib/format'
 import { dismissToast, type Toast as Shown } from './toast-store'
 
 const failureOf: Record<(Shown & { kind: 'failure' })['code'], MessageKey> = {
@@ -23,6 +24,7 @@ const shownFor = { failure: 9000, removed: 7000 }
 /** Loaded when the first toast shows, or once the page is idle (`Toaster`). */
 export function ToastCard({ toast }: { toast: Shown }) {
   const intl = useIntl()
+  const format = useFormat()
   const labels = { dismiss: intl.formatMessage({ id: 'failure.dismiss' }) }
   return (
     <>
@@ -38,7 +40,7 @@ export function ToastCard({ toast }: { toast: Shown }) {
           {toast.code === 'limited' && toast.openAt !== undefined
             ? intl.formatMessage(
                 { id: 'failure.limitedUntil' },
-                { time: intl.formatTime(toast.openAt, { hour: '2-digit', minute: '2-digit' }) },
+                { time: format.retryTime(toast.openAt) },
               )
             : intl.formatMessage({ id: failureOf[toast.code] })}
           {toast.reference === undefined ? null : (
