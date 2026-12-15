@@ -66,6 +66,7 @@ import {
   readFile,
   upload,
 } from './store'
+import { countServed, countUsage } from './usage'
 
 /*
  * The contract's HTTP paths over the real store: the mapping of `@repo/mocks`
@@ -205,6 +206,8 @@ async function answer(request: Request): Promise<Response> {
     channel: channel.kind,
     ...(channel.kind === 'agent' ? { client: channel.client } : {}),
   })
+  /* Beside the count of old lists below: this build was serving today (`usage.ts`). */
+  await countServed()
   /* Before any read or write of the store: the polls past their deadline close (`polls.ts`). */
   if (first !== 'telemetry') {
     const { closeDuePollsSoon } = await import('./polls')
@@ -254,6 +257,15 @@ async function answer(request: Request): Promise<Response> {
     const wait = await limited(request, actor, dry ? 'queries' : 'commands')
     if (wait !== undefined) return wait
     return await command(request, second, actor, origin, channel, dry)
+  }
+  if (second === undefined && method === 'GET' && !url.searchParams.has('subject')) {
+    /*
+     * A whole list: only a web build from before the reads by subject asks
+     * for one. Counted before anything is refused, by who asks and for what,
+     * never by whom (docs/operations.md, "Before the old lists go").
+     */
+    const caller = actor !== null ? 'member' : visiting !== null ? 'visitor' : 'anonymous'
+    await countUsage(`lists:${caller}:${channel.kind}:${isResource(first) ? first : 'other'}`)
   }
   return await rest(request, url, first, second, actor, visiting, origin)
 }
