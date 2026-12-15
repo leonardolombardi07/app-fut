@@ -408,6 +408,28 @@ describe("copying a photo when starting from another group's Player (decision 6)
     expect(world.db.get('players', 'p-new')?.birthDate).toBe('1994-08-17')
   })
 
+  it("never lets an organizer write a linked Player's birth date, so a shortened one cannot go back (C29.3)", async () => {
+    const world = await pictured()
+    expect(world.db.get('players', people.member)?.personId).toBeDefined()
+    expect(world.db.get('players', people.guest)?.personId).toBeUndefined()
+    /* The organizer reads only the year and month of a linked Player's date: any date they send is refused. */
+    world.refused(
+      'updatePlayer',
+      { playerId: people.member, birthDate: '1990-03' },
+      'admin',
+      'forbidden',
+    )
+    world.refused(
+      'updatePlayer',
+      { playerId: people.member, birthDate: null },
+      'admin',
+      'forbidden',
+    )
+    /* An unlinked Player's date is the group's, read whole by whoever edits the roster. */
+    world.ok('updatePlayer', { playerId: people.guest, birthDate: '1994-08-17' }, 'admin')
+    expect(world.db.get('players', people.guest)?.birthDate).toBe('1994-08-17')
+  })
+
   it('is refused, as no such Player, from a group the actor does not run, and writes nothing', async () => {
     const world = await pictured()
     const before = world.snapshot()
