@@ -571,9 +571,9 @@ export const commands = {
   }),
   /**
    * The person's own code, to hand to an organizer. A new one ends the old;
-   * `null` leaves them with none. Adults with an account only. The caller
-   * brings the code as it brings ids in this contract; the real API should
-   * mint it itself and refuse one that is taken.
+   * `null` leaves them with none. Adults with an account only. The API mints
+   * the code itself, one nobody holds, and ignores the one sent (C27.16): read
+   * it back from the person's own subject. The prototype keeps the device's.
    */
   setPersonCode: command({
     input: z.object({ code: PlayerCode.nullable() }),

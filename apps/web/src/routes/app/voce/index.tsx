@@ -7,8 +7,9 @@ import { Avatar } from '@/components/ui/avatar'
 import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useOwnSubjects, usePlayer, useViewer } from '@/lib/data'
+import { useAccountFacts, useOwnSubjects, usePlayer, useViewer } from '@/lib/data'
 import { BrandFooter } from '../-shared/brand'
+import { CodeCard } from '../-shared/code-card'
 import { GroupList, useCreateOffers } from '../-shared/group-switcher'
 import { KeeperCard } from '../-shared/keeper-card'
 import { useMyGroups } from '../-shared/my-groups'
@@ -42,6 +43,7 @@ function YouScreen() {
   const intl = useIntl()
   const viewer = useViewer()
   const player = usePlayer(viewer.playerId, useOwnSubjects())
+  const account = useAccountFacts(viewer.playerId, useOwnSubjects())
   const mine = useMyGroups()
   const offers = useCreateOffers(mine)
   const keeper = player !== undefined && lineOf(player.position) === 'goalkeeper'
@@ -118,6 +120,10 @@ function YouScreen() {
                 </div>
               }
             />
+          ) : null}
+          {/* In no group, the way into one is an organizer's invitation: their code is what to hand over. */}
+          {mine.length === 0 && player !== undefined ? (
+            <CodeCard player={player} claimed={account.claimed} />
           ) : null}
           {/* Someone in no group may still be on a pelada's list, as a guest or a hired keeper. */}
           <Week viewerId={viewer.playerId} quiet={mine.length === 0} />

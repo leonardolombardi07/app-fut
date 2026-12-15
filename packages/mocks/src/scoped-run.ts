@@ -535,6 +535,8 @@ export type ScopedCommand = {
   minted?: readonly string[]
   mint: () => string
   simulatedChecks?: boolean
+  /** Mint a person's code here (`Context.mintsCodes`): from `mint`'s ids, so a replay keeps it. */
+  mintsCodes?: boolean
   open?: Partial<OpenAreas>
   /** Told each read outside the declaration, before it throws. */
   outside?: (read: OutsideRead) => void
@@ -649,6 +651,7 @@ export function scopedPass(command: ScopedCommand, copy: ScopedCopy, minted: str
       },
     },
     simulatedChecks: command.simulatedChecks === true,
+    mintsCodes: command.mintsCodes === true,
     open: command.open ?? {},
     scopeGuard: { mode: 'strict', outside: (read) => told.push(read) },
     ports: portsOf(copy),

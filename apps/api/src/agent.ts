@@ -17,6 +17,8 @@ import {
   type WroteUncut,
 } from '@repo/mocks'
 import { type Channel } from './channel'
+import { codeLookupIn, codesOver, foundByCode, spendCode } from './codes-limit'
+import { limitedMessage } from './limit'
 import { mayFoundGroup } from './invite'
 import { type AgentScope } from './oauth'
 import { checkConfirmation, confirmationAdvice, issueConfirmation } from './confirm'
@@ -46,7 +48,29 @@ export async function runQueryAt(
   input: unknown,
   actor: string | null,
 ): Promise<{ result: QueryResponse; seq: number }> {
-  return await read((backend) => backend.query(name, input, actor))
+  const lookup = actor === null ? undefined : codeLookupIn(name, input)
+  if (actor === null || lookup === undefined) {
+    return await read((backend) => backend.query(name, input, actor))
+  }
+  const wait = await codesWait(actor, lookup)
+  if (wait !== null) return { result: wait, seq: 0 }
+  const answered = await read((backend) => backend.query(name, input, actor))
+  if (!foundByCode(answered.result)) await spendCode(actor, lookup)
+  return answered
+}
+
+/**
+ * Over the hour's misses for looking people up by code (`codes-limit.ts`):
+ * the `limited` answer, else null. Here, so every channel spends it: the
+ * web's queries and commands, a batch, and an agent's tools.
+ */
+async function codesWait(
+  actor: string,
+  groupId: GroupId,
+): Promise<(ApiResponse & QueryResponse & { status: 429 }) | null> {
+  const seconds = await codesOver(actor, groupId)
+  if (seconds === null) return null
+  return { status: 429, body: { error: { code: 'limited', message: limitedMessage(seconds) } } }
 }
 
 /**
@@ -93,8 +117,18 @@ export async function dryRun(
   scopes?: readonly AgentScope[],
 ): Promise<CommandPreview> {
   const envelope = CommandEnvelope.safeParse(body)
+  /* A dry run tells a held code from an unknown one as surely as the command: it spends the same budget. */
+  const lookup =
+    actor === null
+      ? undefined
+      : codeLookupIn(name, envelope.success ? envelope.data.input : undefined)
+  const codes = actor === null || lookup === undefined ? null : await codesWait(actor, lookup)
+  if (codes !== null) return { accepted: false, status: 429, error: codes.body.error, seq: 0 }
   const result = await preview(name, body, actor, envelope.success ? envelope.data.commandId : '')
-  if (!result.accepted) return result
+  if (!result.accepted) {
+    if (actor !== null && lookup !== undefined) await spendCode(actor, lookup)
+    return result
+  }
   const issued =
     actor !== null &&
     (scopes === undefined || scopes.includes('sensitive')) &&
@@ -139,6 +173,29 @@ export async function applyCommand(
   channel: Channel,
   confirmation: string | undefined,
   /** Told what the command wrote into each subject (`POST /api/v1/commands`). */
+  onWrote?: (wrote: WroteUncut[]) => void,
+): Promise<ApiResponse> {
+  const envelope = CommandEnvelope.safeParse(body)
+  const lookup = codeLookupIn(name, envelope.success ? envelope.data.input : undefined)
+  if (lookup === undefined) {
+    return await applyChecked(name, body, actor, origin, channel, confirmation, onWrote)
+  }
+  const codes = await codesWait(actor, lookup)
+  if (codes !== null) return codes
+  const response = await applyChecked(name, body, actor, origin, channel, confirmation, onWrote)
+  /* An invitation the code did not reach, or refused for any other reason, spends a miss. */
+  if (response.status !== 204) await spendCode(actor, lookup)
+  return response
+}
+
+/** `applyCommand` past the code budget. */
+async function applyChecked(
+  name: string,
+  body: unknown,
+  actor: string,
+  origin: string | null,
+  channel: Channel,
+  confirmation: string | undefined,
   onWrote?: (wrote: WroteUncut[]) => void,
 ): Promise<ApiResponse> {
   const envelope = CommandEnvelope.safeParse(body)

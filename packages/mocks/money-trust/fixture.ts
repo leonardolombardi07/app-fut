@@ -4,11 +4,12 @@ import {
   type CommandName,
   type Membership,
   type Player,
+  type PlayerCode,
   type QueryName,
 } from '@repo/domain'
 import { type z } from 'zod'
 import { expect } from 'vitest'
-import { createMockBackend, type ApiResponse } from '../src/backend'
+import { createMockBackend, mintsCodesFor, type ApiResponse } from '../src/backend'
 import { memoryAnswers } from '../src/memory-answers'
 import { runScopedSync, ScopedCopy, type Pass } from '../src/scoped-run'
 import { createSubjectLog } from '../src/subjects'
@@ -254,6 +255,8 @@ export function harness(
   let sent = 0
   /* Ids the scoped runner took for the command being sent, handed out again to the old runner. */
   const again: string[] = []
+  /* The ids the last command sent took: what the API's log records beside it. */
+  let lastIds: readonly string[] = []
   const db = createDb({
     seed: () => world(options.shared === true),
   })
@@ -264,6 +267,8 @@ export function harness(
     now: () => new Date(clock),
     newId: () => again.shift() ?? `minted-${String(++minted)}`,
     simulatedChecks: options.simulatedChecks === true,
+    /* As the API: the code is minted here, never the one sent (C27.16). */
+    mintsCodes: true,
     ...(subjectLog === undefined ? {} : { subjectLog }),
   })
 
@@ -299,6 +304,7 @@ export function harness(
         at: new Date(clock),
         mint: () => `minted-${String(++minted)}`,
         simulatedChecks: options.simulatedChecks === true,
+        mintsCodes: true,
       },
       new ScopedCopy(),
       memoryAnswers(db),
@@ -306,6 +312,7 @@ export function harness(
     const before = stateOf(db)
     const processedBefore = db.wasProcessed(commandId)
     again.push(...scoped.minted)
+    lastIds = [...scoped.minted]
     const response = backend.execute(name, body, actorId)
     expect(again, `${name}: the old runner took fewer ids than the scoped one`).toEqual([])
     expect(scoped.response, `${name}: the scoped runner answered otherwise`).toEqual(response)
@@ -352,6 +359,52 @@ export function harness(
     expect(wasApplied(db, as === null ? null : people[as], commandId)).toBe(false)
   }
 
+  /**
+   * Send a command again from the log, as a restore's replay does (`store.ts`,
+   * `rowsWrite`): at the clock, the ids the log recorded handed out by
+   * position, under the rules a replay runs with (`mintsCodesFor`). Both
+   * runners must answer alike. Returns the answer and how many ids it asked
+   * for: another number than the log has is the API's `idMismatch`, which
+   * stops the replay.
+   */
+  function replay(
+    name: CommandName,
+    input: object,
+    as: Person | null,
+    logged: readonly string[],
+    commandId: string = nextCommandId(),
+  ): { response: ApiResponse; ids: number } {
+    const body = { commandId, input }
+    const actorId = as === null ? null : people[as]
+    let unlogged = 0
+    const scoped = runScopedSync(
+      {
+        name,
+        body,
+        actorId,
+        at: new Date(clock),
+        minted: logged,
+        mint: () => `unlogged-${String(++unlogged)}`,
+        simulatedChecks: options.simulatedChecks === true,
+        mintsCodes: mintsCodesFor(logged),
+      },
+      new ScopedCopy(),
+      memoryAnswers(db),
+    )
+    let taken = 0
+    const replayer = createMockBackend({
+      db,
+      now: () => new Date(clock),
+      newId: () => logged[taken++] ?? `unlogged-${String(taken)}`,
+      simulatedChecks: options.simulatedChecks === true,
+      mintsCodes: mintsCodesFor(logged),
+    })
+    const response = replayer.execute(name, body, actorId)
+    expect(scoped.response, `${name}: the scoped runner replayed otherwise`).toEqual(response)
+    expect(scoped.minted.length, `${name}: the runners asked for other ids`).toBe(taken)
+    return { response, ids: taken }
+  }
+
   function query(name: QueryName, input: object, as: Person | null) {
     return backend.query(name, input, as === null ? null : people[as])
   }
@@ -365,6 +418,9 @@ export function harness(
     send,
     ok,
     refused,
+    replay,
+    /** The ids the last command sent took, as the API's log records them. */
+    idsTaken: () => lastIds,
     query,
     snapshot,
     /** Move the clock to an instant. */
@@ -377,6 +433,13 @@ export function harness(
     player: (who: Person) => db.get('players', people[who]),
     /** Their Person: who they are, the same in every group. */
     person: (who: Person) => db.get('people', people[who]),
+    /** A new code for them, as the API mints it (the one sent is ignored): the code they now hold. */
+    newCode(who: Person): PlayerCode {
+      ok('setPersonCode', { code: 'ZZZZ2345' }, who)
+      const code = db.get('people', people[who])?.code
+      if (code === undefined) throw new Error(`${who} holds no code`)
+      return code
+    },
   }
 }
 

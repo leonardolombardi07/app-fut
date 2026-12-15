@@ -184,8 +184,10 @@ const outsiderReads = hiredDayReads
  * 7: a ranked vote with a voice of fewer than two ballots is sent its order
  * alone (C27.21, decision 60); a device that held its scores and parts reads
  * whole, though no ballot moved.
+ * 8: a waiting invitation names the Person it asks, as a card, to who reads it
+ * (C27.16); a device holding an invitation from before reads whole to get it.
  */
-const rulesVersion = 7
+const rulesVersion = 8
 
 /**
  * A short digest of what this reader may see in a subject (section 4,
@@ -627,7 +629,10 @@ export async function openAll(
  * only; anyone else sees the Player's own recorded name), their photos, the
  * venues named, and the groups named as the reader reads them (a person's own
  * groups beside their `me`, a group that invites them before they are in it),
- * and the leagues their championships play in.
+ * the leagues their championships play in, and the Person a waiting
+ * invitation asks, as rule 4 shows them (C27.16: someone invited by their
+ * code may have no Player anywhere, and the organizers who read the
+ * invitation see who it waits on).
  */
 async function namedOf(
   source: SubjectSource,
@@ -635,6 +640,7 @@ async function namedOf(
   ids: ReadonlySet<string>,
   extra: readonly SubjectChange[],
   held: ReadonlySet<string>,
+  invitees: ReadonlySet<string> = new Set(),
 ): Promise<Record<string, unknown[]>> {
   function wanted(resource: ResourceName): string[] {
     return [
@@ -657,7 +663,7 @@ async function namedOf(
   const groups = first.get('groups') ?? []
   /* A league is named by its championships; one of no group lives in no core, so it travels only here. */
   const series = first.get('series') ?? []
-  const persons = new Set<string>()
+  const persons = new Set<string>(invitees)
   for (const player of players) {
     const group = player.groupId
     if (player.personId === undefined || group === undefined) continue
@@ -725,6 +731,13 @@ function heldBy(answers: readonly SubjectAnswer[]): Set<string> {
 
 function idsOf(rows: Record<string, unknown[]>, into: Set<string>): void {
   for (const list of Object.values(rows)) idsNamedBy(list, into)
+}
+
+/** The Persons the waiting invitations among these rows ask: rows the reader was sent, so read already. */
+function inviteesOf(rows: Record<string, unknown[]>, into: Set<string>): void {
+  for (const row of (rows.groupInvitations ?? []) as Row<'groupInvitations'>[]) {
+    if (row.status === 'pending') into.add(row.personId ?? row.playerId)
+  }
 }
 
 /**
@@ -833,6 +846,7 @@ export async function answerSubjects(
   const travelling = await travellingFor(source, [...wholeRows.values(), ...sinceRows.values()])
   const answers: SubjectAnswer[] = []
   const named = new Set<string>()
+  const invitees = new Set<string>()
   let oldestSince: number | undefined
   for (const [index, asked] of request.subjects.entries()) {
     const open = opened[index]
@@ -845,6 +859,7 @@ export async function answerSubjects(
     if (whole !== undefined) {
       const rows = cutAll(reader, open.opening, open.kind, open.context, whole, travelling)
       idsOf(rows, named)
+      inviteesOf(rows, invitees)
       answers.push({ kind: 'whole', key: asked.key, version, access: open.access, rows })
       continue
     }
@@ -858,6 +873,7 @@ export async function answerSubjects(
       travelling,
     )
     idsOf(changed, named)
+    inviteesOf(changed, invitees)
     answers.push({
       kind: 'since',
       key: asked.key,
@@ -872,7 +888,7 @@ export async function answerSubjects(
   return {
     epoch: source.epoch,
     subjects: answers,
-    named: await namedOf(source, reader, named, namedChanges, heldBy(answers)),
+    named: await namedOf(source, reader, named, namedChanges, heldBy(answers), invitees),
   }
 }
 
@@ -917,7 +933,7 @@ export async function wroteForEach(
     ),
   )
   let at = 0
-  return batch.map((entries) =>
+  const cut = batch.map((entries) =>
     entries.flatMap((entry): Wrote[] => {
       const open = opened[at]
       at += 1
@@ -937,6 +953,20 @@ export async function wroteForEach(
       ]
     }),
   )
+  /*
+   * A new invitation asks someone who may have no Player the device holds:
+   * their card comes with the write, as a read would name it (C27.16).
+   */
+  for (const wrote of cut) {
+    for (const [index, entry] of wrote.entries()) {
+      const invitees = new Set<string>()
+      inviteesOf(entry.changed, invitees)
+      if (invitees.size === 0) continue
+      const named = await namedOf(source, reader, new Set(), [], new Set(), invitees)
+      if (Object.keys(named).length > 0) wrote[index] = { ...entry, named }
+    }
+  }
+  return cut
 }
 
 /* ------------------------------- History pages ------------------------------ */

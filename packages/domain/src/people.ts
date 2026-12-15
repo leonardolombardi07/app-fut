@@ -4,6 +4,7 @@ import { GroupId, GroupInvitationId, Instant, MembershipId, PersonId, PlayerId }
 import { isMinorOn } from './minor'
 import { shownPhoto } from './photo'
 import { PlayerCode, fullName, playerCodeAlphabet, playerCodeLength, type Player } from './player'
+import { type Person } from './person'
 
 /*
  * People belong to the app, not to a group: one `Player`, a `Membership` per
@@ -61,7 +62,10 @@ export function joinWayOf(player: Pick<Player, 'personId'>): 'now' | 'invitation
  * numbers, or the groups the two do not share.
  */
 export type PersonCard = Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'photo'> & {
+  /** The Person's id, as an invitation keeps it (`GroupInvitation.playerId`) and `inviteToGroup` takes it. */
   playerId: PlayerId
+  /** Who they are, the same in every group: what a waiting invitation is compared with. */
+  personId: PersonId
   /** Always `adult`: what web builds before C24.2 expect; a minor (`isMinorOn`) is never on a card. */
   ageBand: 'adult'
   /** Whether there is someone to ask. */
@@ -72,20 +76,24 @@ export type PersonCard = Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'p
 }
 
 function personCardOf(
-  player: Player,
+  person: Pick<
+    Person,
+    'id' | 'firstName' | 'lastName' | 'nickname' | 'photo' | 'ageBand' | 'adultFrom'
+  >,
   reach: Reach,
   groupsInCommon: GroupId[],
   at: Instant,
 ): PersonCard {
-  const photo = shownPhoto(player, at)
+  const photo = shownPhoto(person, at)
   return {
-    playerId: player.id,
-    firstName: player.firstName,
-    ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
-    ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
+    playerId: PlayerId.parse(person.id),
+    personId: person.id,
+    firstName: person.firstName,
+    ...(person.lastName === undefined ? {} : { lastName: person.lastName }),
+    ...(person.nickname === undefined ? {} : { nickname: person.nickname }),
     ...(photo === undefined ? {} : { photo }),
     ageBand: 'adult',
-    account: player.personId === undefined ? 'guest' : 'claimed',
+    account: 'claimed',
     reach,
     groupsInCommon,
   }
@@ -117,6 +125,18 @@ export function codeIn(text: string): PlayerCode | undefined {
 }
 
 /**
+ * Whether what was typed looks like a code typed wrong: as long as one,
+ * letters and digits with a digit among them, yet not a code. The only way
+ * that happens is a 0, O, 1 or I, which codes never carry so that nobody
+ * reads one for the other. Said on the device, with no lookup spent.
+ */
+export function codeSlip(text: string): boolean {
+  if (codeIn(text) !== undefined) return false
+  const whole = text.replace(/[\s-]/g, '').toUpperCase()
+  return whole.length === playerCodeLength && /^[A-Z0-9]+$/.test(whole) && /\d/.test(whole)
+}
+
+/**
  * A code from random numbers, one per character. The domain has no
  * randomness: the caller brings it. The real API mints codes itself.
  */
@@ -127,6 +147,39 @@ export function playerCodeFrom(numbers: readonly number[]): PlayerCode {
     code += playerCodeAlphabet.charAt(number % playerCodeAlphabet.length)
   }
   return PlayerCode.parse(code)
+}
+
+/**
+ * The code a server mints from an id it minted for it (random bits from a
+ * cryptographic source, C27.16): the same id gives the same code, so a
+ * command run again, or replayed from the log, keeps the code it kept. The
+ * id names no row and is never sent to anyone; the command log keeps it, as
+ * it keeps every id a command took, for a replay. Two 32-bit FNV-1a hashes
+ * give the eight characters' 40 bits.
+ */
+export function playerCodeOfId(id: string): PlayerCode {
+  /* Eight characters of 32, at least one of them a digit: about 9.9 x 10^11 codes. */
+  function fnv(seed: number): number {
+    let hash = seed
+    for (let index = 0; index < id.length; index++) {
+      hash ^= id.charCodeAt(index)
+      hash = Math.imul(hash, 0x01000193) >>> 0
+    }
+    return hash
+  }
+  const high = fnv(0x811c9dc5)
+  const low = fnv(0x050c5d1f)
+  const numbers: number[] = []
+  for (let index = 0; index < 6; index++) numbers.push((high >>> (index * 5)) & 31)
+  for (let index = 0; index < 2; index++) numbers.push((low >>> (index * 5)) & 31)
+  /*
+   * Never eight letters, which could be someone's name: a digit (the
+   * alphabet's first eight) takes one place, both chosen from bits not used.
+   */
+  if (numbers.every((number) => number >= 8)) {
+    numbers[(low >>> 10) & 7] = (low >>> 13) & 7
+  }
+  return playerCodeFrom(numbers)
 }
 
 /** "ABCD-2345": easier to read out and to type. */
@@ -143,18 +196,23 @@ export const peopleSearchLimit = 20
 
 /**
  * Who an organizer finds for a group by typing a name or a code: people with an
- * account, not in that group, whom they may reach (`reachOf`). By name, only those they share
- * another group with; by code, the one person it belongs to. Sorted by name.
+ * account, not in that group, whom they may reach (`reachOf`), one card per
+ * Person whatever Players they have, and none. By name, those who share another
+ * group with the organizer through any Player; by code, the one Person who
+ * holds it (`Person.code`). Sorted by name.
  *
- * The mock runs this over every row on the client; the real API runs it and
- * returns the cards alone (architecture.md, "What the mock fakes").
+ * `players` are as shown (`shownPlayer`): their names are their Person's.
+ * The mock runs this over every row; the real API runs the same and returns
+ * the cards alone (architecture.md, "What the mock fakes").
  */
 export function findPeople(input: {
   query: string
+  /** The organizer's Player in the group; every membership of theirs is given under it. */
   viewerId: PlayerId
   /** The group they would join. */
   groupId: GroupId
   players: Iterable<Player>
+  people: Iterable<Person>
   memberships: readonly Pick<Membership, 'groupId' | 'playerId'>[]
   at: Instant
 }): PersonCard[] {
@@ -163,39 +221,64 @@ export function findPeople(input: {
   const words = text.split(/\s+/)
   const code = codeIn(input.query)
 
-  const groupsOf = new Map<PlayerId, Set<GroupId>>()
+  const groupsOfPlayer = new Map<PlayerId, Set<GroupId>>()
   for (const { playerId, groupId } of input.memberships) {
-    const groups = groupsOf.get(playerId)
+    const groups = groupsOfPlayer.get(playerId)
     if (groups) groups.add(groupId)
-    else groupsOf.set(playerId, new Set([groupId]))
+    else groupsOfPlayer.set(playerId, new Set([groupId]))
   }
   const none: ReadonlySet<GroupId> = new Set()
-  const viewerGroups = groupsOf.get(input.viewerId) ?? none
+  const viewerGroups = groupsOfPlayer.get(input.viewerId) ?? none
 
-  const cards: PersonCard[] = []
+  /* A Person's groups are those of every Player of theirs. A guest (no Person) is one group's record, never found. */
+  let viewerPerson: PersonId | undefined
+  const groupsOfPerson = new Map<PersonId, Set<GroupId>>()
+  const named: Player[] = []
   for (const player of input.players) {
-    if (player.id === input.viewerId) continue
-    /* A guest is one group's record, never shared (Person and Player, decision 6): only people with an account are found. */
+    if (player.id === input.viewerId) viewerPerson = player.personId
     if (player.personId === undefined) continue
-    const playerGroups = groupsOf.get(player.id) ?? none
-    if (playerGroups.has(input.groupId)) continue
-    const reach = reachOf({ viewerGroups, playerGroups, player, code, at: input.at })
-    if (reach === undefined) continue
-    const byCode = code !== undefined && player.code === code
-    if (!byCode) {
-      const names = folded(`${player.nickname ?? ''} ${fullName(player)}`)
-      if (!words.every((word) => names.includes(word))) continue
-    }
-    cards.push(
-      personCardOf(
-        player,
-        reach,
-        [...playerGroups].filter((group) => viewerGroups.has(group)),
-        input.at,
-      ),
+    const groups = groupsOfPerson.get(player.personId) ?? new Set<GroupId>()
+    for (const group of groupsOfPlayer.get(player.id) ?? none) groups.add(group)
+    groupsOfPerson.set(player.personId, groups)
+    named.push(player)
+  }
+
+  function cardOf(person: Parameters<typeof personCardOf>[0]): PersonCard | undefined {
+    if (person.id === viewerPerson) return undefined
+    const playerGroups = groupsOfPerson.get(person.id) ?? none
+    if (playerGroups.has(input.groupId)) return undefined
+    const reach = reachOf({ viewerGroups, playerGroups, player: person, code, at: input.at })
+    if (reach === undefined) return undefined
+    return personCardOf(
+      person,
+      reach,
+      [...playerGroups].filter((group) => viewerGroups.has(group)),
+      input.at,
     )
   }
-  return cards
+
+  const cards = new Map<PersonId, PersonCard>()
+  /*
+   * A code is looked up on the Person, who may have no Player anywhere. Eight
+   * letters can also be a name ("Fernanda"): the names are searched too.
+   */
+  if (code !== undefined) {
+    for (const person of input.people) {
+      if (person.code !== code) continue
+      const card = cardOf(person)
+      if (card !== undefined) cards.set(person.id, card)
+    }
+  }
+  for (const player of named) {
+    const personId = player.personId
+    if (personId === undefined || cards.has(personId)) continue
+    const names = folded(`${player.nickname ?? ''} ${fullName(player)}`)
+    if (!words.every((word) => names.includes(word))) continue
+    /* Their names are their Person's, the same on every Player: the card is the Person's. */
+    const card = cardOf({ ...player, id: personId })
+    if (card !== undefined) cards.set(personId, card)
+  }
+  return [...cards.values()]
     .sort((a, b) => fullName(a).localeCompare(fullName(b), 'pt-BR'))
     .slice(0, peopleSearchLimit)
 }

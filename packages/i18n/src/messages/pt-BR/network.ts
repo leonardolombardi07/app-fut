@@ -403,6 +403,10 @@ export const network = {
   'me.code.copy': 'Copiar',
   'me.code.copied': 'Copiado',
   'me.code.renew': 'Gerar novo',
+  'me.code.share': 'Compartilhar',
+  /** What the share sheet sends: the organizer types it in "Já está no app?". */
+  'me.code.share.text':
+    'Meu código no {app}: {code}. Para me convidar para o seu grupo, digite em "Já está no app?".',
   'me.code.needsAccount': 'Confirme seu celular para ter um código.',
   /** Where sign-in is real: a profile nobody signed in to yet. */
   'me.code.needsAccount.signIn': 'Entre com sua conta para ter um código.',

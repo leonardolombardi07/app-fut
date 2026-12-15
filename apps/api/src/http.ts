@@ -43,7 +43,14 @@ import {
 } from '@repo/domain/wire'
 import { note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
-import { knownOver, limitedAnswer, limitedResponse, overLimit, type LimitKind } from './limit'
+import {
+  knownOver,
+  limitedAnswer,
+  limitedResponse,
+  overLimit,
+  retryAfterIn,
+  type LimitKind,
+} from './limit'
 import { observe } from './observe'
 import { callerOf, feedCallerOf } from './channel'
 import { FileStoreFailed, s3Place } from './s3'
@@ -90,6 +97,14 @@ function toResponse(
     const refused = ApiError.safeParse(response.body)
     if (refused.success) {
       note({ outcome: refused.data.error.code, refusal: refused.data.error.message })
+      /* A budget kept past the request's own (`codes-limit.ts`) says when to ask again too. */
+      const seconds =
+        refused.data.error.code === 'limited' ? retryAfterIn(refused.data.error.message) : undefined
+      if (seconds !== undefined) {
+        /* Never kept in `store_events`, as `limitedResponse` says: a flood would write a row per request. */
+        note({ durable: false })
+        return json(response.status, response.body, { ...headers, 'retry-after': String(seconds) })
+      }
     }
   }
   return json(response.status, response.body, headers)

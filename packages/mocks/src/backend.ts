@@ -273,6 +273,7 @@ import {
   joinWayOf,
   reachOf as personReach,
   isMinorOn,
+  playerCodeOfId,
   type PlayerCode,
   deciderOf,
   extraTimeOf,
@@ -393,6 +394,12 @@ type Context = {
    * prototype only; the real API refuses them (`simulated`).
    */
   simulatedChecks: boolean
+  /**
+   * Whether this backend mints a person's code itself (`setPersonCode`),
+   * from an id it mints, ignoring the one sent: the API, so nobody chooses
+   * a code. Off, the prototype takes the device's.
+   */
+  mintsCodes?: boolean
   /** The areas open here (`OpenAreas`); a command of a closed one is refused with `unavailable`. */
   open: OpenAreas
   /** The command being run, whose entry in `commandPermissions` bounds what `allow` may check. */
@@ -1831,15 +1838,47 @@ function linkTo(
 
 /** A Person with a new code, or none. A code is unique among Persons and Players alike. */
 function personWithCode(ctx: Context, person: Person, code: PlayerCode | null): Person {
-  // Mock only: the real API mints the code itself instead of taking the client's.
   const rest = without(person, ['code'])
   if (code === null) return rest
+  if (codeTaken(ctx, person, code)) refuse('conflict', 'This code is taken')
+  return { ...rest, code }
+}
+
+/** Whether someone else holds this code. */
+function codeTaken(ctx: Context, person: Person, code: PlayerCode): boolean {
   const holders = probesOf(ctx).codeHolders(code)
-  const taken =
+  return (
     holders.people.some((row) => row.id !== person.id && row.code === code) ||
     holders.players.some((row) => !sameId(row.id, person.id) && row.code === code)
-  if (taken) refuse('conflict', 'This code is taken')
-  return { ...rest, code }
+  )
+}
+
+/**
+ * Whether a command mints a person's code (`Context.mintsCodes`): always when
+ * it arrives; sent again from the log (a restore's replay), only when the log
+ * recorded ids for it. A replay reproduces what the log recorded: a
+ * `setPersonCode` logged before the API minted codes (C27.16) took no id and
+ * set the code it carries, and keeps that code; one logged since took its ids
+ * and mints the same code from them (`playerCodeOfId`).
+ */
+export function mintsCodesFor(logged?: readonly string[]): boolean {
+  return logged === undefined || logged.length > 0
+}
+
+/** How many codes a mint tries before it gives up: with a million live codes, one in a million is taken. */
+const mintTries = 5
+
+/**
+ * A code nobody holds, minted here from ids the server mints (`playerCodeOfId`),
+ * so the command run again mints the same one. Refused `conflict` in the
+ * near-impossible case that every try is taken: asking again tries others.
+ */
+function mintedCode(ctx: Context, person: Person): PlayerCode {
+  for (let attempt = 0; attempt < mintTries; attempt++) {
+    const code = playerCodeOfId(ctx.newId())
+    if (code !== person.code && !codeTaken(ctx, person, code)) return code
+  }
+  return refuse('conflict', 'No free code was found: ask again')
 }
 
 /**
@@ -2465,7 +2504,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setPersonCode(ctx, input) {
     const person = actingPerson(ctx)
     if (isMinorOn(person, ctx.now)) refuse('forbidden', 'A minor is never found by a code')
-    ctx.db.put('people', personWithCode(ctx, person, input.code))
+    /* The API mints the code: one a device chose could be chosen by anyone (C27.16). */
+    const code =
+      input.code === null || ctx.mintsCodes !== true ? input.code : mintedCode(ctx, person)
+    ctx.db.put('people', personWithCode(ctx, person, code))
   },
 
   setEntryPolicy(ctx, input) {
@@ -6822,6 +6864,8 @@ export function createMockBackend(options: {
    * prototype in the browser turns it on.
    */
   simulatedChecks?: boolean
+  /** Mint a person's code here, ignoring the one sent (`Context.mintsCodes`): the API does. */
+  mintsCodes?: boolean
   /** The areas open here. Each is closed unless asked for: the prototype opens what it shows. */
   open?: Partial<OpenAreas>
   /** Keep subjects and versions in this log, and answer `subjects` and command batches from it. */
@@ -6844,6 +6888,7 @@ export function createMockBackend(options: {
   const db = recorder?.db ?? options.db
   const files = options.files ?? memoryFileStore()
   const simulatedChecks = options.simulatedChecks === true
+  const mintsCodes = options.mintsCodes === true
   const open: OpenAreas = { bookings: options.open?.bookings === true }
 
   function at(): Instant {
@@ -7302,6 +7347,7 @@ export function createMockBackend(options: {
             now: Instant.parse(options.now().toISOString()),
             newId: options.newId,
             simulatedChecks,
+            mintsCodes,
             open,
             ...(options.scopeGuard === undefined ? {} : { guard: options.scopeGuard }),
             ...options.ports,

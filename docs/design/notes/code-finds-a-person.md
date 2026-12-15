@@ -331,7 +331,9 @@ people named.
    he is on Quinta's roster. A second organizer's invitation is refused and the card already
    said so. At 360, 768, 1280 and 1920.
 3. **Guessing is bounded** (`api`):
-   - the `codes` budget, counted on `findPeople` with a code and `inviteToGroup` with a code;
+   - the `codes` budget, counted on `findPeople` with a code and `inviteToGroup` with a code
+     when they find nobody: a guess is almost always a miss, and an organizer's codes are
+     almost always hits;
    - `RATE_LIMIT_CODES` to tune it;
    - `docs/backend.md` "Rate limits" updated.
 

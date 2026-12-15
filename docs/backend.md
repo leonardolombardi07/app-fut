@@ -1106,6 +1106,23 @@ a card in a few seconds, and every phone watching hears of it.
 | `claims` | claim links looked at or taken, emailed links spent (`/api/account/claim`, `/verify`) | 10 | 10 | A person opens one link; a secret has about 190 bits, so this only stops a script. The pages say `failure.limited`. |
 | sign-in | asking for an emailed link, a provider's start and callback | | | Better Auth's own limits and the email caps (above, "Sign-in"), closed when they cannot count, and not under `RATE_LIMITS`. |
 
+**Looking someone up by their code** (C27.16, `codes-limit.ts`) has a budget of its own, an
+**hour** long, beside the kinds above: `findPeople` whose text is a code and `inviteToGroup`
+that carries a code spend it when they **find nobody** (no card reached by the code; a refused
+invitation or dry run), through any channel (the web's queries and commands, a batch, an
+agent's tools; it is counted in `agent.ts`). A lookup that finds the person costs nothing.
+**30 misses an hour per account and 60 per group**, the group's count spent only by that
+group's own organizers, so nobody else can use it up. A code is the only key to someone
+outside the groups the asker shares, and a guess is almost always a miss: at 30 an hour,
+guessing one of a million live codes among 32^8 takes about four years an account. An
+organizer adding a whole team by code in one evening spends a lookup and an invitation per
+person, all hits, and only their typos count. Over it, `limited` (429) with `Retry-After`
+(`retryAfterIn` reads the seconds back from the refusal). Kept in `store_limits` as
+`w:hour:codes:{account}` and `w:hour:codes:g:{group}` (`countOne`), so no migration.
+`RATE_LIMIT_CODES=<account>,<group>` tunes it; `RATE_LIMITS=off` turns it off with the rest.
+Name searches are not counted here: they only find people the asker already shares a group
+with.
+
 Not counted: reading a file's bytes (`GET /files|photos|media/{id}`): a roster shows dozens of
 faces at once, an `<img>` that fails shows nothing and says nothing, and the answer is
 `immutable` for a year, so the browser asks once. Telemetry has its own limits

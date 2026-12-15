@@ -793,7 +793,7 @@ describe('a group beside the subjects that name it', () => {
     expect(await groupsBeside('member')).toContainEqual(stored)
     /* Someone in no group of ours: nothing of it. */
     expect(keysOf('groups', await groupsBeside('outsider'))).not.toContain(ids.group)
-    world.ok('setPersonCode', { code: 'ABCD2345' }, 'outsider')
+    const code = world.newCode('outsider')
     world.ok(
       'inviteToGroup',
       {
@@ -801,7 +801,7 @@ describe('a group beside the subjects that name it', () => {
         groupId: ids.group,
         playerId: people.outsider,
         membershipId: 'm-inv-face',
-        code: 'ABCD2345',
+        code,
       },
       'admin',
     )
@@ -833,6 +833,82 @@ describe('a group beside the subjects that name it', () => {
     )
     /* `me` moves for none of it: a group's row is logged in its core alone (useGroups holds both). */
     expect(me?.kind === 'since' ? me.version : undefined).toBe(mine.version)
+  })
+})
+
+describe('an invitation to someone found by their code (C27.16)', () => {
+  it("sends the invitation and the invitee's card to who runs the roster, to the invitee their own, to a member neither", async () => {
+    const world = harness({ subjects: true })
+    const code = world.newCode('outsider')
+    const sent = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'inviteToGroup',
+            commandId: 'c-inv-code',
+            input: {
+              invitationId: 'inv-code',
+              groupId: ids.group,
+              playerId: people.outsider,
+              membershipId: 'm-inv-code',
+              code,
+            },
+          },
+        ],
+      },
+      people.admin,
+    )
+    if (sent.status !== 200) throw new Error(JSON.stringify(sent.body))
+    const [outcome] = sent.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error('not applied')
+    /* What the organizer's own command wrote names the invitee too: no read needed to show who waits. */
+    const wrote = outcome.wrote.find((entry) => entry.subject === core)
+    expect(keysOf('groupInvitations', wrote?.changed.groupInvitations)).toEqual(['inv-code'])
+    expect(wrote?.named?.people).toEqual([
+      { id: people.outsider, firstName: 'Hugo', ageBand: 'withheld', identityVerified: false },
+    ])
+    /* The organizer: the invitation, and who it waits on as a card (names and face only). */
+    const asAdmin = await read(world, 'admin', [{ key: core }])
+    const [adminCore] = asAdmin.subjects
+    expect(
+      adminCore?.kind === 'whole'
+        ? keysOf('groupInvitations', adminCore.rows.groupInvitations)
+        : [],
+    ).toContain('inv-code')
+    const card = (asAdmin.named.people ?? []).find(
+      (row) => rowKey('people', row as never) === people.outsider,
+    )
+    expect(card).toEqual({
+      id: people.outsider,
+      firstName: 'Hugo',
+      ageBand: 'withheld',
+      identityVerified: false,
+    })
+    expect(card).not.toHaveProperty('code')
+    /* A plain member: neither the invitation nor the card. */
+    const asMember = await read(world, 'member', [{ key: core }])
+    const [memberCore] = asMember.subjects
+    expect(
+      memberCore?.kind === 'whole'
+        ? keysOf('groupInvitations', memberCore.rows.groupInvitations)
+        : [],
+    ).toEqual([])
+    expect(keysOf('people', asMember.named.people)).not.toContain(people.outsider)
+    /* The invitee: their own invitation and the group's face, not its days or fees. */
+    const asInvitee = await read(world, 'outsider', [{ key: `me:${people.outsider}` }])
+    const [me] = asInvitee.subjects
+    expect(
+      me?.kind === 'whole' ? keysOf('groupInvitations', me.rows.groupInvitations) : [],
+    ).toEqual(['inv-code'])
+    const face = (asInvitee.named.groups ?? []).find(
+      (row) => rowKey('groups', row as never) === ids.group,
+    )
+    expect(face).toMatchObject({ id: ids.group, monthlyFee: 0, dropInFee: 0 })
+    expect(face).not.toHaveProperty('slots')
+    /* Once answered, the card no longer travels with the core. */
+    world.ok('answerGroupInvitation', { invitationId: 'inv-code', accept: false }, 'outsider')
+    const after = await read(world, 'admin', [{ key: core }])
+    expect(keysOf('people', after.named.people)).not.toContain(people.outsider)
   })
 })
 

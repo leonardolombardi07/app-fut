@@ -16,6 +16,7 @@ import { Segmented } from '@/components/ui/segmented'
 import {
   coreSubject,
   useGroupInvitations,
+  useInvitees,
   usePeopleSearch,
   usePlayers,
   withdrawGroupInvitation,
@@ -73,9 +74,18 @@ export function FindExisting({
 }) {
   const intl = useIntl()
   const settled = useDeferredValue(query)
-  const found = usePeopleSearch(groupId, settled)
+  const search = usePeopleSearch(groupId, settled)
+  const found = search.people
   const typed = settled.trim()
   const searched = typed.length >= peopleQueryMin
+  /* Why nobody shows: a code typed wrong, the hour's budget for codes, or nobody by that code or name. */
+  const empty = search.slip
+    ? 'create.player.existing.slip'
+    : search.limited
+      ? 'create.player.existing.limited'
+      : search.byCode
+        ? 'create.player.existing.noCode'
+        : 'create.player.existing.empty'
   return (
     <section
       className="flex flex-col gap-2 rounded-xl border border-border p-3"
@@ -97,7 +107,7 @@ export function FindExisting({
       />
       {!searched ? null : found.length === 0 ? (
         <p role="status" className="text-sm text-text-muted" data-testid="person-existing-empty">
-          <FormattedMessage id="create.player.existing.empty" />
+          <FormattedMessage id={empty} />
         </p>
       ) : (
         <ul
@@ -105,7 +115,7 @@ export function FindExisting({
           aria-label={intl.formatMessage({ id: 'create.player.existing.results' })}
         >
           {found.map((person) => (
-            <li key={person.playerId}>
+            <li key={person.personId}>
               <button
                 type="button"
                 disabled={person.block !== undefined}
@@ -148,10 +158,15 @@ export function FindExisting({
   )
 }
 
-/** The way back from an invitation is in sight. */
+/**
+ * The way back from an invitation is in sight. Who it waits on is their
+ * Player here if they have one, else the card the core names (someone found
+ * by their code may be in no group at all).
+ */
 function Waiting({ groupId }: { groupId: GroupId }) {
   const invitations = useGroupInvitations(groupId)
   const players = usePlayers([coreSubject(groupId)])
+  const invitees = useInvitees(groupId)
   if (invitations.length === 0) return null
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2" data-testid="person-waiting">
@@ -160,7 +175,9 @@ function Waiting({ groupId }: { groupId: GroupId }) {
       </h4>
       <ul className="flex flex-col">
         {invitations.map((invitation) => {
-          const player = players.get(invitation.playerId)
+          const player =
+            players.get(invitation.playerId) ??
+            invitees.get(invitation.personId ?? invitation.playerId)
           if (!player) return null
           return (
             <li key={invitation.id} className="flex min-h-12 items-center gap-3 px-2">

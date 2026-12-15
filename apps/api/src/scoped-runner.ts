@@ -12,6 +12,7 @@ import {
   NeedsLoop,
   ScopedCopy,
   maxScopedPasses,
+  mintsCodesFor,
   scopedPass,
   takeAnswers,
   wasApplied,
@@ -414,6 +415,7 @@ export async function scopedWrite(
             : { minted: replay.minted }),
           mint: newEntityId,
           simulatedChecks: simulatedChecks(),
+          mintsCodes: mintsCodesFor(replay?.minted),
           open: openAreas(),
           ...(scopeWatch.outside === undefined ? {} : { outside: scopeWatch.outside }),
         }
@@ -522,6 +524,7 @@ export async function shadowPlan(
     minted,
     mint: newEntityId,
     simulatedChecks: simulatedChecks(),
+    mintsCodes: true,
     open: openAreas(),
   }
   const ran = await runAndPlan(

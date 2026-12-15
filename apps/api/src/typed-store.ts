@@ -14,6 +14,7 @@ import {
 import {
   processedKey,
   subjectWrites,
+  mintsCodesFor,
   wasApplied,
   wroteOf,
   type ApiResponse,
@@ -1462,6 +1463,7 @@ export async function typedWrite(
                 signals: { publish },
                 files: filesIn(tx),
                 simulatedChecks: simulatedChecks(),
+                mintsCodes: mintsCodesFor(replay?.minted),
                 open: openAreas(),
                 scopeGuard: scopeWatch,
               })
