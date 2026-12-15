@@ -8,7 +8,11 @@ import {
   bestOfServed,
   bestShown,
   competitionPollAsRead,
+  competitionVoices,
+  GroupId,
+  oneVoiceShownBallots,
   pollAsRead,
+  voicesAt,
   pollWinner,
   tallyPoll,
   tallyVotes,
@@ -683,7 +687,7 @@ describe('a ranked poll never shows a single ballot (C27.21, decision 60)', () =
       ballots: poll(ballots).ballots,
     })
   }
-  /** Ana is the group's only organizer; she put Bruno fifth. Bruno and Caio ranked too. */
+  /** Ana is the only organizer who ranked, in a group of two voices; she put Bruno fifth. Bruno and Caio ranked too. */
   const anaAlone: readonly Cast[] = [
     ['ana', 'organizer', ['caio', 'dora', 'eva', 'fabio', 'bruno']],
     ['bruno', 'player', ['caio', 'bruno']],
@@ -700,10 +704,10 @@ describe('a ranked poll never shows a single ballot (C27.21, decision 60)', () =
   /** What a result sends besides who is where: any of these lets a ballot be worked back. */
   const detail = /"(score|firsts|parts|weight|ballots)"/
 
-  /** The ranked result as `reader` is sent it, of a day's vote and of a championship's. */
+  /** The ranked result as `reader` is sent it, of a day's vote and of a championship's, with two voices. */
   function sent(ballots: readonly Cast[], reader: string) {
-    const row = pollAsRead(new Set([reader]), poll(ballots))
-    const cup = competitionPollAsRead(new Set([reader]), award(ballots))
+    const row = pollAsRead(new Set([reader]), poll(ballots), 'two')
+    const cup = competitionPollAsRead(new Set([reader]), award(ballots), 'two')
     return {
       day: row.kind === 'bestPlayer' ? row.result : undefined,
       cup: cup.result,
@@ -720,7 +724,11 @@ describe('a ranked poll never shows a single ballot (C27.21, decision 60)', () =
   it('sends Bruno no "Organizadores: Bruno 5o": the order alone, no part, score, first place or count', () => {
     for (const reader of readers) {
       for (const result of Object.values(sent(anaAlone, reader))) {
-        expect(result?.shown, reader).toEqual({ detail: 'order', standings: places(anaAlone) })
+        expect(result?.shown, reader).toEqual({
+          detail: 'order',
+          voices: 'two',
+          standings: places(anaAlone),
+        })
         expect(JSON.stringify(result?.shown), reader).not.toMatch(detail)
       }
     }
@@ -790,6 +798,7 @@ describe('a ranked poll never shows a single ballot (C27.21, decision 60)', () =
     const hers: readonly Cast[] = [anaAlone[0] ?? ['ana', 'organizer', ['caio']]]
     expect(sent(hers, 'bruno').day?.shown).toEqual({
       detail: 'order',
+      voices: 'two',
       standings: ['caio', 'dora', 'eva', 'fabio', 'bruno'].map((playerId, index) => ({
         playerId,
         place: index + 1,
@@ -799,13 +808,199 @@ describe('a ranked poll never shows a single ballot (C27.21, decision 60)', () =
 
   it('crowns from the order what the server crowns from every ballot', () => {
     const stored = poll(anaAlone)
-    const seen = pollAsRead(new Set(['bruno']), stored)
+    const seen = pollAsRead(new Set(['bruno']), stored, 'two')
     expect(pollWinner(seen)).toBe(pollWinner(stored))
     expect(pollWinner(seen)).not.toBeNull()
     expect(
-      bestOfServed(competitionPollAsRead(new Set(['bruno']), award(anaAlone))).standings[0]
-        ?.playerId,
+      bestOfServed(competitionPollAsRead(new Set(['bruno']), award(anaAlone), 'two'), 'two')
+        .standings[0]?.playerId,
     ).toBe(pollWinner(stored))
+  })
+})
+
+describe('a group of fewer than two organizers has one voice (C27.24, decision 68)', () => {
+  const at = '2026-12-15T22:00:00.000Z'
+  type Cast = readonly [voterId: string, voice: 'organizer' | 'player', ranking: readonly string[]]
+  function poll(ballots: readonly Cast[], voices?: 'one' | 'two') {
+    const row = Poll.parse({
+      id: 'poll-best',
+      sessionId: 'session-1',
+      kind: 'bestPlayer',
+      status: 'closed',
+      ballots: ballots.map(([voterId, voice, ranking]) => ({ voterId, voice, ranking, at })),
+      ...(voices === undefined ? {} : { voices }),
+    })
+    if (row.kind !== 'bestPlayer') throw new Error('Not a ranked poll')
+    return row
+  }
+  /** Ana organizes alone; she put Bruno fifth. Bruno and Caio ranked too. */
+  const anaAlone: readonly Cast[] = [
+    ['ana', 'organizer', ['caio', 'dora', 'eva', 'fabio', 'bruno']],
+    ['bruno', 'player', ['caio', 'bruno']],
+    ['caio', 'player', ['bruno', 'dora']],
+  ]
+  const readers = ['ana', 'bruno', 'caio', 'dora'] as const
+  /** What only two voices send: any of these would draw "Organizadores" or "Democracia". */
+  const parts = /"(parts|weight|voice)"/
+
+  it("counts Ana's ranking as any player's: one ranking of every ballot, no parts", () => {
+    const ballots = poll(anaAlone).ballots
+    const shown = bestShown(ballots, 'one')
+    if (shown.detail !== 'single') throw new Error(shown.detail)
+    expect(shown.ballots).toBe(3)
+    expect(JSON.stringify(shown)).not.toMatch(parts)
+    /* Every ballot gives 5 to its first and 1 to its fifth: Caio has 5 + 5 + 0 of 15, first on two of three. */
+    expect(shown.standings[0]?.playerId).toBe('caio')
+    expect(shown.standings[0]?.score).toBeCloseTo(200 / 3)
+    expect(shown.standings[0]?.firsts).toBeCloseTo(2 / 3)
+    /* Had Ana's ballot weighed as a voice of its own, Bruno would not be second. */
+    expect(shown.standings.map((row) => row.playerId).slice(0, 2)).toEqual(['caio', 'bruno'])
+    expect(
+      bestOf(ballots)
+        .standings.map((row) => row.playerId)
+        .slice(0, 2),
+    ).not.toEqual(['caio', 'bruno'])
+  })
+
+  it(`shows the scores from ${String(oneVoiceShownBallots)} ballots in all, the order alone below`, () => {
+    const hers = poll(anaAlone.slice(0, 1)).ballots
+    expect(bestShown(hers, 'one')).toEqual({
+      detail: 'order',
+      voices: 'one',
+      standings: ['caio', 'dora', 'eva', 'fabio', 'bruno'].map((playerId, index) => ({
+        playerId,
+        place: index + 1,
+      })),
+    })
+    /* With two, each voter would work out the other's ranking from their own (the owner, 2026-12-15). */
+    expect(bestShown(poll(anaAlone.slice(0, 2)).ballots, 'one').detail).toBe('order')
+    expect(bestShown(poll(anaAlone).ballots, 'one').detail).toBe('single')
+    expect(oneVoiceShownBallots).toBe(3)
+  })
+
+  it('sends every reader, Ana included, the same one-voice result of a vote closed with one voice', () => {
+    const stored = poll(anaAlone, 'one')
+    for (const reader of readers) {
+      const seen = pollAsRead(new Set([reader]), stored, 'two')
+      if (seen.kind !== 'bestPlayer') throw new Error(reader)
+      /* Closed: its own stamp counts, not the voices the group has now. */
+      expect(seen.result?.shown, reader).toEqual(bestShown(stored.ballots, 'one'))
+      expect(
+        seen.ballots.every((ballot) => ballot.voterId === reader),
+        reader,
+      ).toBe(true)
+    }
+    expect(pollWinner(stored)).toBe('caio')
+  })
+
+  it("counts an open vote with the group's voices now, and a closed one with its own", () => {
+    function detailOf(row: Poll, voices: 'one' | 'two'): string | undefined {
+      const seen = pollAsRead(new Set(['bruno']), row, voices)
+      return seen.kind === 'bestPlayer' ? seen.result?.shown.detail : undefined
+    }
+    const open = { ...poll(anaAlone), status: 'open' as const }
+    expect(detailOf(open, 'one')).toBe('single')
+    expect(detailOf(open, 'two')).toBe('order')
+    /* A vote closed with two voices stays so, whatever the group has become. */
+    expect(detailOf(poll(anaAlone, 'two'), 'one')).toBe('order')
+    /* A vote closed before the log has no stamp: two voices, as it was counted then (decision A). */
+    expect(detailOf(poll(anaAlone), 'one')).toBe('order')
+  })
+
+  it('gives an older tab (f849ab12) a one-voice result as a vote no organizer ranked', () => {
+    const OldStanding = z.object({
+      playerId: z.string(),
+      place: z.number().int().positive(),
+      score: z.number().nonnegative(),
+      firsts: z.number().nonnegative(),
+    })
+    const OldPart = z.object({
+      voice: z.enum(['organizer', 'player']),
+      ballots: z.number().int().nonnegative(),
+      weight: z.number().nonnegative(),
+      standings: z.array(OldStanding),
+    })
+    const OldResult = z.object({
+      best: z.object({
+        standings: z.array(OldStanding),
+        parts: z.object({ organizer: OldPart, player: OldPart }),
+      }),
+    })
+    const seen = pollAsRead(new Set(['bruno']), poll(anaAlone, 'one'), 'one')
+    if (seen.kind !== 'bestPlayer') throw new Error(seen.kind)
+    const old = OldResult.parse(JSON.parse(JSON.stringify(seen.result)))
+    const shown = bestShown(poll(anaAlone).ballots, 'one')
+    expect(old.best.standings).toEqual(shown.standings)
+    /* No organizer part to subtract: all of it is the players'. */
+    expect(old.best.parts.organizer).toEqual({
+      voice: 'organizer',
+      ballots: 0,
+      weight: 0,
+      standings: [],
+    })
+    expect(old.best.parts.player).toMatchObject({ ballots: 3, weight: 1 })
+  })
+
+  it('reads the voices from the log line in force, and two where no line is (never guessed)', () => {
+    const log = [
+      { at: Instant.parse('2026-01-01T00:00:00.000Z'), count: 1 },
+      { at: Instant.parse('2026-06-01T00:00:00.000Z'), count: 2 },
+      { at: Instant.parse('2026-09-01T00:00:00.000Z'), count: 1 },
+    ]
+    expect(voicesAt(log, Instant.parse('2025-12-31T00:00:00.000Z'))).toBe('two')
+    expect(voicesAt(log, Instant.parse('2026-03-01T00:00:00.000Z'))).toBe('one')
+    expect(voicesAt(log, Instant.parse('2026-06-01T00:00:00.000Z'))).toBe('two')
+    expect(voicesAt(log, Instant.parse('2026-12-01T00:00:00.000Z'))).toBe('one')
+    expect(voicesAt(undefined, Instant.parse(at))).toBe('two')
+    expect(voicesAt([{ at: Instant.parse(at), count: 0 }], Instant.parse(at))).toBe('one')
+  })
+
+  it('counts a championship of no group with one voice, and a closed one at its close', () => {
+    const finished = {
+      groupId: undefined,
+      status: 'finished' as const,
+      finishedAt: Instant.parse('2026-07-01T00:00:00.000Z'),
+      voteClosedAt: undefined,
+    }
+    const now = Instant.parse('2026-12-15T00:00:00.000Z')
+    expect(competitionVoices(finished, undefined, now)).toBe('one')
+    const log = [
+      { at: Instant.parse('2026-01-01T00:00:00.000Z'), count: 2 },
+      { at: Instant.parse('2026-08-01T00:00:00.000Z'), count: 1 },
+    ]
+    /* Its vote ran out a week after it finished, with two organizers: a later loss changes nothing. */
+    expect(
+      competitionVoices({ ...finished, groupId: GroupId.parse(quinta) }, { organizers: log }, now),
+    ).toBe('two')
+    /* Closed by hand after the second left: one voice. */
+    expect(
+      competitionVoices(
+        {
+          ...finished,
+          groupId: GroupId.parse(quinta),
+          voteClosedAt: Instant.parse('2026-08-02T00:00:00.000Z'),
+        },
+        { organizers: log },
+        now,
+      ),
+    ).toBe('one')
+  })
+
+  it("sends the group's log of organizers to nobody", () => {
+    const group = Group.parse({
+      id: quinta,
+      name: 'Quinta',
+      slots: [{ id: 'slot', weekday: 4, startTime: '20:00', venueId: 'v' }],
+      monthlyFee: 0,
+      dropInFee: 0,
+      entryPolicy: { kind: 'open' },
+      timeZone: 'America/Sao_Paulo',
+      createdAt: today,
+      organizers: [{ at: today, count: 1 }],
+    })
+    for (const who of everyone) {
+      expect('organizers' in groupAsRead(as[who], group), who).toBe(false)
+    }
   })
 })
 
@@ -852,11 +1047,11 @@ describe('a poll as each reader gets it (C27.9)', () => {
       ['dora', []],
     ] as const) {
       const selves = new Set<string>([reader])
-      const goalSeen = pollAsRead(selves, goal)
-      const bestSeen = pollAsRead(selves, best)
+      const goalSeen = pollAsRead(selves, goal, 'two')
+      const bestSeen = pollAsRead(selves, best, 'two')
       expect(voters(goalSeen), reader).toEqual(own)
       expect(voters(bestSeen), reader).toEqual(own)
-      const awardSeen = competitionPollAsRead(selves, award)
+      const awardSeen = competitionPollAsRead(selves, award, 'two')
       expect(
         awardSeen.ballots.map((ballot) => ballot.voterId),
         reader,
@@ -867,30 +1062,31 @@ describe('a poll as each reader gets it (C27.9)', () => {
       }
       if (best.kind === 'bestPlayer' && bestSeen.kind === 'bestPlayer') {
         /* One organizer ranked: the order alone (decision 60). */
-        expect(bestSeen.result?.shown, reader).toEqual(bestShown(bestOf(best.ballots)))
+        expect(bestSeen.result?.shown, reader).toEqual(bestShown(best.ballots, 'two'))
         expect(bestSeen.result?.shown.detail, reader).toBe('order')
-        expect(awardSeen.result?.shown, reader).toEqual(bestShown(bestOf(best.ballots)))
+        expect(awardSeen.result?.shown, reader).toEqual(bestShown(best.ballots, 'two'))
       }
     }
   })
 
   it("crowns and counts on the device what the server counted, not the reader's own pick", () => {
-    const seen = pollAsRead(new Set(['caio']), best)
+    const seen = pollAsRead(new Set(['caio']), best, 'two')
     /* Caio's own ballot puts Bruno first; everyone's puts Caio first. */
     expect(pollWinner(seen)).toBe('caio')
     expect(pollWinner(seen)).toBe(pollWinner(best))
-    const goalSeen = pollAsRead(new Set(['caio']), goal)
+    const goalSeen = pollAsRead(new Set(['caio']), goal, 'two')
     expect(goalSeen.kind === 'bestGoal' ? tallyPoll(goalSeen) : []).toEqual([
       { choiceId: 'caio', votes: 2 },
       { choiceId: 'ana', votes: 1 },
     ])
     expect(
-      bestOfServed(competitionPollAsRead(new Set(['caio']), award)).standings[0]?.playerId,
+      bestOfServed(competitionPollAsRead(new Set(['caio']), award, 'two'), 'two').standings[0]
+        ?.playerId,
     ).toBe('caio')
   })
 
   it('parses as a row, and an older reader without the count still parses it', () => {
-    const seen = pollAsRead(new Set(['ana']), best)
+    const seen = pollAsRead(new Set(['ana']), best, 'two')
     expect(Poll.parse(JSON.parse(JSON.stringify(seen)))).toEqual(seen)
     const older: Record<string, unknown> = { ...seen }
     delete older.result

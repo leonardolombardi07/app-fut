@@ -22,6 +22,9 @@ import {
   bestShown,
   competitionPollAsRead,
   pollAsRead,
+  pollClosesAt,
+  pollWinner,
+  type Voices,
   personAsRead,
   playerAsRead,
   shownAsSent,
@@ -60,9 +63,11 @@ import { createSeed } from '../src/seed'
 import { seedIds } from '../src/ids'
 import { visibleRows } from '../src/deletions'
 import { closeReads, duePollIds } from '../src/poll-close'
+import { startOrganizerLogs, voicesOfGroupAt } from '../src/organizers'
 import { rowsDb } from '../src/rows-db'
 import { listAsRead } from '../src/list-as-read'
 import { readerOf } from '../src/standing'
+import { type OpenAreas } from '../src/backend'
 import { harness, ids, people, start, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*
@@ -4469,6 +4474,20 @@ describe("a hired reader's own groups and the group they were hired by (C27.10)"
   })
 })
 
+/**
+ * The voices a stored ranked vote is counted with now (decision 68): its own
+ * once closed, its group's organizers while open.
+ */
+function voicesNowOf(world: Harness, stored: Row<'polls'>): Voices {
+  if (stored.kind !== 'bestPlayer') return 'two'
+  if (stored.status === 'closed') return stored.voices ?? 'two'
+  return voicesOfGroupAt(
+    world.db,
+    world.db.get('sessions', stored.sessionId)?.groupId,
+    Instant.parse(world.now().toISOString()),
+  )
+}
+
 describe('polls by subject (C27.9)', () => {
   /** Of a poll row as sent: the voters it names. */
   function votersOf(row: unknown): string[] {
@@ -4491,12 +4510,13 @@ describe('polls by subject (C27.9)', () => {
         votersOf(sent).every((voter) => selves.has(voter)),
         `${sent.id} to ${as}`,
       ).toBe(true)
-      expect(sent, `${sent.id} to ${as}`).toEqual(pollAsRead(selves, stored))
+      const voices = voicesNowOf(world, stored)
+      expect(sent, `${sent.id} to ${as}`).toEqual(pollAsRead(selves, stored, voices))
       if (stored.kind === 'bestGoal' && sent.kind === 'bestGoal') {
         expect(sent.result?.tally, sent.id).toEqual(tallyVotes(stored.votes))
       }
       if (stored.kind === 'bestPlayer' && sent.kind === 'bestPlayer') {
-        expect(sent.result?.shown, sent.id).toEqual(bestShown(bestOf(stored.ballots)))
+        expect(sent.result?.shown, sent.id).toEqual(bestShown(stored.ballots, voices))
       }
     }
     return rows?.length ?? 0
@@ -4657,14 +4677,15 @@ describe('polls by subject (C27.9)', () => {
     if (row === undefined) throw new Error('no award poll')
     for (const as of ['admin', 'member', 'guest'] as const) {
       const sent = (await whole(world, as, 'cup:cup-award')).rows.competitionPolls ?? []
-      expect(sent, as).toEqual([competitionPollAsRead(new Set([people[as]]), row)])
+      /* The group keeps no log of organizers in this world: two voices, as before decision 68. */
+      expect(sent, as).toEqual([competitionPollAsRead(new Set([people[as]]), row, 'two')])
       const [poll] = sent as Row<'competitionPolls'>[]
       expect(
         poll?.ballots.every((ballot) => ballot.voterId === people[as]),
         as,
       ).toBe(true)
       /* One organizer ranked: the order alone (C27.21, decision 60). */
-      expect(poll?.result?.shown, as).toEqual(bestShown(bestOf(row.ballots)))
+      expect(poll?.result?.shown, as).toEqual(bestShown(row.ballots, 'two'))
       expect(poll?.result?.shown.detail, as).toBe('order')
     }
   })
@@ -4684,14 +4705,15 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
     if (sent?.kind !== 'bestPlayer' || stored?.kind !== 'bestPlayer') {
       throw new Error(`no ranked vote to ${as}`)
     }
-    expect(sent, as).toEqual(pollAsRead(new Set([people[as]]), stored))
+    const voices = voicesNowOf(world, stored)
+    expect(sent, as).toEqual(pollAsRead(new Set([people[as]]), stored, voices))
     expect(
       sent.ballots.every((ballot) => ballot.voterId === people[as]),
       as,
     ).toBe(true)
     const shown = sent.result?.shown
     if (shown === undefined) throw new Error(`no result to ${as}`)
-    expect(shown, as).toEqual(bestShown(bestOf(stored.ballots)))
+    expect(shown, as).toEqual(bestShown(stored.ballots, voices))
     if (shown.detail === 'order') {
       expect(JSON.stringify(shown), as).not.toMatch(detail)
       expect(
@@ -4798,6 +4820,364 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       expect(shownTo(world, as, since.changed.polls).detail, as).toBe('order')
       expect(shownTo(world, as, (await whole(world, as, day)).rows.polls).detail, as).toBe('order')
       expect(shownTo(world, as, listed(world, as)).detail, as).toBe('order')
+    }
+  })
+})
+
+describe('a group of fewer than two organizers has one voice, by command and subject (C27.24, decision 68)', () => {
+  const finished = '2026-12-10T22:00:00.000Z'
+  /** The release that starts every group's log of organizers (its upgrade). */
+  const released = Instant.parse('2026-12-01T00:00:00.000Z')
+  /** What only two voices send: any of these would draw "Organizadores" or "Democracia". */
+  const parts = /"(parts|weight|voice)"/
+  const readers = ['admin', 'member', 'monthly', 'guest'] as const
+
+  /** Tonight finished in a group whose log the upgrade started: Ada organizes it alone. */
+  function aloneTonight(open: Partial<OpenAreas> = {}) {
+    const world = harness({ subjects: true, shared: true, open })
+    world.at(finished)
+    startOrganizerLogs(world.db, () => released)
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-v', courtEntryId: 'court-v' },
+      'admin',
+    )
+    return world
+  }
+
+  function rank(world: Harness, as: Person, ranking: string[]) {
+    world.ok('submitBallot', { sessionId: ids.live, pollId: 'poll-v', ranking }, as)
+  }
+
+  /** The day's ranked vote as sent to `as`: the reader's own ballot at most, and one count for all. */
+  function shownTo(world: Harness, as: Person, rows: readonly unknown[] | undefined) {
+    const sent = (rows ?? []).map((row) => Poll.parse(row)).find((row) => row.id === 'poll-v')
+    const stored = world.db.get('polls', 'poll-v')
+    if (sent?.kind !== 'bestPlayer' || stored?.kind !== 'bestPlayer') {
+      throw new Error(`no ranked vote to ${as}`)
+    }
+    expect(sent, as).toEqual(pollAsRead(new Set([people[as]]), stored, voicesNowOf(world, stored)))
+    expect(
+      sent.ballots.every((ballot) => ballot.voterId === people[as]),
+      as,
+    ).toBe(true)
+    const shown = sent.result?.shown
+    if (shown === undefined) throw new Error(`no result to ${as}`)
+    return shown
+  }
+
+  /** The list the API sends (`GET /api/v1/polls`). */
+  function listed(world: Harness, as: Person) {
+    const at = Instant.parse(world.now().toISOString())
+    return listAsRead(readerOf(world.db, people[as]), world.db, 'polls', at)
+  }
+
+  function logOf(world: Harness): number[] {
+    return (world.db.get('groups', ids.group)?.organizers ?? []).map((line) => line.count)
+  }
+
+  it("counts Ada's ranking as any player's, with scores from three rankings, on every path", async () => {
+    const world = aloneTonight()
+    expect(logOf(world)).toEqual([1])
+    rank(world, 'admin', [people.monthly, people.member])
+    /* Two rankings: each voter could work the other's out, so still the order alone. */
+    rank(world, 'hired', [people.member])
+    const held = new Map<Person, Awaited<ReturnType<typeof whole>>>()
+    for (const as of readers) {
+      const opened = await whole(world, as, day)
+      held.set(as, opened)
+      /* Fewer than three rankings: the order, said as one voice's. */
+      const shown = shownTo(world, as, opened.rows.polls)
+      expect(shown, as).toEqual({
+        detail: 'order',
+        voices: 'one',
+        standings: [
+          { playerId: people.member, place: 1 },
+          { playerId: people.monthly, place: 2 },
+        ],
+      })
+      expect(shownTo(world, as, listed(world, as)), as).toEqual(shown)
+    }
+
+    /* A third player ranks: three rankings in all, the scores show, and no part does. */
+    const answered = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'submitBallot',
+            commandId: 'c-one-voice',
+            input: { sessionId: ids.live, pollId: 'poll-v', ranking: [people.member] },
+          },
+        ],
+      },
+      people.dropIn,
+    )
+    if (answered.status !== 200) throw new Error(JSON.stringify(answered.body))
+    const [outcome] = answered.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error(JSON.stringify(outcome))
+    const wrote = shownTo(
+      world,
+      'dropIn',
+      outcome.wrote.find((entry) => entry.subject === day)?.changed.polls,
+    )
+    if (wrote.detail !== 'single') throw new Error(wrote.detail)
+    expect(wrote.ballots).toBe(3)
+    expect(JSON.stringify(wrote)).not.toMatch(parts)
+    /* Equal weight: Bruno's 4 + 5 + 5 beat Caio's 5, though the organizer put Caio first. */
+    expect(wrote.standings.map((row) => row.playerId)).toEqual([people.member, people.monthly])
+    for (const as of readers) {
+      const from = held.get(as)
+      if (from === undefined) throw new Error(as)
+      const [since] = (
+        await read(world, as, [{ key: day, since: from.version, access: from.access }])
+      ).subjects
+      if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
+      expect(shownTo(world, as, since.changed.polls), as).toEqual(wrote)
+      expect(shownTo(world, as, listed(world, as)), as).toEqual(wrote)
+    }
+    /* Her ballot is still stamped an organizer's: one voice is how it is counted, not who she is. */
+    const stored = world.db.get('polls', 'poll-v')
+    expect(
+      stored?.kind === 'bestPlayer' ? stored.ballots.map((ballot) => ballot.voice) : [],
+    ).toEqual(['organizer', 'player', 'player'])
+    /* An older tab (f849ab12) draws it as a vote nobody organizes: all of it in the players' part. */
+    const sent = (await whole(world, 'member', day)).rows.polls?.map((row) => Poll.parse(row))
+    const best = sent?.find((row) => row.id === 'poll-v')
+    if (best?.kind !== 'bestPlayer') throw new Error('no ranked vote')
+    expect(best.result?.best.parts.organizer.ballots).toBe(0)
+    expect(best.result?.best.parts.player.ballots).toBe(3)
+    expect(best.result?.best.standings).toEqual(wrote.standings)
+  })
+
+  it('takes a second organizer to the open vote, fixes the voices at its close, and a later loss changes nothing', async () => {
+    const world = aloneTonight()
+    rank(world, 'admin', [people.monthly, people.member])
+    rank(world, 'hired', [people.member])
+    const before = new Map<Person, Awaited<ReturnType<typeof whole>>>()
+    for (const as of readers) before.set(as, await whole(world, as, day))
+
+    /* Caio becomes an organizer: two voices from now on, and the open vote counts so. */
+    world.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
+    expect(logOf(world)).toEqual([1, 2])
+    for (const as of readers) {
+      const from = before.get(as)
+      if (from === undefined) throw new Error(as)
+      /* No ballot moved, but how it counts did: each device reads the day whole. */
+      const [again] = (
+        await read(world, as, [{ key: day, since: from.version, access: from.access }])
+      ).subjects
+      if (again?.kind !== 'whole') throw new Error(`${as}: ${String(again?.kind)}`)
+      expect(shownTo(world, as, again.rows.polls), as).toMatchObject({
+        detail: 'order',
+        voices: 'two',
+      })
+      expect(shownTo(world, as, listed(world, as)).detail, as).toBe('order')
+    }
+
+    /* Closed with two organizers: so it is counted from then on. */
+    world.ok('closePoll', { pollId: 'poll-v' }, 'admin')
+    const closed = world.db.get('polls', 'poll-v')
+    expect(closed?.kind === 'bestPlayer' ? closed.voices : undefined).toBe('two')
+    const crowned = closed === undefined ? null : pollWinner(closed)
+
+    /* Caio steps down: the group is back to one voice, the closed vote is not. */
+    world.ok('updatePlayer', { playerId: people.monthly, role: 'member' }, 'admin')
+    expect(logOf(world)).toEqual([1, 2, 1])
+    for (const as of readers) {
+      expect(shownTo(world, as, (await whole(world, as, day)).rows.polls), as).toMatchObject({
+        detail: 'order',
+        voices: 'two',
+      })
+    }
+    const after = world.db.get('polls', 'poll-v')
+    expect(after === undefined ? null : pollWinner(after)).toBe(crowned)
+  })
+
+  it('counts a vote closed by its deadline with the organizers at the deadline, whenever the close is written', () => {
+    const world = aloneTonight()
+    rank(world, 'admin', [people.monthly, people.member])
+    rank(world, 'hired', [people.member])
+    /* Past the deadline (48 hours after tonight), with nobody's request having closed it yet. */
+    world.at('2026-12-13T10:00:00.000Z')
+    const at = Instant.parse(world.now().toISOString())
+    const scope = { groups: new Set<string>([ids.group]) }
+    /* What the API's scoped close reads closes it alike, the group's log included. */
+    const read = closeReads(world.db, scope.groups)
+    expect(read.groups.map((group) => group.id)).toEqual([ids.group])
+    const part = rowsDb(
+      [
+        ...read.polls.map((row) => ({ resource: 'polls' as const, row })),
+        ...read.sessions.map((row) => ({ resource: 'sessions' as const, row })),
+        ...read.groups.map((row) => ({ resource: 'groups' as const, row })),
+      ],
+      [],
+    )
+    expect(duePollIds(part, at, scope)).toEqual(['poll-v'])
+    /* The deadline and the log line in force then, from those rows alone. */
+    const tonight = part.get('sessions', ids.live)
+    const due = part.get('polls', 'poll-v')
+    if (tonight === undefined || due === undefined) throw new Error('not read')
+    expect(voicesOfGroupAt(part, ids.group, pollClosesAt(due, tonight))).toBe('one')
+    expect(world.backend.closeDuePolls(people.member)).toBe(1)
+    const stored = world.db.get('polls', 'poll-v')
+    expect(stored?.kind === 'bestPlayer' ? stored.voices : undefined).toBe('one')
+
+    /* A second organizer named after the deadline, before the close was written, would count two. */
+    const later = aloneTonight()
+    rank(later, 'admin', [people.monthly, people.member])
+    rank(later, 'hired', [people.member])
+    later.at('2026-12-13T10:00:00.000Z')
+    later.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
+    later.backend.closeDuePolls(people.member)
+    const closed = later.db.get('polls', 'poll-v')
+    expect(closed?.status).toBe('closed')
+    expect(closed?.kind === 'bestPlayer' ? closed.voices : undefined).toBe('one')
+  })
+
+  it('starts the log of a group at its creation, with its one organizer', () => {
+    const world = harness({ subjects: true })
+    world.at(finished)
+    world.ok(
+      'createGroup',
+      {
+        groupId: 'g-one-voice',
+        membershipId: 'm-one-voice',
+        name: 'Nova',
+        dropInFee: 2000,
+        monthlyFee: 8000,
+        slots: [{ id: 'slot-one-voice', weekday: 4, startTime: '21:00', venueId: ids.venue }],
+      },
+      'outsider',
+    )
+    expect(world.db.get('groups', 'g-one-voice')?.organizers).toEqual([
+      { at: Instant.parse(finished), count: 1 },
+    ])
+    /* A command that touches a Player of a group with no log yet starts none. */
+    world.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
+    expect(logOf(world)).toEqual([])
+  })
+
+  it('writes no log and no stamp while the build does not write row shape 14, and counts two voices', async () => {
+    const world = harness({ subjects: true, shared: true, open: { voiceCount: false } })
+    world.at(finished)
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-v', courtEntryId: 'court-v' },
+      'admin',
+    )
+    rank(world, 'admin', [people.monthly, people.member])
+    rank(world, 'hired', [people.member])
+    world.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
+    world.ok('updatePlayer', { playerId: people.monthly, role: 'member' }, 'admin')
+    world.ok('closePoll', { pollId: 'poll-v' }, 'admin')
+    expect(world.db.get('groups', ids.group)?.organizers).toBeUndefined()
+    const stored = world.db.get('polls', 'poll-v')
+    expect(stored === undefined ? false : 'voices' in stored).toBe(false)
+    for (const as of readers) {
+      expect(shownTo(world, as, (await whole(world, as, day)).rows.polls), as).toMatchObject({
+        detail: 'order',
+        voices: 'two',
+      })
+    }
+  })
+
+  it("counts a championship's award vote with its group's organizers, alike by list, subject and since", async () => {
+    const world = aloneTonight()
+    const fit = presetFor('knockout', 4, stageNames)
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId: 'cup-voice',
+        name: 'Copa',
+        format: 'society',
+        groupId: ids.group,
+        startsAt: '2026-12-20T09:00',
+        endsAt: '2026-12-30T18:00',
+        stages: fit.stages,
+        teams: ['a', 'b', 'c', 'd'].map((letter) => ({ teamId: `voice-${letter}`, name: letter })),
+      },
+      'admin',
+    )
+    const at = finished
+    world.db.put('competitionPolls', {
+      id: 'poll-cup-voice',
+      competitionId: CompetitionId.parse('cup-voice'),
+      award: 'bestPlayer',
+      ballots: [
+        { voterId: people.admin, voice: 'organizer', ranking: [people.member], at },
+        { voterId: people.member, voice: 'player', ranking: [people.monthly], at },
+        { voterId: people.hired, voice: 'player', ranking: [people.member], at },
+      ],
+    } as unknown as Row<'competitionPolls'>)
+    const key = 'cup:cup-voice'
+    function cupShown(rows: readonly unknown[] | undefined) {
+      const [poll] = (rows ?? []) as Row<'competitionPolls'>[]
+      return poll?.result?.shown.detail
+    }
+    function cupListed(as: Person) {
+      return listAsRead(
+        readerOf(world.db, people[as]),
+        world.db,
+        'competitionPolls',
+        Instant.parse(world.now().toISOString()),
+      ).filter((row) => (row as Row<'competitionPolls'>).id === 'poll-cup-voice')
+    }
+    const held = new Map<Person, Awaited<ReturnType<typeof whole>>>()
+    for (const as of readers) {
+      const opened = await whole(world, as, key)
+      held.set(as, opened)
+      expect(cupShown(opened.rows.competitionPolls), as).toBe('single')
+      expect(cupShown(cupListed(as)), as).toBe('single')
+    }
+    world.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
+    for (const as of readers) {
+      const from = held.get(as)
+      if (from === undefined) throw new Error(as)
+      const [again] = (await read(world, as, [{ key, since: from.version, access: from.access }]))
+        .subjects
+      if (again?.kind !== 'whole') throw new Error(`${as}: ${String(again?.kind)}`)
+      expect(cupShown(again.rows.competitionPolls), as).toBe('order')
+      expect(cupShown(cupListed(as)), as).toBe('order')
+    }
+  })
+
+  it('never sends a group its log of organizers', async () => {
+    const world = aloneTonight()
+    const answered = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'updatePlayer',
+            commandId: 'c-second-organizer',
+            input: { playerId: people.monthly, role: 'admin' },
+          },
+        ],
+      },
+      people.admin,
+    )
+    if (answered.status !== 200) throw new Error(JSON.stringify(answered.body))
+    const [outcome] = answered.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error(JSON.stringify(outcome))
+    const wroteGroups = outcome.wrote.flatMap((entry) => entry.changed.groups ?? [])
+    expect(wroteGroups.length).toBeGreaterThan(0)
+    for (const group of wroteGroups)
+      expect(Object.keys(group as object)).not.toContain('organizers')
+    expect(logOf(world)).toEqual([1, 2])
+    for (const as of readers) {
+      const groups = (await whole(world, as, core)).rows.groups ?? []
+      expect(groups.length, as).toBeGreaterThan(0)
+      for (const group of groups)
+        expect(Object.keys(group as object), as).not.toContain('organizers')
+      const list = listAsRead(
+        readerOf(world.db, people[as]),
+        world.db,
+        'groups',
+        Instant.parse(world.now().toISOString()),
+      )
+      for (const group of list) {
+        expect(Object.keys(group as object), as).not.toContain('organizers')
+      }
     }
   })
 })

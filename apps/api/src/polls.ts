@@ -2,7 +2,7 @@ import { Instant, SessionMinutes, pollOverdue } from '@repo/domain'
 import { describeError, writeLine } from './context'
 import { database, textOrNull, type Row } from './sql'
 import { type Loaded } from './scoped-load'
-import { operate, read, tellCommitted, type Written } from './store'
+import { openAreas, operate, read, tellCommitted, type Written } from './store'
 
 /*
  * A day's polls close by themselves 48 hours after the day ends (C25.15,
@@ -113,7 +113,11 @@ async function anyDue(actor: string, at: Instant): Promise<boolean> {
 export type CloseWay = 'operate' | 'scoped'
 
 /** Close the polls due in the reader's groups; how many were closed. */
-export async function closeDue(actor: string, at: Instant, way: CloseWay = 'operate'): Promise<number> {
+export async function closeDue(
+  actor: string,
+  at: Instant,
+  way: CloseWay = 'operate',
+): Promise<number> {
   if (way === 'scoped') {
     const { NotTyped } = await import('./subjects')
     try {
@@ -125,7 +129,7 @@ export async function closeDue(actor: string, at: Instant, way: CloseWay = 'oper
   const { closeDuePolls, readerOf } = await import('@repo/mocks')
   let closed = 0
   await operate((db) => {
-    closed = closeDuePolls(db, at, { groups: readerOf(db, actor).groups })
+    closed = closeDuePolls(db, at, { groups: readerOf(db, actor).groups }, openAreas().voiceCount)
     return closed > 0 ? ['polls'] : []
   })
   return closed
@@ -141,6 +145,8 @@ const openPolls = `(body #>> '{status}') = 'open'
   AND session_id IN (SELECT key FROM sessions WHERE group_id = ANY($1::text[]))`
 const theirDays = `group_id = ANY($1::text[])
   AND key IN (SELECT session_id FROM polls WHERE NOT gone AND (body #>> '{status}') = 'open')`
+/* The groups themselves: their log of organizers counts a ranked vote (decision 68). */
+const theirGroups = `key = ANY($1::text[])`
 
 async function closeScoped(actor: string, at: Instant): Promise<number> {
   const { closeDuePolls } = await import('@repo/mocks')
@@ -177,7 +183,14 @@ async function closeScoped(actor: string, at: Instant): Promise<number> {
         await load(
           tx,
           loaded,
-          (resource) => (resource === 'polls' ? openPolls : resource === 'sessions' ? theirDays : null),
+          (resource) =>
+            resource === 'polls'
+              ? openPolls
+              : resource === 'sessions'
+                ? theirDays
+                : resource === 'groups'
+                  ? theirGroups
+                  : null,
           [typed.pgArray(groups)],
         )
         const overlay = new typed.Overlay({
@@ -185,7 +198,12 @@ async function closeScoped(actor: string, at: Instant): Promise<number> {
           entries: (resource) => loaded.get(resource) ?? [],
           processed: () => false,
         })
-        const count = closeDuePolls(overlay.db(), at, { groups: new Set(groups) })
+        const count = closeDuePolls(
+          overlay.db(),
+          at,
+          { groups: new Set(groups) },
+          openAreas().voiceCount,
+        )
         if (count === 0) return 0
         const plan = typed.changesOf(overlay)
         const outside = plan.scopes.filter((scope) => !held.includes(scope))

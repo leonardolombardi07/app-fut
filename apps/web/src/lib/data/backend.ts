@@ -108,7 +108,8 @@ async function startMockServer(): Promise<void> {
     /* The prototype pretends what only a provider can check; the real API refuses it. */
     simulatedChecks: true,
     /* The areas it shows are open, so the screens and the commands stay in step. */
-    open: { bookings: bookingsShown, erasures: erasuresShown },
+    /* The prototype writes what a ranked vote is counted with (decision 68): it never rolls back. */
+    open: { bookings: bookingsShown, erasures: erasuresShown, voiceCount: true },
     files: withSeedPhotos(
       indexedDbFiles(),
       (id) => mocks.seedPhotoPath(id) ?? mocks.seedMediaPath(id),

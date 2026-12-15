@@ -121,7 +121,8 @@ export function Resenha({
       competitionAwards.map((award) => ({
         award,
         winner: bestOfWinner(
-          bestOfServed(polls.find((row) => row.award === award) ?? { ballots: [] }).standings,
+          bestOfServed(polls.find((row) => row.award === award) ?? { ballots: [] }, 'two')
+            .standings,
         ),
       })),
     [polls],

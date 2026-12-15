@@ -83,6 +83,7 @@ import {
   type TeamSize,
   defaultRotationRules,
   resourceNames,
+  pollClosesAt,
 } from '@repo/domain'
 import { z } from 'zod'
 import { macacosIds, seedIds } from './ids'
@@ -91,6 +92,7 @@ import { createMediaSeed } from './media-seed'
 import { createVenueSeed } from './venue-seed'
 import { createDb } from './db'
 import { seedPeople, type SeedSomeone } from './seed-people'
+import { startOrganizerLogs, voicesOfGroupAt } from './organizers'
 import { spreadOverall, storeOveralls } from './stored-overall'
 
 /*
@@ -2583,6 +2585,21 @@ export function createSeed(now: Date): Seed {
       }),
   })
   storeOveralls(db)
+  /*
+   * Each group's organizers counted from its creation, and each closed vote
+   * with those its group had at its close (decision 68), as a store that
+   * always wrote them would hold.
+   */
+  startOrganizerLogs(db, (group) => group.createdAt)
+  for (const poll of db.rows('polls')) {
+    if (poll.kind !== 'bestPlayer' || poll.status !== 'closed') continue
+    const session = db.get('sessions', poll.sessionId)
+    if (session === undefined) continue
+    db.put('polls', {
+      ...poll,
+      voices: voicesOfGroupAt(db, session.groupId, pollClosesAt(poll, session)),
+    })
+  }
   return Seed.parse(Object.fromEntries(resourceNames.map((name) => [name, db.rows(name)])))
 }
 

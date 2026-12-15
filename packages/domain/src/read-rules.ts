@@ -1,4 +1,4 @@
-import { bestOf, bestOfBefore, bestShown, type RankedBallot } from './best-of'
+import { bestOfBefore, bestShown, type RankedBallot, type Voices } from './best-of'
 import { takesPrice, tallyVotes, type OpenCall, type Poll } from './community'
 import { type CompetitionPoll } from './competition-awards'
 import { contactAsSeen } from './contact'
@@ -606,6 +606,14 @@ export function playerAsRead(reader: Reader, stored: Player, at: Instant): Playe
   }
 }
 
+/** A group without its log of how many organizers it had: the server's alone. */
+function withoutOrganizers(row: Group): Group {
+  if (row.organizers === undefined) return row
+  const rest = { ...row }
+  delete rest.organizers
+  return rest
+}
+
 /**
  * A Player without the Person it holds aside while an erasure waits
  * (`erasureHold`): that is the server's, so the Player reads as unlinked to
@@ -657,18 +665,20 @@ export function sessionAsRead(reader: Reader, row: Session): Session {
 /**
  * A poll as the reader gets it (C27.9, the owner's decision): their own vote
  * or ballot and what all of them add up to, computed here from every one
- * (the tally, or the ranking with each voice's part), never who voted for
- * whom. The same for everyone who may read the poll, its organizers included,
- * open or closed. The result is computed on every read and never stored. A
- * ranking shows only its order while a voice has fewer than two ballots
- * (decision 60, `bestShown`), so no part is one person's ballot.
+ * (the tally, or the ranking), never who voted for whom. The same for
+ * everyone who may read the poll, its organizers included, open or closed.
+ * The result is computed on every read and never stored. A ranking is
+ * counted with `voices` while it is open (its group's organizers now) and
+ * with those fixed at its close once closed (decision 68); it shows only its
+ * order below its threshold (decision 60, `bestShown`), so no part, and no
+ * score, is one person's ballot.
  */
-export function pollAsRead(selves: ReadonlySet<string>, row: Poll): Poll {
+export function pollAsRead(selves: ReadonlySet<string>, row: Poll, voices: Voices): Poll {
   if (row.kind === 'bestPlayer') {
     return {
       ...row,
       ballots: row.ballots.filter((ballot) => selves.has(ballot.voterId)),
-      result: rankedAsRead(row.ballots),
+      result: rankedAsRead(row.ballots, row.status === 'closed' ? (row.voices ?? 'two') : voices),
     }
   }
   return {
@@ -678,21 +688,26 @@ export function pollAsRead(selves: ReadonlySet<string>, row: Poll): Poll {
   }
 }
 
-/** A championship's award vote as the reader gets it, by `pollAsRead`'s rule. */
+/**
+ * A championship's award vote as the reader gets it, by `pollAsRead`'s rule,
+ * counted with `voices`: its group's organizers when it closed, or now while
+ * it is open; one voice for a championship of no group (`competitionVoices`).
+ */
 export function competitionPollAsRead(
   selves: ReadonlySet<string>,
   row: CompetitionPoll,
+  voices: Voices,
 ): CompetitionPoll {
   return {
     ...row,
     ballots: row.ballots.filter((ballot) => selves.has(ballot.voterId)),
-    result: rankedAsRead(row.ballots),
+    result: rankedAsRead(row.ballots, voices),
   }
 }
 
-/** A ranked vote's result as every reader gets it: what of it shows (decision 60), and that for an older tab. */
-function rankedAsRead(ballots: readonly RankedBallot[]) {
-  const shown = bestShown(bestOf(ballots))
+/** A ranked vote's result as every reader gets it: what of it shows (decisions 60 and 68), and that for an older tab. */
+function rankedAsRead(ballots: readonly RankedBallot[], voices: Voices) {
+  const shown = bestShown(ballots, voices)
   return { shown, best: bestOfBefore(shown) }
 }
 
@@ -703,7 +718,8 @@ function rankedAsRead(ballots: readonly RankedBallot[]) {
  * caixa's settings are the group's (rule 1) and read as empty.
  */
 export function groupAsRead(reader: Reader, row: Group): Group {
-  if (reader.groups.has(row.id)) return row
+  /* How many organizers it had is the server's, to count its votes with (decision 68). */
+  if (reader.groups.has(row.id)) return withoutOrganizers(row)
   return {
     id: row.id,
     name: row.name,

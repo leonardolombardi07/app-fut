@@ -3,6 +3,7 @@ import {
   historyRowMatches,
   can,
   competitionPollAsRead,
+  competitionVoices,
   countsInHistory,
   historyDayContent,
   historyOrder,
@@ -22,6 +23,7 @@ import {
   placementOf,
   playerAsRead,
   pollAsRead,
+  voicesAt,
   readerFrom,
   rowKey,
   sessionAsRead,
@@ -186,15 +188,20 @@ const outsiderReads = hiredDayReads
  * whole, though no ballot moved.
  * 8: a waiting invitation names the Person it asks, as a card, to who reads it
  * (C27.16); a device holding an invitation from before reads whole to get it.
+ * 9: a ranked vote is counted with one voice in a group of fewer than two
+ * organizers, and with those its group had when it closed (C27.24, decision
+ * 68); a device that held it counted otherwise reads whole, though no ballot
+ * moved, and the group's log of organizers is never sent.
  */
-const rulesVersion = 8
+const rulesVersion = 9
 
 /**
  * A short digest of what this reader may see in a subject (section 4,
  * "access"): their standing, the permissions that cut rows, what the caixa
- * lets them see and the rules' version. A change to any of them is not a row
- * change "since" would show, so a device holding another digest gets the
- * subject whole.
+ * lets them see, the voices its open ranked votes count with (decision 68:
+ * its group's organizers, on another row) and the rules' version. A change
+ * to any of them is not a row change "since" would show, so a device holding
+ * another digest gets the subject whole.
  */
 function accessOf(reader: SubjectReader, opening: Opening, context: SubjectContext): string {
   const group = context.group
@@ -216,6 +223,7 @@ function accessOf(reader: SubjectReader, opening: Opening, context: SubjectConte
           can(role, 'policy.edit') ? 'p' : '',
         ]),
     group === undefined || role === undefined ? '-' : ledgerAccess(role, group.ledger).sees,
+    group === undefined ? '-' : voicesAt(group.organizers, reader.at),
   ]
   return `a${stableHash(parts.join('|')).toString(36)}`
 }
@@ -275,12 +283,18 @@ function cut(
         )
   }
   /* A poll's votes are the voter's own; everyone else is sent what they add up to (C27.9). */
+  /* A ranked vote counts with its group's organizers: now while open, at its close once closed (decision 68). */
   if (resource === 'polls') {
-    return (rows as Row<'polls'>[]).map((row) => pollAsRead(reader.selves, row))
+    const voices = voicesAt(context.group?.organizers, reader.at)
+    return (rows as Row<'polls'>[]).map((row) => pollAsRead(reader.selves, row, voices))
   }
   if (resource === 'competitionPolls') {
+    const voices =
+      context.competition === undefined
+        ? voicesAt(context.group?.organizers, reader.at)
+        : competitionVoices(context.competition, context.group, reader.at)
     return (rows as Row<'competitionPolls'>[]).map((row) =>
-      competitionPollAsRead(reader.selves, row),
+      competitionPollAsRead(reader.selves, row, voices),
     )
   }
   if (resource === 'paymentClaims') {

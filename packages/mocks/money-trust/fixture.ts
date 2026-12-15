@@ -252,11 +252,11 @@ export function harness(
     simulatedChecks?: boolean
     shared?: boolean
     subjects?: boolean
-    /** The areas open here; erasures by default, as the suite proves them. */
+    /** The areas open here; erasures and the count of voices by default, as the suite proves them. */
     open?: Partial<OpenAreas>
   } = {},
 ) {
-  const open = { erasures: true, ...options.open }
+  const open = { erasures: true, voiceCount: true, ...options.open }
   let clock = Date.parse(start)
   let minted = 0
   let sent = 0

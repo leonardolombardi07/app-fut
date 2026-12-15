@@ -166,6 +166,14 @@ const cache = {
  * erasures write them, so they stay shut (`erasuresWritable`) until a later
  * release raises `writes` to 14, after shape 13's write half. No row
  * upgrade: nothing older holds any.
+ * Also in shape 14, a ranked vote's count of voices (C27.24, decision 68):
+ * each group's log of organizers (`Group.organizers`) and a closed vote's
+ * `voices`. A build that does not know them drops them when it writes the
+ * row: a closed vote would be counted again with two voices. Learned with
+ * erasure; written from the release that raises `writes` to 14
+ * (`voiceCountWritable`), whose upgrade starts every group's log
+ * (`startOrganizerLogs` in @repo/mocks) at that moment. Until then every vote
+ * counts with two voices, as decision 60 built it.
  */
 export const rowShape = { reads: 14, writes: 13 } as const
 
@@ -1006,7 +1014,26 @@ export function simulatedChecks(): boolean {
  * (docs/operations.md). Read per write, like `SIMULATED_CHECKS`.
  */
 export function openAreas(): OpenAreas {
-  return { bookings: process.env.OPEN_BOOKINGS === '1', erasures: erasuresWritable() }
+  return {
+    bookings: process.env.OPEN_BOOKINGS === '1',
+    erasures: erasuresWritable(),
+    voiceCount: voiceCountWritable(),
+  }
+}
+
+/** The shape the count of a ranked vote's voices writes (decision 68): the groups' log, a closed vote's `voices`. */
+const voiceCountShape = 14
+
+/**
+ * Whether the groups' log of organizers and a closed vote's voices may be
+ * written here: a build whose `writes` covers shape 14, so a rollback to a
+ * build that would strip them is refused instead (rule 2). Until then every
+ * vote counts with two voices (C27.24).
+ */
+export function voiceCountWritable(): boolean {
+  /* Widened: the shape is a constant of the build, and the test must survive the release that raises it. */
+  const written: number = rowShape.writes
+  return written >= voiceCountShape
 }
 
 /** A change made by the operator, outside any command. `work` returns the resources it changed. */
