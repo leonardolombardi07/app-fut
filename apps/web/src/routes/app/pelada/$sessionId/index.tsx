@@ -66,7 +66,7 @@ function SessionLoading({ session }: { session: Session }) {
   /* So does the answer panel's profile, which mounts below the reads that wait (C26.1, an invitation's first visit). */
   useAskAhead(
     'trustProfile',
-    session.status === 'scheduled'
+    group !== undefined && session.status === 'scheduled'
       ? { groupId: session.groupId, playerIds: [viewer.playerId] }
       : undefined,
   )
