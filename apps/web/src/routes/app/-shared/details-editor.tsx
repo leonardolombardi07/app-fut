@@ -17,6 +17,7 @@ import {
   lineOf,
   otherPositionLimit,
   otherPositionsOf,
+  PersonId,
   type Player,
   shownAge,
   type SkillMoves,
@@ -452,8 +453,12 @@ function TheirIdentity({ player }: { player: Player }) {
 export function DetailsEditor({ player }: { player: Player }) {
   const intl = useIntl()
   const viewer = useViewer()
-  /* Someone editing themself writes their Person (`updatePlayerDetails`); anyone else, the group's Player. */
-  const own = player.id === viewer.playerId || player.personId === viewer.playerId
+  /*
+   * Someone editing themself writes their Person, as `updatePlayerDetails`
+   * decides it (a Person's id is their first Player's); anyone else, the
+   * group's Player.
+   */
+  const own = player.id === viewer.playerId || player.personId === PersonId.parse(viewer.playerId)
   /*
    * A person stands behind it (not a guest's record): who they are is theirs,
    * and the server refuses a group's edit of it. A Player under an erasure's
