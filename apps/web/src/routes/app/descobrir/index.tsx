@@ -33,7 +33,7 @@ import {
 import { faceOfFree, type CandidateFace } from '../-shared/hiring/candidate-table'
 import { CompareIcon } from '../-shared/compare-icon'
 import { Screen } from '../-shared/screen'
-import { SideView } from '../-shared/side-view'
+import { SideLoading, SideView } from '../-shared/side-view'
 import { CallDetails } from './-index/call-details'
 import { Feed } from './-index/feed'
 import { FeedCallPanel } from './-index/feed-call-panel'
@@ -298,7 +298,8 @@ function Discover({
         </Screen>
       </div>
       {opened !== undefined && (split || sheetShown) ? (
-        <Suspense fallback={null}>
+        /* The call is read as it opens: its frame is drawn at once. */
+        <Suspense fallback={<SideLoading onClose={closePanel} />}>
           <FeedCallPanel callId={opened} viewer={viewer} now={now} onClose={closePanel} />
         </Suspense>
       ) : panel !== undefined && (split || sheetShown) ? (

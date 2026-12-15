@@ -15,6 +15,7 @@ import { useSideDock } from '@/lib/side-dock'
 import { Button } from './button'
 import { IconButton } from './icon-button'
 import { Sheet } from './sheet'
+import { TitleLoading } from './skeleton'
 
 /* On a desktop a column that leaves the list usable; below that width a sheet. */
 
@@ -52,7 +53,8 @@ function storedWidth(): number {
 type SidePanelProps = {
   open: boolean
   onClose: () => void
-  title: string
+  /** `undefined` while what names it loads: a bar holds its place. */
+  title: string | undefined
   kicker?: string
   actions?: ReactNode
   /** The way back to a view this one is stacked over. The panel stays open. */
@@ -295,7 +297,7 @@ function Column({
               tabIndex={-1}
               className="truncate text-lg font-semibold focus:outline-none"
             >
-              {title}
+              {title ?? <TitleLoading />}
             </h2>
           </div>
           {actions}

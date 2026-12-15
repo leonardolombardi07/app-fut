@@ -1,5 +1,6 @@
 import { GroupMark, type GroupLook } from '../../../-shared/group-mark'
-import { Bar, Block, ScreenSkeleton, SectionSkeleton } from '../../../-shared/screen-skeleton'
+import { Bar, Block } from '@/components/ui/skeleton'
+import { ScreenSkeleton, SectionSkeleton } from '../../../-shared/screen-skeleton'
 
 /** Laid out as `GroupHome`. */
 export function HomeSkeleton({

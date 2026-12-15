@@ -6,11 +6,13 @@ import {
   type SubjectKey,
 } from '@repo/domain'
 import { Suspense, type ComponentProps } from 'react'
-import { useIntl } from 'react-intl'
-import { SidePanel, useSplitView } from '@/components/ui/side-panel'
+import { useSplitView } from '@/components/ui/side-panel'
+import { Loading } from '@/components/ui/skeleton'
 import { usePlayer } from '@/lib/data'
 import { onDemand } from '@/lib/on-demand'
 import { type CompareFocus } from './compare/focus'
+import { PlayerFrame } from './player-panel/frame'
+import { PlayerViewSkeleton } from './player-view/player-view-skeleton'
 import { type MatchFilter } from './stats/match-history'
 
 /*
@@ -60,28 +62,24 @@ export function PlayerPanel(props: PlayerPanelProps) {
 }
 
 /**
- * While its code arrives, a column takes its place at once, so the screen
- * narrows once and not twice. Over the screen nothing moves, so nothing is
- * drawn.
+ * While its code arrives, the same frame takes its place at once, beside the
+ * screen or over it, with the player's outline inside: a press is answered
+ * before anything has loaded.
  */
 function Placeholder({ playerId, onClose, forceFull = false }: PlayerPanelProps) {
-  const intl = useIntl()
   const split = useSplitView()
-  /* A fallback never waits: it shows the player only if their rows are already here. */
+  /* A fallback never waits: it names the player only if their row is already here. */
   const player = usePlayer(playerId, noKeys)
-  if (!split || forceFull || !player) return null
   return (
-    <SidePanel
-      open
+    <PlayerFrame
+      full={forceFull || !split}
+      title={player === undefined ? undefined : displayName(player)}
       onClose={onClose}
-      title={displayName(player)}
-      labels={{
-        close: intl.formatMessage({ id: 'common.close' }),
-        resize: intl.formatMessage({ id: 'roster.panel.resize' }),
-      }}
       testId="player-panel-loading"
     >
-      {null}
-    </SidePanel>
+      <Loading>
+        <PlayerViewSkeleton />
+      </Loading>
+    </PlayerFrame>
   )
 }

@@ -14,7 +14,8 @@ import { Button } from '@/components/ui/button'
 import { control } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
-import { Sheet, WhileOpen } from '@/components/ui/sheet'
+import { Sheet, SheetFooter, WhileOpen } from '@/components/ui/sheet'
+import { Block, Loading } from '@/components/ui/skeleton'
 import { cn } from '@/lib/cn'
 import {
   useGroup,
@@ -61,28 +62,15 @@ function whereOf(venue: Venue): string {
 const noVenues: Venue[] = []
 
 /**
- * Drawn only while open or closing: closed, it costs the form nothing. It
- * slides in once the directory's first page is here, as a sheet whose code
- * loads on demand does.
+ * Drawn only while open or closing: closed, it costs the form nothing. The
+ * sheet and its search open at the press; the places wait inside it.
  */
 export function PlacePickerSheet(props: PlacePickerSheetProps) {
-  const { groupId } = props
   return (
     <WhileOpen open={props.open}>
-      <Suspense fallback={null}>
-        {groupId === undefined ? (
-          <PickerSheet {...props} known={noVenues} />
-        ) : (
-          <GroupPickerSheet {...props} groupId={groupId} />
-        )}
-      </Suspense>
+      <PickerSheet {...props} />
     </WhileOpen>
   )
-}
-
-function GroupPickerSheet(props: PlacePickerSheetProps & { groupId: GroupId }) {
-  const known = useKnownVenues(props.groupId)
-  return <PickerSheet {...props} known={known} />
 }
 
 type PlacePickerSheetProps = {
@@ -100,21 +88,160 @@ type PlacePickerSheetProps = {
 type View = 'list' | 'map'
 
 /**
- * For a form with its own way to open it. The group's own venues are held;
- * every other one is the directory's, asked a page at a time for the words
+ * The group's places first, then the directory's, a page at a time, by what is
  * typed (`venueDirectory`), so the app never holds every venue there is.
  */
 function PickerSheet({
   open,
   onOpenChange,
+  groupId,
   title,
   exclude,
-  known,
   value,
   onPick,
-}: PlacePickerSheetProps & { known: readonly Venue[] }) {
+}: PlacePickerSheetProps) {
   const intl = useIntl()
   const [query, setQuery] = useState('')
+  const [view, setView] = useState<View>('list')
+  const [picked, setPicked] = useState<VenueUse | undefined>(value)
+  const results = {
+    query,
+    view,
+    picked,
+    exclude,
+    onPicked: setPicked,
+    onPick,
+    onAdded: () => {
+      setQuery('')
+    },
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title ?? intl.formatMessage({ id: 'places.picker.title' })}
+      size="wide"
+      phone="full"
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+      testId="place-picker-sheet"
+    >
+      <div className="flex flex-col gap-4">
+        <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-text-muted"
+          />
+          <input
+            type="search"
+            value={query}
+            aria-label={intl.formatMessage({ id: 'places.picker.search' })}
+            placeholder={intl.formatMessage({ id: 'places.picker.search' })}
+            autoComplete="off"
+            enterKeyHint="search"
+            data-testid="place-picker-search"
+            className={cn(control, 'min-h-12 pr-12 pl-12')}
+            onChange={(event) => {
+              setQuery(event.target.value)
+            }}
+          />
+          {query === '' ? null : (
+            <IconButton
+              label={intl.formatMessage({ id: 'places.picker.clear' })}
+              className="absolute top-1/2 right-1 -translate-y-1/2"
+              onClick={() => {
+                setQuery('')
+              }}
+            >
+              <X aria-hidden="true" />
+            </IconButton>
+          )}
+        </div>
+
+        {/* The sheet's width follows the window's, so the window decides. */}
+        <div className="md:hidden">
+          <Segmented
+            label={intl.formatMessage({ id: 'places.picker.view' })}
+            value={view}
+            onValueChange={setView}
+            options={[
+              { value: 'list', label: intl.formatMessage({ id: 'places.picker.view.list' }) },
+              { value: 'map', label: intl.formatMessage({ id: 'places.picker.view.map' }) },
+            ]}
+          />
+        </div>
+        <Suspense fallback={<ResultsSkeleton view={view} />}>
+          {groupId === undefined ? (
+            <Results {...results} known={noVenues} />
+          ) : (
+            <GroupResults {...results} groupId={groupId} />
+          )}
+        </Suspense>
+      </div>
+    </Sheet>
+  )
+}
+
+type ResultsProps = {
+  query: string
+  view: View
+  picked: VenueUse | undefined
+  exclude: readonly VenueId[] | undefined
+  onPicked: (picked: VenueUse) => void
+  onPick: (use: VenueUse, venue: Venue | undefined) => void
+  /** A venue was put in: the search is cleared so it shows. */
+  onAdded: () => void
+}
+
+function GroupResults(props: ResultsProps & { groupId: GroupId }) {
+  const known = useKnownVenues(props.groupId)
+  return <Results {...props} known={known} />
+}
+
+/** The list and the map, as `Results` draws them, while the first page comes. */
+function ResultsSkeleton({ view }: { view: View }) {
+  return (
+    <Loading className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className={cn('flex flex-col gap-2', view === 'map' && 'hidden md:flex')}>
+        {Array.from({ length: 5 }, (_, index) => (
+          <Block key={index} className="h-16 rounded-xl" />
+        ))}
+      </div>
+      <Block className={cn('h-96', view === 'list' && 'hidden md:block')} />
+      <PickerFooter />
+    </Loading>
+  )
+}
+
+/** Both actions; without a handler a button waits disabled, holding its place. */
+function PickerFooter({ onNew, onUse }: { onNew?: () => void; onUse?: (() => void) | undefined }) {
+  return (
+    <SheetFooter>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+        <Button variant="ghost" disabled={onNew === undefined} data-testid="place-picker-new" onClick={onNew}>
+          <Plus aria-hidden="true" className="size-4" />
+          <FormattedMessage id="places.picker.new" />
+        </Button>
+        <Button disabled={onUse === undefined} data-testid="place-picker-use" onClick={onUse}>
+          <FormattedMessage id="places.picker.use" />
+        </Button>
+      </div>
+    </SheetFooter>
+  )
+}
+
+/** What the search finds, and the footer that acts on it. */
+function Results({
+  query,
+  view,
+  picked,
+  exclude,
+  known,
+  onPicked,
+  onPick,
+  onAdded,
+}: ResultsProps & { known: readonly Venue[] }) {
+  const intl = useIntl()
   /* While the next words' page comes, the last one stays on screen. */
   const settled = useDeferredValue(query)
   const typed = settled.trim()
@@ -122,14 +249,12 @@ function PickerSheet({
     ...(typed === '' ? {} : { text: typed }),
     limit: 20,
   })
-  const [view, setView] = useState<View>('list')
   /* The map's code and tiles load only once it is to be seen. */
   const [wide] = useState(() => window.matchMedia('(min-width: 48rem)').matches)
-  const [picked, setPicked] = useState<VenueUse | undefined>(value)
   const [adding, setAdding] = useState(false)
 
   function pickCourts(venueId: VenueId, courtIds: CourtId[]): void {
-    setPicked({ venueId, courtIds })
+    onPicked({ venueId, courtIds })
   }
 
   function use(): void {
@@ -253,109 +378,43 @@ function PickerSheet({
 
   return (
     <>
-      <Sheet
-        open={open}
-        onOpenChange={onOpenChange}
-        title={title ?? intl.formatMessage({ id: 'places.picker.title' })}
-        size="wide"
-        phone="full"
-        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
-        testId="place-picker-sheet"
-        footer={
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-            <Button
-              variant="ghost"
-              data-testid="place-picker-new"
-              onClick={() => {
-                setAdding(true)
-              }}
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              <FormattedMessage id="places.picker.new" />
-            </Button>
-            <Button disabled={picked === undefined} data-testid="place-picker-use" onClick={use}>
-              <FormattedMessage id="places.picker.use" />
-            </Button>
-          </div>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-text-muted"
-            />
-            <input
-              type="search"
-              value={query}
-              aria-label={intl.formatMessage({ id: 'places.picker.search' })}
-              placeholder={intl.formatMessage({ id: 'places.picker.search' })}
-              autoComplete="off"
-              enterKeyHint="search"
-              data-testid="place-picker-search"
-              className={cn(control, 'min-h-12 pr-12 pl-12')}
-              onChange={(event) => {
-                setQuery(event.target.value)
-              }}
-            />
-            {query === '' ? null : (
-              <IconButton
-                label={intl.formatMessage({ id: 'places.picker.clear' })}
-                className="absolute top-1/2 right-1 -translate-y-1/2"
-                onClick={() => {
-                  setQuery('')
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className={cn(view === 'map' && 'hidden md:block')}>{list}</div>
+        <div
+          className={cn(
+            'flex flex-col gap-3 md:sticky md:top-0 md:self-start',
+            view === 'list' && 'hidden md:flex',
+          )}
+        >
+          {wide || view === 'map' ? map : null}
+          {/* On a phone the map hides the list: what was picked on it is said under it. */}
+          {chosen === undefined || picked === undefined ? null : (
+            <ul className="flex flex-col md:hidden">
+              <VenueRow
+                venue={chosen}
+                picked={picked}
+                onPick={() => undefined}
+                onCourts={(courtIds) => {
+                  pickCourts(chosen.id, courtIds)
                 }}
-              >
-                <X aria-hidden="true" />
-              </IconButton>
-            )}
-          </div>
-
-          {/* The sheet's width follows the window's, so the window decides. */}
-          <div className="md:hidden">
-            <Segmented
-              label={intl.formatMessage({ id: 'places.picker.view' })}
-              value={view}
-              onValueChange={setView}
-              options={[
-                { value: 'list', label: intl.formatMessage({ id: 'places.picker.view.list' }) },
-                { value: 'map', label: intl.formatMessage({ id: 'places.picker.view.map' }) },
-              ]}
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className={cn(view === 'map' && 'hidden md:block')}>{list}</div>
-            <div
-              className={cn(
-                'flex flex-col gap-3 md:sticky md:top-0 md:self-start',
-                view === 'list' && 'hidden md:flex',
-              )}
-            >
-              {wide || view === 'map' ? map : null}
-              {/* On a phone the map hides the list: what was picked on it is said under it. */}
-              {chosen === undefined || picked === undefined ? null : (
-                <ul className="flex flex-col md:hidden">
-                  <VenueRow
-                    venue={chosen}
-                    picked={picked}
-                    onPick={() => undefined}
-                    onCourts={(courtIds) => {
-                      pickCourts(chosen.id, courtIds)
-                    }}
-                  />
-                </ul>
-              )}
-            </div>
-          </div>
+              />
+            </ul>
+          )}
         </div>
-      </Sheet>
+      </div>
+      <PickerFooter
+        onNew={() => {
+          setAdding(true)
+        }}
+        onUse={picked === undefined ? undefined : use}
+      />
       <NewVenueSheet
         open={adding}
         onOpenChange={setAdding}
         near={picked?.venueId ?? known[0]?.id}
         onCreated={(venueId) => {
           setAdding(false)
-          setQuery('')
+          onAdded()
           /* Every court it was put in with: a venue of one court has nothing more to choose. */
           pickCourts(venueId, [])
         }}

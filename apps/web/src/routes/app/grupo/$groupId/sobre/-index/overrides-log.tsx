@@ -5,7 +5,7 @@ import { coreSubject, useHistoryPages, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { HistoryMore } from '../../../../-shared/history-more'
 import { Section } from '../../../../-shared/screen'
-import { Bar } from '../../../../-shared/screen-skeleton'
+import { Bar } from '@/components/ui/skeleton'
 
 /** Every time an organizer let someone in although the entry policy said no. Trust: base register. */
 export function OverridesLog({ groupId }: { groupId: GroupId }) {
