@@ -185,6 +185,46 @@ export function endSessions(id: string): Promise<Answer<{ ended: number }>> {
 }
 
 /**
+ * Everything the app keeps about the person, as one file the browser saves
+ * (`GET /api/account/data`, C29.5). Fetched, not navigated to, so a refusal
+ * stays on this page instead of opening as a file.
+ */
+export async function downloadOwnData(): Promise<
+  { ok: true } | { ok: false; why: 'limited' | 'failed' }
+> {
+  let response: Response
+  try {
+    response = await fetch('/api/account/data', {
+      headers: { [requestIdHeader]: crypto.randomUUID() },
+      credentials: 'same-origin',
+    })
+  } catch {
+    return { ok: false, why: 'failed' }
+  }
+  if (response.status === 429) return { ok: false, why: 'limited' }
+  if (!response.ok) return { ok: false, why: 'failed' }
+  let file: Blob
+  try {
+    file = await response.blob()
+  } catch {
+    return { ok: false, why: 'failed' }
+  }
+  const named = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1]
+  const address = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = address
+  link.download = named ?? 'meus-dados.json'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  /* Kept a moment: some browsers read the address after the click returns. */
+  window.setTimeout(() => {
+    URL.revokeObjectURL(address)
+  }, 60_000)
+  return { ok: true }
+}
+
+/**
  * Go somewhere with a full page load: the cookies a sign-in set must be read
  * again by the app. Only a path of this site.
  */

@@ -59,6 +59,7 @@ export {
   type WrittenRow,
 } from './subjects'
 export { hiddenOf, isHidden, type Hidden } from './deletions'
+export { ownRows, type OwnGroup, type OwnRows, type OwnRowsBy } from './own-data'
 export * from './scoped-run'
 export * from './rows-db'
 export { memoryProbes } from './memory-probes'

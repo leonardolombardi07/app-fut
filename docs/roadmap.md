@@ -16,7 +16,7 @@ Production is a beta: one invited group, Google sign-in only, invite only.
 - **Its own domain**, once, at the launch, with a sending domain for email: it changes `AUTH_URL` (also the agents' OAuth issuer) and the cookies' host, so everyone is signed out, connectors break and shared links need redirects. `VITE_SITE_URL` changes in the same release.
 - **Neon's paid plan** (history beyond 6 hours): Free is enough while in beta.
 - **The legal consultation**: minors (ECA Digital, Lei 15.211/2025; LGPD art. 14, while age is ignored), a group keeping a deleted account's Player and debts under LGPD, the no-custody question if money ever moves, and the terms.
-- **Account erasure switched on** (C27.14) and a person downloading their own data (LGPD access).
+- **Account erasure switched on** (C27.14), after the S3 test file is gone (from 2026-12-20).
 - **The tests come back** (architecture.md section 12): the Playwright suite from git history up to `1ef24ab` and branch `parked/e2e-browser-test-edits`, the parked Vitest unit and contract tests brought up to date, Linux visual baselines in CI.
 - The owner's settings still to do are in [owner-setup.md](owner-setup.md).
 

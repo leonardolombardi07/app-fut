@@ -17,6 +17,7 @@ import { erasurePath } from '@repo/domain/wire'
 import { Frame, Notice } from './-shared/frame'
 import { SignInSearch } from './-shared/search'
 import { Agents } from './-index/agents'
+import { OwnData } from './-index/own-data'
 import { Sessions } from './-index/sessions'
 import { noFraming } from './-shared/no-framing'
 
@@ -105,6 +106,7 @@ function SignedIn() {
       </div>
       <Sessions />
       <Agents />
+      <OwnData />
       {/* Erasure (C27.14): its own page, which says what leaves and what stays before asking. */}
       <a
         href={erasurePath}

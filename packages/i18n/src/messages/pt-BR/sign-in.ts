@@ -107,6 +107,11 @@ export const signIn = {
   'signIn.claimLink.busy': 'Gerando...',
   'signIn.claimLink.help':
     'Mande este link só para essa pessoa. Quem abrir e entrar passa a ser este perfil, com os jogos dele. Vale por 7 dias e funciona uma vez; um novo link cancela o anterior.',
+  /* A person's own data, one file (C29.5). */
+  'signIn.ownData.title': 'Seus dados',
+  'signIn.ownData.help':
+    'Um arquivo com tudo o que o app guarda sobre você: sua conta, seu perfil e o que os grupos registram sobre você, como você vê no app. Não traz dados pessoais de outras pessoas.',
+  'signIn.ownData.download': 'Baixar meus dados',
   /* Erasure (C27.14): money and trust, the calm register. */
   'signIn.erasure.open': 'Apagar meus dados',
   'signIn.erasure.title': 'Apagar meus dados',

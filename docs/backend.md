@@ -61,7 +61,12 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
   a player by saying a name (a new player) or by a claim link (an existing one, `claimProfile`);
   never by an email. A claim the store does not take leaves the account unbound: refused, the
   link is spent; failed or busy, the link is given back and the page says to try again. A
-  rebind's move stands whatever the store answers. `actorOf(request)` answers the session's player; on `/api/mcp` an OAuth
+  rebind's move stands whatever the store answers. **Their own data** (C29.5, LGPD access):
+  `GET /api/account/data` is one JSON file of the account (never a token or a session's id),
+  their own subject whole, and in each group, day and championship the rows about them, each as
+  the subjects send it to them (`ownRows` in `@repo/mocks`), so it never holds what the app would
+  not show them; a row that names them only as who did something is the group's. Their commands
+  by name and time only. `actorOf(request)` answers the session's player; on `/api/mcp` an OAuth
   access token instead ("Agents").
 - **Realtime**: signals ("Signals") tell a page which subjects moved; the page asks "since". The
   change feed (`GET /api/v1/changes?since=`) is the fallback poll.
@@ -768,6 +773,7 @@ goal, an assist and a card in seconds, and every phone watching hears of it.
 | `pages` | named queries the web app's server asks while rendering (`isPageQuery`) | 300 | 300 | A chat app's crawler fetches many previews from few addresses. |
 | `mcp` | `/api/mcp` | 120 | 30 | An agent's calls. |
 | `claims` | claim links looked at or taken, emailed links spent | 10 | 10 | A person opens one link; a secret has about 190 bits, so this only stops a script. |
+| `exports` | `GET /api/account/data`, a person's own data | 2 | 6 | One file reads everything of theirs at once; a person needs it rarely. |
 | sign-in | asking for an emailed link, a provider's start and callback | | | Better Auth's limits and the email caps ("Sign-in"), not under `RATE_LIMITS`. |
 
 **Looking someone up by their code** (`codes-limit.ts`) has an hourly budget of its own:

@@ -24,7 +24,7 @@ import { database } from './sql'
 
 /** What is counted apart: each has a budget for an account and one for an address. */
 export type LimitKind =
-  'commands' | 'feed' | 'uploads' | 'queries' | 'pages' | 'mcp' | 'claims' | 'subjects'
+  'commands' | 'feed' | 'uploads' | 'queries' | 'pages' | 'mcp' | 'claims' | 'subjects' | 'exports'
 
 type Budget = { person: number; address: number }
 
@@ -44,6 +44,8 @@ const defaultBudgets: Readonly<Record<LimitKind, Budget>> = {
   claims: { person: 10, address: 10 },
   /* Opening the app, a day or a championship, and a "since" after a signal. */
   subjects: { person: 300, address: 1200 },
+  /* A person downloading their own data: everything of theirs read at once, so a few. */
+  exports: { person: 2, address: 6 },
 }
 
 /** The environment variable that overrides a kind's budgets: `RATE_LIMIT_FEED=300,1200`. */

@@ -50,6 +50,7 @@ import {
 } from './session'
 import { NotConfigured, database, text, textOrNull, type Queryable, type Row } from './sql'
 import { execute, operate, read } from './store'
+import { readOwnRows } from './subjects'
 
 /*
  * From an account to a Person. An account (`auth_user`) proves an email
@@ -604,23 +605,26 @@ function deviceOf(userAgent: string | null): { browser: string | null; system: s
 }
 
 /** The account's sessions: by id, never by token. */
-async function listSessions(account: Account): Promise<Response> {
+/** The devices this account is signed in on, newest first. */
+async function sessionsOf(account: Account) {
   const records = await database().query(
     `SELECT id, created_at, user_agent FROM auth_session
      WHERE user_id = $1 AND expires_at > now() ORDER BY created_at DESC LIMIT 50`,
     [account.userId],
   )
-  return json(200, {
-    sessions: records.map((record) => {
-      const started = record.created_at
-      return {
-        id: text(record, 'id'),
-        current: text(record, 'id') === account.sessionId,
-        startedAt: (started instanceof Date ? started : new Date(String(started))).toISOString(),
-        ...deviceOf(textOrNull(record, 'user_agent')),
-      }
-    }),
+  return records.map((record) => {
+    const started = record.created_at
+    return {
+      id: text(record, 'id'),
+      current: text(record, 'id') === account.sessionId,
+      startedAt: (started instanceof Date ? started : new Date(String(started))).toISOString(),
+      ...deviceOf(textOrNull(record, 'user_agent')),
+    }
   })
+}
+
+async function listSessions(account: Account): Promise<Response> {
+  return json(200, { sessions: await sessionsOf(account) })
 }
 
 /** The host a client is known by, when its id is a metadata document's address: vouched for by that host. */
@@ -654,7 +658,8 @@ function isoOf(value: unknown): string | null {
  * it went to, what it may do, and when it last got a token. By the grant's
  * id, never a token.
  */
-async function listAgents(account: Account): Promise<Response> {
+/** The agents this account let act for it, newest first. */
+async function agentsOf(account: Account) {
   /* The last token from either table: spent access tokens are swept a day after they expire (`oauth-http.ts`). */
   const records = await database().query(
     `SELECT g.id, g.client_id, g.scopes, g.created_at, c.name, c.redirect_uris,
@@ -667,20 +672,93 @@ async function listAgents(account: Account): Promise<Response> {
      WHERE g.user_id = $1 ORDER BY g.created_at DESC LIMIT 50`,
     [account.userId],
   )
-  return json(200, {
-    agents: records.map((record) => {
-      const clientId = text(record, 'client_id')
-      return {
-        id: text(record, 'id'),
-        name: (textOrNull(record, 'name') ?? '').slice(0, 80),
-        verifiedHost: verifiedHostOf(clientId),
-        returnHost: returnHostOf(record.redirect_uris),
-        scopes: scopesOf(record.scopes),
-        since: isoOf(record.created_at),
-        lastTokenAt: isoOf(record.last_token_at),
-      }
-    }),
+  return records.map((record) => {
+    const clientId = text(record, 'client_id')
+    return {
+      id: text(record, 'id'),
+      name: (textOrNull(record, 'name') ?? '').slice(0, 80),
+      verifiedHost: verifiedHostOf(clientId),
+      returnHost: returnHostOf(record.redirect_uris),
+      scopes: scopesOf(record.scopes),
+      since: isoOf(record.created_at),
+      lastTokenAt: isoOf(record.last_token_at),
+    }
   })
+}
+
+async function listAgents(account: Account): Promise<Response> {
+  return json(200, { agents: await agentsOf(account) })
+}
+
+/**
+ * Everything the app keeps about the person signed in, in one file (LGPD
+ * access, C29.5): the account (its address, ways in, devices and agents,
+ * never a token or a session's id), their own rows and the rows about them
+ * in each group, as the app sends them to them (`ownRows`), and the commands
+ * they sent, by name and time only: a command's words may name others. Reads
+ * only.
+ */
+async function ownData(account: Account): Promise<Response> {
+  const [user] = await database().query('SELECT created_at FROM auth_user WHERE id = $1', [
+    account.userId,
+  ])
+  const ways = await database().query(
+    'SELECT provider_id, created_at FROM auth_account WHERE user_id = $1 ORDER BY created_at',
+    [account.userId],
+  )
+  const own = account.actor === null ? null : await readOwnRows(account.actor)
+  const commands =
+    own === null
+      ? []
+      : await database().query(
+          'SELECT name, at FROM store_commands WHERE actor = ANY($1::text[]) ORDER BY seq',
+          [own.selves],
+        )
+  const at = new Date()
+  const file = {
+    kind: 'ownData',
+    version: 1,
+    at: at.toISOString(),
+    account: {
+      email: account.email,
+      name: account.name,
+      createdAt: user === undefined ? null : isoOf(user.created_at),
+      waysIn: ways.map((way) => ({
+        provider: text(way, 'provider_id'),
+        since: isoOf(way.created_at),
+      })),
+      /* Without their ids: a session's would let whoever holds the file end it. */
+      devices: (await sessionsOf(account)).map((session) => ({
+        current: session.current,
+        startedAt: session.startedAt,
+        browser: session.browser,
+        system: session.system,
+      })),
+      agents: (await agentsOf(account)).map((agent) => ({
+        name: agent.name,
+        verifiedHost: agent.verifiedHost,
+        returnHost: agent.returnHost,
+        scopes: agent.scopes,
+        since: agent.since,
+        lastTokenAt: agent.lastTokenAt,
+      })),
+    },
+    ...(own === null ? { theirs: {}, groups: [], championships: {} } : own.rows),
+    commands: commands.map((command) => ({ name: text(command, 'name'), at: isoOf(command.at) })),
+  }
+  return new Response(JSON.stringify(file, null, 2), {
+    status: 200,
+    headers: {
+      'content-type': 'application/json',
+      ...noStore,
+      'content-disposition': `attachment; filename="${ownDataFileName(at)}"`,
+    },
+  })
+}
+
+/** The file's name: the day it was read. */
+function ownDataFileName(at: Date): string {
+  return `meus-dados-${at.toISOString().slice(0, 10)}.json`
 }
 
 /**
@@ -983,6 +1061,11 @@ async function answer(request: Request): Promise<Response> {
   }
   if (action === 'erasure' && method === 'POST') {
     return await askErasure(signedIn, request)
+  }
+  if (action === 'data' && id === undefined && method === 'GET') {
+    const wait = await overLimit(request, signedIn.actor ?? `user:${signedIn.userId}`, 'exports')
+    if (wait !== null) return await limitedAnswer(request, wait)
+    return await ownData(signedIn)
   }
   if (action === 'sessions' && id === undefined && method === 'GET') {
     return await listSessions(signedIn)
