@@ -148,7 +148,7 @@ export const pelada = {
 
   'session.howWasIt.finish': 'Encerrar pelada',
   'session.reopen': 'Reabrir pelada',
-  'session.reopen.hint': 'Para lançar ou corrigir partidas. Ao encerrar de novo, nada é cobrado outra vez.',
+  'session.reopen.hint': 'Para lançar ou corrigir partidas. Encerrar de novo não lança o campo duas vezes.',
   'session.reinstate': 'Reativar pelada',
   'session.reinstate.hint': 'Volta para a agenda com as respostas que já tinha.',
 
