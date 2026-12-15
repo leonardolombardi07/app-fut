@@ -10,4 +10,5 @@
 -- would refuse and reads none differently.
 -- Undone by: adding the key back NOT VALID, which leaves the erased lines and
 -- checks only rows written after.
+-- squawk-ignore ban-drop-constraint
 ALTER TABLE "player_links" DROP CONSTRAINT "player_links_person_id_fk";
