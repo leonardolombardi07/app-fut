@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { centavos, parseCentavos, splitEvenly } from '../src/index'
+import {
+  Centavos,
+  EntryCentavos,
+  centavos,
+  maxEntryCentavos,
+  parseCentavos,
+  splitEvenly,
+} from '../src/index'
 
 /*
  * Money is integer centavos (architecture.md section 5): never a float, and
@@ -57,5 +64,20 @@ describe('parseCentavos', () => {
     for (const text of ['', 'abc', '1,234', '-5', '1,2,3', '12.345,6x']) {
       expect(parseCentavos(text)).toBeUndefined()
     }
+  })
+
+  it('reads up to R$ 100.000,00, the most one entry may be, and nothing above', () => {
+    expect(parseCentavos('100.000,00')).toBe(maxEntryCentavos)
+    expect(parseCentavos('100.000,01')).toBeUndefined()
+    expect(parseCentavos('99999999999999999999')).toBeUndefined()
+  })
+})
+
+describe('the cap on one entry', () => {
+  it('holds what a command sends, never what is stored', () => {
+    expect(EntryCentavos.safeParse(maxEntryCentavos).success).toBe(true)
+    expect(EntryCentavos.safeParse(maxEntryCentavos + 1).success).toBe(false)
+    /* A row written before the cap still reads. */
+    expect(Centavos.safeParse(maxEntryCentavos + 1).success).toBe(true)
   })
 })

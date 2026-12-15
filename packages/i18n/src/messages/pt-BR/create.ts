@@ -122,7 +122,7 @@ export const create = {
     'Este valor entra nas despesas desta pelada como o campo, pago pelo caixa e dividido entre quem foi; mensalistas ficam fora, a mensalidade já cobre o campo. Até o fim do dia ele aparece como previsto; ao encerrar a pelada, é lançado sozinho.',
   'create.session.capacity.help':
     'Começa com dois times completos e dois reservas, seguindo os jogadores por time. Quem confirmar depois das vagas entra na espera.',
-  'create.session.cost.error': 'Digite um valor, como 150,00.',
+  'create.session.cost.error': 'Digite um valor até R$ 100.000,00, como 150,00.',
   'create.session.capacity.limited': 'Limite de vagas',
   'create.session.capacity.limitedHint': 'Quem responder depois do limite entra na espera.',
   'create.session.capacity.open': 'Sem limite: todo mundo que confirmar joga.',

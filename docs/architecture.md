@@ -74,7 +74,7 @@ Rejected: an API inside the web app or as TanStack Start server functions; micro
   - **Ledger**: entries whose postings sum to zero, corrected by appended reversals and replacements (section 20).
   - **Attribute edits** (`attributeChanges`), **rulings** and the **championship history** (`competitionLog`) are append-only logs too.
   - **Everything else** (groups, memberships, sessions, venues, settings) is a relational row updated in place, with an audit log for sensitive changes such as policy overrides (`overrides`). Deleting is a tombstone (section 8, "Deleting").
-- Money is integer centavos (`Centavos`), never floats. Timestamps are UTC instants except where a field is a `LocalDateTime` on purpose (championship dates, section 11).
+- Money is integer centavos (`Centavos`), never floats. A command sends at most R$ 100.000,00 in one entry, fee, court cost or price (`EntryCentavos`); stored rows are never capped, so an older one still reads. Timestamps are UTC instants except where a field is a `LocalDateTime` on purpose (championship dates, section 11).
 
 Why append-only for matches and money: offline merges lose nothing, claims and disputes are a natural sequence, changes that feed public ratings are accountable, and statistics can be recomputed when formulas change.
 

@@ -89,7 +89,7 @@ export const hiring = {
   'hire.answer.counter': 'Propor outro valor',
   'hire.answer.price': 'Seu valor (R$)',
   'hire.answer.priceHint': 'Uma proposta só. O organizador aprova ou recusa.',
-  'hire.answer.priceInvalid': 'Digite um valor, como 60 ou 60,00.',
+  'hire.answer.priceInvalid': 'Digite um valor até R$ 100.000,00, como 60 ou 60,00.',
   'hire.answer.send': 'Enviar proposta',
 
   'hire.mine.pending': 'Você aceitou. O organizador decide.',

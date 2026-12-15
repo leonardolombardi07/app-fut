@@ -79,7 +79,7 @@ export const board = {
   'wrap.split.sheet.share': 'Cada um paga',
   'wrap.split.sheet.shareHelp':
     'Entre {count, plural, one {# presente} other {# presentes}}. O total é este valor vezes os presentes.',
-  'wrap.split.sheet.error': 'Informe um valor como 300,00',
+  'wrap.split.sheet.error': 'Informe um valor como 300,00, até R$ 100.000,00',
   'wrap.split.sheet.save': 'Salvar valor',
   'play.length.other': 'Outro',
   'play.length.custom': 'Minutos de jogo',
