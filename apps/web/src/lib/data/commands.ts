@@ -781,6 +781,15 @@ export async function startSessionMatch(
 }
 
 /**
+ * A goal of a match entered afterwards, as the log has it (`RecordedGoal`): an
+ * own goal's `teamId` is the team of whoever put it in. Its id is made here.
+ */
+export type GoalToRecord = WithoutIds<
+  Extract<CommandInput<'recordMatch'>['goals'][number], { type: string }>,
+  'eventId'
+>
+
+/**
  * A match entered after it happened. Confirmed first: there is no rush. Extra
  * time, a shoot-out or who won a level game go in the same write.
  */
@@ -788,14 +797,7 @@ export async function recordMatch(
   input: MatchUp &
     DeciderInput & {
       /** `minute` only when someone said it: never read from when the goal was typed in. */
-      goals: {
-        teamId: string
-        scorerId?: string
-        ownGoal?: true
-        minute?: number
-        /** Scored in extra time: needs `period`. */
-        extraTime?: true
-      }[]
+      goals: GoalToRecord[]
     },
 ): Promise<MatchId | undefined> {
   const matchId = MatchId.parse(newId())

@@ -139,6 +139,7 @@ import {
   MomentKind,
   MomentPlayers,
   PlayContent,
+  RecordedGoal,
   ShootoutScore,
   ShootoutStyle,
   maxKicks,
@@ -305,6 +306,55 @@ const name = z.string().trim().min(2)
 const amount = EntryCentavos.refine((value) => value > 0, 'Amount must be positive')
 
 /** What a match event needs besides its payload: identity and client-side ordering. */
+/**
+ * A goal of `recordMatch` as an older web build sends it (before C30.4):
+ * `teamId` is the team the goal counts for, and with `ownGoal` the scorer is
+ * of the other team, the opposite of the log. Still taken, read as the log's
+ * shape (`recordedGoalOf`); removed once no build that sends it can be served.
+ */
+const GoalBeforeC304 = z.object({
+  eventId: MatchEventId,
+  teamId: TeamId,
+  scorerId: PlayerId.optional(),
+  ownGoal: z.literal(true).optional(),
+  minute: MatchMinute.optional(),
+  extraTime: z.literal(true).optional(),
+})
+type GoalBeforeC304 = z.infer<typeof GoalBeforeC304>
+
+/**
+ * A goal sent to `recordMatch` in the log's shape, whichever shape it came in:
+ * an older build's own goal moves to the team of whoever put it in.
+ */
+export function recordedGoalOf(
+  goal: RecordedGoal | GoalBeforeC304,
+  match: { homeTeamId: TeamId; awayTeamId: TeamId },
+): RecordedGoal {
+  if ('type' in goal) return goal
+  const { eventId, teamId, scorerId, minute, extraTime } = goal
+  const rest = {
+    eventId,
+    ...(minute === undefined ? {} : { minute }),
+    ...(extraTime === undefined ? {} : { extraTime }),
+  }
+  if (goal.ownGoal !== true) {
+    return { ...rest, type: 'goal', teamId, ...(scorerId === undefined ? {} : { scorerId }) }
+  }
+  /* A team that did not play stays as sent, for the handler to refuse. */
+  const conceding =
+    teamId === match.homeTeamId
+      ? match.awayTeamId
+      : teamId === match.awayTeamId
+        ? match.homeTeamId
+        : teamId
+  return {
+    ...rest,
+    type: 'ownGoal',
+    teamId: conceding,
+    ...(scorerId === undefined ? {} : { playerId: scorerId }),
+  }
+}
+
 const eventStamp = {
   eventId: MatchEventId,
   matchId: MatchId,
@@ -1142,21 +1192,8 @@ export const commands = {
     input: z
       .object({
         ...matchUp,
-        goals: z
-          .array(
-            z.object({
-              eventId: MatchEventId,
-              /** The team the goal counts for. */
-              teamId: TeamId,
-              /** Who scored, or with `ownGoal` who put it in their own net, of the other team. */
-              scorerId: PlayerId.optional(),
-              ownGoal: z.literal(true).optional(),
-              minute: MatchMinute.optional(),
-              /** Scored in extra time: needs `period`. */
-              extraTime: z.literal(true).optional(),
-            }),
-          )
-          .max(100),
+        /** In the log's shape (`RecordedGoal`); extra time needs `period`. */
+        goals: z.array(z.union([RecordedGoal, GoalBeforeC304])).max(100),
         period: z.object({ eventId: MatchEventId, ...periodInput }).optional(),
         shootout: z
           .object({ eventId: MatchEventId, ...shootoutInput })

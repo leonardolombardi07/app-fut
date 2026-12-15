@@ -481,6 +481,18 @@ export const PlayContent = z.discriminatedUnion('type', [
 export type PlayContent = z.infer<typeof PlayContent>
 
 /**
+ * A goal or an own goal entered after the match (`recordMatch`), in the log's
+ * own shape and meaning: an own goal's `teamId` is the team of whoever put it
+ * in. Strict, so a goal sent half in another shape (an own goal naming a
+ * `scorerId`) is refused instead of losing the name.
+ */
+export const RecordedGoal = z.discriminatedUnion('type', [
+  z.strictObject({ eventId: MatchEventId, ...goalContent }),
+  z.strictObject({ eventId: MatchEventId, ...ownGoalContent }),
+])
+export type RecordedGoal = z.infer<typeof RecordedGoal>
+
+/**
  * The match log is append-only. An edit is a new event: `void` cancels an
  * earlier one. Scores and stats are projections over the log, never stored.
  * A new stat type is a new member of this union.
