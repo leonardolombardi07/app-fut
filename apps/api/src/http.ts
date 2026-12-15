@@ -258,14 +258,20 @@ async function answer(request: Request): Promise<Response> {
     if (wait !== undefined) return wait
     return await command(request, second, actor, origin, channel, dry)
   }
-  if (second === undefined && method === 'GET' && !url.searchParams.has('subject')) {
+  if (
+    second === undefined &&
+    method === 'GET' &&
+    isResource(first) &&
+    !url.searchParams.has('subject')
+  ) {
     /*
      * A whole list: only a web build from before the reads by subject asks
      * for one. Counted before anything is refused, by who asks and for what,
-     * never by whom (docs/operations.md, "Before the old lists go").
+     * never by whom (docs/operations.md, "Before the old lists go"). Only a
+     * resource's name: a path nobody serves is a scanner, not an old build.
      */
     const caller = actor !== null ? 'member' : visiting !== null ? 'visitor' : 'anonymous'
-    await countUsage(`lists:${caller}:${channel.kind}:${isResource(first) ? first : 'other'}`)
+    await countUsage(`lists:${caller}:${channel.kind}:${first}`)
   }
   return await rest(request, url, first, second, actor, visiting, origin)
 }
