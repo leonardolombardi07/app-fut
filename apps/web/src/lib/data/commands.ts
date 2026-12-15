@@ -91,7 +91,8 @@ import { currentPlayerId, currentPlayerIdIn } from './persona'
 import { sameValue } from './same-value'
 import { reportStale, send } from './send'
 import { puts, removes, sendWaiting } from './send-waiting'
-import { rowNow, rowsNow } from './subjects/rows'
+import { daySubject, rowNow, rowsNow } from './subjects/rows'
+import { stateOf } from './subjects/store'
 
 /*
  * Write side. Every mutation in the app is one of these named commands (the
@@ -630,6 +631,8 @@ function answerShown(input: {
 }): Attendance | 'same' | undefined {
   const session = rowNow('sessions', input.sessionId)
   if (session === undefined || session.status === 'cancelled') return undefined
+  /* The day's own list, not only its row in the group's core: else a first answer is guessed. */
+  if (stateOf(daySubject(session.id)).kind !== 'ready') return undefined
   const group = rowNow('groups', session.groupId)
   if (group === undefined) return undefined
   const standing = standingNow(input.playerId)
