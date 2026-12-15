@@ -1,5 +1,7 @@
 import {
   ApiError,
+  commandDoc,
+  commandNames,
   type ChangeFeed,
   CommandBatch,
   Instant,
@@ -16,6 +18,7 @@ import {
   publicChannelAt,
   readerChannels,
   type ApiErrorCode,
+  type CommandName,
   type BatchOutcome,
   type ResourceName,
   type Row,
@@ -60,12 +63,10 @@ import {
   StoreUnavailable,
   changesAndMoved,
   changesSince,
-  isResource,
   read,
   readFile,
   upload,
 } from './store'
-import { countServed, countUsage } from './usage'
 
 /*
  * The contract's HTTP paths over the real store: the mapping of `@repo/mocks`
@@ -205,8 +206,6 @@ async function answer(request: Request): Promise<Response> {
     channel: channel.kind,
     ...(channel.kind === 'agent' ? { client: channel.client } : {}),
   })
-  /* Beside the count of old lists below: this build was serving today (`usage.ts`). */
-  await countServed()
   /* Before any read or write of the store: the polls past their deadline close (`polls.ts`). */
   if (first !== 'telemetry') {
     const { closeDuePollsSoon } = await import('./polls')
@@ -250,6 +249,17 @@ async function answer(request: Request): Promise<Response> {
       note({ command: second, durable: true })
       return signedOut()
     }
+    /*
+     * Money from a web app older than the reads by subject (2026-12-14): today's
+     * sends a signed-in person's commands as a batch, those builds one by one.
+     * Such a tab cannot read back what it wrote, so it would report the entry
+     * as failed and invite a second one. Refused before anything is written;
+     * that build shows a conflict as "check and try again", and a reload ends it.
+     */
+    if (channel.kind === 'web' && isCommand(second) && commandDoc(second).money === true) {
+      note({ refusal: 'old web build' })
+      return refusal(409, 'conflict', 'This app is out of date: reload it')
+    }
     const dry = url.searchParams.get(dryRunParam) === '1'
     note({ command: second, ...(dry ? { dryRun: true } : { durable: true }) })
     /* Before the body is read: a refused request costs no parsing. A dry run is a read. */
@@ -257,23 +267,13 @@ async function answer(request: Request): Promise<Response> {
     if (wait !== undefined) return wait
     return await command(request, second, actor, origin, channel, dry)
   }
-  if (
-    second === undefined &&
-    method === 'GET' &&
-    isResource(first) &&
-    !url.searchParams.has('subject')
-  ) {
-    /*
-     * A whole list, which this API no longer answers (`rest` refuses it as
-     * any unknown path): only a web build from before the reads by subject
-     * asks for one. Still counted, by who asks and for what, never by whom
-     * (docs/operations.md, "The old lists"). Only a resource's name: a path
-     * nobody serves is a scanner, not an old build.
-     */
-    const caller = actor !== null ? 'member' : visiting !== null ? 'visitor' : 'anonymous'
-    await countUsage(`lists:${caller}:${channel.kind}:${first}`)
-  }
-  return await rest(request, url, first, second, actor, visiting, origin)
+  return await rest(request, url, first, second, actor, origin)
+}
+
+const commandNameSet: ReadonlySet<string> = new Set(commandNames)
+
+function isCommand(name: string): name is CommandName {
+  return commandNameSet.has(name)
 }
 
 /** Which keys the asking client's feed parses: 1, the first build's, when it does not say. */
@@ -606,7 +606,6 @@ async function rest(
   first: string,
   second: string | undefined,
   actor: string | null,
-  visiting: string | null,
   origin: string | null,
 ): Promise<Response> {
   const { method } = request

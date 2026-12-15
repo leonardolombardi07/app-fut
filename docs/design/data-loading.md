@@ -330,7 +330,7 @@ Made lean on 2026-12-09 on the owner's word: "not to skip steps, but to jump to 
 | Signals by subject through the poll first, the vendor later | A smaller first change | The vendor is chosen before the client is built, and the client is built on it |
 | An outbox in memory first, durable later | A smaller first change | Durable from the start: the write path is written once |
 | The match day on subjects first, the other screens after | Limiting what a bug could reach | One switch of live reads and writes (D2) |
-| Old lists refused in one release and removed in the next | Two releases of warning | The lists answered for the releases after the switch (the version-skew rule, docs/backend.md); they went in one release once a week passed with none asked for, counted a day in `store_limits` (`docs/operations.md`, "The old lists") |
+| Old lists refused in one release and removed in the next | Two releases of warning | The lists answered for the releases after the switch (the version-skew rule, docs/backend.md); they went in one release, on the owner's word, without waiting for a week with none asked for (`docs/operations.md`, "The old lists") |
 | The flag that leads back to whole lists (decision 19) | Undoing the switch without a deploy | Dropped by the owner. The way back is Vercel's Instant Rollback of the web app, which works while the old lists answer; commands still waiting in a device's new outbox at that moment are lost |
 
 Kept, though the first lean draft dropped it: **screens move to served history area by area** (D1). Nothing in it is replaced later, so it is not an interim stage, and it shrinks the switch to the live read and write path.
@@ -342,7 +342,7 @@ Rules:
 - **Merged in pieces, switched once.** Every stage lands on `main` as reviewed pull requests with previews. D2's new data layer is built beside the old one inside `@/lib/data`; the app does not import it until the switch, which moves every live read and write and deletes the old layer. Until then it is run and looked at through the prototype build on a route of its own under `/dev` (the match day on subjects, against the mock), which the switch deletes.
 - **The mock moves with the API** (`@repo/mocks` answers subjects, "since", history pages, `wrote` and the new queries with the same domain code), so the web app has one read path in both builds.
 - **One writer at a time on the contract.** The queue is C20.4, C21.8, C20.7, C20.10; stage B joins it after C20.7. The id change, stage A and stage C's trial touch no contract and can start now, side by side; C's publishing needs B's versions.
-- **Merging is the owner's word**, since it releases. A tab left open keeps working through the switch, since the lists answer for one more release; it fails only when they are removed in stage E, which waits until production counts no list request for a week (`usage.ts`).
+- **Merging is the owner's word**, since it releases. A tab left open keeps working through the switch, since the lists answer for one more release; it fails only when they are removed in stage E (the owner chose not to wait for a week with no list asked for), and a reload fixes it.
 
 | Stage | What | Where | Done when | A person sees |
 |---|---|---|---|---|

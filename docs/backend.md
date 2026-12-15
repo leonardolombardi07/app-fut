@@ -401,7 +401,7 @@ write a person or a venue (the lock check below catches them).
 ### Reading by subject
 
 Every screen reads a subject, a page of history or a named query. Whole lists
-(`GET /api/v1/{resource}` without `subject`) are no longer answered: `404`, still counted a day
+(`GET /api/v1/{resource}` without `subject`) are no longer answered: `404`
 (`docs/operations.md`, "The old lists"). Plan: `docs/design/data-loading.md`.
 
 - **From Postgres, never from the instance's copy.** `POST /api/v1/subjects`, a page of history

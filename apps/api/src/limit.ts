@@ -3,7 +3,6 @@ import { limitedMessage, retryAfterIn } from '@repo/domain'
 import { callerAddress, isPageQuery } from './caller'
 import { describeError, note, writeLine } from './context'
 import { database } from './sql'
-import { usageKeptDays } from './usage'
 
 /*
  * How many requests of one kind a caller may make a minute, counted in
@@ -226,17 +225,12 @@ function sweepLater(): void {
   })
 }
 
-/**
- * What no count looks at any more: a minute's after ten minutes, an hour's or
- * a day's after two days, a usage count (`usage.ts`) after its days.
- */
+/** What no count looks at any more: a minute's after ten minutes, an hour's or a day's after two days. */
 async function clearOld(): Promise<void> {
   await database().query(
     `DELETE FROM store_limits
-     WHERE (window_start < now() - interval '10 minutes' AND caller NOT LIKE 'w:%' AND caller NOT LIKE 'u:%')
-        OR (window_start < now() - interval '2 days' AND caller NOT LIKE 'u:%')
-        OR window_start < now() - make_interval(days => $1::integer)`,
-    [usageKeptDays],
+     WHERE (window_start < now() - interval '10 minutes' AND caller NOT LIKE 'w:%')
+        OR window_start < now() - interval '2 days'`,
   )
 }
 

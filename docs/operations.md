@@ -172,7 +172,6 @@ client reports (last request id)  <- x-request-id, server-timing, x-web-commit
 | While `SCOPED_SHADOW=1`: each arriving command's name, status, how it ended and what the scoped runner's shadow planned differently (C22.8 step 6) | `store_events` (`shadow`: no actor, id or input) | 30 days |
 | Every applied command id, so a resent command is acknowledged and not applied again | `processed_commands` | Forever; read by key, one write at a time, never whole |
 | What each write did to each subject, for the devices' "since" reads | `subject_changes` | 30 days: `subjects-prune.yml` calls `backend.mjs prune` daily; a device away longer reads whole |
-| Usage counts a day: which build served, and the old whole lists asked for by kind of caller, channel and resource; no account, address or id (`apps/api/src/usage.ts`) | `store_limits` (`u:day:` rows) | 35 days |
 
 Reads that succeed, and reads refused for want of a session (the change feed polls every 1.5 s),
 are only on stdout: durable storage is for what someone may come asking about. Old events are
@@ -1175,28 +1174,12 @@ already polls fast.
 
 ## The old lists
 
-Whole lists (`GET /api/v1/<resource>` with no `subject`) are no longer answered: `404`, as any
-unknown path. Only a web build from before the reads by subject (released 2026-12-14) asked for
-them; they went after 7 days in a row with builds serving and no list asked for. The API still
-counts each such request a day, and each build that served a day, in `store_limits`
-(`usage.ts`). Read-only, in Neon's SQL editor on production:
-
-```sql
--- Per day (UTC): the builds that served, and the whole lists asked for. No personal data.
-SELECT window_start::date AS day,
-       split_part(caller, ':', 3) AS what,
-       substr(caller, length('u:day:') + length(split_part(caller, ':', 3)) + 2) AS detail,
-       count AS requests
-FROM store_limits
-WHERE caller LIKE 'u:day:%' AND window_start >= date_trunc('day', now()) - interval '7 days'
-ORDER BY day, what, detail;
-```
-
-A `lists` row names who asked (`member`, `visitor`, `anonymous`), the channel (`web`, `agent`)
-and the resource; a tab left open since before 2026-12-14 shows as `member:web`. Such a tab keeps
-what it shows and sends its taps, but reads nothing new, and a confirmed action there is applied
-and then reported as failed: reloading it fixes it. **Never roll the web app back to a
-deployment from before 2026-12-14**: it reads nothing but whole lists.
+Whole lists (`GET /api/v1/<resource>` with no `subject`) are gone since the release after
+2026-12-14: `404`, as any unknown path. Only a web build from before 2026-12-14 asked for them.
+A tab of one left open keeps what it shows and reads nothing new; its money commands are
+refused before anything is written (it sends them one by one, today's build as a batch), shown
+as "check and try again". Reloading it fixes all of it. Never roll the web app back to
+such a build ("Rolling back").
 
 ## Sign-in
 
