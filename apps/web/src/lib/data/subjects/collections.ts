@@ -291,6 +291,18 @@ export async function openCollections(device: Device): Promise<Made> {
   return made
 }
 
+/**
+ * Lets the collections made on a device go, so they can be made again on
+ * another: a new file whose creation could not commit is left for memory
+ * before anything was read into it.
+ */
+export async function dropCollections(): Promise<void> {
+  const dropped = made
+  made = undefined
+  if (dropped === undefined) return
+  await Promise.all(Object.values(dropped.collections).map((collection) => collection.cleanup()))
+}
+
 /** The collections once open; none before. */
 export function subjectCollections(): SubjectCollections {
   return made?.collections ?? {}

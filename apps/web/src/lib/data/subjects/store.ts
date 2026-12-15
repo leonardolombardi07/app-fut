@@ -22,6 +22,7 @@ import {
   feedOf,
   markerHomes,
   openCollections,
+  dropCollections,
   openedDevice,
   subjectResources,
   type Marker,
@@ -287,12 +288,18 @@ async function openStore(): Promise<void> {
       : await openDevice(account)
   try {
     await openCollections(device)
-    if (device.kind === 'kept') settleWhenFirstRead(device)
+    /*
+     * A new file commits here, before anything is read into it: a commit that
+     * fails leaves it empty, and this page reads from memory rather than
+     * writing, one write after another, into a file with no tables.
+     */
+    if (device.kind === 'kept') await device.settle()
   } catch (error) {
     if (device.kind === 'memory') throw error
     /* A new file that could not be made stays empty, made again next time; this page reads from memory. */
     reportCaught(error)
     await device.abandon().catch(reportCaught)
+    await dropCollections().catch(reportCaught)
     await device.close().catch(reportCaught)
     device = { kind: 'memory', account: device.account, why: String(error) }
     await openCollections(device)
@@ -321,29 +328,6 @@ async function openStore(): Promise<void> {
   restoreMs = Math.round(performance.now() - began)
   changed()
   void pump()
-}
-
-/**
- * A new file's first records go in the commit that makes it (`openDevice`):
- * the subjects the first screen asked for, once nothing more is wanted, or
- * at most `firstRecordsMs` after the collections open, so another tab of
- * the account never waits long on the file. Until then a closed tab leaves
- * the file empty, as nothing was ever kept, and the next start reads anew.
- */
-const firstRecordsMs = 3000
-
-let settleCreation: (() => void) | undefined
-
-function settleWhenFirstRead(device: Extract<Device, { kind: 'kept' }>): void {
-  let done = false
-  function settle(): void {
-    if (done) return
-    done = true
-    settleCreation = undefined
-    void device.settle().catch(reportCaught)
-  }
-  settleCreation = settle
-  setTimeout(settle, firstRecordsMs)
 }
 
 /*
@@ -864,7 +848,6 @@ async function pump(): Promise<void> {
     }
   } finally {
     asking = false
-    if (wanted.size === 0) settleCreation?.()
     if (rereading && wanted.size === 0) {
       rereading = false
       changed()

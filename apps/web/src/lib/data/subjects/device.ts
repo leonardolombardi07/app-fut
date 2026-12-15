@@ -25,8 +25,8 @@ export type Device =
       /** Closes the file and lets the tabs' coordination go. */
       close: () => Promise<void>
       /**
-       * Ends the making of a new file: one commit, so one sync, for its schema
-       * and first records. Nothing to do for a file that existed.
+       * Ends the making of a new file: one commit, so one sync, for all of
+       * its schema. Nothing to do for a file that existed.
        */
       settle: () => Promise<void>
       /** Undoes a creation that failed: the file is left empty, as before it. */
