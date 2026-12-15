@@ -1,14 +1,8 @@
 import { ApiRequestError, type CommandOptions } from '@repo/api-client'
-import {
-  commands,
-  resourceNames,
-  type CommandInput,
-  type CommandName,
-  type Wrote,
-} from '@repo/domain'
+import { resourceNames, type CommandInput, type CommandName, type Wrote } from '@repo/domain'
 import { api, ensureBackend } from './backend'
 import { newCommandId } from './clock'
-import { askAgain } from './named-queries'
+import { askAfterWrite, askAgain } from './named-queries'
 import { reportFailure } from './errors'
 import { prototypeEnabled } from './prototype'
 import { signedIn } from './real-api'
@@ -128,7 +122,7 @@ async function deliver<Name extends CommandName>(
         /* Retries stay inside this turn of the queue, so the order of commands holds. */
         (gaveUp) => sendOnce(name, input, sent, gaveUp),
         /* Reported as failed, but the API has it: show what is stored. */
-        () => void askAgain(commands[name].touches).catch(() => undefined),
+        () => void askAfterWrite(undefined).catch(() => undefined),
       )
     })
     /*
@@ -139,7 +133,7 @@ async function deliver<Name extends CommandName>(
     const ours = wrote !== undefined && !(prototypeEnabled && storeMode() === 'follower')
     if (ours && wrote !== undefined && wrote.length > 0) applyWrote(wrote)
     else askHeldAgain()
-    await askAgain(commands[name].touches)
+    await askAfterWrite(ours ? wrote : undefined)
     if (ours && wrote !== undefined) await whenWroteHere(wrote)
     return { ok: true }
   } catch (error) {
@@ -147,7 +141,11 @@ async function deliver<Name extends CommandName>(
     /* A conflict or a missing row means this client's picture is stale, so everything reloads. */
     const stale =
       error instanceof ApiRequestError && (error.code === 'conflict' || error.code === 'notFound')
-    await askAgain(stale ? resourceNames : commands[name].touches).catch(() => undefined)
+    /*
+     * A refusal wrote nothing, but what was on screen may be out of date (a
+     * conflict, a row gone); with no answer it may have landed after all.
+     */
+    if (stale || unanswered(error)) await askAgain(resourceNames).catch(() => undefined)
     askHeldAgain()
     return { ok: false, error }
   }
