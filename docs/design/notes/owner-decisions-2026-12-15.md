@@ -27,3 +27,15 @@ His two standing principles (2026-12-14) weigh on every recommendation: the righ
 **Answer.** First "Como assim? Não entedi a pergunta"; after it was explained without the numbers, "Quero mais rígido"; asked how many, "10 por conta, 20 por grupo (Recomendado)" (the recommended one among 10 and 20, 5 and 10, 3 and 6).
 
 **What it changes.** The default becomes 10 misses an hour per account and 20 per group; everything else stands (misses only, hits free, names not counted, `limited` with `Retry-After`, the same text on screen). The code's default, `docs/backend.md` and the arithmetic written there change with it: at 10 an hour a guess at one of a million live codes takes about three times as long as at 30. No migration.
+
+## 70. Signing in during the 7 days of grace (decision 65 A, as built in C27.14 P2)
+
+**Journey.** Bruno asks for his account to be erased at 1 a.m. after a bad game. At once he is signed out everywhere and hidden; the app keeps everything for 7 days. On the third day he regrets it and signs in again.
+
+**As built.** Making a session cancels the waiting request before the session exists, everything is as it was, and the landing says "Seu pedido para apagar a conta foi cancelado porque você entrou de novo." To be erased he asks again.
+
+**Options.** (A) cancel by itself and say so after (recommended; it is what 65 A said); (B) ask "Cancelar o pedido?" at sign-in and cancel only on a yes, which adds a state (signed in, hidden, with a date) and leaves marked for erasure whoever closes the question unanswered.
+
+**Answer.** "Cancela sozinho e avisa (Recomendado)"
+
+**What it changes.** Nothing: the coordinator's reading of 65 A is confirmed and the build stands.
