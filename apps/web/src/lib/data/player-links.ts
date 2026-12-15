@@ -1,5 +1,6 @@
 import {
   erasedRecently,
+  idErased,
   unlinkNotices,
   type GroupId,
   type GroupInvitationId,
@@ -72,6 +73,14 @@ export function useErasedRecently(groupId: GroupId): boolean {
       : q.from({ row: rows }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
   return erasedRecently(lines ?? noLines, at)
+}
+
+/**
+ * Whether this Player shares an erased person's id (`idErased`): a claim
+ * link for it is refused, so its organizers are not offered one.
+ */
+export function useIdErased(groupId: GroupId, playerId: PlayerId): boolean {
+  return idErased(usePlayerLinkLog(groupId, playerId), playerId)
 }
 
 const noLines: PlayerLink[] = []

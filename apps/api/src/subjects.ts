@@ -31,10 +31,12 @@ import {
   answerQueryBySubject,
   answerSubjects,
   isHidden,
+  ownRows,
   subjectReader,
   wroteForEach,
   type Hidden,
   type HistoryPageAnswer,
+  type OwnRows,
   type SubjectChange,
   type SubjectContext,
   type SubjectReader,
@@ -661,10 +663,7 @@ export async function listenerOf(actor: string): Promise<SubjectReader['rules']>
 }
 
 /** `listenerOf` in `db`: inside a write's transaction, under its locks. */
-export async function listenerIn(
-  db: Queryable,
-  actor: string,
-): Promise<SubjectReader['rules']> {
+export async function listenerIn(db: Queryable, actor: string): Promise<SubjectReader['rules']> {
   /* One statement sees one moment: no transaction is needed around it. */
   const found = tagged(
     await db.query(
@@ -778,6 +777,17 @@ export async function readSubjects(
   })
   keepWorking(stampSubjectsRead())
   return read
+}
+
+/**
+ * What a person downloads of themself (`ownRows`), read in one snapshot, with
+ * their selves: the person and every Player linked to them.
+ */
+export async function readOwnRows(actor: string): Promise<{ rows: OwnRows; selves: string[] }> {
+  return await snapshot(async (tx, meta, hidden) => {
+    const reader = await readerFrom(tx, actor, hidden, nowInstant())
+    return { rows: await ownRows(sqlSource(tx, meta, hidden), reader), selves: [...reader.selves] }
+  })
 }
 
 /** When this instance last stamped `subjects_read_at`, in milliseconds. */

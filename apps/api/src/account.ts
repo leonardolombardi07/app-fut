@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import {
   BirthDate,
+  PersonId,
   PersonName,
   Person,
   type Player,
@@ -12,9 +13,10 @@ import {
   GroupId,
   type Membership,
   erasureDueAt,
+  idErased,
   mayAskErasure,
 } from '@repo/domain'
-import { actorFrom, linkOfferOf, membershipsOf, standingIn } from '@repo/mocks'
+import { actorFrom, linkOfferOf, membershipsOf, standingIn, type Db } from '@repo/mocks'
 import { z } from 'zod'
 import {
   claimPath,
@@ -48,6 +50,7 @@ import {
 } from './session'
 import { NotConfigured, database, text, textOrNull, type Queryable, type Row } from './sql'
 import { execute, operate, read } from './store'
+import { readOwnRows } from './subjects'
 
 /*
  * From an account to a Person. An account (`auth_user`) proves an email
@@ -106,6 +109,8 @@ type Refusal =
   | 'stale'
   /** The only organizer of a group asks to be erased: hand it over or delete it first. */
   | 'soleOrganizer'
+  /** The store failed or was busy, not refused: the same link works again. */
+  | 'unavailable'
 
 const statusOf: Record<Refusal, number> = {
   signedOut: 401,
@@ -119,6 +124,7 @@ const statusOf: Record<Refusal, number> = {
   inviteOnly: 403,
   stale: 403,
   soleOrganizer: 409,
+  unavailable: 503,
 }
 
 class Refused extends Error {
@@ -219,7 +225,11 @@ function homeGroups(memberships: readonly Membership[], playerId: string): Set<s
 }
 
 /** Why a player cannot be claimed now, or `null`: asked when a link is made and again when used. */
-function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Refusal | null {
+function unclaimable(
+  db: Db,
+  player: Player,
+  claim: Pick<Claim, 'kind' | 'madeBy'>,
+): Refusal | null {
   /* A minor (`isMinorOn`, nobody while age is ignored) does not sign in: guardian links are not built. */
   if (isMinorOn(player, Instant.parse(new Date().toISOString()))) return 'minor'
   /*
@@ -233,6 +243,8 @@ function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Ref
   }
   /* Held for a person whose erasure waits: a cancel gives it back to them (C27.14). */
   if (player.erasureHold !== undefined) return 'taken'
+  /* An erased person's id (`idErased`): the group offers the Player instead. */
+  if (idErased(db.rows('playerLinks'), player.id)) return 'taken'
   return null
 }
 
@@ -240,9 +252,10 @@ function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Ref
 export async function claimableNow(claim: Claim): Promise<Refusal | null> {
   const { result } = await read((_backend, db) => {
     const id = PlayerId.safeParse(claim.playerId)
-    return id.success ? db.get('players', id.data) : undefined
+    const player = id.success ? db.get('players', id.data) : undefined
+    return player === undefined ? 'notFound' : unclaimable(db, player, claim)
   })
-  return result === undefined ? 'notFound' : unclaimable(result, claim)
+  return result
 }
 
 /** An organizer of the guest's home group asks for a claim link for them. */
@@ -262,7 +275,7 @@ async function claimLinkFor(actor: string, playerId: string): Promise<Response> 
       })
     /* The same answer as for someone who is not there: an outsider learns nothing. */
     if (!organizes) return 'notFound'
-    return unclaimable(player, { kind: 'claim', madeBy: actor }) ?? 'ok'
+    return unclaimable(db, player, { kind: 'claim', madeBy: actor }) ?? 'ok'
   })
   if (result !== 'ok') throw new Refused(result)
   if (await accountOfPlayer(playerId)) throw new Refused('taken')
@@ -292,10 +305,12 @@ async function claimPreview(account: Account, secret: string): Promise<Response>
   )
   const claim = claimOf(record)
   if (claim === null) throw new Refused('badLink')
-  const { result: player } = await read((_backend, db) => {
+  const { result: looked } = await read((_backend, db) => {
     const id = PlayerId.safeParse(claim.playerId)
-    return id.success ? db.get('players', id.data) : undefined
+    const player = id.success ? db.get('players', id.data) : undefined
+    return { player, refusal: player === undefined ? null : unclaimable(db, player, claim) }
   })
+  const player = looked.player
   /* Theirs: the player their Person took the id of, or one linked to their Person. */
   if (
     account.personId !== null &&
@@ -305,8 +320,7 @@ async function claimPreview(account: Account, secret: string): Promise<Response>
   }
   if (hasPlayer(account)) throw new Refused('hasPlayer')
   if (!player) throw new Refused('badLink')
-  const refusal = unclaimable(player, claim)
-  if (refusal !== null) throw new Refused(refusal)
+  if (looked.refusal !== null) throw new Refused(looked.refusal)
   /*
    * What the person takes with it, served as the invitation's `linkOffer`
    * serves it (owner's decision 4, 2026-12-12): the group, the name it uses,
@@ -398,22 +412,104 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
   note({ actor: claim.playerId })
   /* The contract's own claim, as that player: in the command log, and told to every open page. */
   const commandId = randomUUID()
-  const claimed = await execute(
-    'claimProfile',
-    { commandId, input: { playerId: claim.playerId } },
-    claim.playerId,
-    null,
-    commandId,
-    /* Claimed from the app's own page, with the session cookie. */
-    { kind: 'web' },
-  )
+  const person = personId ?? claim.playerId
+  let claimed: { status: number } | undefined
+  try {
+    claimed = await execute(
+      'claimProfile',
+      { commandId, input: { playerId: claim.playerId } },
+      claim.playerId,
+      null,
+      commandId,
+      /* Claimed from the app's own page, with the session cookie. */
+      { kind: 'web' },
+    )
+  } catch (error) {
+    /* A rebind's move above is whole without it, as it always was. */
+    if (claim.kind === 'rebind') throw error
+    /* Answered as "try again" below, and still reported as the failure it is. */
+    note({ error })
+  }
+  /*
+   * Only a claim is undone, before anything else is written. A rebind moved an
+   * existing Person to this account, and the store's claim of a Person whose
+   * same-id Player is unlinked answers a conflict that does not make the move
+   * wrong.
+   */
+  const undone =
+    claim.kind === 'claim' && !storedAnswer(claimed) && !(await linkedNow(claim.playerId, person))
+      ? await undoClaim(account, secret, person, claimed)
+      : null
   await keep(claim.kind === 'rebind' ? 'rebound' : 'claimed', claim.playerId, {
-    command: claimed.status,
+    command: claimed?.status ?? 'failed',
+    ...(undone === null ? {} : { undone }),
   })
+  if (undone === 'spent') throw new Refused('taken')
+  if (undone === 'given back') throw new Refused('unavailable')
   return json(200, { playerId: claim.playerId, next: nextOf(request) }, [
     viewerCookieText(claim.playerId, isSecure(request)),
     returnCookieGone,
   ])
+}
+
+/**
+ * A claim the store did not take, undone: the account must not stay bound to
+ * an id no Person of its has, or the daily run could take it for an erased
+ * person's. A refusal (the profile changed since the check) spends the link;
+ * a failure, a timeout or a limit refuses nothing, so the link is given back
+ * with the unbinding, in one transaction, and the same link works again.
+ */
+async function undoClaim(
+  account: Account,
+  secret: string,
+  person: string,
+  claimed: { status: number } | undefined,
+): Promise<'spent' | 'given back'> {
+  const unbind = 'UPDATE auth_user SET person_id = NULL WHERE id = $1 AND person_id = $2'
+  if (claimed !== undefined && refusedAnswer(claimed.status)) {
+    await database().query(unbind, [account.userId, person])
+    return 'spent'
+  }
+  await database().transaction(async (tx) => {
+    await tx.query(unbind, [account.userId, person])
+    await tx.query(
+      `UPDATE auth_claims SET used_at = NULL, used_by = NULL
+       WHERE token_hash = $1 AND used_by = $2`,
+      [hashOf(secret), account.userId],
+    )
+  })
+  return 'given back'
+}
+
+/** The store took the command: written, or nothing to write. */
+function storedAnswer(answer: { status: number } | undefined): boolean {
+  return answer !== undefined && (answer.status === 200 || answer.status === 204)
+}
+
+/** A refusal of the command itself, not a failure, a timeout or a limit to wait out. */
+function refusedAnswer(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 408 && status !== 429
+}
+
+/**
+ * Whether the claim is in the store after all (its answer was lost): the
+ * Player linked to the Person of that id, or, for a profile in no group, the
+ * Person standing in its place. Unknown counts as not.
+ */
+async function linkedNow(playerId: string, personId: string): Promise<boolean> {
+  try {
+    const { result } = await read((_backend, db) => {
+      const id = PlayerId.safeParse(playerId)
+      const person = PersonId.safeParse(personId)
+      if (!id.success || !person.success || db.get('people', person.data) === undefined)
+        return false
+      const player = db.get('players', id.data)
+      return player === undefined || player.personId === person.data
+    })
+    return result
+  } catch {
+    return false
+  }
 }
 
 /** Where to go once the account has a player: the page asked for, else the app. */
@@ -509,23 +605,26 @@ function deviceOf(userAgent: string | null): { browser: string | null; system: s
 }
 
 /** The account's sessions: by id, never by token. */
-async function listSessions(account: Account): Promise<Response> {
+/** The devices this account is signed in on, newest first. */
+async function sessionsOf(account: Account) {
   const records = await database().query(
     `SELECT id, created_at, user_agent FROM auth_session
      WHERE user_id = $1 AND expires_at > now() ORDER BY created_at DESC LIMIT 50`,
     [account.userId],
   )
-  return json(200, {
-    sessions: records.map((record) => {
-      const started = record.created_at
-      return {
-        id: text(record, 'id'),
-        current: text(record, 'id') === account.sessionId,
-        startedAt: (started instanceof Date ? started : new Date(String(started))).toISOString(),
-        ...deviceOf(textOrNull(record, 'user_agent')),
-      }
-    }),
+  return records.map((record) => {
+    const started = record.created_at
+    return {
+      id: text(record, 'id'),
+      current: text(record, 'id') === account.sessionId,
+      startedAt: (started instanceof Date ? started : new Date(String(started))).toISOString(),
+      ...deviceOf(textOrNull(record, 'user_agent')),
+    }
   })
+}
+
+async function listSessions(account: Account): Promise<Response> {
+  return json(200, { sessions: await sessionsOf(account) })
 }
 
 /** The host a client is known by, when its id is a metadata document's address: vouched for by that host. */
@@ -559,7 +658,8 @@ function isoOf(value: unknown): string | null {
  * it went to, what it may do, and when it last got a token. By the grant's
  * id, never a token.
  */
-async function listAgents(account: Account): Promise<Response> {
+/** The agents this account let act for it, newest first. */
+async function agentsOf(account: Account) {
   /* The last token from either table: spent access tokens are swept a day after they expire (`oauth-http.ts`). */
   const records = await database().query(
     `SELECT g.id, g.client_id, g.scopes, g.created_at, c.name, c.redirect_uris,
@@ -572,20 +672,94 @@ async function listAgents(account: Account): Promise<Response> {
      WHERE g.user_id = $1 ORDER BY g.created_at DESC LIMIT 50`,
     [account.userId],
   )
-  return json(200, {
-    agents: records.map((record) => {
-      const clientId = text(record, 'client_id')
-      return {
-        id: text(record, 'id'),
-        name: (textOrNull(record, 'name') ?? '').slice(0, 80),
-        verifiedHost: verifiedHostOf(clientId),
-        returnHost: returnHostOf(record.redirect_uris),
-        scopes: scopesOf(record.scopes),
-        since: isoOf(record.created_at),
-        lastTokenAt: isoOf(record.last_token_at),
-      }
-    }),
+  return records.map((record) => {
+    const clientId = text(record, 'client_id')
+    return {
+      id: text(record, 'id'),
+      name: (textOrNull(record, 'name') ?? '').slice(0, 80),
+      verifiedHost: verifiedHostOf(clientId),
+      returnHost: returnHostOf(record.redirect_uris),
+      scopes: scopesOf(record.scopes),
+      since: isoOf(record.created_at),
+      lastTokenAt: isoOf(record.last_token_at),
+    }
   })
+}
+
+async function listAgents(account: Account): Promise<Response> {
+  return json(200, { agents: await agentsOf(account) })
+}
+
+/**
+ * Everything the app keeps about the person signed in, in one file (LGPD
+ * access, C29.5): the account (its address, ways in, devices and agents,
+ * never a token or a session's id), their own rows and the rows about them
+ * in each group, as the app sends them to them (`ownRows`), and the commands
+ * they sent, by name and time only: a command's words may name others. Reads
+ * only.
+ */
+async function ownData(account: Account): Promise<Response> {
+  const [user] = await database().query('SELECT created_at FROM auth_user WHERE id = $1', [
+    account.userId,
+  ])
+  const ways = await database().query(
+    'SELECT provider_id, created_at FROM auth_account WHERE user_id = $1 ORDER BY created_at',
+    [account.userId],
+  )
+  const own = account.actor === null ? null : await readOwnRows(account.actor)
+  const commands =
+    own === null
+      ? []
+      : await database().query(
+          `SELECT name, at FROM store_commands
+            WHERE actor IN (SELECT jsonb_array_elements_text($1::jsonb)) ORDER BY seq`,
+          [JSON.stringify(own.selves)],
+        )
+  const at = new Date()
+  const file = {
+    kind: 'ownData',
+    version: 1,
+    at: at.toISOString(),
+    account: {
+      email: account.email,
+      name: account.name,
+      createdAt: user === undefined ? null : isoOf(user.created_at),
+      waysIn: ways.map((way) => ({
+        provider: text(way, 'provider_id'),
+        since: isoOf(way.created_at),
+      })),
+      /* Without their ids: a session's would let whoever holds the file end it. */
+      devices: (await sessionsOf(account)).map((session) => ({
+        current: session.current,
+        startedAt: session.startedAt,
+        browser: session.browser,
+        system: session.system,
+      })),
+      agents: (await agentsOf(account)).map((agent) => ({
+        name: agent.name,
+        verifiedHost: agent.verifiedHost,
+        returnHost: agent.returnHost,
+        scopes: agent.scopes,
+        since: agent.since,
+        lastTokenAt: agent.lastTokenAt,
+      })),
+    },
+    ...(own === null ? { theirs: {}, groups: [], championships: {} } : own.rows),
+    commands: commands.map((command) => ({ name: text(command, 'name'), at: isoOf(command.at) })),
+  }
+  return new Response(JSON.stringify(file, null, 2), {
+    status: 200,
+    headers: {
+      'content-type': 'application/json',
+      ...noStore,
+      'content-disposition': `attachment; filename="${ownDataFileName(at)}"`,
+    },
+  })
+}
+
+/** The file's name: the day it was read. */
+function ownDataFileName(at: Date): string {
+  return `meus-dados-${at.toISOString().slice(0, 10)}.json`
 }
 
 /**
@@ -889,6 +1063,11 @@ async function answer(request: Request): Promise<Response> {
   if (action === 'erasure' && method === 'POST') {
     return await askErasure(signedIn, request)
   }
+  if (action === 'data' && id === undefined && method === 'GET') {
+    const wait = await overLimit(request, signedIn.actor ?? `user:${signedIn.userId}`, 'exports')
+    if (wait !== null) return await limitedAnswer(request, wait)
+    return await ownData(signedIn)
+  }
   if (action === 'sessions' && id === undefined && method === 'GET') {
     return await listSessions(signedIn)
   }
@@ -933,7 +1112,14 @@ export function handleAccount(request: Request): Promise<Response> {
       return await answer(request)
     } catch (error) {
       if (error instanceof Refused) {
-        note({ outcome: error.code === 'signedOut' ? 'unauthenticated' : 'forbidden' })
+        note({
+          outcome:
+            error.code === 'signedOut'
+              ? 'unauthenticated'
+              : error.code === 'unavailable'
+                ? 'unavailable'
+                : 'forbidden',
+        })
         return json(statusOf[error.code], { error: { code: error.code } })
       }
       if (error instanceof Behind) {

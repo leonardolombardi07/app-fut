@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
   ErasureId,
+  displayName,
   erasedCommandInput,
   forgottenCommandInput,
   erasureCommandId,
@@ -83,7 +84,14 @@ export async function erasureFactsOf(personId: string): Promise<ErasureFacts> {
       })),
       stays: theirs
         .filter((row) => row.groupId !== undefined && live.has(row.groupId))
-        .flatMap((row) => linkOfferOf(db, now, row.id) ?? []),
+        .flatMap((row) => {
+          const offer = linkOfferOf(db, now, row.id)
+          /*
+           * The name the group keeps once they are gone: its own record of
+           * the Player, never what their Person calls them (that goes).
+           */
+          return offer === undefined ? [] : [{ ...offer, name: displayName(row) }]
+        }),
     }
   })
   return result
@@ -299,6 +307,12 @@ async function finishErased(
      * the claim (an import, a restore) holds the account untied to them.
      */
     const account = (await accountOf(done.personId)) ?? (await accountById(done.accountId))
+    /*
+     * An account on the erased id that is not the one the command named is
+     * someone else's (a claim that should have been refused): it is never
+     * theirs to delete. The run stops before the sign-in step and says so.
+     */
+    const stranger = account !== undefined && account.id !== done.accountId ? account.id : undefined
     if (account === undefined && age(done, now) > retagDays) return
     await leftNothing(done.personId)
     await emptyRemovedRows(done.personId)
@@ -310,6 +324,7 @@ async function finishErased(
     await dropFiles(done, now)
     if (through < 4) return
     step = 'sign-in'
+    if (stranger !== undefined) throw new Error(`Another account holds this id: ${stranger}`)
     await dropSignIns(done.personId, account)
     if (through < 5) return
     step = 'account'

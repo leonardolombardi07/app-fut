@@ -188,6 +188,19 @@ export function erasedRecently(lines: readonly PlayerLink[], at: Instant): boole
   )
 }
 
+/**
+ * Whether this id was an erased person's: a link of theirs ended for good
+ * under it. A Player that shares it (a profile from before Person and
+ * Player) can no longer be claimed: a claim starts a Person with the
+ * Player's id, which would give that id to someone else, and the daily run
+ * would then take their account for the erased person's. The group offers
+ * the Player instead. The handler, the API's claim links and the profile's
+ * button all ask this.
+ */
+export function idErased(lines: readonly PlayerLink[], id: string): boolean {
+  return lines.some((line) => line.kind === 'unlinked' && line.erased === true && line.personId === id)
+}
+
 /*
  * Forgetting a Player (C27.14 decision D, docs/design/notes/erasure.md
  * section 2.3): a guest with no Person, asked about by their family, by an
