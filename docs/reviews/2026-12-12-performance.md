@@ -89,9 +89,26 @@ Five runs each, before (50c1d2d6) and after, the device cleared before each, hel
 
 The first request moves by up to 0.5 s from run to run on this machine, so the time from it is the figure to compare. The home's requests after its core now leave in one step instead of four. Return visits read from the file and are unchanged. Left, each of them seen in the runs:
 - **The last day played** (`day:session-past-1`) is picked from the facts' answer, and the home's to-dos wait for it. It is now the home's last request (4.0 to 4.5 s).
-- **`me` then the core.** The core is asked a round trip after `me`, because the shell waits for `me` before any screen reads (data-loading.md). A day the device holds for offline use goes with `me`, its group's core too.
-- **The pelada page** had a shorter chain: `trustProfile` left 0.6 s after the rest, and now leaves with them (`index.tsx`, beside the day's money). After that, the open days the group's form has not counted (`day:session-unrecorded`) are known only from `groupForm`'s answer, 0.45 s later. Its larger cost comes before its first request: `/signals` at 2.9 s against the home's 1.7 s (more JavaScript before the store starts), then 1.1 s to the first request while the file is made.
+- **`me` then the core.** The core is asked after `me` has answered, because the shell waits for `me` before any screen reads (data-loading.md). A day the device holds for offline use goes with `me`, its group's core too. Tried on 2026-12-15 (see "Measured again over HTTP/2" below) and left out.
+- **The pelada page** had a shorter chain: `trustProfile` left 0.6 s after the rest, and now leaves with them (`index.tsx`, beside the day's money). After that, the open days the group's form has not counted (`day:session-unrecorded`) are known only from `groupForm`'s answer, 0.45 s later. It seemed to pay more before its first request (`/signals` at 2.9 s against the home's 1.7 s); that was the measuring proxy, see "Measured again over HTTP/2" below.
 - **The code.** Every block's code except the two lazy cards is in the route's own chunks, there by 1.6 s, long before the data. What loads after the home is the idle prefetch of the lead pelada's page, as meant. `named-query-client` (1 KB) is imported when the first named query is asked, about 70 ms before the asks leave.
+
+## Measured again over HTTP/2, 2026-12-15
+
+The proxy above speaks HTTP/1.1, so Chrome opens at most six connections to it and charges a round trip per file. Production is served over HTTP/2, where the files share one connection. The pelada page asks about 180 code files at once as its route starts (1.15 MB, about 300 KB gzip), and the 240-byte module that sends the first request waited behind them: asked at 0.58 s, in at 2.73 s, against 0.95 s on the home. With the round trip charged only for the page and the API, and the files still sharing one 10 Mbps link, that wait goes: the pelada's `/signals` leaves at 0.95 to 1.72 s (home 0.55 to 0.81 s), and the pelada draws its answer buttons at 3.4 to 4.4 s, the home at 3.5 to 3.8 s (four runs each). The pelada is not slower to start than the home. What is left of it is bytes: its editors and tables (`attribute-table` 119 KB and the editors around it) come with the page on a link that needs only the answer panel, about 60 ms at 10 Mbps. Not worth a change. The absolute times earlier in this review were taken over HTTP/1.1 and are slower than production's for that reason; the comparisons stand, each made under one model.
+
+**The group's core with `me`.** Tried: the group route's loader asks `core:<group>` the way a day's route asks the day (`warmGroup`). Under the HTTP/2 model, before and after built side by side and alternated run by run (four rounds), the device cleared before each first visit:
+
+| | Before | After |
+|---|---|---|
+| Direct group link: the core asked after `me` | 222 to 248 ms | in the same request |
+| `/app`: the core asked after `me` | 422 to 465 ms | 237 to 284 ms |
+| Direct group link, home drawn | 2.89 to 3.41 s | 2.93 to 3.57 s |
+| `/app`, home drawn | 2.97 to 3.36 s | 2.74 to 3.33 s |
+| Return visit, home drawn | 0.72 to 0.81 s | 0.76 to 0.80 s |
+| Pelada (unchanged code), buttons shown | 3.18 to 3.82 s | 3.14 to 3.64 s |
+
+The core leaves earlier, but the home draws no sooner: what it waits for after the core (the days, then the last day played) takes the time back. Left out. A reader who is not in the group would have been answered `missing` for the core alone, beside `me` in the same answer, as the page's own read is today; signed out, `/app` sends the reader to sign in before any loader runs.
 
 ## How it was measured
 
