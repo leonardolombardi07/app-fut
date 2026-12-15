@@ -146,6 +146,7 @@ jobs:
             --env DATABASE_URL="$POOLED" \
             --env ADMIN_TOKEN="$PREVIEW_ADMIN_TOKEN" \
             --env SEED_ALLOWED=1 \
+            --env SIGN_UP=open \
             --env AUTH_URL="https://$WEB_ALIAS")
           echo "url=$url" >> "$GITHUB_OUTPUT"
 

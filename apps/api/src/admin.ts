@@ -10,7 +10,7 @@ import {
 import { z } from 'zod'
 import { accountOfPlayer, createClaim } from './account'
 import { authConfig } from './auth'
-import { note } from './context'
+import { note, writeLine } from './context'
 import { newEntityId } from './entity-id'
 import { listCommands, listEvents, pruneEvents, type Search } from './events'
 import { type Channel } from './channel'
@@ -57,9 +57,25 @@ function json(status: number, body: unknown): Response {
   })
 }
 
+/** Whether this instance already said its admin token is short: once is enough. */
+let warnedShort = false
+
 function allowed(request: Request): boolean {
   const expected = process.env.ADMIN_TOKEN
   if (expected === undefined || expected === '') throw new NotConfigured('ADMIN_TOKEN')
+  /*
+   * A warning, never a refusal: refusing would stop the nightly export and the
+   * next release on a deployment whose token is short. Neither its value nor
+   * its length is written.
+   */
+  if (expected.length < 32 && !warnedShort) {
+    warnedShort = true
+    writeLine({
+      level: 'warn',
+      event: 'admin.tokenShort',
+      message: 'ADMIN_TOKEN is shorter than 32 characters: rotate it (docs/operations.md)',
+    })
+  }
   const given = Buffer.from(request.headers.get('authorization') ?? '')
   const wanted = Buffer.from(`Bearer ${expected}`)
   return given.byteLength === wanted.byteLength && timingSafeEqual(given, wanted)
