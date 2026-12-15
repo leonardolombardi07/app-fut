@@ -90,7 +90,7 @@ export function Chapters({
           tabIndex={0}
           aria-label={intl.formatMessage({ id: 'retrospective.region' })}
           data-testid="retro-story"
-          className="retro-story absolute inset-0 overflow-x-clip overflow-y-auto outline-none"
+          className="retro-story absolute inset-0 overflow-x-clip overflow-y-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt"
         >
           {chapters.map((chapter) => (
             <Fragment key={chapter.id}>{chapter.body}</Fragment>
