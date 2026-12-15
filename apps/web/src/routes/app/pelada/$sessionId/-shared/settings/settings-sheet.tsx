@@ -39,7 +39,7 @@ import {
   timesProblemOf,
   type TimesDraft,
 } from '../session-times/times-form'
-import { AddressSetting } from '../../../../-shared/address-setting'
+import { AddressSetting, GroupPeladaLink } from '../../../../-shared/address-setting'
 import { AboutIcon, ScheduleIcon } from '../../../../-shared/destination-icons'
 import { type SettingsSection } from './settings-section'
 
@@ -303,6 +303,8 @@ export function SettingsSheet({
               edit="any"
               onSave={(slug) => setSessionAddress({ sessionId: session.id, slug })}
             />
+            {/* Beside this day's link, the one that is always the group's next day. */}
+            <GroupPeladaLink groupId={session.groupId} />
             <Danger session={session} />
           </TabPanel>
           <TabPanel value="times">

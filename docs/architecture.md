@@ -737,6 +737,10 @@ One destination for the people and their numbers in three scopes (group, pelada,
 
 A group has at least one usual day; the first is the main one. Scheduling starts from the usual day that comes round first and copies its court, length and team size; each pelada may differ after.
 
+### The group's pelada link
+
+`/app/grupo/$groupId/pelada` is one address for good, the link an organizer pins in the group's chat. It stores nothing and opens the day the group's home leads with: the one being played, else the next, else the latest played; with no day yet, the group's peladas. One per group, whatever its usual days, since a day does not record its usual day. Signed out it goes through sign-in and back; someone outside the group is shown the way to the group's page. It previews as a pelada, never naming the group.
+
 ### How a group plays: the court says
 
 - **A group has no format.** Format and players a side are facts of a **court**; a usual day may play it with another number a side, never another format. One reader, `play.ts`; when no court is found, society, seven a side.

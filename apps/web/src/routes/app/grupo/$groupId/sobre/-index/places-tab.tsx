@@ -4,6 +4,7 @@ import { ChevronRight, MapPin } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { useGroupVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
+import { GroupPeladaLink } from '../../../../-shared/address-setting'
 import { Section } from '../../../../-shared/screen'
 import { UsualDays } from './usual-days'
 
@@ -20,6 +21,8 @@ export function PlacesTab({ group, editable }: { group: Group; editable: boolean
         editable={editable}
         title={intl.formatMessage({ id: 'group.slots.title' })}
         help={intl.formatMessage({ id: 'group.slots.hint' })}
+        /* The usual days' one link, for a member to pin in the group's chat; an outsider has no days. */
+        footer={group.slots === undefined ? null : <GroupPeladaLink groupId={group.id} />}
       />
 
       <Section

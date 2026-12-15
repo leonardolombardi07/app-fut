@@ -137,6 +137,21 @@ export const screenGroups: ScreenGroup[] = [
       },
       { title: 'Entry: opens the last group, or Você', path: '/app', persona: 'organizer' },
       { title: 'Sessions of the group', path: `${group}/peladas`, persona: 'organizer' },
+      {
+        title: "The group's fixed pelada link: opens its pelada of the moment",
+        path: `${group}/pelada`,
+        persona: 'player',
+      },
+      {
+        title: "The group's fixed pelada link, no day yet: opens its peladas",
+        path: `${emptyGroup}/pelada`,
+        persona: 'organizer',
+      },
+      {
+        title: "The group's fixed pelada link, someone outside the group",
+        path: `${group}/pelada`,
+        persona: 'newcomer',
+      },
       { title: 'Session detail', path: nextSession, persona: 'organizer' },
       { title: 'Session detail (player)', path: nextSession, persona: 'player' },
       {

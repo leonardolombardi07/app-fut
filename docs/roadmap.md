@@ -5,7 +5,7 @@ What is still open, and ideas for later. Work ready to be built is a row of [bac
 ## Next
 
 - **Notifications outside the app**: in-app notices per person first, then push, then paid channels (WhatsApp, SMS) with a budget. Needs the worker (below). First: a hiring offer answered, payment claims, booking requests and answers.
-- **A group's weekly pelada has one fixed address** (C29.4).
+- **The group's fixed pelada link, what it leaves open** (C29.4 built `/app/grupo/{id}/pelada`): its preview names neither the group nor the date, since the group has no public address (a group's own address would be a stored shape, and a date would freeze in WhatsApp's copy); one link per usual day needs a day to record the usual day it came from (a stored shape). Owner to decide whether either is wanted. The signed-out round trip (sign in, back to the link) is proved only on `pnpm local` or production.
 - **Security review** ([reviews/2026-12-12-security.md](reviews/2026-12-12-security.md)): what is open is there. Next in code: refuse new invite codes under 32 characters once no build mints 8 (C29.3).
 
 ## Before leaving beta

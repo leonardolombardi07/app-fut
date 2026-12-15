@@ -44,6 +44,7 @@ export const meta = {
   'meta.group.retrospective.title': 'Retrospectiva',
   'meta.group.abilities.title': 'Baralho de habilidades',
   'meta.group.about.title': 'Sobre o grupo',
+  'meta.group.pelada.title': 'Pelada do grupo',
 
   'meta.session.description':
     'Um dia de pelada: quem vai, os times, as partidas, o placar e o caixa do dia.',

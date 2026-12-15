@@ -150,6 +150,32 @@ export function AddressSetting({
   )
 }
 
+/**
+ * The group's fixed link to its pelada of the moment (`/app/grupo/{id}/pelada`),
+ * for any member to copy: nothing to choose, and it leads only the group's
+ * people anywhere.
+ */
+export function GroupPeladaLink({ groupId }: { groupId: string }) {
+  const intl = useIntl()
+  const path = `/app/grupo/${groupId}/pelada`
+  const label = intl.formatMessage({ id: 'address.group.label' })
+  return (
+    <div className="@container flex flex-col gap-2" data-testid="group-pelada-link">
+      <div className="flex items-center gap-1">
+        <span className="text-sm font-semibold">{label}</span>
+        <FieldHelp label={label} help={intl.formatMessage({ id: 'address.group.help' })} />
+      </div>
+      <div className="flex min-w-0 items-center gap-2 rounded-xl border border-border py-1 pr-1 pl-3">
+        <span className="flex min-w-0 flex-1 font-mono text-sm">
+          <span className="hidden shrink-0 text-text-muted @lg:inline">{siteOrigin()}</span>
+          <span className="truncate">{path}</span>
+        </span>
+        <CopyButton path={path} />
+      </div>
+    </div>
+  )
+}
+
 function CopyButton({ path }: { path: string }) {
   const intl = useIntl()
   const [copied, setCopied] = useState(false)
