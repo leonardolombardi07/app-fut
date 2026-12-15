@@ -91,13 +91,19 @@ function isWeekday(day: number): day is Weekday {
  * Asks for what `useStats(groupId, period, sources)` will read, without
  * waiting: for a screen whose statistics mount below reads that suspend.
  */
-export function useAskStats(groupId: GroupId, period: Period, sources: Sources): void {
+export function useAskStats(
+  groupId: GroupId,
+  period: Period,
+  sources: Sources,
+  detail: 'full' | 'players' = 'full',
+  playerId?: PlayerId,
+): void {
   /* The same question as `useStats`, zone included, or the two share no answer. */
   const zone = groupTimeZone(useGroup(groupId))
   const today = wallClockIn(useNow(), zone).day
   const ask = useMemo(
-    () => askOf(groupId, period, sources, 'full', undefined, new Date(`${today}T12:00:00`), zone),
-    [groupId, period, sources, today, zone],
+    () => askOf(groupId, period, sources, detail, playerId, new Date(`${today}T12:00:00`), zone),
+    [groupId, period, sources, detail, playerId, today, zone],
   )
   useAskGroupStats(ask)
 }

@@ -40,17 +40,17 @@ function Figure({ label, value, onOpen }: { label: string; value: string; onOpen
 }
 
 /** The rows only, so the home never pays for pairs and rivalries. */
-export function MyNumbers({
-  groupId,
-  viewerId,
-}: {
-  groupId: GroupId
-  viewerId: PlayerId
-}) {
+/** The year `MyNumbers` counts, for what asks its numbers ahead (`useAskHomeAhead`). */
+export function useMyNumbersPeriod(): Extract<Period, { kind: 'year' }> {
+  const year = calendarDateIn(useNow(), useClockZone()).getFullYear()
+  return useMemo(() => ({ kind: 'year', year }), [year])
+}
+
+export function MyNumbers({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
   const intl = useIntl()
   const format = useFormat()
-  const year = calendarDateIn(useNow(), useClockZone()).getFullYear()
-  const period: Period = useMemo(() => ({ kind: 'year', year }), [year])
+  const period = useMyNumbersPeriod()
+  const { year } = period
   /* Their own games come with the rows: each number opens them. */
   const { stats, history } = useStats(groupId, period, allSources, 'players', viewerId)
   const row = stats.players.get(viewerId)

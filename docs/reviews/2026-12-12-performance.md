@@ -63,18 +63,32 @@ What a person invited to a group meets: the group home, on a device that has nev
 | 3. Fetch the WebAssembly as the store starts | 2.67 to 2.99 | 4.93 to 5.65 | Left out |
 | 4. Less JavaScript before the first request | about 30 ms | | Left out |
 
-1. **One transaction (`subjects/device.ts`).** A file with no tables is new, or a creation that never committed. It is made in one `BEGIN IMMEDIATE`: the library's own transactions become savepoints inside it, and it commits once, after the first answers the screen asked for or at most 3 s after the collections open. A file that exists keeps one sync per write, as before. Proven in the browser:
+1. **One transaction (`subjects/device.ts`).** A file with no tables is new, or a creation that never committed. It is made in one `BEGIN IMMEDIATE`: the library's own transactions become savepoints inside it, and it commits once, as soon as the collections are open, before anything is read into it. A file that exists keeps one sync per write, as before. A first version committed after the first answers too, which saved about 80 ms more; it was dropped because a commit that fails then leaves rows the page already counts on in a file with no tables, and the library wrote into it again and again (57 transactions, the home never drew). Proven in the browser, on the final build:
    - First visit, then a return visit: the file is 1.66 MB and the return visit asks only "since".
-   - A tab killed while its file is being made: the file is left at 0 bytes, is made again on reopening, and is kept after that. No errors.
+   - A tab killed while its file is being made (only `BEGIN IMMEDIATE` sent): the file is left at 0 bytes, is made again on reopening (home in 2.8 s, the first visit's "whole" then "since"), and the return visit asks only "since". No errors.
    - Two tabs opening together: one asks, the other follows it on the file (not memory), and both draw the home.
    - A tap made with no connection, the tab killed, the rows file removed, then reopened: the tap is sent (200), because waiting commands live in IndexedDB.
-   - Sign-out and another account were not run: each account has its own file, so another account takes the same path as a cleared device.
-   - A creation that fails is rolled back, and that page reads from memory.
+   - A tap at the first moment the pelada offers one, on a first visit, after the merge that lifts a tap's layer only once its rows are visible: the creation has committed before the button shows (nothing on screen is read before it), the answer changes within 50 ms and stays, the command is sent (200), and reopening shows it from the file ("since").
+   - Sign-out, then another account on the same browser with its creation cut: sign-out leaves no file; the cut leaves the new account's file at 0 bytes; it is made again on reopening for that account (home in 1.7 s, then 0.4 s on its return visit, "since"). No errors.
+   - The creation's commit made to fail (the page's `COMMIT` replaced by a failing statement): it is rolled back, the collections are dropped and made again in memory, and the page works from there: the home draws (3.8 to 4.7 s), a pelada opens and a tap is sent (200) and shows. Four transaction statements in all, no loop, no telemetry, no console errors. The file stays at 0 bytes, and the next open makes it (1.66 MB) and reads "since" after that.
 2. **Asking before a new file is open** would save at most the first request's own time. Its answer can only be written once the collections exist, which is now about 0.3 s after the WebAssembly arrives. Not done.
 3. **Fetching the worker and the WebAssembly as the store starts** made the file open 0.3 s earlier. But the store then opened before the screen had said what it needs, so the first request carried one subject and the rest went in rounds. The 528 KB also came in ahead of `/signals` (1.9 to 2.3 s). The home did not draw sooner. Not done.
 4. **What `/app` downloads before its first request** is 83 preloaded files, 546 KB gzip (448 ms at 10 Mbps). Most of it is the framework (117 KB) and the data layer (97 KB), which the first request needs. Pieces a first visit does not use, such as `matchContext` (20 KB) and `field` (13 KB), add up to about 30 ms. Not done.
 
-**What is left: the home's reads in a chain.** After the first answer, the home reads one block at a time, each after the previous block's code and data arrived: subjects at 2.9, 3.2, 3.4 and 4.1 s, then `myCalls`, `groupStats` twice and `trustProfile` up to 4.5 s, and the home at about 5.3 s. That chain now costs more than the file, on return visits as well as first ones.
+**Then the home's reads in a chain.** After the group's core, the home read one block at a time, each read waiting below the one before: `groupForm` (3.5 s), then `myCalls` (3.8 s), then the facts, the money and the year's numbers (3.9 s), then the answer panel's `trustProfile` (4.4 s). A suspended block runs no hook below the one that waits, so each was asked only once the read above it answered. The home now asks all of them together as soon as the core is in (`-index/ask-ahead.ts`: the same inputs and the same gates as the blocks, `trustProfile` only when there is a pelada ahead), and the code of its two lazy cards with them. Each block keeps its own `Suspense`.
+
+| First visit, home drawn (s) | Before | After |
+|---|---|---|
+| Group home | 5.34, 5.83, 5.89 (a fourth run 4.71) | 4.07, 4.09, 4.13, 4.19, 4.22, 4.47 (two runs 5.22, 5.61) |
+| Pelada, the answer buttons shown | 5.41, 5.59, 5.75, 5.90 | 5.17, 5.20, 5.25, 5.33, 5.41, 5.59 |
+| Return visit, home | 0.70 to 0.75 | 0.76 to 0.77 (one run 5.1 s, its script started at 4.4 s) |
+| Return visit, pelada | 0.70 to 0.72 (one run 4.4 s) | 0.68 to 0.74 (one run 4.5 s) |
+
+The home's requests after its core now leave in one step (3.30 s) instead of four (3.36 to 4.38 s). The two slow home runs drew no skeleton until the home, like the slow run before, so they are the machine, not the reads. The return visits read from the file and are unchanged. Left, each of them measured:
+- **The last day played** (`day:session-past-1`, 3.7 s) is picked from the facts' answer, so it waits for it.
+- **`me` then the core.** In some runs the core is asked a round trip after `me` (3.06 then 3.27 s), because the shell waits for `me` before any screen reads (data-loading.md). In others they leave together.
+- **The pelada page** had a shorter chain: `trustProfile` left 0.4 s after the rest, and now leaves with them (`index.tsx`, beside the day's money). Its larger cost is before its first request: `/signals` at 2.9 s against the home's 1.7 s (more JavaScript before the store starts), then 1.1 s to the first request while the file is made.
+- **The code.** Every block's code but the two lazy cards is in the route's own chunks, there by 1.6 s, long before the data. What loads after the home is the idle prefetch of the lead pelada's page, as meant. `named-query-client` (1 KB) is imported when the first named query is asked, about 70 ms before the asks leave.
 
 ## How it was measured
 

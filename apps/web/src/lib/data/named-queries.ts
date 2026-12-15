@@ -1083,6 +1083,19 @@ export type GroupFactsKept =
  * (`waiting`) for the first page, keeps what it read, and after a failure
  * asks again now and then.
  */
+/**
+ * Start asking for a group's facts (the first page `useGroupFactsKept` and
+ * `useGroupFactsPages` read), without waiting: for a screen whose reads
+ * suspend before the one that needs them mounts.
+ */
+export function useAskFactsAhead(groupId: GroupId): void {
+  const viewer = useViewer().playerId
+  const options = factsPages(viewer, groupId)
+  if (namedQueryClient.getQueryState(options.queryKey) !== undefined) return
+  /* A failure is the read's to report when it asks: here it is only let go. */
+  namedQueryClient.infiniteQuery(options).catch(() => undefined)
+}
+
 export function useGroupFactsKept(groupId: GroupId, asked = true): GroupFactsKept {
   const viewer = useViewer().playerId
   const query = useInfiniteQuery(
