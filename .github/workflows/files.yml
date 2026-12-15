@@ -1,0 +1,57 @@
+name: Files
+
+# Moves the files Postgres still holds to the S3 file store (C23.4,
+# docs/backend.md, "Moving the existing files"), by hand and one step at a
+# time: `copy`, then `prune`, each first without `apply`, which only says what
+# it would do. It runs here so that nobody handles the admin token. `prune`
+# deletes a file from Postgres only when the store holds one of the same size.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: 'copy to the store, or prune from Postgres what the store holds'
+        type: choice
+        options: [copy, prune]
+        default: copy
+      apply:
+        description: 'do it (unticked: only say what it would do)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: files
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  move:
+    # Production's secrets: only `main`'s copy of this file runs with them, never a
+    # branch's, which could change the script they are handed to (C26.2).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The script is plain Node with no package: no install, only its folder.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/api/scripts
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Move
+        env:
+          # Not secret: the API's own address, as the export uses.
+          APP_URL: ${{ vars.API_PRODUCTION_URL }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          STEP: ${{ inputs.step }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          if [ "$APPLY" = "true" ]; then
+            node apps/api/scripts/backend.mjs files "$STEP" --apply
+          else
+            node apps/api/scripts/backend.mjs files "$STEP"
+          fi

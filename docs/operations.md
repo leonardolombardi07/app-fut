@@ -1540,10 +1540,9 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
       deactivate it in IAM, create a new one, replace it in Vercel, then delete the old one.
    4. Upload a photo and a video in the app. The video is the first proof that real S3 enforces
       the signed upload.
-   5. Take an export (`backend.mjs export`). Then, from `apps/api` with the operator variables:
-      `node scripts/backend.mjs files copy`, then the same with `--apply`, then
-      `node scripts/backend.mjs files prune`, then the same with `--apply`. Each line says
-      what it did, per file. Reads work throughout.
+   5. Run "Export" on `main`, then "Files" (`files.yml`) four times: `copy`, `copy` with `apply`,
+      `prune`, `prune` with `apply`. Go on only when the run before names no file that differs. Each
+      line says what it did, per file. Reads work throughout.
    Afterwards the nightly export no longer holds files that are in S3. The bucket's versioning
    is their backup. Never unset these variables once files are in S3: those files would
    answer 404.
