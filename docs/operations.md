@@ -26,14 +26,14 @@ account as the first time. No link needed.
 
 ### Signing out
 
-- This device: "Sair da conta", the icon at the foot of the side menu on a computer, or the button at the top of "Você" on a phone (or open `https://app-fut-beta.vercel.app/sair`).
+- This device: "Sair da conta", the icon at the foot of the side menu on a computer, or the button at the top of "Voce" on a phone (or open `https://app-fut-beta.vercel.app/sair`).
 - Another device: open `https://app-fut-beta.vercel.app/entrar` while signed in; it lists
   every device signed in to your account, each with a way to end it.
 
 ### Inviting someone (two steps, both needed for now)
 
 1. **Google**: add their Gmail address as a test user. console.cloud.google.com, project
-   "App Fut", Google Auth Platform, "Público-alvo", "Usuários de teste", "Adicionar usuários".
+   "App Fut", Google Auth Platform, "Publico-alvo", "Usuarios de teste", "Adicionar usuarios".
    Without this Google refuses them before the app is reached. (This step goes away when the
    Google client is published, `docs/owner-setup.md`, item 12.)
 2. **A claim link** for their profile, then send it to them (WhatsApp is fine: it works once
@@ -45,7 +45,7 @@ account as the first time. No link needed.
      `node scripts/backend.mjs link <playerId>`.
 
 They open the link, sign in with Google, and answer "Sim, sou eu". If they sign in first,
-without a link, they see "Por enquanto, só com convite": that is expected; the link is the
+without a link, they see "Por enquanto, so com convite": that is expected; the link is the
 way in.
 
 Someone who is not in the group yet: add them as a player in the app first (Jogadores,
@@ -122,7 +122,7 @@ project (ids, `*.vercel.app` names, Sensitive variables, bypass secrets) and a N
 
 | Someone says | Do |
 | --- | --- |
-| "It showed **Código a1b2c3d4**" | `node scripts/backend.mjs find a1b2c3d4` |
+| "It showed **Codigo a1b2c3d4**" | `node scripts/backend.mjs find a1b2c3d4` |
 | "It failed around 20:10" | `node scripts/backend.mjs events --around 20:10` (then `commands --around 20:10`) |
 | "Ana's goal did not save" | `node scripts/backend.mjs events --person Ana --around 20:10` |
 | "What did Ana do tonight?" | `node scripts/backend.mjs commands --person Ana --since 19:00` |
@@ -142,7 +142,7 @@ which); the database and the logs keep UTC. `--around` looks 15 minutes either s
 ```
 browser                        web app (forward)        API (one function call)                  Postgres
 x-request-id: a1b2c3d4-... ->  passed on as is      ->  context (request id, trace id, timings) -> store_commands.request_id
-failure notice "Código a1b2c3d4"                        one JSON line on stdout                    store_events.request_id
+failure notice "Codigo a1b2c3d4"                        one JSON line on stdout                    store_events.request_id
 client reports (last request id)  <- x-request-id, server-timing, x-web-commit
 ```
 
@@ -150,7 +150,7 @@ client reports (last request id)  <- x-request-id, server-timing, x-web-commit
   app passes it on unchanged, the API keeps a sane one and makes one otherwise (`observe.ts`),
   and answers with it. A page the web app renders on its server (`/c/...`, `/p/...`, a share
   picture) gets one id for the whole render, sent on each of its calls to the API and set as
-  the page's own `x-request-id`. A failure notice shows its first 8 characters as **Código**,
+  the page's own `x-request-id`. A failure notice shows its first 8 characters as **Codigo**,
   and the browser console logs the whole id. Searches by code match the start of the id, in
   any case.
 - **Trace id.** From a W3C `traceparent` header when the caller sent one, else new.
@@ -298,7 +298,7 @@ so one blip does not page. When both tries fail the run fails, and GitHub emails
 two variables and no secret, checks out only `apps/api/scripts` and installs nothing. While
 either variable is unset it is skipped with a notice.
 
-Beside it, Sentry's uptime monitor "Produção /api/health" (project `app-fut-api`) asks
+Beside it, Sentry's uptime monitor "Producao /api/health" (project `app-fut-api`) asks
 `<site>/api/health` every 60 s (timeout 10 s, down after 3 failures, response capture off; the
 one monitor the free plan includes). It cannot run the page check.
 

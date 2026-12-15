@@ -58,6 +58,7 @@ The owner accepted these; none has a backlog row yet.
 - Rotate the AppSync publishing key before 2027-12-01 (`docs/owner-setup.md`, item 13).
 - `release-window.mjs` holds the last two-hop release's migrations and shapes: re-cut it before another two-hop release.
 - The services move from the owner's personal accounts to accounts the project owns (`docs/operations.md`, "Where things are").
+- A poll row still carries `result.best` for an older web build (`bestOfBefore`): stop sending it once no such build can be served.
 - `setSessionTimes` and a session's three old time fields are read, never written: remove them.
 - Photos: re-encode uploads; drop photos that were never set. Geocoding through an API endpoint instead of Nominatim from the browser.
 - Bot protection on asking for a sign-in link; email sign-in needs a sending domain.

@@ -977,7 +977,7 @@ it**: those files answer 404 until it is back on.
 ### Moving the existing files
 
 `node scripts/backend.mjs files copy|prune [--apply]` calls `POST /api/admin/files/move` 20 files at a time. Both are **dry runs** unless `--apply` is
-given.
+given. Production runs it through the "Files" workflow (`files.yml`), so nobody handles the admin token; the steps are `docs/operations.md`, "Files in S3".
 
 - **`copy`** writes each `store_files` row's bytes to `objects/{id}` with `If-None-Match: *`
   (never overwrites) and the uploader `moved`, then HEADs it back. Running it again says "already

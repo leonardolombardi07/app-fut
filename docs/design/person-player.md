@@ -176,14 +176,6 @@ No group's opinion leaves the group: it never travels through a link.
 7. **Vouches are in favour only and show who made them** (minimal card and group); the form says so before vouching. Rejected: vouching against (an opinion nobody can answer, while facts such as show-up already carry bad news); counts without names (less credible, nobody answers for a vouch).
 8. **Someone who comes back** gets their same Player, with the group's view as it was.
 
-## 10a. Choices made while building
-
-Folded into sections 2 to 6. The rename of `playerId` fields outside any group did not happen (section 2.5).
-
-## 10b. Choices made while building the links
-
-Folded into sections 2.3 and 3.9: linking goes through the person's acceptance; an organizer joins only unlinked Players.
-
 ## Open
 
 - Renaming the `playerId` fields that hold a Person (section 2.5).
