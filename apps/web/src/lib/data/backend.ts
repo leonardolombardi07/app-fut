@@ -151,7 +151,7 @@ export function ensureBackend(): Promise<void> {
   return starting
 }
 
-/** How this client reaches the API: the lists and commands here, the named queries in `named-query.ts`. */
+/** How this client reaches the API: the commands here, the named queries in `named-query.ts`. */
 export const apiOptions: ApiClientOptions = prototypeEnabled
   ? { actor: currentPlayerId, newCommandId }
   : {

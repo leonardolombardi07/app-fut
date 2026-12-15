@@ -384,12 +384,11 @@ const TeamHours = z
   .refine((row) => row.earliest <= row.latest, 'The earliest comes first')
 type TeamHours = z.infer<typeof TeamHours>
 
-export const Availability = z.object({
+const Availability = z.object({
   blackouts: z.array(Blackout).max(100),
   absences: z.array(TeamAbsence).max(200),
   hours: z.array(TeamHours).max(maxCompetitionTeams),
 })
-export type Availability = z.infer<typeof Availability>
 
 const Referee = z.object({
   id: RefereeId,

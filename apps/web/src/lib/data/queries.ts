@@ -58,11 +58,6 @@ import { coreSubject, daySubject, distinctKeys, meSubject, useSubjectRows } from
  */
 
 /**
- * Every Player the old whole lists loaded. The venue screens only, until the
- * venue directory moves (piece 9, plan): a venue's managers, bookers and who
- * changed it belong to no subject. Goes with the old layer.
- */
-/**
  * The Players of the viewer's own groups, and their own: the people a venue's
  * page may name (who changed it, who runs it, who asked for a booking) as far
  * as the viewer already knows them; anyone else is "someone".
