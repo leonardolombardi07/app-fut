@@ -65,6 +65,11 @@
  *   node scripts/backend.mjs organizer <groupId> <playerId> --reason "..."
  *                                                     make the person linked to that Player an organizer
  *                                                     of the group (they agreed by the contact)
+ *   node scripts/backend.mjs restore <command> <id> --as <personId>
+ *                                                     bring back what was deleted, on request: a
+ *                                                     pelada, championship, group, venue, member,
+ *                                                     venue photo or media note (restoreSession ...),
+ *                                                     as someone who may (an organizer of its group)
  *   node scripts/backend.mjs erasures reapply <file>  apply again every erasure and forget a later export
  *                                                     (or the .erasures.ndjson beside it) lists
  *   node scripts/backend.mjs erasures run [--through <step>]
@@ -1039,6 +1044,24 @@ if (action === 'health') {
     answer = await call('POST', 'erasures/organizer', { groupId, playerId, reason })
   }
   console.log(JSON.stringify(answer, null, 2))
+} else if (action === 'restore') {
+  /* The id each restore takes (`operatorCommands`, contract.ts). */
+  const idOf = {
+    restoreSession: 'sessionId',
+    restoreCompetition: 'competitionId',
+    restoreGroup: 'groupId',
+    restoreVenue: 'venueId',
+    restoreMember: 'membershipId',
+    restoreVenueMedia: 'mediaId',
+    restoreMediaNote: 'noteId',
+  }
+  const [command, id] = rest
+  const as = options.get('as')
+  const key = command === undefined ? undefined : idOf[command]
+  if (key === undefined || id === undefined || typeof as !== 'string') {
+    stop(`restore <${Object.keys(idOf).join('|')}> <id> --as <personId>`)
+  }
+  console.log(JSON.stringify(await call('POST', 'restore', { command, input: { [key]: id }, as }), null, 2))
 } else if (action === 'erasures' && rest[0] === 'reapply') {
   if (rest[1] === undefined) stop('erasures reapply <an export, or the list beside one>')
   await reapplyFrom(rest[1])

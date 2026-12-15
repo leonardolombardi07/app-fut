@@ -586,6 +586,11 @@ export function cancelSession(input: { sessionId: string }): Promise<boolean> {
   return send('cancelSession', input)
 }
 
+/** Back on the schedule, with the answers it had. Confirmed: the whole group sees it come back. */
+export function reinstateSession(input: { sessionId: string }): Promise<boolean> {
+  return send('reinstateSession', input)
+}
+
 /**
  * Record a player's answer. Changing an answer re-stamps the time, so someone
  * who drops out and comes back goes to the end of the line.
@@ -707,6 +712,14 @@ export function finishSession(input: { sessionId: string }): Promise<boolean> {
     pollId: PollId.parse(newId()),
     courtEntryId: LedgerEntryId.parse(newId()),
   })
+}
+
+/**
+ * Play a finished session again, to add a match or put one right. Confirmed, as finishing is;
+ * finishing again records no second court expense and opens no second poll.
+ */
+export function reopenSession(input: { sessionId: string }): Promise<boolean> {
+  return send('reopenSession', input)
 }
 
 /* --------------------------------- Matches --------------------------------- */

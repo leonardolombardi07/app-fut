@@ -1,6 +1,7 @@
 import {
   CommandEnvelope,
   accountRouteCommands,
+  operatorCommands,
   operatorOnlyField,
   GroupId,
   commandNames,
@@ -34,6 +35,8 @@ import { EffectChanged, effectDigest, execute, preview, read, type Effect } from
 function isCommand(name: string): name is CommandName {
   return (commandNames as readonly string[]).includes(name)
 }
+
+const operatorRefusal = 'Only the operator restores this, on request'
 
 /** A named query, answered from the rows as stored now, as `actor` (or as nobody). */
 export async function runQuery(
@@ -126,6 +129,14 @@ export async function dryRun(
       seq: 0,
     }
   }
+  if (isCommand(name) && operatorCommands.has(name)) {
+    return {
+      accepted: false,
+      status: 403,
+      error: { code: 'forbidden', message: operatorRefusal },
+      seq: 0,
+    }
+  }
   const envelope = CommandEnvelope.safeParse(body)
   if (isCommand(name) && operatorOnlyField(name, envelope.data?.input) !== null) {
     return {
@@ -196,6 +207,10 @@ export async function applyCommand(
   if (isCommand(name) && accountRouteCommands.has(name)) {
     /* Asked for on the account's own page, after a fresh sign-in, and nowhere else (C27.14). */
     return refused(403, 'forbidden', 'This is asked for on the account page only')
+  }
+  if (isCommand(name) && operatorCommands.has(name)) {
+    /* Bringing back what was deleted is done on request, by the operator (`backend.mjs restore`). */
+    return refused(403, 'forbidden', operatorRefusal)
   }
   const envelope = CommandEnvelope.safeParse(body)
   const lookup = codeLookupIn(name, envelope.success ? envelope.data.input : undefined)

@@ -10,6 +10,7 @@ import {
   commandDoc,
   commandDocs,
   commandNames,
+  isPublicCommand,
   commands,
   needsConfirmation,
   isAgentQuery,
@@ -197,8 +198,10 @@ const CommandCall = z.object({
     .describe('A fresh UUID; the same one on a retry. Made for you when absent.'),
 })
 
+/** A command an assistant may find, read and send: the public contract (`isPublicCommand`). */
 function isCommand(name: string): name is CommandName {
-  return (commandNames as readonly string[]).includes(name)
+  const known = commandNames.find((command) => command === name)
+  return known !== undefined && isPublicCommand(known)
 }
 
 function flagsOf(name: CommandName) {
@@ -326,6 +329,7 @@ function serverFor(request: Request, actor: string | null, grant: AgentGrant | n
       if (refused !== undefined) return Promise.resolve(refused)
       const words = (input.text ?? '').toLowerCase().split(/\s+/).filter(Boolean)
       const found = commandNames
+        .filter(isPublicCommand)
         .map((name) => {
           const haystack = `${name} ${commandDocs[name].description}`.toLowerCase()
           return { name, score: words.filter((word) => haystack.includes(word)).length }

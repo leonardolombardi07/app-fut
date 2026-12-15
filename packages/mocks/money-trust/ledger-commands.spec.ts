@@ -4,6 +4,7 @@ import {
   PlayerId,
   SessionId,
   balances,
+  isPublicCommand,
   positions,
   presetFor,
   queries,
@@ -482,6 +483,83 @@ describe('the court split', () => {
     expect(world.ledger()).toEqual([])
     world.ok('setSessionCourtCost', { sessionId: ids.ahead, courtCost: 5000 }, 'admin')
     world.refused('splitCourt', { entryId: 'none', sessionId: ids.ahead }, 'admin', 'conflict')
+  })
+})
+
+/*
+ * C30.3: a finished day reopens and a cancelled one is put back on the
+ * schedule. Finishing wrote the court split and opened the vote; reopening
+ * moves no money, and finishing again finds both there.
+ */
+describe('reopening and reinstating a day', () => {
+  const finish = (court: string, poll: string) => ({
+    sessionId: ids.live,
+    pollId: poll,
+    courtEntryId: court,
+  })
+  const pollsOf = (world: Harness) =>
+    world.db.rows('polls').filter((poll) => poll.sessionId === ids.live)
+
+  it('writes no money and no second court split or vote when the day finishes again', () => {
+    const world = harness()
+    world.ok('finishSession', finish('court', 'poll'), 'admin')
+    const added = appendsOnly(world, () => {
+      world.ok('reopenSession', { sessionId: ids.live }, 'admin')
+      expect(world.db.get('sessions', ids.live)?.status).toBe('live')
+      expect(pollsOf(world)).toMatchObject([{ id: 'poll', status: 'open' }])
+      world.ok('finishSession', finish('court-2', 'poll-2'), 'admin')
+    })
+    expect(added).toEqual([])
+    expect(world.db.get('sessions', ids.live)?.status).toBe('finished')
+    expect(pollsOf(world).map((poll) => poll.id)).toEqual(['poll'])
+    expect(world.ledger().map((entry) => entry.id)).toEqual(['court'])
+  })
+
+  it('refuses, writing nothing, whoever may not reopen or reinstate, and a day not in that state', () => {
+    const world = harness()
+    world.ok('finishSession', finish('court', 'poll'), 'admin')
+    for (const as of ['member', 'guest', 'outsider', 'otherAdmin'] as const) {
+      world.refused('reopenSession', { sessionId: ids.live }, as, 'forbidden')
+    }
+    world.refused('reopenSession', { sessionId: ids.ahead }, 'admin', 'conflict')
+    world.refused('reinstateSession', { sessionId: ids.live }, 'admin', 'conflict')
+    world.ok('cancelSession', { sessionId: ids.ahead }, 'admin')
+    for (const as of ['member', 'guest', 'outsider', 'otherAdmin'] as const) {
+      world.refused('reinstateSession', { sessionId: ids.ahead }, as, 'forbidden')
+    }
+    world.refused('reopenSession', { sessionId: ids.ahead }, 'admin', 'conflict')
+    world.ok('reinstateSession', { sessionId: ids.ahead }, 'admin')
+    expect(world.db.get('sessions', ids.ahead)?.status).toBe('scheduled')
+    /* Sent again once done, it changes nothing. */
+    world.ok('reinstateSession', { sessionId: ids.ahead }, 'admin')
+    expect(world.db.get('sessions', ids.ahead)?.status).toBe('scheduled')
+  })
+
+  it('applies a resent command id once', () => {
+    const world = harness()
+    world.ok('finishSession', finish('court', 'poll'), 'admin')
+    world.ok('reopenSession', { sessionId: ids.live }, 'admin', 'reopen')
+    world.ok('finishSession', finish('court-2', 'poll-2'), 'admin')
+    world.ok('reopenSession', { sessionId: ids.live }, 'admin', 'reopen')
+    expect(world.db.get('sessions', ids.live)?.status).toBe('finished')
+    expect(world.ledger().map((entry) => entry.id)).toEqual(['court'])
+  })
+
+  it('keeps the restores out of the public contract, and the opposite actions in it', () => {
+    for (const name of [
+      'restoreSession',
+      'restoreCompetition',
+      'restoreGroup',
+      'restoreVenue',
+      'restoreMember',
+      'restoreVenueMedia',
+      'restoreMediaNote',
+    ] as const) {
+      expect(isPublicCommand(name), name).toBe(false)
+    }
+    for (const name of ['reopenSession', 'reinstateSession', 'restoreMatch'] as const) {
+      expect(isPublicCommand(name), name).toBe(true)
+    }
   })
 })
 

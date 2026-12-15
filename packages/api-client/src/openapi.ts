@@ -22,6 +22,7 @@ import {
   apiPaths,
   commandDoc,
   commandNames,
+  isPublicCommand,
   commands,
   confirmationHeader,
   dryRunParam,
@@ -56,7 +57,8 @@ const errorResponse = {
 export function buildOpenApi(): JsonSchema {
   const paths: Record<string, unknown> = {}
 
-  for (const name of commandNames) {
+  /* The public contract only: what only the server or the operator sends is not described. */
+  for (const name of commandNames.filter(isPublicCommand)) {
     const spec = commands[name]
     const flags = commandDoc(name)
     paths[apiPaths.command(name)] = {

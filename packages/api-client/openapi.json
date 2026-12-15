@@ -1514,296 +1514,11 @@
         "tags": [
           "commands"
         ],
-        "description": "Removes a member from a group: their player there is marked as having left, with its history. Organizers only. Refused for the group's last organizer. Use restoreMember to put it back.",
+        "description": "Removes a member from a group: their player there is marked as having left, with its history. Organizers only. Refused for the group's last organizer. Only the operator puts it back, on request.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
         "x-needs-confirmation": true,
-        "x-undone-by": "restoreMember",
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "membershipId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "membershipId"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/restoreMember": {
-      "post": {
-        "operationId": "restoreMember",
-        "tags": [
-          "commands"
-        ],
-        "description": "Puts back a member removed with removeMember, exactly as it was (role, billing, ratings). Organizers only. Refused if the person is already in the group again.",
-        "x-money": false,
-        "x-trust": true,
-        "x-destructive": false,
-        "x-needs-confirmation": true,
-        "x-undone-by": "removeMember",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -14585,296 +14300,11 @@
         "tags": [
           "commands"
         ],
-        "description": "Hides a venue photo or video (marked removed, kept). Whoever may edit the venue. Use restoreVenueMedia to bring it back.",
+        "description": "Hides a venue photo or video (marked removed, kept). Whoever may edit the venue. Only the operator brings it back, on request.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
         "x-needs-confirmation": true,
-        "x-undone-by": "restoreVenueMedia",
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "mediaId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "mediaId"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/restoreVenueMedia": {
-      "post": {
-        "operationId": "restoreVenueMedia",
-        "tags": [
-          "commands"
-        ],
-        "description": "Brings back a venue photo or video hidden with removeVenueMedia. Whoever may edit the venue.",
-        "x-money": false,
-        "x-trust": false,
-        "x-destructive": false,
-        "x-needs-confirmation": false,
-        "x-undone-by": "removeVenueMedia",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -19195,11 +18625,296 @@
         "tags": [
           "commands"
         ],
-        "description": "Calls off a scheduled session (pelada) and gives back any court booked for it. Organizers only. Only a scheduled session can be cancelled; to remove a session entirely use deleteSession.",
+        "description": "Calls off a scheduled session (pelada) and gives back any court booked for it. Organizers only. Only a scheduled session can be cancelled; to remove a session entirely use deleteSession. reinstateSession puts it back on the schedule.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
         "x-needs-confirmation": true,
+        "x-undone-by": "reinstateSession",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "sessionId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "sessionId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/reinstateSession": {
+      "post": {
+        "operationId": "reinstateSession",
+        "tags": [
+          "commands"
+        ],
+        "description": "Puts a cancelled session (pelada) back on the schedule, with the answers it had. A court given back on cancelling stays given back. Organizers only. Refused unless cancelled (no-op if already scheduled).",
+        "x-money": false,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": false,
+        "x-undone-by": "cancelSession",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -20343,11 +20058,12 @@
         "tags": [
           "commands"
         ],
-        "description": "Closes a session (pelada), stamping its start and end if missing, records the court price as a pot expense with an equal part for each one present, the parts of members billed monthly and of hired goalkeepers left to the pot (ledger, caixa), and opens the best-player poll. Organizers only. Refused while a match is live or if cancelled. New ids: pollId, courtEntryId.",
+        "description": "Closes a session (pelada), stamping its start and end if missing, records the court price as a pot expense with an equal part for each one present, the parts of members billed monthly and of hired goalkeepers left to the pot (ledger, caixa), and opens the best-player poll. Organizers only. Refused while a match is live or if cancelled. New ids: pollId, courtEntryId. reopenSession plays it again.",
         "x-money": true,
         "x-trust": false,
         "x-destructive": false,
         "x-needs-confirmation": true,
+        "x-undone-by": "reopenSession",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -20397,6 +20113,290 @@
                       "sessionId",
                       "pollId",
                       "courtEntryId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/reopenSession": {
+      "post": {
+        "operationId": "reopenSession",
+        "tags": [
+          "commands"
+        ],
+        "description": "Reopens a finished session (pelada): it is live again, to add a match or put one right. Writes no money and leaves its best-player poll as it is; finishing again records no second court expense and opens no second poll. Organizers only. Refused unless finished (no-op if already live).",
+        "x-money": false,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": false,
+        "x-undone-by": "finishSession",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "sessionId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "sessionId"
                     ]
                   }
                 },
@@ -41403,1313 +41403,6 @@
         }
       }
     },
-    "/api/v1/commands/requestErasure": {
-      "post": {
-        "operationId": "requestErasure",
-        "tags": [
-          "commands"
-        ],
-        "description": "The signed-in person asks to have their data erased. At once their players in every group read as unlinked and nobody finds them by their code or invites them, and the invitations waiting for them are withdrawn (a cancel sends them again), so groupIds names those groups too; after a grace of seven days the erasure itself may run. Signing in again within the grace cancels it. Refused to the only organizer of a group, who hands it over or deletes it first, except a group the operator names in orphaning (a request by the contact the person would not answer), which is left with no organizer until a member takes it over. Sent only by the account's own page (or the operator) after a sign-in in the last ten minutes, which also signs the person out everywhere; refused to assistants and to POST /commands.",
-        "x-money": false,
-        "x-trust": true,
-        "x-destructive": true,
-        "x-needs-confirmation": true,
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "erasureId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
-                      },
-                      "groupIds": {
-                        "maxItems": 500,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      },
-                      "orphaning": {
-                        "maxItems": 500,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      }
-                    },
-                    "required": [
-                      "erasureId",
-                      "groupIds"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/cancelErasure": {
-      "post": {
-        "operationId": "cancelErasure",
-        "tags": [
-          "commands"
-        ],
-        "description": "Cancels the person's waiting request to be erased: their players are linked again and their code comes back, everything as it was. Run by signing in again within the grace; refused to assistants and to POST /commands.",
-        "x-money": false,
-        "x-trust": true,
-        "x-destructive": false,
-        "x-needs-confirmation": true,
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "erasureId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
-                      },
-                      "groupIds": {
-                        "maxItems": 500,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      }
-                    },
-                    "required": [
-                      "erasureId",
-                      "groupIds"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/restoreOrganizer": {
-      "post": {
-        "operationId": "restoreOrganizer",
-        "tags": [
-          "commands"
-        ],
-        "description": "Makes the person acting an organizer of the group, where they are a member: by the operator, with their agreement by the contact, for a group whose only organizer is erased or must be (a guardian's request). The reason is kept in the log and names no one. Refused with the code unavailable while erasures are not open on this server; refused to assistants and to POST /commands.",
-        "x-money": false,
-        "x-trust": true,
-        "x-destructive": false,
-        "x-needs-confirmation": true,
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "groupId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "reason": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      }
-                    },
-                    "required": [
-                      "groupId",
-                      "reason"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/erasePerson": {
-      "post": {
-        "operationId": "erasePerson",
-        "tags": [
-          "commands"
-        ],
-        "description": "Carries out a person's request to be erased, past the seven days of grace (or earlier, by the operator, on a request made by the contact). Irreversible: their players stay in each group as the group recorded them, with every game, tally and money entry, and are unlinked for good; their profile, photos, availability, the vouches they gave, open invitations, pending applications and tags in media go. Their organizer role ends with the link: a group they alone organized has none. The operator's early erasure keeps a reason in the log that names no one. Run by the server's daily job; refused to assistants and to POST /commands.",
-        "x-money": false,
-        "x-trust": true,
-        "x-destructive": true,
-        "x-needs-confirmation": true,
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "erasureId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
-                      },
-                      "groupIds": {
-                        "maxItems": 500,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      },
-                      "photoIds": {
-                        "maxItems": 500,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      },
-                      "unusedUploads": {
-                        "default": [],
-                        "maxItems": 500,
-                        "type": "array",
-                        "items": {
-                          "oneOf": [
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "const": "photo"
-                                },
-                                "id": {
-                                  "type": "string",
-                                  "minLength": 1
-                                },
-                                "playerId": {
-                                  "type": "string",
-                                  "minLength": 1
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "id",
-                                "playerId"
-                              ]
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "const": "attachment"
-                                },
-                                "id": {
-                                  "type": "string",
-                                  "minLength": 1
-                                },
-                                "groupId": {
-                                  "type": "string",
-                                  "minLength": 1
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "id",
-                                "groupId"
-                              ]
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "const": "mediaFile"
-                                },
-                                "id": {
-                                  "type": "string",
-                                  "minLength": 1
-                                },
-                                "owner": {
-                                  "oneOf": [
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "kind": {
-                                          "type": "string",
-                                          "const": "group"
-                                        },
-                                        "groupId": {
-                                          "type": "string",
-                                          "minLength": 1
-                                        }
-                                      },
-                                      "required": [
-                                        "kind",
-                                        "groupId"
-                                      ]
-                                    },
-                                    {
-                                      "type": "object",
-                                      "properties": {
-                                        "kind": {
-                                          "type": "string",
-                                          "const": "venue"
-                                        },
-                                        "venueId": {
-                                          "type": "string",
-                                          "minLength": 1
-                                        }
-                                      },
-                                      "required": [
-                                        "kind",
-                                        "venueId"
-                                      ]
-                                    }
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "id",
-                                "owner"
-                              ]
-                            }
-                          ]
-                        }
-                      },
-                      "early": {
-                        "type": "boolean",
-                        "const": true
-                      },
-                      "reason": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      },
-                      "accountId": {
-                        "type": "string",
-                        "maxLength": 200
-                      }
-                    },
-                    "required": [
-                      "erasureId",
-                      "groupIds",
-                      "photoIds"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/commands/openCall": {
       "post": {
         "operationId": "openCall",
@@ -59022,296 +57715,11 @@
         "tags": [
           "commands"
         ],
-        "description": "Takes a note off a media item; it is kept and can be put back with restoreMediaNote. Its author or an organizer.",
+        "description": "Takes a note off a media item; it is kept, and only the operator puts it back, on request. Its author or an organizer.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
         "x-needs-confirmation": true,
-        "x-undone-by": "restoreMediaNote",
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "noteId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "noteId"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/restoreMediaNote": {
-      "post": {
-        "operationId": "restoreMediaNote",
-        "tags": [
-          "commands"
-        ],
-        "description": "Puts back a note taken off with removeMediaNote. Its author or an organizer.",
-        "x-money": false,
-        "x-trust": false,
-        "x-destructive": false,
-        "x-needs-confirmation": false,
-        "x-undone-by": "removeMediaNote",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -60490,296 +58898,11 @@
         "tags": [
           "commands"
         ],
-        "description": "Deletes a session (pelada) with its matches, teams, answers, tallies and media, as a tombstone restoreSession can undo. Courts booked for it are given back. Organizers only. Refused while its ledger (caixa) entries still count: reverse them first.",
+        "description": "Deletes a session (pelada) with its matches, teams, answers, tallies and media, as a tombstone only the operator can bring back, on request. Courts booked for it are given back. Organizers only. Refused while its ledger (caixa) entries still count: reverse them first.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
         "x-needs-confirmation": true,
-        "x-undone-by": "restoreSession",
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "sessionId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "sessionId"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/restoreSession": {
-      "post": {
-        "operationId": "restoreSession",
-        "tags": [
-          "commands"
-        ],
-        "description": "Brings back a session (pelada) deleted with deleteSession, with everything it had. Organizers only. Refused if its group or its venue was deleted. Courts given back stay given back.",
-        "x-money": false,
-        "x-trust": false,
-        "x-destructive": false,
-        "x-needs-confirmation": false,
-        "x-undone-by": "deleteSession",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -61058,296 +59181,11 @@
         "tags": [
           "commands"
         ],
-        "description": "Deletes a championship with its games, rulings and log, as a tombstone restoreCompetition can undo. Courts booked for it are given back. Organizers only. Refused for a division of a series and while its ledger (caixa) entries still count.",
+        "description": "Deletes a championship with its games, rulings and log, as a tombstone only the operator can bring back, on request. Courts booked for it are given back. Organizers only. Refused for a division of a series and while its ledger (caixa) entries still count.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
         "x-needs-confirmation": true,
-        "x-undone-by": "restoreCompetition",
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "competitionId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "competitionId"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/restoreCompetition": {
-      "post": {
-        "operationId": "restoreCompetition",
-        "tags": [
-          "commands"
-        ],
-        "description": "Brings back a championship deleted with deleteCompetition. Organizers only. Refused if its group was deleted. Courts given back stay given back.",
-        "x-money": false,
-        "x-trust": false,
-        "x-destructive": false,
-        "x-needs-confirmation": false,
-        "x-undone-by": "deleteCompetition",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -61626,296 +59464,11 @@
         "tags": [
           "commands"
         ],
-        "description": "Deletes a whole group: members, sessions, championships, ledger (caixa) and media leave every screen, as a tombstone restoreGroup can undo. Courts it booked are given back. Organizers only. Players keep their profiles.",
+        "description": "Deletes a whole group: members, sessions, championships, ledger (caixa) and media leave every screen, as a tombstone only the operator can bring back, on request. Courts it booked are given back. Organizers only. Players keep their profiles.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
         "x-needs-confirmation": true,
-        "x-undone-by": "restoreGroup",
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "groupId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "groupId"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/restoreGroup": {
-      "post": {
-        "operationId": "restoreGroup",
-        "tags": [
-          "commands"
-        ],
-        "description": "Brings back a group deleted with deleteGroup, with its members, sessions, championships and ledger (caixa) as they were. Organizers of the group only. Courts given back stay given back.",
-        "x-money": false,
-        "x-trust": true,
-        "x-destructive": false,
-        "x-needs-confirmation": true,
-        "x-undone-by": "deleteGroup",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -62194,296 +59747,11 @@
         "tags": [
           "commands"
         ],
-        "description": "Deletes a venue nobody uses, as a tombstone restoreVenue can undo. Whoever added it or who may edit it (a manager of its club once claimed, else an organizer of a group playing there). Refused while any session, match, group slot, championship or booking that holds a court points at it; cancel such bookings first with cancelBooking.",
+        "description": "Deletes a venue nobody uses, as a tombstone only the operator can bring back, on request. Whoever added it or who may edit it (a manager of its club once claimed, else an organizer of a group playing there). Refused while any session, match, group slot, championship or booking that holds a court points at it; cancel such bookings first with cancelBooking.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
         "x-needs-confirmation": true,
-        "x-undone-by": "restoreVenue",
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "venueId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "venueId"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$schema": "https://json-schema.org/draft/2020-12/schema",
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string",
-                          "enum": [
-                            "invalid",
-                            "unauthenticated",
-                            "forbidden",
-                            "notFound",
-                            "conflict",
-                            "simulated",
-                            "unavailable",
-                            "limited"
-                          ]
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/restoreVenue": {
-      "post": {
-        "operationId": "restoreVenue",
-        "tags": [
-          "commands"
-        ],
-        "description": "Brings back a venue deleted with deleteVenue. Whoever added it or who may edit it.",
-        "x-money": false,
-        "x-trust": false,
-        "x-destructive": false,
-        "x-needs-confirmation": false,
-        "x-undone-by": "deleteVenue",
         "parameters": [
           {
             "name": "x-actor-id",

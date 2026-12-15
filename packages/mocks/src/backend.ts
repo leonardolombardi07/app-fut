@@ -3629,6 +3629,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     releaseCourts(ctx, personActing(ctx), forSession(session.id))
   },
 
+  /* Back on the schedule with its answers; the courts given back on cancelling are not taken again. */
+  reinstateSession(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status === 'scheduled') return
+    if (session.status !== 'cancelled') refuse('conflict', 'Only a cancelled session is reinstated')
+    ctx.db.put('sessions', { ...session, status: 'scheduled' })
+  },
+
   answerSession(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const group = found(ctx.db.get('groups', session.groupId), 'Group')
@@ -3750,6 +3759,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     /* A poll already there without a stored deadline, past the one its day gives: it closes in this same write. */
     closeDuePolls(ctx.db, ctx.now, { sessionId: session.id }, ctx.open.voiceCount)
+  },
+
+  /*
+   * Played again, to add a match or put one right. No money moves and the poll stays as it is:
+   * finishing again finds the court expense standing and the poll there, so writes neither twice.
+   */
+  reopenSession(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'board.operate')
+    if (session.status === 'live') return
+    if (session.status !== 'finished') refuse('conflict', 'Only a finished session reopens')
+    ctx.db.put('sessions', { ...session, status: 'live' })
   },
 
   changeTeams(ctx, input) {

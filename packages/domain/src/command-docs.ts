@@ -47,14 +47,13 @@ export const commandDocs = {
   },
   removeMember: {
     description:
-      "Removes a member from a group: their player there is marked as having left, with its history. Organizers only. Refused for the group's last organizer. Use restoreMember to put it back.",
+      "Removes a member from a group: their player there is marked as having left, with its history. Organizers only. Refused for the group's last organizer. Only the operator puts it back, on request.",
     trust: true,
     destructive: true,
-    undoneBy: 'restoreMember',
   },
   restoreMember: {
     description:
-      'Puts back a member removed with removeMember, exactly as it was (role, billing, ratings). Organizers only. Refused if the person is already in the group again.',
+      'Operator only, on request (backend.mjs restore): refused to assistants and to POST /commands. Puts back a member removed with removeMember, exactly as it was (role, billing, ratings), as an organizer of the group. Refused if the person is already in the group again.',
     trust: true,
     undoneBy: 'removeMember',
   },
@@ -241,13 +240,12 @@ export const commandDocs = {
   },
   removeVenueMedia: {
     description:
-      'Hides a venue photo or video (marked removed, kept). Whoever may edit the venue. Use restoreVenueMedia to bring it back.',
+      'Hides a venue photo or video (marked removed, kept). Whoever may edit the venue. Only the operator brings it back, on request.',
     destructive: true,
-    undoneBy: 'restoreVenueMedia',
   },
   restoreVenueMedia: {
     description:
-      'Brings back a venue photo or video hidden with removeVenueMedia. Whoever may edit the venue.',
+      'Operator only, on request (backend.mjs restore): refused to assistants and to POST /commands. Brings back a venue photo or video hidden with removeVenueMedia, as someone who may edit the venue.',
     undoneBy: 'removeVenueMedia',
   },
   createInvite: {
@@ -307,8 +305,14 @@ export const commandDocs = {
   },
   cancelSession: {
     description:
-      'Calls off a scheduled session (pelada) and gives back any court booked for it. Organizers only. Only a scheduled session can be cancelled; to remove a session entirely use deleteSession.',
+      'Calls off a scheduled session (pelada) and gives back any court booked for it. Organizers only. Only a scheduled session can be cancelled; to remove a session entirely use deleteSession. reinstateSession puts it back on the schedule.',
     destructive: true,
+    undoneBy: 'reinstateSession',
+  },
+  reinstateSession: {
+    description:
+      'Puts a cancelled session (pelada) back on the schedule, with the answers it had. A court given back on cancelling stays given back. Organizers only. Refused unless cancelled (no-op if already scheduled).',
+    undoneBy: 'cancelSession',
   },
   answerSession: {
     description:
@@ -324,8 +328,14 @@ export const commandDocs = {
   },
   finishSession: {
     description:
-      'Closes a session (pelada), stamping its start and end if missing, records the court price as a pot expense with an equal part for each one present, the parts of members billed monthly and of hired goalkeepers left to the pot (ledger, caixa), and opens the best-player poll. Organizers only. Refused while a match is live or if cancelled. New ids: pollId, courtEntryId.',
+      'Closes a session (pelada), stamping its start and end if missing, records the court price as a pot expense with an equal part for each one present, the parts of members billed monthly and of hired goalkeepers left to the pot (ledger, caixa), and opens the best-player poll. Organizers only. Refused while a match is live or if cancelled. New ids: pollId, courtEntryId. reopenSession plays it again.',
     money: true,
+    undoneBy: 'reopenSession',
+  },
+  reopenSession: {
+    description:
+      'Reopens a finished session (pelada): it is live again, to add a match or put one right. Writes no money and leaves its best-player poll as it is; finishing again records no second court expense and opens no second poll. Organizers only. Refused unless finished (no-op if already live).',
+    undoneBy: 'finishSession',
   },
   changeTeams: {
     description:
@@ -800,12 +810,12 @@ export const commandDocs = {
   },
   removeMediaNote: {
     description:
-      'Takes a note off a media item; it is kept and can be put back with restoreMediaNote. Its author or an organizer.',
+      'Takes a note off a media item; it is kept, and only the operator puts it back, on request. Its author or an organizer.',
     destructive: true,
-    undoneBy: 'restoreMediaNote',
   },
   restoreMediaNote: {
-    description: 'Puts back a note taken off with removeMediaNote. Its author or an organizer.',
+    description:
+      'Operator only, on request (backend.mjs restore): refused to assistants and to POST /commands. Puts back a note taken off with removeMediaNote, as its author or an organizer.',
     undoneBy: 'removeMediaNote',
   },
   markNoticesSeen: {
@@ -822,48 +832,44 @@ export const commandDocs = {
   },
   deleteSession: {
     description:
-      'Deletes a session (pelada) with its matches, teams, answers, tallies and media, as a tombstone restoreSession can undo. Courts booked for it are given back. Organizers only. Refused while its ledger (caixa) entries still count: reverse them first.',
+      'Deletes a session (pelada) with its matches, teams, answers, tallies and media, as a tombstone only the operator can bring back, on request. Courts booked for it are given back. Organizers only. Refused while its ledger (caixa) entries still count: reverse them first.',
     destructive: true,
-    undoneBy: 'restoreSession',
   },
   restoreSession: {
     description:
-      'Brings back a session (pelada) deleted with deleteSession, with everything it had. Organizers only. Refused if its group or its venue was deleted. Courts given back stay given back.',
+      'Operator only, on request (backend.mjs restore): refused to assistants and to POST /commands. Brings back a session (pelada) deleted with deleteSession, with everything it had, as an organizer of its group. Refused if its group or its venue was deleted. Courts given back stay given back.',
     undoneBy: 'deleteSession',
   },
   deleteCompetition: {
     description:
-      'Deletes a championship with its games, rulings and log, as a tombstone restoreCompetition can undo. Courts booked for it are given back. Organizers only. Refused for a division of a series and while its ledger (caixa) entries still count.',
+      'Deletes a championship with its games, rulings and log, as a tombstone only the operator can bring back, on request. Courts booked for it are given back. Organizers only. Refused for a division of a series and while its ledger (caixa) entries still count.',
     destructive: true,
-    undoneBy: 'restoreCompetition',
   },
   restoreCompetition: {
     description:
-      'Brings back a championship deleted with deleteCompetition. Organizers only. Refused if its group was deleted. Courts given back stay given back.',
+      'Operator only, on request (backend.mjs restore): refused to assistants and to POST /commands. Brings back a championship deleted with deleteCompetition, as one of its organizers. Refused if its group was deleted. Courts given back stay given back.',
     undoneBy: 'deleteCompetition',
   },
   deleteGroup: {
     description:
-      'Deletes a whole group: members, sessions, championships, ledger (caixa) and media leave every screen, as a tombstone restoreGroup can undo. Courts it booked are given back. Organizers only. Players keep their profiles.',
+      'Deletes a whole group: members, sessions, championships, ledger (caixa) and media leave every screen, as a tombstone only the operator can bring back, on request. Courts it booked are given back. Organizers only. Players keep their profiles.',
     trust: true,
     destructive: true,
-    undoneBy: 'restoreGroup',
   },
   restoreGroup: {
     description:
-      'Brings back a group deleted with deleteGroup, with its members, sessions, championships and ledger (caixa) as they were. Organizers of the group only. Courts given back stay given back.',
+      'Operator only, on request (backend.mjs restore): refused to assistants and to POST /commands. Brings back a group deleted with deleteGroup, with its members, sessions, championships and ledger (caixa) as they were, as an organizer of the group. Courts given back stay given back.',
     trust: true,
     undoneBy: 'deleteGroup',
   },
   deleteVenue: {
     description:
-      'Deletes a venue nobody uses, as a tombstone restoreVenue can undo. Whoever added it or who may edit it (a manager of its club once claimed, else an organizer of a group playing there). Refused while any session, match, group slot, championship or booking that holds a court points at it; cancel such bookings first with cancelBooking.',
+      'Deletes a venue nobody uses, as a tombstone only the operator can bring back, on request. Whoever added it or who may edit it (a manager of its club once claimed, else an organizer of a group playing there). Refused while any session, match, group slot, championship or booking that holds a court points at it; cancel such bookings first with cancelBooking.',
     destructive: true,
-    undoneBy: 'restoreVenue',
   },
   restoreVenue: {
     description:
-      'Brings back a venue deleted with deleteVenue. Whoever added it or who may edit it.',
+      'Operator only, on request (backend.mjs restore): refused to assistants and to POST /commands. Brings back a venue deleted with deleteVenue, as whoever added it or may edit it.',
     undoneBy: 'deleteVenue',
   },
   revokeInvite: {

@@ -1,9 +1,11 @@
-import { timingSafeEqual } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import {
   Instant,
   PersonName,
   Player,
+  commandNames,
   isMinorOn,
+  operatorCommands,
   resourceNames,
   type ResourceName,
 } from '@repo/domain'
@@ -22,6 +24,7 @@ import {
   Outdated,
   ReplayRefused,
   changeEpoch,
+  execute,
   operate,
   read,
   readFile,
@@ -299,6 +302,34 @@ async function answer(request: Request): Promise<Response> {
     if (!input.success) return json(400, { error: input.error.message })
     const answer = await organizerFor(input.data.groupId, input.data.playerId, input.data.reason)
     return json(answer.done ? 200 : 409, answer)
+  }
+
+  /*
+   * Bringing back what was deleted, on request (C30.3): one of the operator's
+   * commands (`operatorCommands`), run as someone who may (an organizer of its
+   * group), on the operator's channel. The app and assistants are refused them.
+   */
+  if (action === 'restore' && method === 'POST') {
+    const input = z
+      .object({ command: z.string(), input: z.unknown(), as: z.string().min(1) })
+      .safeParse(await body(request))
+    if (!input.success) return json(400, { error: input.error.message })
+    const command = commandNames.find((name) => name === input.data.command)
+    if (command === undefined || !operatorCommands.has(command)) {
+      return json(400, { error: `Not a restore the operator sends: ${input.data.command}` })
+    }
+    const commandId = randomUUID()
+    const answer = await execute(
+      command,
+      { commandId, input: input.data.input },
+      input.data.as,
+      null,
+      commandId,
+      { kind: 'operator' },
+    )
+    if (answer.status === 204) return json(200, { done: true, command })
+    const said = 'body' in answer && 'error' in answer.body ? answer.body.error.message : ''
+    return json(answer.status, { error: `${command} was refused: ${said}` })
   }
 
   /* The daily trim of the subjects' change log (docs/backend.md, "Reading by subject"). */

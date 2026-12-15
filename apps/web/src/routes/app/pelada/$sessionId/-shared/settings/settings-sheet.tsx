@@ -384,7 +384,7 @@ export function SettingsSheet({
   )
 }
 
-/** What cannot be taken back: calling the day off (people are told) and deleting it. */
+/** What reaches people or cannot be taken back: calling the day off (people are told) and deleting it. */
 function Danger({ session }: { session: Session }) {
   const intl = useIntl()
   const navigate = useNavigate()
