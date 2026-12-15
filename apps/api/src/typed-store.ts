@@ -1246,7 +1246,7 @@ export const maxAttempts = 4
 
 /*
  * The commands that may join two Players of a group into one (Person and
- * Player, design section 3.5): the kept Player takes over the other's rows,
+ * Player, design section 3.9): the kept Player takes over the other's rows,
  * history included, so the append-only tables are rewritten. Their handlers
  * check who may and when; nothing else passes the guard.
  */
