@@ -168,7 +168,8 @@ export function GroupPeladaLink({ groupId }: { groupId: string }) {
       <div className="flex min-w-0 items-center gap-2 rounded-xl border border-border py-1 pr-1 pl-3">
         <span className="flex min-w-0 flex-1 font-mono text-sm">
           <span className="hidden shrink-0 text-text-muted @lg:inline">{siteOrigin()}</span>
-          <span className="truncate">{path}</span>
+          {/* Whole, on two lines if need be: a group's id is long, and the end says where it leads. */}
+          <span className="min-w-0 break-all">{path}</span>
         </span>
         <CopyButton path={path} />
       </div>

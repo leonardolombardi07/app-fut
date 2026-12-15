@@ -739,7 +739,7 @@ A group has at least one usual day; the first is the main one. Scheduling starts
 
 ### The group's pelada link
 
-`/app/grupo/$groupId/pelada` is one address for good, the link an organizer pins in the group's chat. It stores nothing and opens the day the group's home leads with: the one being played, else the next, else the latest played; with no day yet, the group's peladas. One per group, whatever its usual days, since a day does not record its usual day. Signed out it goes through sign-in and back; someone outside the group is shown the way to the group's page. It previews as a pelada, never naming the group.
+`/app/grupo/$groupId/pelada` is one address for good, the link an organizer pins in the group's chat. It stores nothing and opens the day the group's home leads with: the one being played, else the next, else the latest played; with no day yet, the group's peladas. One per group, whatever its usual days, since a day does not record its usual day. Signed out it goes through sign-in and back. Someone outside the group sees what any of the group's addresses shows them: not found, or, holding the group's face (a goalkeeper hired from outside), the way to the group's page. It previews as a pelada, never naming the group.
 
 ### How a group plays: the court says
 
