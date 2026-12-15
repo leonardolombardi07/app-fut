@@ -39,13 +39,13 @@ function Figure({ label, value, onOpen }: { label: string; value: string; onOpen
   )
 }
 
-/** The rows only, so the home never pays for pairs and rivalries. */
 /** The year `MyNumbers` counts, for what asks its numbers ahead (`useAskHomeAhead`). */
 export function useMyNumbersPeriod(): Extract<Period, { kind: 'year' }> {
   const year = calendarDateIn(useNow(), useClockZone()).getFullYear()
   return useMemo(() => ({ kind: 'year', year }), [year])
 }
 
+/** The rows only, so the home never pays for pairs and rivalries. */
 export function MyNumbers({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
   const intl = useIntl()
   const format = useFormat()

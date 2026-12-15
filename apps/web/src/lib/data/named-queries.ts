@@ -1078,12 +1078,6 @@ export type GroupFactsKept =
     }
 
 /**
- * The same pages as `useGroupFactsPages`, from the same question, for the
- * shell and the home's order: it never suspends or throws. It waits
- * (`waiting`) for the first page, keeps what it read, and after a failure
- * asks again now and then.
- */
-/**
  * Start asking for a group's facts (the first page `useGroupFactsKept` and
  * `useGroupFactsPages` read), without waiting: for a screen whose reads
  * suspend before the one that needs them mounts.
@@ -1096,6 +1090,12 @@ export function useAskFactsAhead(groupId: GroupId): void {
   namedQueryClient.infiniteQuery(options).catch(() => undefined)
 }
 
+/**
+ * The same pages as `useGroupFactsPages`, from the same question, for the
+ * shell and the home's order: it never suspends or throws. It waits
+ * (`waiting`) for the first page, keeps what it read, and after a failure
+ * asks again now and then.
+ */
 export function useGroupFactsKept(groupId: GroupId, asked = true): GroupFactsKept {
   const viewer = useViewer().playerId
   const query = useInfiniteQuery(
