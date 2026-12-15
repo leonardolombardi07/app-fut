@@ -189,8 +189,8 @@ export function sharedPlayers(a: Lineup, b: Lineup): PlayerId[] {
   return squadOf(b).filter((id) => first.has(id))
 }
 
-const slotRoles = ['GK', 'LB', 'CB', 'RB', 'DM', 'LM', 'CM', 'RM', 'AM', 'LW', 'ST', 'RW'] as const
-export type SlotRole = (typeof slotRoles)[number]
+export type SlotRole =
+  'GK' | 'LB' | 'CB' | 'RB' | 'DM' | 'LM' | 'CM' | 'RM' | 'AM' | 'LW' | 'ST' | 'RW'
 
 /** The role of each slot, in slot order. */
 export function rolesOf(formation: Formation): SlotRole[] {
