@@ -12,7 +12,6 @@ import { useId } from 'react'
 import { useIntl } from 'react-intl'
 import { FieldHelp, TextField } from '@/components/ui/field'
 import { useFormat } from '@/lib/format'
-import { localDay } from '@/lib/local-time'
 
 /*
  * Read on the championship's time zone (architecture.md 11 "Scheduling"). An
@@ -51,11 +50,6 @@ export function parsedDates(draft: DatesDraft): CompetitionDates | undefined {
     endsAt: localDateTime(endDay.data, endTime.data),
   })
   return parsed.success ? parsed.data : undefined
-}
-
-/** Today as a calendar day, where the viewer is. */
-export function todayOf(at: string): LocalDate {
-  return LocalDate.parse(localDay(new Date(at)))
 }
 
 export function DatesField({

@@ -85,9 +85,6 @@ export const confirmPath = '/entrar/confirmar'
 /** Where a sign-in ends on the server: it names the viewer and sends the person on. */
 export const landingPath = '/entrar/pronto'
 
-/** Where an account without a player says its name. */
-export const profilePath = '/entrar/perfil'
-
 /** Where a claim link lands: `/entrar/vincular#{secret}`. */
 export const claimPath = '/entrar/vincular'
 

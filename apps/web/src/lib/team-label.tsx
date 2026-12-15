@@ -82,9 +82,6 @@ export function teamNameById(
   return team === undefined ? '' : name({ ...team, id: teamId })
 }
 
-/** Orders team names as people read them: "Time 9" before "Time 10". */
-export const byTeamName = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' })
-
 type Resolve = (team: Named) => TeamLabel
 
 /* Outside a provider only a name is known: a nameless team reads a plain "Time". */

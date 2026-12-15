@@ -59,7 +59,6 @@ export const PlayerLink = z.discriminatedUnion('kind', [
   }),
 ])
 export type PlayerLink = z.infer<typeof PlayerLink>
-export type PlayerLinkKind = PlayerLink['kind']
 
 /**
  * What a person reads of a Player a group offers them, before taking it

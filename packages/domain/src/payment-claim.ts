@@ -75,7 +75,6 @@ export const PaymentClaim = z.discriminatedUnion('state', [
   z.object({ ...claimBase, state: z.literal('withdrawn'), decidedAt: Instant }),
 ])
 export type PaymentClaim = z.infer<typeof PaymentClaim>
-export type PaymentClaimState = PaymentClaim['state']
 export type PendingClaim = Extract<PaymentClaim, { state: 'pending' }>
 
 /** Anyone in the group may say they paid it, a guest too; someone outside may not. */

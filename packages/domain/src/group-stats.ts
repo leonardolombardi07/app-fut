@@ -53,10 +53,6 @@ export function occasionKey(occasion: Occasion): OccasionKey {
     : `c:${occasion.competitionId}|${occasion.day ?? ''}`
 }
 
-/** What statistics read: peladas, championships, or both. */
-export const statsScopes = ['all', 'sessions', 'competitions'] as const
-export type StatsScope = (typeof statsScopes)[number]
-
 /** League points for a player's results, the usual 3, 1 and 0. */
 export const resultPoints = { won: 3, drawn: 1, lost: 0 } as const
 

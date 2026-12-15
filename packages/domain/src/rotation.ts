@@ -1344,12 +1344,3 @@ function resolveByRules(
     }
   }
 }
-
-/** The side of a preview someone is in, when it is a team. */
-export function previewSideOf(preview: NextPreview, playerId: PlayerId): Side | undefined {
-  for (const side of ['home', 'away'] as const) {
-    const shown = preview[side]
-    if (shown.kind === 'team' && squadOf(shown.sheet.lineup).includes(playerId)) return side
-  }
-  return undefined
-}

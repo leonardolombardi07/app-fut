@@ -239,6 +239,7 @@ export const metricGroupIds: readonly MetricGroup[] = [
 
 /* Every metric is in a family, or no view would show it: a new one fails here until placed. */
 type Grouped = (typeof metricGroups)[MetricGroup][number]
+/** @public A compile-time check, exported only so it counts as used. */
 export const everyMetricGrouped: [Exclude<MetricId, Grouped>] extends [never] ? true : false = true
 
 export const metricOrder: readonly MetricId[] = metricGroupIds.flatMap(
@@ -303,11 +304,6 @@ export function metricFamiliesFor(
     const ids = metricGroups[group].filter((id) => !out.has(id))
     return ids.length === 0 ? [] : [{ group, ids }]
   })
-}
-
-/** The catalogue as a view shows it, in order. */
-export function metricsFor(view: MetricView, scope: MetricScope = 'group'): readonly MetricId[] {
-  return metricFamiliesFor(view, scope).flatMap((family) => family.ids)
 }
 
 /** A keeper's games for what keepers let in, the timed games for a rate per minute. */

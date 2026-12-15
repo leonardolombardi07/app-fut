@@ -89,13 +89,3 @@ export const noFilters: Filters = {
   person: undefined,
   category: undefined,
 }
-
-/** Narrowed beyond the scope: a period, a person or a category. */
-export function isRefined(filters: Filters): boolean {
-  return (
-    filters.from !== undefined ||
-    filters.to !== undefined ||
-    filters.person !== undefined ||
-    filters.category !== undefined
-  )
-}

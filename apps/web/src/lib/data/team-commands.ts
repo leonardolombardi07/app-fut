@@ -8,7 +8,6 @@ import {
 } from '@repo/domain'
 import { newId } from './clock'
 import { puts, removes, sendWaiting } from './send-waiting'
-import { rowsNow } from './subjects/rows'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
 /* A session's teams: optimistic and compare-and-set (architecture.md 9, 19). */
@@ -41,14 +40,6 @@ export function boardTeam({
     /* Kept only while they are in the team: a re-mix drops the mark with the player. */
     ...(reinforcements === undefined ? {} : { reinforcements }),
   }
-}
-
-/** A session's teams as they are stored now, in board order. */
-export function currentTeams(sessionId: SessionId): BoardTeam[] {
-  return rowsNow('teams')
-    .filter((team) => team.sessionId === sessionId)
-    .map(boardTeam)
-    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 }
 
 /** Resolves to whether the API took them. */

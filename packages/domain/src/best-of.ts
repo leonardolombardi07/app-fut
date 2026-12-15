@@ -287,7 +287,6 @@ export const BestShown = z.discriminatedUnion('detail', [
   z.object({ detail: z.literal('order'), voices: Voices, standings: z.array(BestPlace) }),
 ])
 export type BestShown = z.infer<typeof BestShown>
-export type BestShownFull = Extract<BestShown, { detail: 'full' }>
 
 function orderOf(standings: readonly BestStanding[], voices: Voices): BestShown {
   return {

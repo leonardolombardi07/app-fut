@@ -585,7 +585,6 @@ export type CardEvent = Extract<MatchEvent, { type: 'card' }>
 export type SubstitutionEvent = Extract<MatchEvent, { type: 'substitution' }>
 export type MomentEvent = Extract<MatchEvent, { type: 'moment' }>
 export type ClaimEvent = Extract<MatchEvent, { type: 'claim' }>
-export type DeciderEvent = Extract<MatchEvent, { type: 'decider' }>
 export type PeriodEvent = Extract<MatchEvent, { type: 'period' }>
 export type ClockEvent = Extract<MatchEvent, { type: 'clock' }>
 export type ShootoutEvent = Extract<MatchEvent, { type: 'shootout' }>

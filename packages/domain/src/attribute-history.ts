@@ -118,12 +118,6 @@ export function diffAttributes(
   return diff
 }
 
-/** Whether any number moved. A save that changed nothing is still a snapshot, with this false. */
-export function hasMoved(diff: AttributeDiff): boolean {
-  for (const { delta } of diff.values()) if (delta !== 0) return true
-  return false
-}
-
 /** A player's attributes as saved at one date. */
 export type AttributeSnapshot = {
   /** The batch's id, or for live edits the id of their first line. */

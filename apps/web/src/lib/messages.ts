@@ -8,7 +8,11 @@ import { type MessageKey } from '@repo/i18n'
  */
 export const loadedMessages: Record<string, string> = {}
 
-/** Adds message areas. Called by the build, at the top of the modules that use them. */
+/**
+ * Adds message areas. Called by the build, at the top of the modules that use them
+ * (`vite/messages-by-area.ts` writes the import, which Knip cannot see).
+ * @public
+ */
 export function addMessages(...areas: readonly Readonly<Record<string, string>>[]): void {
   for (const area of areas) Object.assign(loadedMessages, area)
 }

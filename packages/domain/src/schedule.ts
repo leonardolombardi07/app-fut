@@ -1,4 +1,4 @@
-import { type Availability, type CompetitionSettings } from './competition'
+import { type CompetitionSettings } from './competition'
 import {
   type BlackoutId,
   type CourtId,
@@ -241,15 +241,6 @@ export function assignReferees(input: {
     placements.push({ matchId: slot.match.id, refereeId: choice.id })
   }
   return placements
-}
-
-/** Whether nothing limits when and where games are played. */
-export function noAvailability(availability: Availability): boolean {
-  return (
-    availability.blackouts.length === 0 &&
-    availability.absences.length === 0 &&
-    availability.hours.length === 0
-  )
 }
 
 /** A clash with another game: the same court, a team in both, too little rest, the same referee. */

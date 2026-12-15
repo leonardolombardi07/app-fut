@@ -399,11 +399,6 @@ export function attributeKey(ref: AttributeRef): AttributeGroup | AttributeName 
   return ref.kind === 'group' ? ref.group : ref.name
 }
 
-/** Whether two references name the same attribute. */
-export function sameAttribute(a: AttributeRef, b: AttributeRef): boolean {
-  return a.group === b.group && attributeKey(a) === attributeKey(b)
-}
-
 /** The value of a group or of a detail, or `null` when nobody rated it. */
 export function attributeValue(attributes: Attributes, ref: AttributeRef): SkillScore | null {
   return ref.kind === 'group'

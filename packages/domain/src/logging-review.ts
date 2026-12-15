@@ -54,8 +54,6 @@ export type ReviewItem =
   | { kind: 'tallyUnnamed'; severity: ReviewSeverity; goals: number }
   | { kind: 'logMatches'; severity: 'info' }
 
-export type ReviewKind = ReviewItem['kind']
-
 /** One part of the score: how much of it is there, and how much it weighs. */
 export type ReviewPart = {
   part: 'result' | 'presence' | 'scorers' | 'minutes' | 'lineups'

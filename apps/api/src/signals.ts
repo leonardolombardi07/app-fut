@@ -270,17 +270,6 @@ export type Told = { name: string; signals: readonly Signal[]; at: number }
 const told: Told[] = []
 const listeners = new Set<(message: Told) => void>()
 
-/** Everything published through the fake adapter since the process started (the last thousand). */
-export function toldSoFar(): readonly Told[] {
-  return told
-}
-
-/** Hear the fake adapter's publishes in this process, as a page would hear the vendor's. */
-export function listenToFake(listener: (message: Told) => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
 function fake(): Adapter {
   function nameOf(channel: SignalChannel): string {
     return `/fake/${kindLetter[channel.kind]}/${digestOf(channel)}`

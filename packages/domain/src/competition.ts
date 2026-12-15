@@ -254,14 +254,6 @@ export type BracketStage = KnockoutStage | DoubleEliminationStage
 /** Stages whose games an organizer may add and re-pair by hand. */
 export type ManualStage = LeagueStage | GroupsStage
 
-export const stageKinds: readonly StageKind[] = [
-  'league',
-  'groups',
-  'swiss',
-  'knockout',
-  'doubleElimination',
-]
-
 /** Whether a stage is read as a table or as a bracket. */
 export function stageShape(stage: Stage): 'table' | 'bracket' {
   switch (stage.kind) {
@@ -855,12 +847,6 @@ export function generateRoundRobin(teamIds: readonly TeamId[]): Pairing[][] {
     if (last !== undefined) slots.splice(1, 0, last)
   }
   return rounds
-}
-
-/** Who rests in a round of an odd round-robin. */
-export function restingIn(teamIds: readonly TeamId[], round: readonly Pairing[]): TeamId[] {
-  const playing = new Set(round.flatMap((pairing) => [pairing.home, pairing.away]))
-  return teamIds.filter((id) => !playing.has(id))
 }
 
 /* --------------------------------- Scorers -------------------------------- */
