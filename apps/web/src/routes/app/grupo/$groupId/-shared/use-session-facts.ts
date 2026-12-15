@@ -1,5 +1,6 @@
 import {
   currentTallies,
+  fillOf,
   pollWinner,
   rosterOf,
   summarizeDay,
@@ -37,6 +38,8 @@ export type SessionFacts = {
   players: readonly PlayerId[]
   /** Confirmed places, for a day still to be played. */
   confirmed: number
+  /** Of `confirmed`, booked through a call on top of the capacity (`fillOf`); 0 from an API before it. */
+  booked: number
   /**
    * The average level of who plays, over those whose level is known. `null`
    * when nobody's is: a guess is never shown as a level.
@@ -144,6 +147,7 @@ export function useSessionFacts(
         facts.set(session.id, {
           players: day.players,
           confirmed: day.confirmed,
+          booked: day.booked ?? 0,
           level: levelOf(day.players, ratings),
           day: { matches: day.matches, goals: day.goals, scorers: day.scorers, detail: day.detail },
           mvp: day.mvp ?? null,
@@ -168,6 +172,7 @@ export function useSessionFacts(
       facts.set(session.id, {
         players,
         confirmed: roster.confirmed.length,
+        booked: fillOf(roster).booked,
         level: levelOf(players, ratings),
         day: {
           matches: summary.matches,

@@ -284,6 +284,8 @@ export const network = {
   'discover.details.confirmed': 'Confirmados',
   'discover.details.confirmedValue': '{count} de {capacity}',
   'discover.details.confirmedValue.open': '{count}, sem limite',
+  'discover.details.confirmedValue.booked':
+    '{count} de {capacity} + {booked, plural, one {# pela vaga} other {# pelas vagas}}',
   'discover.details.length': 'Cada jogo',
   'discover.details.team': 'O time',
   'discover.details.players': 'Jogadores',

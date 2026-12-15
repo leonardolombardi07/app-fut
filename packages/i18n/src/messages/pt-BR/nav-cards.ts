@@ -24,6 +24,8 @@ export const navCards = {
 
   'recent.fact.confirmed': '{count, plural, one {# confirmado} other {# confirmados}}',
   'recent.fact.confirmedOf': '{count} de {capacity} confirmados',
+  'recent.fact.confirmedOf.booked':
+    '{count} de {capacity} confirmados + {booked, plural, one {# pela vaga} other {# pelas vagas}}',
   'recent.fact.players': '{count, plural, one {# jogador} other {# jogadores}}',
   'recent.fact.matches': '{count, plural, one {# partida} other {# partidas}}',
   'recent.fact.goals': '{count, plural, =0 {Nenhum gol} one {# gol} other {# gols}}',

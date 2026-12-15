@@ -164,6 +164,15 @@ function sessionFacts(
         <FormattedMessage id="recent.fact.players" values={{ count: facts.players }} />
       ) : facts.capacity === undefined ? (
         <FormattedMessage id="recent.fact.confirmed" values={{ count: facts.players }} />
+      ) : facts.booked > 0 ? (
+        <FormattedMessage
+          id="recent.fact.confirmedOf.booked"
+          values={{
+            count: facts.players - facts.booked,
+            capacity: facts.capacity,
+            booked: facts.booked,
+          }}
+        />
       ) : (
         <FormattedMessage
           id="recent.fact.confirmedOf"

@@ -213,6 +213,15 @@ export function SessionCard({
                           id="sessions.confirmed.open"
                           values={{ count: facts.confirmed }}
                         />
+                      ) : facts.booked > 0 ? (
+                        <FormattedMessage
+                          id="sessions.confirmed.booked"
+                          values={{
+                            count: facts.confirmed - facts.booked,
+                            capacity: session.capacity,
+                            booked: facts.booked,
+                          }}
+                        />
                       ) : (
                         <FormattedMessage
                           id="sessions.confirmed"

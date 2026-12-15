@@ -83095,6 +83095,11 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "booked": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "waitlisted": {
                                   "type": "integer",
                                   "minimum": -9007199254740991,
@@ -83183,6 +83188,11 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "booked": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "waitlisted": {
                                   "type": "integer",
                                   "minimum": -9007199254740991,
@@ -83267,6 +83277,11 @@
                                   "additionalProperties": false
                                 },
                                 "confirmed": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "booked": {
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
@@ -83970,6 +83985,11 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "booked": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
                               "waitlisted": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -84278,6 +84298,11 @@
                               "additionalProperties": false
                             },
                             "confirmed": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "booked": {
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
@@ -101171,6 +101196,11 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "booked": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
                               "matches": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -107983,6 +108013,11 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "booked": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
                               "groupDays": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -112710,6 +112745,11 @@
                                       "maximum": 9007199254740991
                                     },
                                     "confirmed": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "booked": {
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991

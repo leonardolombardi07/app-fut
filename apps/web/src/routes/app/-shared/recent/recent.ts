@@ -1,5 +1,6 @@
 import {
   currentTallies,
+  fillOf,
   rosterOf,
   summarizeDay,
   type Competition,
@@ -204,6 +205,8 @@ export type SessionFacts = {
   venue: Venue | undefined
   /** Who is confirmed on the list, booked places included. */
   players: number
+  /** Of `players`, booked through a call on top of the capacity (`fillOf`); 0 from an API before it. */
+  booked: number
   capacity: number | undefined
   matches: number | undefined
   goals: number | undefined
@@ -276,6 +279,7 @@ export function useFacts(
           kind: 'session',
           venue: venues.find((venue) => venue.id === session.venueId),
           players: day.confirmed,
+          booked: day.booked ?? 0,
           capacity: session.capacity,
           matches: logged && day.matches > 0 ? day.matches : undefined,
           goals: logged ? day.goals : undefined,
@@ -295,6 +299,7 @@ export function useFacts(
         kind: 'session',
         venue: venues.find((venue) => venue.id === session.venueId),
         players: roster.confirmed.length,
+        booked: fillOf(roster).booked,
         capacity: session.capacity,
         matches: logged && summary.matches > 0 ? summary.matches : undefined,
         goals: logged ? summary.goals : undefined,
