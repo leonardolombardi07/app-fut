@@ -1,7 +1,7 @@
 /*
  * Who a Player is: offering a group's record of someone to the person, the
  * person's answer, undoing a link, joining two records of one person and the
- * group's log of it (docs/design/notes/w25-link-players.md). Calm register:
+ * group's log of it (docs/architecture.md section 6). Calm register:
  * money and trust.
  */
 export const links = {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { harness, ids, people, type Harness, type Person } from './fixture'
 
 /*
- * A code finds a person (C27.16, docs/design/notes/code-finds-a-person.md):
+ * A code finds a person (C27.16, docs/architecture.md section 6):
  * an organizer types the code someone handed over and is shown that person's
  * card, whatever Players they have, and none; the card is what recognises
  * them and nothing else; a code that finds nobody answers alike whatever the

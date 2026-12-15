@@ -6,7 +6,7 @@ import { read } from './store'
 
 /*
  * Looking someone up by their code has a budget of its own, an hour long
- * (C27.16, docs/design/notes/code-finds-a-person.md section 4): `findPeople`
+ * (C27.16, docs/backend.md, "Rate limits"): `findPeople`
  * with a code and `inviteToGroup` with one spend it when they find nobody,
  * whatever channel sends them. A code is the only key to a person outside
  * every group the asker shares, and a guess is almost always a miss, so the
