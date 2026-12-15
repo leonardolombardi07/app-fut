@@ -59,7 +59,9 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
   a link by email, Google, and any OpenID Connect provider, one declared list
   (`declaredProviders`); a way without its secrets is neither shown nor accepted. An account meets
   a player by saying a name (a new player) or by a claim link (an existing one, `claimProfile`);
-  never by an email. `actorOf(request)` answers the session's player; on `/api/mcp` an OAuth
+  never by an email. A claim the store does not take leaves the account unbound: refused, the
+  link is spent; failed or busy, the link is given back and the page says to try again. A
+  rebind's move stands whatever the store answers. `actorOf(request)` answers the session's player; on `/api/mcp` an OAuth
   access token instead ("Agents").
 - **Realtime**: signals ("Signals") tell a page which subjects moved; the page asks "since". The
   change feed (`GET /api/v1/changes?since=`) is the fallback poll.
