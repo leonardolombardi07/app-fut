@@ -293,6 +293,8 @@ import {
   forgottenName,
   forgottenPlayer,
   nextForgottenNumber,
+  identityIsPersons,
+  whoSomeoneIs,
 } from '@repo/domain'
 import {
   admittedProbes,
@@ -1647,7 +1649,7 @@ function renamedKey(
  * gives it back to its person as it was.
  */
 function taken(player: Player): boolean {
-  return player.personId !== undefined || player.erasureHold !== undefined
+  return identityIsPersons(player)
 }
 
 /**
@@ -1780,18 +1782,6 @@ function editedProfile<Row extends Player | Person>(
 function editedPerson(ctx: Context, person: Person, input: ProfileChange): Person {
   return Person.parse(editedProfile(ctx, person, input, person.id))
 }
-
-/** What someone is, as opposed to how they play: a linked Player's are its Person's alone. */
-const whoSomeoneIs = [
-  'firstName',
-  'lastName',
-  'birthDate',
-  'country',
-  'heightCm',
-  'weightKg',
-  'club',
-  'photo',
-] as const satisfies readonly (keyof ProfileChange)[]
 
 /**
  * An organizer's edit of a group's Player (`updatePlayer`): the group's

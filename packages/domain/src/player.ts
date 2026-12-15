@@ -392,3 +392,31 @@ export function initials(name: string): string {
 export function isGuest(player: Pick<Player, 'personId' | 'ageBand'>): boolean {
   return player.personId === undefined && player.ageBand !== 'withheld'
 }
+
+/**
+ * What someone is, as opposed to how they play: while a Player is a
+ * person's (`identityIsPersons`), these are its Person's alone, and a group's
+ * edit that sets any of them is refused. The rest (what the group calls them,
+ * how they play) stays the group's to edit.
+ */
+export const whoSomeoneIs = [
+  'firstName',
+  'lastName',
+  'birthDate',
+  'country',
+  'heightCm',
+  'weightKg',
+  'club',
+  'photo',
+] as const
+
+export type IdentityTrait = (typeof whoSomeoneIs)[number]
+
+/**
+ * Whether who this Player is belongs to a person: linked, or held aside
+ * while their erasure waits. A reader never gets `erasureHold`, so to a
+ * screen this is "linked".
+ */
+export function identityIsPersons(player: Pick<Player, 'personId' | 'erasureHold'>): boolean {
+  return player.personId !== undefined || player.erasureHold !== undefined
+}

@@ -287,4 +287,5 @@ export const teams = {
   'details.country': 'País',
   'details.country.none': 'Não informado',
   'details.hint': 'Só o grupo vê.',
+  'details.theirs': 'Estes dados são de {name}: só a própria pessoa muda.',
 } as const
