@@ -30,7 +30,7 @@ release, and the item is checked after it.
 | 12 | Google OAuth client, published | in "Testing"; publishing deferred by the owner | before inviting more people (C21.15) | Fill the policy links, publish |
 | 13 | Signals in production (AppSync) | stack and variables set 2026-12-13 | on with the release | Look after the release; rotate the key by 2027-12-01 |
 | 14 | `ADMIN_TOKEN` rotation | held until after the release | right after the release | Rotate it |
-| 15 | Before setting `ERASURES=on` | not started | after the release that writes row shape 14 (the one after C27.14's) | Four settings, then the switch |
+| 15 | Before setting `ERASURES=on` | not started | after the release that writes row shape 14 (C27.25) | Four settings, then the switch |
 
 The release itself, in order, is the next section. Item 8 is the only decision left before it.
 Items 3, 4, 6, 7 and 13 are checked during or after it, and items 11 and 14 come after it.
@@ -450,7 +450,7 @@ The same switch opens "Esquecer este jogador" for organizers: a guest's photo an
 log and the files only through the same daily job and the same rule on the bucket.
 
 - **Needed by:** the API's `ERASURES=on` (Vercel, `app-fut-api`, Production), and only after the
-  release that writes row shape 14 is in production: C27.14's own release only learns it, and the
+  release that writes row shape 14 (C27.25) is in production: C27.14's own release only learns it, and the
   API keeps erasures shut until a build writes it (`docs/backend.md`, rule 2), whatever the
   variable says. Set the API's variable and the GitHub variable
   together, last, after a., b. and c.
