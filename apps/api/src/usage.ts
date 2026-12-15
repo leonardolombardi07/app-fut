@@ -8,7 +8,7 @@ import { database } from './sql'
  * sweeps them later than its own). A count names a kind of request, never
  * who made it: no account, no address, no id. What it answers: whether
  * something is still asked for before it is taken away (the old whole
- * lists, docs/operations.md, "Before the old lists go"). Counting never
+ * lists, docs/operations.md, "The old lists"). Counting never
  * fails a request: a count that cannot be kept is logged and dropped.
  */
 

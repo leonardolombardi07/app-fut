@@ -14,7 +14,6 @@ import {
   isPublicResource,
   knownToFeed,
   publicChannelAt,
-  publicRows,
   readerChannels,
   type ApiErrorCode,
   type BatchOutcome,
@@ -265,10 +264,11 @@ async function answer(request: Request): Promise<Response> {
     !url.searchParams.has('subject')
   ) {
     /*
-     * A whole list: only a web build from before the reads by subject asks
-     * for one. Counted before anything is refused, by who asks and for what,
-     * never by whom (docs/operations.md, "Before the old lists go"). Only a
-     * resource's name: a path nobody serves is a scanner, not an old build.
+     * A whole list, which this API no longer answers (`rest` refuses it as
+     * any unknown path): only a web build from before the reads by subject
+     * asks for one. Still counted, by who asks and for what, never by whom
+     * (docs/operations.md, "The old lists"). Only a resource's name: a path
+     * nobody serves is a scanner, not an old build.
      */
     const caller = actor !== null ? 'member' : visiting !== null ? 'visitor' : 'anonymous'
     await countUsage(`lists:${caller}:${channel.kind}:${first}`)
@@ -599,7 +599,7 @@ async function command(
   return toResponse(await applyCommand(second, body, actor, origin, channel, confirmation))
 }
 
-/** Named queries, files and lists. */
+/** Named queries, files and history pages. */
 async function rest(
   request: Request,
   url: URL,
@@ -810,73 +810,7 @@ async function rest(
     return await countedRead(request, actor, 'subjects', () => historyPage(url, first, actor))
   }
 
-  if (second === undefined && method === 'GET') {
-    if (actor === null && visiting === null) return signedOut()
-    return await countedRead(request, actor, 'lists', () => list(request, first, actor, visiting))
-  }
-
   return refusal(404, 'notFound', 'No such path')
-}
-
-/** `GET /{resource}`: the rows the caller may read. */
-async function list(
-  request: Request,
-  first: string,
-  actor: string | null,
-  visiting: string | null,
-): Promise<Response> {
-  const { visibleRows } = await import('@repo/mocks')
-  if (actor !== null) {
-    const { listAsRead, readerOf } = await import('@repo/mocks')
-    const at = Instant.parse(new Date().toISOString())
-    const { result, seq } = await read((backend, db): ApiResponse => {
-      const listed = backend.list(first)
-      if (listed.status !== 200 || !isResource(first)) return listed
-      const reader = readerOf(db, actor)
-      note({ reader: `member:${String(reader.groups.size)}` })
-      const own = listAsRead(reader, db, first, at)
-      /*
-       * Who is a visitor: on a public championship's page (`/c/$address`),
-       * someone signed in also reads what a signed-out visitor reads there,
-       * on top of their own rows, never instead of them (their own groups
-       * stay whole when they go on into the app). Their own copy of a row
-       * wins: the visitor's is stripped. That page is published (rule 3).
-       */
-      const address = request.headers.get(publicCompetitionHeader)
-      if (address === null || !isPublicResource(first)) {
-        return { status: 200, body: { rows: own } }
-      }
-      function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
-        return visibleRows(db, name)
-      }
-      const held = new Set<string>(own.map(idOf))
-      const added = publicRows(visible, address, first).filter((row) => !held.has(idOf(row)))
-      note({ reader: `member:${String(reader.groups.size)}+visitor` })
-      return { status: 200, body: { rows: [...own, ...added] } }
-    })
-    return toResponse(result, { [changeSeqHeader]: String(seq) })
-  }
-  if (visiting === null) return signedOut()
-  note({ reader: 'visitor' })
-  const { result, seq } = await read((backend, db): ApiResponse => {
-    /* An unknown resource is refused as for anyone else. */
-    const listed = backend.list(first)
-    if (listed.status !== 200 || !isPublicResource(first)) {
-      return listed.status === 200 ? { status: 200, body: { rows: [] } } : listed
-    }
-    function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
-      return visibleRows(db, name)
-    }
-    return { status: 200, body: { rows: publicRows(visible, visiting, first) } }
-  })
-  return toResponse(result, { [changeSeqHeader]: String(seq) })
-}
-
-/** A row's id; every row the visitor path gives has one. */
-function idOf(row: unknown): string {
-  return typeof row === 'object' && row !== null && 'id' in row && typeof row.id === 'string'
-    ? row.id
-    : ''
 }
 
 async function answerSafely(request: Request): Promise<Response> {

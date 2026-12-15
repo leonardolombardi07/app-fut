@@ -1,15 +1,8 @@
 import {
   caixaSeen,
-  competitionPollAsRead,
-  competitionVoices,
-  groupAsRead,
-  personAsRead,
-  playerAsRead,
-  pollAsRead,
   readsCardPhoto,
   resourceNames,
   seesRow,
-  sessionAsRead,
   shownPhoto,
   type Instant,
   type Reader,
@@ -20,15 +13,13 @@ import {
 } from '@repo/domain'
 import { type Db } from './db'
 import { visibleRows } from './deletions'
-import { voicesOfGroupAt } from './organizers'
 import { scopeOfRow, sessionOfRow } from './row-scope'
-import { listedRows } from './standing'
 
 /*
  * Who reads what (architecture.md section 10, "Who reads what"): the four
  * read rules of `@repo/domain` `read-rules.ts`, on every request. The API runs
- * every list (`GET /api/v1/{resource}`), every file and the change feed
- * through here, and the money and trust suite runs the same cut; this module
+ * every file and the change feed through here, and the money and trust suite
+ * runs the same cut; this module
  * only gathers the facts the rules ask. The named queries answer the same
  * rules in `queries.ts`; a visitor's reads are `publicRows`.
  */
@@ -147,64 +138,6 @@ export function visibleTo<Name extends ResourceName>(
 ): Row<Name>[] {
   const factsOf = factsFor(reader, db, at)
   return rows.filter((row) => seesRow(reader, resource, row, factsOf(resource, row)))
-}
-
-/**
- * A list as the reader gets it (`GET /api/v1/{resource}`): the rows they may
- * see, and of those each person and group cut to what they may read of it
- * (`playerAsRead`, `personAsRead`, `groupAsRead`, `sessionAsRead`), and each poll to
- * the reader's own vote and the count (`pollAsRead`).
- */
-export function listAsRead(reader: Reader, db: Db, resource: ResourceName, at: Instant): unknown[] {
-  if (resource === 'players') {
-    return visibleTo(reader, db, 'players', listedRows(db, 'players'), at).map((row) =>
-      playerAsRead(reader, row, at),
-    )
-  }
-  if (resource === 'people') {
-    return visibleTo(reader, db, 'people', listedRows(db, 'people'), at).map((row) =>
-      personAsRead(reader, row, at),
-    )
-  }
-  if (resource === 'groups') {
-    return visibleTo(reader, db, 'groups', listedRows(db, 'groups'), at).map((row) =>
-      groupAsRead(reader, row),
-    )
-  }
-  if (resource === 'sessions') {
-    return visibleTo(reader, db, 'sessions', listedRows(db, 'sessions'), at).map((row) =>
-      sessionAsRead(reader, row),
-    )
-  }
-  /* A ranked vote counts with its group's organizers, as a subject counts it (decision 68). */
-  if (resource === 'polls') {
-    return visibleTo(reader, db, 'polls', listedRows(db, 'polls'), at).map((row) =>
-      pollAsRead(
-        reader.selves,
-        row,
-        voicesOfGroupAt(db, db.get('sessions', row.sessionId)?.groupId, at),
-      ),
-    )
-  }
-  if (resource === 'competitionPolls') {
-    return visibleTo(reader, db, 'competitionPolls', listedRows(db, 'competitionPolls'), at).map(
-      (row) => {
-        const competition = db.get('competitions', row.competitionId)
-        const voices =
-          competition === undefined
-            ? voicesOfGroupAt(db, undefined, at)
-            : competitionVoices(
-                competition,
-                competition.groupId === undefined
-                  ? undefined
-                  : db.get('groups', competition.groupId),
-                at,
-              )
-        return competitionPollAsRead(reader.selves, row, voices)
-      },
-    )
-  }
-  return visibleTo(reader, db, resource, listedRows(db, resource), at)
 }
 
 /** The resource whose row describes a stored file, by the path it is read under. */

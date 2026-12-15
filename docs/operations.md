@@ -709,8 +709,9 @@ the header of `apps/api/scripts/release-window.mjs`).
 | A two-hop release failed | Gated, keep the window closed. Forward: fix and run it again. Back: restore from `pre-release/<commit>`, promote the deployments the run began with, then open | The builds before cannot read a store migrated past them ("Two hops in one release") |
 
 A rollback never touches the database. Never promote a deployment from before the two-hop
-release of 2026-12-14 (its via web app aside, which that run deployed for this): it cannot
-read the store that release left. Vercel stops
+release of 2026-12-14: it cannot read the store that release left. Nor that run's via web app
+(dedc8211): like every web build before it, it reads only the whole lists, which the API no
+longer answers ("The old lists"). Vercel stops
 auto-assigning the production address after an Instant Rollback until a deployment is promoted
 again; the release job promotes explicitly, so the next release takes the address back. Never
 roll the API back alone while the web app of its release is promoted: that web app may need
@@ -1172,13 +1173,13 @@ already polls fast.
   stops at its deploy, after its migrations. The four deploys upload one archive
   (`--archive=tgz`), which counts as one file.
 
-## Before the old lists go
+## The old lists
 
-Only a web build from before the reads by subject (the release of 2026-12-14) asks for a whole
-list (`GET /api/v1/<resource>` with no `subject`). The API counts each such request a day, and
-each build that served a day, in `store_limits` (`usage.ts`). They are removed only after 7
-days in a row with builds serving and no list asked for. Read-only, in Neon's SQL editor on
-production:
+Whole lists (`GET /api/v1/<resource>` with no `subject`) are no longer answered: `404`, as any
+unknown path. Only a web build from before the reads by subject (released 2026-12-14) asked for
+them; they went after 7 days in a row with builds serving and no list asked for. The API still
+counts each such request a day, and each build that served a day, in `store_limits`
+(`usage.ts`). Read-only, in Neon's SQL editor on production:
 
 ```sql
 -- Per day (UTC): the builds that served, and the whole lists asked for. No personal data.
@@ -1191,9 +1192,11 @@ WHERE caller LIKE 'u:day:%' AND window_start >= date_trunc('day', now()) - inter
 ORDER BY day, what, detail;
 ```
 
-Clean: each of the last 7 days has a `served` row, and there is no `lists` row. A `lists` row
-names who asked (`member`, `visitor`, `anonymous`), the channel (`web`, `agent`) and the
-resource; a tab left open since before 2026-12-14 shows as `member:web`.
+A `lists` row names who asked (`member`, `visitor`, `anonymous`), the channel (`web`, `agent`)
+and the resource; a tab left open since before 2026-12-14 shows as `member:web`. Such a tab keeps
+what it shows and sends its taps, but reads nothing new, and a confirmed action there is applied
+and then reported as failed: reloading it fixes it. **Never roll the web app back to a
+deployment from before 2026-12-14**: it reads nothing but whole lists.
 
 ## Sign-in
 

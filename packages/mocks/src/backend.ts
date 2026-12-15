@@ -146,7 +146,6 @@ import {
   uncountedGames,
   standingRulings,
   withdrawalsOf,
-  resources,
   ruleForStanding,
   sameBoardTeam,
   sharedPlayers,
@@ -322,7 +321,6 @@ import {
   departuresOf,
   asksActor,
   isActor,
-  listedRows,
   inCharge,
   membershipsOf,
   namedOutside,
@@ -6963,10 +6961,6 @@ function mayUpload(db: Db, owner: MediaFileOwner, actor: Actor): ApiResponse | u
     : refusal('forbidden', 'Not allowed: venue.edit')
 }
 
-function isResource(name: string): name is ResourceName {
-  return name in resources
-}
-
 function isCommand(name: string): name is CommandName {
   return name in commands
 }
@@ -7119,8 +7113,6 @@ function run(name: CommandName, given: Context, data: unknown): ResourceName[] {
 }
 
 export type MockBackend = {
-  /** `GET /api/v1/{resource}` */
-  list: (resource: string) => ApiResponse
   /**
    * Close the polls past their deadline (`closeDuePolls`) in the groups the
    * reader belongs to, as the server does before answering: the mock's HTTP
@@ -7702,16 +7694,6 @@ export function createMockBackend(options: {
     },
 
     downloadMedia: (id) => files.get(id),
-
-    list(resource) {
-      if (!isResource(resource)) {
-        return refusal('notFound', `Unknown resource: ${resource}`)
-      }
-      db.sync()
-      /* Read scoping by actor is NOT simulated: every row in sight is returned. */
-      const rows: Row<ResourceName>[] = listedRows(db, resource)
-      return { status: 200, body: { rows } }
-    },
 
     query(name, input, actorId) {
       db.sync()

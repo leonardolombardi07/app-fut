@@ -400,9 +400,9 @@ write a person or a venue (the lock check below catches them).
 
 ### Reading by subject
 
-Every screen reads a subject, a page of history or a named query; none reads a whole list
-(`GET /api/v1/{resource}` still answers, for a tab of a previous build). Plan:
-`docs/design/data-loading.md`.
+Every screen reads a subject, a page of history or a named query. Whole lists
+(`GET /api/v1/{resource}` without `subject`) are no longer answered: `404`, still counted a day
+(`docs/operations.md`, "The old lists"). Plan: `docs/design/data-loading.md`.
 
 - **From Postgres, never from the instance's copy.** `POST /api/v1/subjects`, a page of history
   (`GET /api/v1/{resource}?subject=history:<group>`) and the cut of a command batch's `wrote` each
@@ -744,7 +744,7 @@ Rejected:
 - **A token bucket**: a read and a write per request; a fixed window's double budget at a
   minute's edge is absorbed by the budgets.
 
-**Cost per request.** One statement. Lists and the change feed count while they read
+**Cost per request.** One statement. Reads and the change feed count while they read
 (`countedRead` in `http.ts`): no added wait. Commands, uploads, queries and claims count before
 reading the body, so a refused one costs no parsing and no lock. A caller found over is
 remembered by the instance until its window ends.
@@ -759,8 +759,7 @@ goal, an assist and a card in seconds, and every phone watching hears of it.
 | Kind | What | Account | Address | Why that much |
 | --- | --- | --- | --- | --- |
 | `commands` | `POST /commands/*` (each batch entry) | 180 | 60 | The busiest minute from the screens (30 arrivals, moving players) is about 60; three times that. Nobody signed out may write. |
-| `lists` | `GET /{resource}` | 600 | 2400 | Whole lists, for tabs of older builds; spectators behind one carrier NAT share the address. |
-| `subjects` | `POST /subjects`, history pages | 300 | 1200 | One request replaces a page's lists; each signal heard is one "since". |
+| `subjects` | `POST /subjects`, history pages | 300 | 1200 | One request opens what a screen reads; each signal heard is one "since". |
 | `feed` | `GET /changes` | 300 | 1200 | A signed-in tab polls at most every 1.5 s while visible (40 a minute): four tabs, 160. A visitor's tab every 5 s (12): 50 behind one address, 600. |
 | `uploads` | upload tickets, `PUT /files`, `/photos`, `/media` | 30 | 10 | A batch of photos picked at once. |
 | `queries` | named queries, dry runs | 600 | 300 | Mounted queries are asked again as their subjects move: 40 changes a minute x 3 queries x 3 devices = 360, plus about ten a screen opened. |
