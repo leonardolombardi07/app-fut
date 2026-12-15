@@ -1,4 +1,5 @@
 import {
+  type BrowserWASQLiteDatabase,
   type PersistedCollectionPersistence,
   type persistedCollectionOptions,
 } from '@tanstack/browser-db-sqlite-persistence'
@@ -41,6 +42,29 @@ function fileOf(account: string): string {
 
 let reportedMemory = false
 
+/** The file's `user_version` once what was deleted before `secure_delete` has been wiped. */
+const wipedVersion = 1
+
+/**
+ * What the device lets go is gone from the file, not left in its free space:
+ * a subject the rules no longer send (a vote's scores under decision 60, a
+ * receipt, another's ballot) is dropped on the first start after a release,
+ * and SQLite would otherwise keep the bytes until overwritten. Every delete
+ * and rewrite from now on is zeroed; what was freed before is wiped once per
+ * file. A file another tab holds is wiped at a later start.
+ */
+async function wipeWhatIsDeleted(database: BrowserWASQLiteDatabase): Promise<void> {
+  await database.execute('PRAGMA secure_delete = ON')
+  try {
+    const [row] = await database.execute<{ user_version: number }>('PRAGMA user_version')
+    if ((row?.user_version ?? 0) >= wipedVersion) return
+    await database.execute('VACUUM')
+    await database.execute(`PRAGMA user_version = ${String(wipedVersion)}`)
+  } catch (error) {
+    reportCaught(error)
+  }
+}
+
 /** Open the account's file; memory where the browser cannot keep one. */
 export async function openDevice(account: string): Promise<Device> {
   try {
@@ -53,6 +77,7 @@ export async function openDevice(account: string): Promise<Device> {
     const database = await openBrowserWASQLiteOPFSDatabase({
       databaseName: `${fileOf(account)}.sqlite`,
     })
+    await wipeWhatIsDeleted(database)
     const coordinator = new BrowserCollectionCoordinator({ dbName: fileOf(account) })
     /* A collection whose schema changed is emptied and read again (its markers go with it). */
     const persistence = createBrowserWASQLitePersistence({
