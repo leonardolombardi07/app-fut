@@ -1,6 +1,6 @@
 # Performance: the ten critical problems (C26.1, analysis)
 
-2026-12-12, from `staging` at `0b8b3864`. **Analysis only: nothing is fixed here.** The fixes wait for the coordinator's word, because two branches in flight change the data path:
+2026-12-12, from `staging` at `0b8b3864`. **Analysis only: nothing is fixed here** (what was measured again and fixed on 2026-12-15 is the next section). The fixes wait for the coordinator's word, because two branches in flight change the data path:
 
 - **The switch**: data-loading.md "Building order", piece 9, after the live-reads pieces up to 8. Every live read and write moves; `preloadAll`, `warm`, the read barrier and every whole-list hook go.
 - **The scoped command runner**: C22.8 step 5. It is built beside `execute`, which does not use it yet. Commands read only their scope from step 7; lists and queries leave the per-instance cache at step 9.
@@ -13,6 +13,42 @@ People, as in architecture.md:
 - **Carlos** is a keeper hired from outside.
 
 All three are on phones on 4G, in Rio.
+
+## Measured again, 2026-12-15
+
+From `staging` at `33c57f52`, after the switch (f849ab12: screens read by subject, signals, the offline worker). Same method as below, with three changes:
+- **4G through a proxy.** A 60 ms round trip and 10 Mbps on every request, not modelled afterwards.
+- **Headless Chrome.** The browser pane was hidden, and a hidden page holds its timers back about a second. So the timings come from headless Chrome driven over its debugging pipe, with background throttling off and the device's store, worker and caches cleared before each measured visit.
+- **The API.** The real API over PGlite at 1x; the 10x and 100x stores were not run again.
+
+The leftmost column is the review's number; the right one is now.
+
+| # | Finding | Review | Now | Status |
+|---|---|---|---|---|
+| 1 | Cold API reads the whole database | first answer 0.4 s (1x), 5 to 6 s (100x) | first data answer after a restart 0.13 s at 1x; the poll and `/signals` read SQL | **Smaller.** Named queries, files and account checks still read the cache (C22.8, 9d to 9g); 100x not run again |
+| 2 | JavaScript before the first data request | root 233 KB gzip, home 674 KB | root 202 KB (was 298 KB before this change), home 697 KB | **Still there on a first visit**, see below |
+| 3 | The home waits for 41 lists, then three queries in a row | 41 lists, 1,160 ms on localhost | no list; first visit: six rounds of named queries, data done 4.4 s, home drawn 6.3 s (it waits for JavaScript); a return visit asks all seven at once | **Smaller** |
+| 4 | Every write makes every phone read whole lists | a "vou": 48 KB to every phone | a "vou": 1.4 KB, the day "since" the version held (the whole day is 17 KB) | **Gone** |
+| 5 | "Vou" waits | | | Not measured: C28.1 |
+| 6 | The 1.5 s poll | 6 to 7 statements, 5 to 28 ms | 3 statements (4 or 5 in 9% of 217 polls), 5 ms median | **Smaller.** 1.5 s here, where no socket is configured |
+| 7 | Lists walk the store under the lock | up to 340 ms CPU at 100x | the web app asks no list | **Gone for the app.** The endpoints stay for agents until stage E |
+| 8 | Venue lists grow with the platform | 2.26 MB at 100x | no venue or booking list; a subject holds the venues it names | **Gone** |
+| 9 | The API ships 6 MB unminified | 6 MB + 12 MB maps | 2.88 MB minified + 11.8 MB maps; `node.mjs` loads 49 KB before anything else | **Smaller.** The seed costs about 20 ms of a cold start; left as it is |
+| 10 | The day and the board in the data layer | 575 ms, 43% data layer | board to day 354 to 593 ms of main thread, the data layer 25 ms of it | **Smaller.** The rest is React and the first compile of the day's code; no single hot spot |
+
+**Fixed here**, worst for the user first:
+- **Bruno opens the caixa** and the skeleton stayed up while six past peladas were read one after another, each twice. That is 13 round trips; on the development server, with 300 ms added to each, it was the 8 to 13 s seen there, so it was real. Two causes:
+  - `useReady` opened a list of subjects one at a time, since `use` stops at the first that has not arrived.
+  - A subject read for the first time is not ready until its rows are on the device. In that window, the next render asked it again "since" what had just come.
+  - Now the five days go in one request (131 to 198 ms, 57 KB) and the caixa shows at 674 ms; the history used to arrive at 1,504 ms.
+- **Ana taps a player** and the panel's frame opened at once, but its statistics, trust profile, review options, reviews and contacts were asked one after another, each card waiting for the one above. The panel now asks the overview's answers before its first read waits: all five leave together (129 to 374 ms), and the content shows at 608 ms instead of 703 to 1,064.
+- **Every page's first script** carried every entity schema again: the `/app` route's loader read who is signed in from `persona.ts`, which reads the subject store since piece 9. Who is signed in now lives in `lib/data/account.ts`. The root went from 298 to 202 KB gzip (49 files to 27), back to where the first-script fix left it; the public pages pay for that root too.
+
+**Left, with the reason:**
+- **A first visit waits for the device's file before its first data request.** The SQLite WebAssembly is 528 KB gzip, fetched by the worker beside the page's own code. On 10 Mbps the first subject was asked at 5.1 to 5.9 s, against `/signals` at 1.9 s. Asking before the file opens changes the order the store relies on ("nothing is asked before what the device kept is read back"), so it is a design change, not a fix.
+- **The home's six rounds on a first visit:** they end at 4.4 s and the home draws at 6.3 s, when its code arrives, so removing them would not show it sooner.
+- **The day's main thread (finding 10):** no single function stands out in the profile. Reading the `viewer` cookie on every `useViewer` render costs 16 to 22 ms per navigation on the desktop; a user would not feel that.
+- **Findings 1 and 7 at scale** belong to C22.8 and were not run again at 10x or 100x.
 
 ## How it was measured
 

@@ -98,6 +98,17 @@ const askedAgainFor = new Map<SubjectKey, number>()
 const wanted = new Set<SubjectKey>()
 /** In the request now in flight. */
 const onTheWay = new Set<SubjectKey>()
+/**
+ * Answered for the first time, its rows not yet visible on the device: not
+ * ready, and not to be asked again. Opening one would otherwise ask it once
+ * more, "since" what just came (each caixa day was read twice).
+ */
+const landing = new Set<SubjectKey>()
+
+/** Asked, answered or on its way: opening it asks nothing. */
+function known(key: SubjectKey): boolean {
+  return states.has(key) || wanted.has(key) || onTheWay.has(key) || landing.has(key)
+}
 /** Asked next without "since": the prototype's mock cannot say what another tab wrote. */
 const askWhole = new Set<SubjectKey>()
 /* The version held when each subject on its way was asked: tells a race from a store that is behind. */
@@ -645,7 +656,7 @@ export function open(key: SubjectKey): void {
     return
   }
   if (unconfirmed.delete(key)) want(key)
-  else if (!states.has(key) && !wanted.has(key) && !onTheWay.has(key)) want(key)
+  else if (!known(key)) want(key)
   if (holdsOf(key) === 0) releaseLater(key)
 }
 
@@ -718,7 +729,7 @@ export function prefetch(key: SubjectKey): Prefetched {
 
 function readAhead(key: SubjectKey): Prefetched {
   if (document.hidden || !navigator.onLine) return 'skipped'
-  const known = states.has(key) || wanted.has(key) || onTheWay.has(key)
+  const already = known(key)
   open(key)
   if (holdsOf(key) > 0) return 'kept'
   prefetched.delete(key)
@@ -729,7 +740,7 @@ function readAhead(key: SubjectKey): Prefetched {
     prefetched.delete(oldest)
     if (holdsOf(oldest) === 0) releaseLater(oldest, 0)
   }
-  return known ? 'kept' : 'asked'
+  return already ? 'kept' : 'asked'
 }
 
 /** The subjects read ahead and held by nothing yet, oldest first. */
@@ -747,6 +758,7 @@ export function release(key: SubjectKey): void {
   void writes.flush()
   states.delete(key)
   wanted.delete(key)
+  landing.delete(key)
   unconfirmed.delete(key)
   changed()
 }
@@ -1156,15 +1168,25 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
   else {
     for (const [key, state] of readied)
       if (states.get(key)?.kind === 'ready') states.set(key, state)
-    void visible.then(() => {
-      let any = false
-      for (const [key, state] of readied) {
-        if (index.subject(key)?.version !== state.version) continue
-        states.set(key, state)
-        any = true
-      }
-      if (any) changed()
-    })
+      else landing.add(key)
+    void visible.then(
+      () => {
+        let any = false
+        for (const [key, state] of readied) {
+          landing.delete(key)
+          if (index.subject(key)?.version !== state.version) continue
+          states.set(key, state)
+          any = true
+        }
+        if (any) changed()
+      },
+      (error: unknown) => {
+        /* Not committed: the next screen to open it asks again. */
+        for (const [key] of readied) landing.delete(key)
+        changed()
+        reportCaught(error)
+      },
+    )
   }
 
   /*

@@ -52,7 +52,7 @@ import { shownScore } from '../skill/score-chip'
 import { AffinityTab } from './affinity-tab'
 import { AttributesTab } from './attributes-tab'
 import { ReviewsTab } from '../reviews/reviews-tab'
-import { OverviewTab } from './overview-tab'
+import { OverviewTab, useAskOverviewAhead } from './overview-tab'
 import { PlayerCard } from './player-card'
 import { PlayerGamesSide, wholeHistory } from './player-games'
 import { PlaystylesTab } from './playstyles-tab'
@@ -220,6 +220,7 @@ export function PlayerView({
 }) {
   const intl = useIntl()
   const viewer = useViewer()
+  useAskOverviewAhead(groupId, player.id, tab === 'geral')
   /* The served form (`groupForm`), read once here and passed down: every tab reads the same. */
   const insights = useGroupForm(groupId)
   /* The whole history, read once: the heading's counts, their games and the statistics tab unfiltered. */

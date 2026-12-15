@@ -8,6 +8,7 @@ import {
   type GroupId,
   type Membership,
   type Player,
+  type PlayerId,
   type Rating,
   type RatingSource,
 } from '@repo/domain'
@@ -21,6 +22,7 @@ import { Card } from '@/components/ui/card'
 import {
   type GroupForm,
   prototypeEnabled,
+  useAskAhead,
   useNow,
   useStanding,
   useTrustProfile,
@@ -235,6 +237,25 @@ function Signal({ label, value }: { label: string; value: boolean }) {
         <FormattedMessage id={value ? 'profile.trust.yes' : 'profile.trust.no'} />
       </Badge>
     </li>
+  )
+}
+
+/**
+ * The overview's answers, asked by the panel before its first read waits:
+ * otherwise each card asks only once the one above it arrived (the
+ * statistics, the trust profile, the review options, the reviews, the
+ * contacts: five round trips one after another). The same questions the
+ * cards ask, with the same inputs.
+ */
+export function useAskOverviewAhead(groupId: GroupId, playerId: PlayerId, shown: boolean): void {
+  const viewerId = useViewer().playerId
+  useAskAhead('trustProfile', shown ? { groupId, playerIds: [playerId] } : undefined)
+  useAskAhead('reviewOptions', shown ? { groupId, playerId } : undefined)
+  useAskAhead('playerReviews', shown ? { groupId, playerId } : undefined)
+  /* `ContactCard`'s question, as `useContacts` builds it: the viewer and the player, sorted. */
+  useAskAhead(
+    'contacts',
+    shown && viewerId !== playerId ? { playerIds: [viewerId, playerId].sort() } : undefined,
   )
 }
 

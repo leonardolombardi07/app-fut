@@ -80,7 +80,13 @@ export function useHolding(keys: readonly SubjectKey[]): void {
  */
 export function useReady(...keys: readonly SubjectKey[]): void {
   useHolding(keys)
-  for (const key of keys) use(arrival(key))
+  /*
+   * Open every subject before waiting on any: `use` stops at the first that
+   * has not arrived, so opening inside the loop asked a list of days one
+   * after another (the caixa's six past peladas, a round trip each).
+   */
+  const arrivals = keys.map(arrival)
+  for (const wait of arrivals) use(wait)
 }
 
 /** A subject's state without suspending, held while mounted. */
