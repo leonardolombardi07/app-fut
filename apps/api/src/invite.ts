@@ -5,9 +5,9 @@
  *
  * - `SIGN_UP=invite`: an account becomes a player only through a claim link
  *   (an organizer's, or the operator's). Saying a name to get a new player
- *   is refused. Any other value is open sign-up. Unset or empty is
- *   `invite`: a deployment that forgets the variable stays closed. Local
- *   runs and previews set `open`.
+ *   is refused. Any other value, empty included, is open sign-up, as
+ *   before. Unset is `invite`: a deployment that forgets the variable stays
+ *   closed. Local runs, the rehearsal and previews set `open`.
  * - `FOUNDERS`: the player ids, separated by commas, that may create a group
  *   while sign-up is by invitation. Unset, nobody may.
  *
@@ -19,7 +19,7 @@ export type SignUpWay = 'open' | 'invite'
 
 export function signUpWay(): SignUpWay {
   const way = process.env.SIGN_UP
-  return way === undefined || way === '' || way === 'invite' ? 'invite' : 'open'
+  return way === undefined || way === 'invite' ? 'invite' : 'open'
 }
 
 /** Whether this player may create a group here. */

@@ -1446,9 +1446,9 @@ address: people sign in there, and every return address is on it (the web app pa
    call refused; request lines show `channel: agent`.
 8. **Invite only** (`apps/api/src/invite.ts`; read per request). `SIGN_UP=invite`: an account
    becomes a player only through a claim link, an organizer's or the operator's. `FOUNDERS`: the
-   player ids, comma-separated, that may create a group meanwhile (unset: nobody). Unset or
-   empty, `SIGN_UP` means `invite`; `open` (any other value) lets anyone sign up, as local runs
-   and previews do. Production
+   player ids, comma-separated, that may create a group meanwhile (unset: nobody). Unset,
+   `SIGN_UP` means `invite`; `open` (any other value) lets anyone sign up, as local runs, the
+   rehearsal and previews do. Production
    runs with both until stage D2 (C22.6; the owner, 2026-12-10). The web app still shows "create
    a group" to everyone; the API refuses it.
 
