@@ -39,3 +39,15 @@ His two standing principles (2026-12-14) weigh on every recommendation: the righ
 **Answer.** "Cancela sozinho e avisa (Recomendado)"
 
 **What it changes.** Nothing: the coordinator's reading of 65 A is confirmed and the build stands.
+
+## 71. The sentence about erasure in `/privacidade`
+
+**Journey.** Bruno wants to leave and opens the privacy policy to learn whether he can have his data erased. "Seus direitos" already lists the law's rights and says to write to the contact, and that some data may be kept where the law allows.
+
+**The text** (C27.14, `privacy.rights.erase`, right after that paragraph): "Você também pode pedir que sua conta e seus dados pessoais sejam apagados. O contato no começo desta página atende esse pedido." It names no button, time or mechanism, so it stays true with erasure in the app on or off. The page's "Última alteração" moves with it.
+
+**Options.** (A) approve as written (recommended); (B) add nothing, the most generic, at the cost of the person never reading plainly that the account can be erased; (C) reword.
+
+**Answer.** "A. Aprovar como está (Recomendado)"
+
+**What it changes.** The sentence ships as written, with the release that carries C27.14.
