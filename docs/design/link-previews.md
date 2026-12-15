@@ -101,3 +101,4 @@ If the first share of a new championship shows no picture and the second does, a
 1. **An invite that names the pelada.** Today an invite previews only "Voce foi chamado para a pelada". Naming the group, day, place or places left needs part of the `invite` query read signed out, against the decision that the invite is read signed in, so it was not built.
 2. **A public page for a game of a published championship** (`/c/{address}/jogo/{id}`): `match` is already public for those games; the final's link would preview its score on the scoreboard card.
 3. **A public venue page.** The venue directory is public and has no page of its own; it would carry `Place` data and a venue card.
+4. **The group's pelada link naming the group.** `/app/grupo/{id}/pelada` previews as a pelada. Naming the group needs an address its organizers chose (a stored shape), as `/p/{slug}` names a pelada; the next date is left out for good, as WhatsApp would keep the first week's.

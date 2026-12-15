@@ -1,6 +1,7 @@
 /*
  * A championship's or a pelada's own address (`/c/{slug}`, `/p/{slug}`): the
- * setting, its checks, and the page a pelada's address leads to.
+ * setting, its checks, the page a pelada's address leads to, and the group's
+ * fixed link to its pelada of the moment.
  */
 export const address = {
   'address.competition.label': 'Link do campeonato',
@@ -11,6 +12,9 @@ export const address = {
   'address.session.help':
     'O endereço para compartilhar esta pelada. Quem é do grupo abre a pelada no app; os outros são levados a entrar. Qualquer pessoa que tiver ou adivinhar o link vê o nome da pelada, e nada mais.',
   'address.session.title': 'Endereço da pelada',
+  'address.group.label': 'Link fixo das peladas',
+  'address.group.help':
+    'Um link só, para fixar no grupo do WhatsApp: abre sempre a pelada da vez. A que está rolando, senão a próxima marcada, senão a última jogada; com mais de um dia de pelada, a que vem primeiro. Quem é do grupo cai direto nela; quem não entrou no app entra antes; quem é de fora não vê nada das peladas. A prévia do link diz só que é uma pelada.',
   'address.choose': 'Personalizar',
   'address.publish': 'Publicar',
   'address.unpublished': 'Não publicado: só o grupo vê',
@@ -37,4 +41,7 @@ export const address = {
   'session.address.missing': 'Esta pelada não está entre as suas',
   'session.address.missing.hint':
     'O link pode ter mudado, ou a pelada é de um grupo em que você não está. Peça um novo link a quem organiza.',
+  'group.pelada.outsider': 'Estas peladas são de um grupo em que você não está',
+  'group.pelada.outsider.hint': 'Veja quem organiza o grupo e peça para entrar.',
+  'group.pelada.outsider.action': 'Ver o grupo',
 }
