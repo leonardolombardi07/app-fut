@@ -26,7 +26,7 @@ export const personas = {
   goalkeeper: 'player-tiago',
   /** Just signed up: in no group, on no list. */
   newcomer: 'player-nina',
-  /** The admin of the real group brought over from another app (`macacos/seed.ts`). */
+  /** The admin of the group brought over from another app's shape (`macacos/seed.ts`). */
   macacos: macacosIds.admin,
 } as const
 export type Persona = keyof typeof personas

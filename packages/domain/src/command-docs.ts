@@ -252,7 +252,7 @@ export const commandDocs = {
   },
   createInvite: {
     description:
-      "Creates an invite link to join the group, optionally for one of the group's sessions, asking for nothing, a confirmed phone or identity. Bypasses the entry policy; 30 uses, expires in 7 days. Organizers only. New ids: inviteId, a short code (inviteCodeFrom: 4 random bytes as 8 hex). Send up to 7 more codes in spares: if inviteId is taken, the first free spare is used, so read the group's invites to learn the code; without spares a taken code is refused (conflict).",
+      "Creates an invite link to join the group, optionally for one of the group's sessions, asking for nothing, a confirmed phone or identity. Bypasses the entry policy; 30 uses, expires in 7 days. Organizers only. New ids: inviteId, a code (inviteCodeFrom: 16 random bytes as 32 hex). Send up to 7 more codes in spares: if inviteId is taken, the first free spare is used, so read the group's invites to learn the code; without spares a taken code is refused (conflict).",
     trust: true,
     undoneBy: 'revokeInvite',
   },

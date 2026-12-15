@@ -454,7 +454,7 @@ release at once, naming it.
    The web app is built here too, before anything is migrated: with the web project's
    production variables (its `API_URL` is the API's public address, `VITE_PROTOTYPE=0`), and
    checked: `node scripts/prototype-left-out.mjs` stops it, naming the file, if what a browser
-   can fetch holds the prototype's mock, its seed (the real group's data) or a source map (the
+   can fetch holds the prototype's mock, its seed or a source map (the
    markers are in the script). A marker that a real build comes to need is replaced in the
    script, never dropped. Every check that needs no deployed
    address runs before the first write; what stays after needs one (health, the page check).
@@ -1075,8 +1075,7 @@ Storing of IP Addresses" are on, with `email` and `ip_address` as additional sen
   - The release sends them after the web build and its scan, before the deploy ("Source maps
     to Sentry", `scripts/source-maps-upload.mjs`), under the release the events carry, to
     `SENTRY_WEB_PROJECT`, matched by path (`~/assets/<file>`). First the maps are checked to
-    hold no module of `@repo/mocks` but `ids.ts` and none of the seed's markers (the seed is
-    personal data).
+    hold no module of `@repo/mocks` but `ids.ts` and none of the seed's markers.
   - The sender is the native binary of `@sentry/cli`, fetched from the npm registry and refused
     unless its bytes match the sha512 pinned in the script; no package manager runs. To move
     it: a version at least a week old, and its `dist.integrity` (`npm view
@@ -1218,9 +1217,9 @@ address: people sign in there, and every return address is on it (the web app pa
    auth_oauth_refresh_token;` (delete `auth_oauth_consent` too to make everyone allow again). A
    real connector has never been tried: when one is, call a tool, disconnect, and see the next
    call refused; request lines show `channel: agent`.
-8. **Invite only** (`apps/api/src/invite.ts`; read per request). `SIGN_UP=invite`: an account
-   becomes a player only through a claim link, an organizer's or the operator's. `FOUNDERS`: the
-   player ids, comma-separated, that may create a group meanwhile (unset: nobody). Production
+8. **Invite only** (`apps/api/src/invite.ts`; read per request). `SIGN_UP=invite` (or unset): an
+   account becomes a player only through a claim link, an organizer's or the operator's.
+   `FOUNDERS`: the player ids, comma-separated, that may create a group meanwhile (unset: nobody). Production
    runs with both. The web app still shows
    "create a group" to everyone; the API refuses it.
 

@@ -102,6 +102,15 @@ export const VenueContact = z.object({
 })
 export type VenueContact = z.infer<typeof VenueContact>
 
+/**
+ * A venue's contact as a command sends it: its website a web address only
+ * (`http` or `https`), since an email, an agent or another app reads the field
+ * as a link. The stored schema stays wider, so a row written before still reads.
+ */
+export const SentVenueContact = VenueContact.extend({
+  website: z.url({ protocol: /^https?$/ }).optional(),
+})
+
 /** Where the venue is on the map: an address found, or a pin put by hand. */
 export const GeoPoint = z.object({
   lat: z.number().min(-90).max(90),

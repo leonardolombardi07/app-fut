@@ -6,6 +6,7 @@ What is still open, and ideas for later. Work ready to be built is a row of [bac
 
 - **Notifications outside the app**: in-app notices per person first, then push, then paid channels (WhatsApp, SMS) with a budget. Needs the worker (below). First: a hiring offer answered, payment claims, booking requests and answers.
 - **A group's weekly pelada has one fixed address** (C29.4).
+- **Security review** ([reviews/2026-12-12-security.md](reviews/2026-12-12-security.md)): what is open is there. Next in code: refuse new invite codes under 32 characters once no build mints 8 (C29.3).
 
 ## Before leaving beta
 

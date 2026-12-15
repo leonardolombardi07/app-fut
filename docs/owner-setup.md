@@ -19,6 +19,7 @@ where".
 | 13 | Signals in production (AppSync) | on | Rotate the key by 2027-12-01 |
 | 14 | `ADMIN_TOKEN` rotation | to confirm | Rotate it to a long random value |
 | 15 | Before setting `ERASURES=on` | not started | Four settings, then the switch |
+| 16 | Narrower tokens, previews re-seeded | not started | Four short steps, after the release with C29.3 |
 
 ## 3. AWS: the S3 upload bucket (files)
 
@@ -256,6 +257,19 @@ d. **The switch itself:** GitHub, repository settings, Actions, Variables: `ERAS
    - **How you know it worked:** run "Erasures" by hand on `main`: it is green and says
      `0 erased, 0 finished, 0 held, 0 failed.` A red run names a request held (the person came
      back) or a step that failed: `docs/operations.md`, "Erasures", says what to do.
+
+## 16. Narrower tokens, previews re-seeded (C29.3)
+
+**What it is for:** a leaked token reaches as little as possible. GitHub Environments would keep
+production's secrets to `main`, but GitHub Free has them only on public repositories.
+
+1. **Vercel**, Account Settings, Tokens: give `VERCEL_TOKEN` an expiration (90 days) and delete
+   unused tokens. A Vercel token cannot be limited to previews.
+2. **Neon**: if the project is in an organization, an organization API key scoped to `app-fut`
+   for `NEON_API_KEY`, instead of a personal key.
+3. **After the release**: Actions, "Seed preview", Run workflow on `main`, so previews hold the
+   invented people.
+4. **If the API's logs show `admin.tokenShort`**: rotate `ADMIN_TOKEN` (item 14).
 
 ## Not in this list
 

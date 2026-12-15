@@ -56,9 +56,9 @@ import {
   GameFormat,
   GeoPoint,
   OpeningHours,
+  SentVenueContact,
   Venue,
   VenueChange,
-  VenueContact,
   VenueName,
   VenueStaff,
 } from './venue'
@@ -165,7 +165,7 @@ import {
   VideoTime,
   spanIsOrdered,
 } from './media'
-import { Centavos } from './money'
+import { EntryCentavos } from './money'
 import {
   ClubName,
   DisplayName,
@@ -302,7 +302,7 @@ export function rowKey<Name extends ResourceName>(name: Name, row: Row<Name>): s
 /* ---------------------------------- Commands ------------------------------- */
 
 const name = z.string().trim().min(2)
-const amount = Centavos.refine((value) => value > 0, 'Amount must be positive')
+const amount = EntryCentavos.refine((value) => value > 0, 'Amount must be positive')
 
 /** What a match event needs besides its payload: identity and client-side ordering. */
 const eventStamp = {
@@ -453,8 +453,8 @@ export const commands = {
       icon: GroupIcon.optional(),
       /** Absent: no colour of its own. */
       colour: GroupColour.optional(),
-      dropInFee: Centavos,
-      monthlyFee: Centavos,
+      dropInFee: EntryCentavos,
+      monthlyFee: EntryCentavos,
       slots: UsualSlots,
     }),
     touches: ['groups', 'players'],
@@ -717,8 +717,8 @@ export const commands = {
   setGroupFees: command({
     input: z.object({
       groupId: GroupId,
-      monthlyFee: Centavos.refine((value) => value >= 0).optional(),
-      dropInFee: Centavos.refine((value) => value >= 0).optional(),
+      monthlyFee: EntryCentavos.refine((value) => value >= 0).optional(),
+      dropInFee: EntryCentavos.refine((value) => value >= 0).optional(),
     }),
     touches: ['groups'],
   }),
@@ -775,7 +775,7 @@ export const commands = {
       address: Venue.shape.address.unwrap().nullable().optional(),
       hours: OpeningHours.optional(),
       amenities: z.array(Amenity).optional(),
-      contact: VenueContact.optional(),
+      contact: SentVenueContact.optional(),
       /** The pin on the map. `null` takes it off. */
       location: GeoPoint.nullable().optional(),
     }),
@@ -956,7 +956,7 @@ export const commands = {
       endsAt: Instant.optional(),
       /** Absent: no limit on places. */
       capacity: z.number().int().min(2).optional(),
-      courtCost: Centavos,
+      courtCost: EntryCentavos,
     }),
     touches: ['sessions'],
   }),
@@ -1819,7 +1819,7 @@ export const commands = {
         sessionId: SessionId,
         role: CallRole,
         spots: z.number().int().positive(),
-        pays: Centavos.optional(),
+        pays: EntryCentavos.optional(),
         policy: EntryRule,
         note: PostNote.optional(),
       }),
@@ -1881,7 +1881,7 @@ export const commands = {
        * it is no longer what the person asks, so nobody is hired at a number
        * the organizer never saw.
        */
-      price: Centavos.optional(),
+      price: EntryCentavos.optional(),
     }),
     touches: ['openCalls', 'attendances', 'players', 'competitions', 'matches'],
   }),
@@ -2502,7 +2502,7 @@ export const commands = {
    * and the way to another amount is reversing that entry there. Zero means no cost.
    */
   setSessionCourtCost: command({
-    input: z.object({ sessionId: SessionId, courtCost: Centavos }),
+    input: z.object({ sessionId: SessionId, courtCost: EntryCentavos }),
     touches: ['sessions'],
   }),
 

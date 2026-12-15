@@ -55,7 +55,7 @@ if (-not (Test-Path $secretsFile)) {
 $secrets = Get-Content -Raw $secretsFile | ConvertFrom-Json
 
 # Run directly (not through pnpm local) this is the caller's own shell: what is set here is put back at the end.
-$names = 'DATABASE_URL', 'PORT', 'ADMIN_TOKEN', 'AUTH_SECRET', 'AUTH_URL', 'FORWARD_SECRET', 'SEED_ALLOWED', 'APP_URL', 'API_URL', 'VITE_PROTOTYPE'
+$names = 'DATABASE_URL', 'PORT', 'ADMIN_TOKEN', 'AUTH_SECRET', 'AUTH_URL', 'FORWARD_SECRET', 'SEED_ALLOWED', 'SIGN_UP', 'APP_URL', 'API_URL', 'VITE_PROTOTYPE'
 $before = @{}
 foreach ($name in $names) { $before[$name] = [Environment]::GetEnvironmentVariable($name) }
 $startedIn = Get-Location
@@ -71,6 +71,8 @@ $env:AUTH_SECRET = $secrets.auth
 $env:AUTH_URL = $web
 $env:FORWARD_SECRET = $secrets.forward
 $env:SEED_ALLOWED = '1'
+# Unset, sign-up is by invitation (apps/api/src/invite.ts); here anyone may sign up.
+$env:SIGN_UP = 'open'
 $env:APP_URL = $apiUrl
 
 Set-Location $api

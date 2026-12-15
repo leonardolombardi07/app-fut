@@ -170,7 +170,10 @@ export const Player = z.object({
    * the row through `playerForOthers`.
    */
   adultFrom: LocalDate.optional(),
-  /** Optional, and personal data: read it through `shownAge`, never on public pages. */
+  /**
+   * Optional, and personal data: read it through `shownAge`, never on public pages.
+   * Others in a group read only its year and month (`playerAsRead`).
+   */
   birthDate: BirthDate.optional(),
   country: CountryCode.optional(),
   /** The foot they prefer. */

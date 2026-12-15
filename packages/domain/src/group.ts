@@ -301,13 +301,19 @@ export const Invite = z.object({
 })
 export type Invite = z.infer<typeof Invite>
 
-/** Random bytes in an invite's code: two lowercase hex characters each. */
-export const inviteCodeBytes = 4
+/**
+ * Random bytes in an invite's code: two lowercase hex characters each. 128
+ * bits, so no account can find an open link by guessing, however many it
+ * tries. Codes of 4 bytes, minted before, stay valid until they expire; the
+ * API accepts a code of any length, so an older web build that still mints
+ * those keeps working (docs/roadmap.md, longer invite codes).
+ */
+export const inviteCodeBytes = 16
 
 /**
  * Codes a caller may send beside its first, drawn the same way: the invite
  * takes the first one free, so a clash is redrawn instead of refused (C24.4).
- * Eight draws of 32 bits all taken is beyond any number of invites we hold.
+ * Eight draws all taken is beyond any number of invites we hold.
  */
 export const inviteCodeSpares = 7
 

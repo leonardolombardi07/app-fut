@@ -31,12 +31,13 @@ import { type SeedSomeone } from '../seed-people'
 import exported from './firestore-export.json' with { type: 'json' }
 
 /*
- * A real group's history, brought over from the app it used before: the
+ * A group's history in the shape of the app a real group used before: the
  * people, how the organizers rate them and how that changed, and seven peladas
- * with their teams, lineups, every goal and the day's write-up.
- * `firestore-export.json` is that app's Firestore export cut down to what is
- * read here (the script that cut it is not kept: the export is not taken
- * again). This file is where the old shape becomes this domain's, so a change
+ * with their teams, lineups and every goal. `firestore-export.json` is that
+ * app's Firestore export cut down to what is read here, with its people
+ * invented (names, birth dates, height and weight; no photos) and the days'
+ * write-ups replaced (C29.3): the shapes and the numbers stay, nobody real is
+ * in it. This file is where the old shape becomes this domain's, so a change
  * to the domain shows up here as a type error and not as stale data.
  *
  * Unlike the invented scenario beside it, nothing here moves with `now`:
@@ -130,7 +131,7 @@ const OldPlayer = z.object({
   playerAbilities: z.array(
     z.object({ id: z.string(), label: z.string(), description: z.string(), icon: z.string() }),
   ),
-  /** The size of the photo in `apps/web/public/seed-photos`, when there is one. */
+  /** The size of the photo in `apps/web/public/seed-photos`, when there is one: none now. */
   photoBytes: z.number().int().positive().nullable(),
   stats: Stats,
   statsHistory: z.array(z.object({ date: z.string(), stats: Stats })),

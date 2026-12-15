@@ -571,8 +571,8 @@ through the agent channel.
   effect whose digest changed (409: dry-run again). A command id already applied is answered as
   applied, so a model whose answer was lost is not pushed to run it again under a new id. The
   digest covers counts and amounts, never ids or instants. The secret is `AGENT_CONFIRM_SECRET`,
-  else derived from an `ADMIN_TOKEN` of 32 characters or more; otherwise such commands are
-  refused. Some flags hold for some inputs only (`flaggedWhen`).
+  else derived from an `ADMIN_TOKEN` of 32 characters or more (a shorter one logs
+  `admin.tokenShort` once); otherwise such commands are refused. Some flags hold for some inputs only (`flaggedWhen`).
   - **What a confirmation is not.** It proves a dry run of exactly this happened for this person
     in the last five minutes, not the person's approval: the same model receives it and spends
     it, so text the agent reads can lead it to preview and run. The human steps are the
@@ -1037,7 +1037,7 @@ yet:
 
 | Variable | Where | Meaning |
 | --- | --- | --- |
-| `SIGN_UP`, `FOUNDERS` | API | `SIGN_UP=invite`: an account becomes a player only through a claim link (`invite.ts`); `FOUNDERS`: the player ids that may create a group meanwhile (unset: nobody). Read per request. |
+| `SIGN_UP`, `FOUNDERS` | API | `SIGN_UP=invite` or unset: an account becomes a player only through a claim link (`invite.ts`); `open` (local runs, the rehearsal, previews) lets anyone; `FOUNDERS`: the player ids that may create a group meanwhile (unset: nobody). Read per request. |
 | `SIGNALS` | API | `appsync`, `fake` (this process only; refused in production), unset = none (pages poll) ("Signals"). |
 | `SIGNALS_KEY`, `SIGNALS_KEY_PREVIOUS` | API | The private EC P-256 JWK tokens are signed with (`scripts/signals-key.mjs`; a secret), and the previous key's public JWK for a day after a rotation. |
 | `SIGNALS_ISSUER` | API | Unset = `AUTH_URL` + `/api/signals`. Set only for a trial. |

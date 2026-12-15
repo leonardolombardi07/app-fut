@@ -359,6 +359,18 @@ describe('what travels', () => {
     expect(member).not.toHaveProperty('contact.instagram')
   })
 
+  it('travels a birth date as its year and month to a group-mate, whole to its person (C29.3)', async () => {
+    const world = harness({ subjects: true, shared: true })
+    const stored = world.db.get('people', people.member)
+    if (stored === undefined) throw new Error('fixture: no member Person')
+    world.db.put('people', { ...stored, birthDate: '1990-03-01' })
+    const own = (await whole(world, 'member', `me:${people.member}`)).rows.people ?? []
+    expect(own[0]).toMatchObject({ birthDate: '1990-03-01' })
+    const named = (await read(world, 'admin', [{ key: core }])).named.people ?? []
+    const member = named.find((row) => rowKey('people', row as never) === people.member)
+    expect(member).toMatchObject({ birthDate: '1990-03' })
+  })
+
   it('shows the caixa as its visibility says: everything to organizers, the rest their own and the spending', async () => {
     const world = harness({ subjects: true, shared: true })
     world.ok('registerPayment', payment('pay-member', people.member, 2400), 'admin')

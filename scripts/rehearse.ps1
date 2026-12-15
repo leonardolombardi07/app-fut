@@ -136,7 +136,7 @@ $cleared = @(
   address in DATABASE_URL.
 #>
 $script:setHere = @('DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'ADMIN_TOKEN', 'AUTH_SECRET', 'FORWARD_SECRET',
-  'AUTH_URL', 'APP_URL', 'NODE_OPTIONS', 'PORT', 'SEED_ALLOWED', 'SHAPE_BASE', 'API_URL', 'VITE_PROTOTYPE')
+  'AUTH_URL', 'APP_URL', 'NODE_OPTIONS', 'PORT', 'SEED_ALLOWED', 'SHAPE_BASE', 'API_URL', 'VITE_PROTOTYPE', 'SIGN_UP')
 $script:window = @{}
 foreach ($name in @($cleared + $script:setHere | Select-Object -Unique)) {
   $script:window[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
@@ -383,6 +383,8 @@ $env:AUTH_SECRET = $secrets.auth
 $env:FORWARD_SECRET = $secrets.forward
 $env:AUTH_URL = $webUrl
 $env:APP_URL = $apiUrl
+# Unset, sign-up would be by invitation (apps/api/src/invite.ts); the page check makes a profile by name.
+$env:SIGN_UP = 'open'
 $env:NODE_OPTIONS = '--max-old-space-size=6144'
 if (-not $Copy -and -not $env:DATABASE_URL.StartsWith('pglite://')) { Stop-With 'Refusing: DATABASE_URL is not a local PGlite folder.' }
 

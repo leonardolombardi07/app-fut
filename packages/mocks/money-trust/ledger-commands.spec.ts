@@ -140,6 +140,21 @@ describe('recording money', () => {
     const world = harness()
     world.refused('registerPayment', payment('p', people.member, 'pot', 0), 'admin', 'invalid')
     world.refused('registerPayment', payment('p', people.member, 'pot', 10.5), 'admin', 'invalid')
+    /* Above R$ 100.000,00 in one entry: refused as invalid, never a failure of the server. */
+    world.refused(
+      'registerPayment',
+      payment('p', people.member, 'pot', 10_000_001),
+      'admin',
+      'invalid',
+    )
+    world.refused('addCharge', charge('c', people.member, 1e20), 'admin', 'invalid')
+    world.refused(
+      'recordExpense',
+      expense('e', people.admin, 10_000_001, [people.admin, people.member]),
+      'admin',
+      'invalid',
+    )
+    world.refused('setGroupFees', { groupId: group, monthlyFee: 10_000_001 }, 'admin', 'invalid')
     world.refused('registerPayment', payment('p', 'pot', 'pot', 100), 'admin', 'invalid')
     world.refused(
       'registerPayment',

@@ -50,10 +50,38 @@ function vercelFunctionEnvironment(): Record<string, string> {
  */
 const vercelRegions = ['gru1']
 
+/** The headers that hold for every page, file and forwarded API answer. */
+const everywhere = {
+  'x-content-type-options': 'nosniff',
+  /* The browsers' own default, written so no page relies on a looser one. */
+  'referrer-policy': 'strict-origin-when-cross-origin',
+}
+
+/*
+ * The signed-in app and the invitation page are never shown inside another
+ * site's frame, where a hidden page could take a click meant for something
+ * else (the sign-in pages say it themselves, `entrar/-shared/no-framing.ts`).
+ * Public championship and player pages stay embeddable. The offline shell
+ * carries it too, since the worker serves it for every address under `/app`.
+ */
+const noFraming = { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' }
+
+/**
+ * Nitro writes these into the deployment's own routing (`.vercel/output`),
+ * so they reach static files as well as rendered pages, and applies them in
+ * development too.
+ */
+const routeRules = {
+  '/**': { headers: everywhere },
+  '/app': { headers: noFraming },
+  '/app/**': { headers: noFraming },
+  '/i/**': { headers: noFraming },
+  [`${shellOutput}.html`]: { headers: noFraming },
+}
+
 /**
  * `public`, as Nitro copies it into the deployment. Its seed folders and the
- * mock server's worker serve only the prototype, and the seed photos are the
- * real group's: a build that talks to the real API (`VITE_PROTOTYPE=0`) leaves
+ * mock server's worker serve only the prototype: a build that talks to the real API (`VITE_PROTOTYPE=0`) leaves
  * them out, so no one reaches them by guessing the address. The dev server
  * serves `public` whole.
  */
@@ -89,6 +117,7 @@ export default defineConfig(({ mode }) => ({
     }),
     nitro({
       publicAssets: [publicFiles(mode)],
+      routeRules,
       vercel: {
         functions: { environment: vercelFunctionEnvironment(), regions: vercelRegions },
       },
