@@ -208,7 +208,25 @@ function ResultsSkeleton({ view }: { view: View }) {
         ))}
       </div>
       <Block className={cn('h-96', view === 'list' && 'hidden md:block')} />
+      <PickerFooter />
     </Loading>
+  )
+}
+
+/** Both actions; without a handler a button waits disabled, holding its place. */
+function PickerFooter({ onNew, onUse }: { onNew?: () => void; onUse?: (() => void) | undefined }) {
+  return (
+    <SheetFooter>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+        <Button variant="ghost" disabled={onNew === undefined} data-testid="place-picker-new" onClick={onNew}>
+          <Plus aria-hidden="true" className="size-4" />
+          <FormattedMessage id="places.picker.new" />
+        </Button>
+        <Button disabled={onUse === undefined} data-testid="place-picker-use" onClick={onUse}>
+          <FormattedMessage id="places.picker.use" />
+        </Button>
+      </div>
+    </SheetFooter>
   )
 }
 
@@ -384,23 +402,12 @@ function Results({
           )}
         </div>
       </div>
-      <SheetFooter>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          <Button
-            variant="ghost"
-            data-testid="place-picker-new"
-            onClick={() => {
-              setAdding(true)
-            }}
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            <FormattedMessage id="places.picker.new" />
-          </Button>
-          <Button disabled={picked === undefined} data-testid="place-picker-use" onClick={use}>
-            <FormattedMessage id="places.picker.use" />
-          </Button>
-        </div>
-      </SheetFooter>
+      <PickerFooter
+        onNew={() => {
+          setAdding(true)
+        }}
+        onUse={picked === undefined ? undefined : use}
+      />
       <NewVenueSheet
         open={adding}
         onOpenChange={setAdding}

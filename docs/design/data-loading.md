@@ -312,6 +312,7 @@ Today everything is in memory, so moving between screens is instant once the app
 |---|---|---|
 | Opening the app again | The last screen's data at once, no skeleton, then caught up | Section 8 |
 | Opening a day or championship the first time | One request, started before the tap lands | Prefetch on intent (hover, touch start) and when idle: the live or next day, the latest finished day, running championships, right after the core |
+| A tap that opens something (a player, a side view, a sheet) | Its frame at the press, a skeleton shaped like it inside, never a blank or a frozen screen | Reads wait inside the frame (architecture.md section 10, "Frames open at the press") |
 | Going back to a screen | Never a skeleton twice | Subjects stay in memory and on the device |
 | Statistics, rankings, balances | The last answer at once; a newer one replaces it in place | Answers kept per query, revalidated by `ETag`; tabs, sorting and filters in the browser |
 | A tap on the board | Never waits for the network | Optimistic over the day's rows |
