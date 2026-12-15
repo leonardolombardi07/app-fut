@@ -408,6 +408,13 @@ const groupScoped = [
 ] as const satisfies readonly ResourceName[]
 
 /** What someone is and how they play, as `updatePerson` and `updatePlayer` take it. `null` clears. */
+/**
+ * Why the operator acted (C27.14): what kind of request, from what channel,
+ * checked how. Kept in the command log for good, so it never carries a name,
+ * an email or the proof itself.
+ */
+const OperatorReason = z.string().trim().min(1).max(200)
+
 const personFields = {
   /**
    * The main position: one value, on the player. `null` clears it. Never one of `otherPositions` (as sent, or as
@@ -567,7 +574,12 @@ export const commands = {
    * an erasure too) and for one already forgotten. Cannot be undone.
    */
   forgetPlayer: command({
-    input: z.object({ groupId: GroupId, playerId: PlayerId }),
+    input: z.object({
+      groupId: GroupId,
+      playerId: PlayerId,
+      /** The operator's, when it acts for a family by the contact (`backend.mjs forget`). */
+      reason: OperatorReason.optional(),
+    }),
     touches: ['players', 'photos', 'playerLinks'],
   }),
   /**
@@ -1698,6 +1710,14 @@ export const commands = {
       erasureId: ErasureId,
       /** Every group the person has a Player in: refused if one is missing. */
       groupIds: z.array(GroupId).max(500),
+      /**
+       * The groups of which they are the only organizer, left with none: only
+       * the operator, on a request by the contact the person would not answer
+       * (decision C, docs/design/notes/erasure.md 2.2). Each stays read-only
+       * until a member takes it over (`restoreOrganizer`). Safe to accept
+       * only because this command is server-only (`accountRouteCommands`).
+       */
+      orphaning: z.array(GroupId).max(500).optional(),
     }),
     touches: ['people', 'players'],
   }),
@@ -1719,6 +1739,16 @@ export const commands = {
    * invitations to them, their pending applications and their tags in media.
    * Run by the server as the person, never sent by a client.
    */
+  /**
+   * The operator gives a group an organizer (C27.14): the person acting, a
+   * member of the group who agreed by the contact, becomes one. For a group
+   * whose only organizer is erased or must be (a guardian's request), so it
+   * is never left with nobody in charge. Server only.
+   */
+  restoreOrganizer: command({
+    input: z.object({ groupId: GroupId, reason: OperatorReason }),
+    touches: ['players'],
+  }),
   erasePerson: command({
     input: z.object({
       erasureId: ErasureId,
@@ -1734,6 +1764,8 @@ export const commands = {
       unusedUploads: z.array(ErasedUpload).max(500).default([]),
       /** Before the grace ends: the operator, on a request by the contact. */
       early: z.literal(true).optional(),
+      /** The operator's, with `early`: why, never who or how it was proven. */
+      reason: OperatorReason.optional(),
     }),
     touches: [
       'people',
@@ -2544,16 +2576,28 @@ export type CommandName = keyof typeof commands
 export const commandNames = Object.keys(commands) as CommandName[]
 
 /**
- * Commands only the account's own routes send, never `POST /commands` nor an
- * assistant: asking to be erased needs a fresh sign-in and signs the person
- * out everywhere, which only that route can check and do; cancelling is what
- * signing in does (C27.14).
+ * Commands only the server sends (the account's own routes, the daily job or
+ * the operator), never `POST /commands` nor an assistant: asking to be erased
+ * needs a fresh sign-in and signs the person out everywhere, which only that
+ * route can check and do; cancelling is what signing in does; erasing is the
+ * job's; and giving a group an organizer is the operator's (C27.14).
  */
 export const accountRouteCommands: ReadonlySet<CommandName> = new Set<CommandName>([
   'requestErasure',
   'cancelErasure',
   'erasePerson',
+  'restoreOrganizer',
 ])
+
+/**
+ * Input fields only the server's operator may send: a client or an assistant
+ * sending one is refused (`POST /commands`). The operator's reason is kept in
+ * the log for good, so free text from anyone else must never reach it.
+ */
+export function operatorOnlyField(name: CommandName, input: unknown): string | null {
+  if (name !== 'forgetPlayer') return null
+  return typeof input === 'object' && input !== null && 'reason' in input ? 'reason' : null
+}
 
 export type CommandInput<Name extends CommandName> = z.input<(typeof commands)[Name]['input']>
 export type CommandData<Name extends CommandName> = z.output<(typeof commands)[Name]['input']>

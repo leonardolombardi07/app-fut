@@ -115,6 +115,8 @@ export const commandPermissions = {
   unlinkPlayer: { kind: 'rule', rule: 'profile' },
   mergePlayers: { kind: 'group', action: 'roster.edit' },
   forgetPlayer: { kind: 'group', action: 'roster.edit' },
+  /* The member who takes the group over, by the operator's hand (server only). */
+  restoreOrganizer: { kind: 'member' },
   setPersonCode: { kind: 'person' },
   setEntryPolicy: { kind: 'group', action: 'policy.edit' },
   setKeeperView: { kind: 'group', action: 'policy.edit' },

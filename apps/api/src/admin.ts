@@ -231,6 +231,50 @@ async function answer(request: Request): Promise<Response> {
     return json(200, await runErasures(through === undefined ? {} : { through }))
   }
 
+  /*
+   * The operator's door for erasures (C27.14 P5): what is waiting or being
+   * finished, an erasure now, forgetting a guest for a family, and an
+   * organizer for a group. The procedures: docs/operations.md, "Erasures".
+   */
+  if (action === 'erasures' && method === 'GET') {
+    const { erasuresList } = await import('./erasure')
+    return json(200, await erasuresList())
+  }
+  if (
+    (action === 'erasures/now' ||
+      action === 'erasures/forget' ||
+      action === 'erasures/organizer') &&
+    method === 'POST'
+  ) {
+    const { eraseNow, forgetAs, organizerFor } = await import('./erasure')
+    const reason = z.string().trim().min(1).max(200)
+    const raw = await body(request)
+    if (action === 'erasures/now') {
+      const input = z
+        .object({ personId: z.string(), reason, leaveGroups: z.boolean().default(false) })
+        .safeParse(raw)
+      if (!input.success) return json(400, { error: input.error.message })
+      const { endEverySession } = await import('./account')
+      const answer = await eraseNow(
+        input.data.personId,
+        input.data.reason,
+        input.data.leaveGroups,
+        endEverySession,
+      )
+      return json(answer.done ? 200 : 409, answer)
+    }
+    if (action === 'erasures/forget') {
+      const input = z.object({ playerId: z.string(), as: z.string(), reason }).safeParse(raw)
+      if (!input.success) return json(400, { error: input.error.message })
+      const answer = await forgetAs(input.data.playerId, input.data.as, input.data.reason)
+      return json(answer.done ? 200 : 409, answer)
+    }
+    const input = z.object({ groupId: z.string(), playerId: z.string(), reason }).safeParse(raw)
+    if (!input.success) return json(400, { error: input.error.message })
+    const answer = await organizerFor(input.data.groupId, input.data.playerId, input.data.reason)
+    return json(answer.done ? 200 : 409, answer)
+  }
+
   /* The daily trim of the subjects' change log (docs/backend.md, "Reading by subject"). */
   if (action === 'subjects/prune' && method === 'POST') {
     const { pruneSubjectLog } = await import('./subjects')

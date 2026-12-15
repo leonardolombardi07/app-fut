@@ -899,6 +899,48 @@ A run that fails there names the player (`failed  player <id>`).
 - **failed:** the step and the error. The next run tries again; a step that keeps failing is a
   bug to fix, and the account stays until it is.
 
+### The operator's door
+
+Every command here runs as the person it concerns, on the operator's channel, and keeps its
+`--reason` in the command log for good. A reason says what kind of request came, from which
+channel, and how it was checked ("email request, confirmed in the app"; "guardian, document
+checked"). It never carries a name, an email, a phone or the proof itself. Nothing here works
+while erasures are shut (`docs/owner-setup.md`, item 15).
+
+- `backend.mjs erasures`: who is waiting (and when it is due), and the erasures and forgotten
+  guests the daily run is still finishing. Ids and times only.
+- `backend.mjs erase <personId> --reason "..." [--leave-groups]`: erases now, with no grace.
+  Their sessions end, then the request and the erasure are commands, and the steps after it run
+  at once; the answer shows that run. Refused while they are the only organizer of a group,
+  unless `--leave-groups`.
+- `backend.mjs organizer <groupId> <playerId> --reason "..."`: the person linked to that Player,
+  a member of the group, becomes an organizer.
+- `backend.mjs forget <playerId> --as <personId> --reason "..."`: forgets a guest as an
+  organizer of its group (`--as`), who agreed.
+
+**A request by email.** Never act on the sender's address alone.
+
+1. Reply asking them to sign in and ask in the app (`/entrar/apagar`): that is the normal way,
+   with its 7 days to change their mind.
+2. If they cannot sign in (they lost the email), ask what only the account holder knows: the
+   groups, recent days, a balance. Decide; if it holds, `erase` with a reason that says how it
+   was checked.
+3. If they are a group's only organizer, ask them to hand it over or delete it. If they will not
+   answer, erase anyway with `--leave-groups` (decision C): the group keeps its records with no
+   organizer until a member asks, by the contact, to take it over (`organizer`).
+
+**A guardian, for a minor with an account.** Ask for proof that they are the guardian (a
+document showing them as the parent). Look at it, never keep it, and reply only that it was
+checked. Ask the minor's account to confirm if it can be reached. If not, or if it refuses, the
+guardian's word stands (LGPD article 14). Then run `erase`, with no grace, so the minor's account
+cannot cancel it.
+
+**A family, for a guest with no account.** The data is the group's record, not theirs to prove.
+Forward the request to the group's organizers, tell the family who they are by role (never by
+name), and that they may go to the ANPD if the group refuses. If the group has no organizer,
+or none acts within the legal time, `forget` it: `--as` an organizer who agreed, or first make
+one with `organizer`.
+
 ## Export and import
 
 `node scripts/backend.mjs export --out store.ndjson` writes everything, one JSON record per

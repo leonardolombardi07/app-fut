@@ -260,37 +260,48 @@ export async function runErasures(
   }
   if (through < 1) return run
   if (through >= erasureSteps.indexOf('files')) await finishForgets(run, now)
-  for (const done of await loggedErasures()) {
-    let step: ErasureStep = 'rows'
-    try {
-      /*
-       * Finished: no account, and past the days a restore could bring
-       * anything back (a restore brings the account back too).
-       */
-      const account = await accountOf(done.personId)
-      if (account === undefined && age(done, now) > retagDays) continue
-      await leftNothing(done.personId)
-      await emptyRemovedRows(done.personId)
-      if (through < 2) continue
-      step = 'log'
-      await rewriteLog(done.personId)
-      if (through < 3) continue
-      step = 'files'
-      await dropFiles(done, now)
-      if (through < 4) continue
-      step = 'sign-in'
-      await dropSignIns(done.personId, account)
-      if (through < 5) continue
-      step = 'account'
-      if (account !== undefined) {
-        await database().query('DELETE FROM auth_user WHERE id = $1', [account.id])
-        run.finished.push(done.personId)
-      }
-    } catch (error) {
-      run.failed.push({ personId: done.personId, step, error: describe(error) })
-    }
-  }
+  for (const done of await loggedErasures()) await finishErased(done, now, through, run)
   return run
+}
+
+/**
+ * The steps after the command for one erasure as logged, each safe to
+ * repeat, up to `through` (an index in `erasureSteps`).
+ */
+async function finishErased(
+  done: Logged,
+  now: Date,
+  through: number,
+  run: ErasureRun,
+): Promise<void> {
+  let step: ErasureStep = 'rows'
+  try {
+    /*
+     * Finished: no account, and past the days a restore could bring
+     * anything back (a restore brings the account back too).
+     */
+    const account = await accountOf(done.personId)
+    if (account === undefined && age(done, now) > retagDays) return
+    await leftNothing(done.personId)
+    await emptyRemovedRows(done.personId)
+    if (through < 2) return
+    step = 'log'
+    await rewriteLog(done.personId)
+    if (through < 3) return
+    step = 'files'
+    await dropFiles(done, now)
+    if (through < 4) return
+    step = 'sign-in'
+    await dropSignIns(done.personId, account)
+    if (through < 5) return
+    step = 'account'
+    if (account !== undefined) {
+      await database().query('DELETE FROM auth_user WHERE id = $1', [account.id])
+      run.finished.push(done.personId)
+    }
+  } catch (error) {
+    run.failed.push({ personId: done.personId, step, error: describe(error) })
+  }
 }
 
 /** Whole days since the erasure was logged. */
@@ -416,10 +427,14 @@ function unusedUploadsOf(db: Db, selves: ReadonlySet<string>): ErasedUpload[] {
   return found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
-async function erase(due: Due): Promise<boolean> {
+async function erase(due: Due, early?: { reason: string }): Promise<boolean> {
   const erasureId = ErasureId.parse(due.erasureId)
   const commandId = erasureCommandId(erasureId)
-  const input = { erasureId, ...(await erasureInput(due.personId)) }
+  const input = {
+    erasureId,
+    ...(await erasureInput(due.personId)),
+    ...(early === undefined ? {} : { early: true as const, reason: early.reason }),
+  }
   const answer = await execute('erasePerson', { commandId, input }, due.personId, null, commandId, {
     kind: 'operator',
   })
@@ -729,4 +744,169 @@ async function forgetInLog(playerId: string, number: number): Promise<void> {
       ])
     }
   })
+}
+
+/*
+ * The operator's door (C27.14 P5, `backend.mjs erasures`, `erase`, `forget`,
+ * `organizer`; the procedures are in docs/operations.md, "Erasures"). Each
+ * acts as the person concerned, on the operator's channel, and the commands
+ * keep the operator's reason in the log.
+ */
+
+/** What is waiting, done or being finished: ids and times only, never a name or an email. */
+export async function erasuresList(now = new Date()): Promise<{
+  waiting: { personId: string; askedAt: string; dueAt: string }[]
+  erased: { personId: string; at: string; accountLeft: boolean }[]
+  forgotten: { playerId: string; at: string }[]
+}> {
+  const { result: waiting } = await read((_backend, db) =>
+    db
+      .rows('people')
+      .flatMap((person) =>
+        person.erasure === undefined
+          ? []
+          : [{ personId: person.id, askedAt: person.erasure.askedAt, dueAt: person.erasure.dueAt }],
+      ),
+  )
+  const erased = []
+  for (const done of await loggedErasures()) {
+    if (age(done, now) > retagDays) continue
+    erased.push({
+      personId: done.personId,
+      at: done.at.toISOString(),
+      accountLeft: (await accountOf(done.personId)) !== undefined,
+    })
+  }
+  const forgotten = (await loggedForgets())
+    .filter((done) => age(done, now) <= retagDays)
+    .map((done) => ({ playerId: done.playerId, at: done.at.toISOString() }))
+  return { waiting, erased, forgotten }
+}
+
+export type OperatorAnswer =
+  | { done: true; run?: ErasureRun }
+  | { done: false; reason: string; groups?: readonly AloneIn[]; run?: ErasureRun }
+
+/**
+ * Erases a person now, with no grace: a guardian's request, or one by email
+ * that the person confirmed (docs/operations.md). Their sessions end first,
+ * then the request and the erasure are commands, and the steps after it run
+ * at once. Refused while erasures are shut, and while they are the only
+ * organizer of a group, unless `leaveGroups`: the person would not hand it
+ * over, and it stays with no organizer until a member takes it over
+ * (decision C).
+ */
+export async function eraseNow(
+  personId: string,
+  reason: string,
+  leaveGroups: boolean,
+  endSessions: (userId: string) => Promise<unknown>,
+): Promise<OperatorAnswer> {
+  if (!erasuresWritable()) return { done: false, reason: 'Erasures are not open on this server' }
+  const run: ErasureRun = {
+    erased: [],
+    finished: [],
+    held: [],
+    failed: [],
+    forgotten: [],
+    forgetFailed: [],
+  }
+  /* Erased already (a run cut after the command): only the steps after it are left. */
+  const logged = (await loggedErasures()).find((done) => done.personId === personId)
+  if (logged !== undefined) return await finishedNow(logged, run)
+  const facts = await erasureFactsOf(personId)
+  if (facts.alone.length > 0 && !leaveGroups) {
+    return { done: false, reason: 'The only organizer of a group', groups: facts.alone }
+  }
+  const orphaning = facts.alone.map((group) => group.groupId)
+  const account = await accountOf(personId)
+  if (account !== undefined) await endSessions(account.id)
+  const erasureId = facts.waiting?.id ?? randomUUID()
+  if (facts.waiting === null) {
+    const commandId = randomUUID()
+    const asked = await execute(
+      'requestErasure',
+      {
+        commandId,
+        input: {
+          erasureId,
+          groupIds: facts.groupIds,
+          ...(orphaning.length === 0 ? {} : { orphaning }),
+        },
+      },
+      personId,
+      null,
+      commandId,
+      { kind: 'operator' },
+    )
+    if (asked.status !== 200 && asked.status !== 204) {
+      return { done: false, reason: `requestErasure was refused (${String(asked.status)})` }
+    }
+  }
+  const askedAt = facts.waiting?.askedAt ?? new Date().toISOString()
+  try {
+    await erase({ personId, erasureId, askedAt }, { reason })
+  } catch (error) {
+    return { done: false, reason: describe(error) }
+  }
+  run.erased.push(personId)
+  const done = (await loggedErasures()).find((row) => row.personId === personId)
+  if (done === undefined) return { done: false, reason: 'The erasure is not in the log', run }
+  return await finishedNow(done, run)
+}
+
+/** The steps after the command for one erasure, at once, answering whether each held. */
+async function finishedNow(done: Logged, run: ErasureRun): Promise<OperatorAnswer> {
+  await finishErased(done, new Date(), erasureSteps.indexOf('account'), run)
+  return run.failed.length === 0
+    ? { done: true, run }
+    : { done: false, reason: 'A step failed', run }
+}
+
+/** Runs a command as someone on the operator's channel, answering whether it was done and why not. */
+async function asOperator(
+  name: 'forgetPlayer' | 'restoreOrganizer',
+  input: Record<string, unknown>,
+  actor: string,
+): Promise<OperatorAnswer> {
+  const commandId = randomUUID()
+  const answer = await execute(name, { commandId, input }, actor, null, commandId, {
+    kind: 'operator',
+  })
+  if (answer.status === 200 || answer.status === 204) return { done: true }
+  const said = 'body' in answer && 'error' in answer.body ? answer.body.error.message : ''
+  return { done: false, reason: `${name} was refused (${String(answer.status)} ${said})` }
+}
+
+/**
+ * Forgets a guest for their family, as an organizer of the group who agreed
+ * (`as`, a person): where the group has none, `organizer` first.
+ */
+export async function forgetAs(
+  playerId: string,
+  as: string,
+  reason: string,
+): Promise<OperatorAnswer> {
+  const { result: groupId } = await read((_backend, db) => db.get('players', playerId)?.groupId)
+  if (groupId === undefined) return { done: false, reason: 'No such player' }
+  return await asOperator('forgetPlayer', { groupId, playerId, reason }, as)
+}
+
+/**
+ * Gives a group an organizer: the person linked to `playerId`, a member of
+ * that group who agreed by the contact.
+ */
+export async function organizerFor(
+  groupId: string,
+  playerId: string,
+  reason: string,
+): Promise<OperatorAnswer> {
+  const { result: personId } = await read((_backend, db) => {
+    const player = db.get('players', playerId)
+    return player?.groupId === groupId ? player.personId : undefined
+  })
+  if (personId === undefined) {
+    return { done: false, reason: 'Not a Player of this group linked to a person' }
+  }
+  return await asOperator('restoreOrganizer', { groupId, reason }, personId)
 }

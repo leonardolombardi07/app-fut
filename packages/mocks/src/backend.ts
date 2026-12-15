@@ -2570,6 +2570,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
   },
 
+  restoreOrganizer(ctx, input) {
+    /* The operator's door for erasures: shut with them. */
+    if (!ctx.open.erasures) refuse('unavailable', 'Erasures are not open yet')
+    const player = actingIn(ctx, input.groupId)
+    const membership = membershipsOf(ctx.db).find(
+      (row) => row.groupId === input.groupId && row.playerId === player,
+    )
+    if (membership === undefined) refuse('forbidden', 'Only a member is made an organizer')
+    if (membership.role === 'admin') refuse('conflict', 'Already an organizer of this group')
+    putMembership(ctx.db, { ...membership, role: 'admin' })
+  },
+
   forgetPlayer(ctx, input) {
     const groupId = input.groupId
     allow(ctx, groupId, 'roster.edit')
@@ -2636,7 +2648,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       .filter((membership) => membership.role === 'admin')
       .filter((membership) => ctx.db.deletion('group', membership.groupId) === undefined)
       .map((membership) => ({ groupId: membership.groupId, playerId: membership.playerId }))
-    const alone = soleOrganizerGroups(selves, organizers)
+    const left = new Set<string>(input.orphaning ?? [])
+    const alone = soleOrganizerGroups(selves, organizers).filter((group) => !left.has(group))
     if (alone.length > 0) {
       refuse('conflict', `Only organizer of ${alone.join(', ')}: hand it over or delete it first`)
     }
@@ -2712,6 +2725,16 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         personId: person.id,
         erased: true,
       })
+    }
+    /*
+     * Organizing is something a person does: with nobody behind the Player,
+     * the role ends, so a group left with none (decision C) counts none and
+     * the member who takes it over is its only organizer.
+     */
+    for (const membership of membershipsOf(ctx.db)) {
+      if (membership.role === 'admin' && selves.has(membership.playerId)) {
+        putMembership(ctx.db, { ...membership, role: 'member' })
+      }
     }
     for (const photo of photos) ctx.db.remove('photos', photo.id)
     for (const upload of unused) ctx.db.remove(upload.table, upload.id)

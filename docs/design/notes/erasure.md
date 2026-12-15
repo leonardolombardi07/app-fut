@@ -416,3 +416,24 @@ Mário opens Seu Zé's Player, then "..." and "Esquecer este jogador". The sheet
   - money unchanged and nothing appended (handlers);
   - organizers only, never a held Player, and once, with a resent id acknowledged.
 
+
+## 12. The operator's door, as built (C27.14 P5, 2026-12-15)
+
+The requests that come by the contact are handled with four `backend.mjs` commands. Each one runs as the person it concerns, on the operator's channel. The procedures are in `docs/operations.md`, "Erasures".
+
+- **`erasures`**: who is waiting and when they are due, and the erasures and forgotten guests the daily run is still finishing. It shows ids and times only.
+- **`erase <person> --reason`**: erases now, with no grace (2.4, and B.2 when the person cannot sign in).
+  - Their sessions end first.
+  - A request already waiting is used as it is; otherwise the request is sent.
+  - Then `erasePerson` runs with `early` and the reason, and the steps after it run at once.
+  - Run again after a cut, it only finishes the steps after the command.
+  - It is refused for the only organizer of a group unless `--leave-groups` (decision C). That sends the group in `requestErasure`'s `orphaning`, a field only the server may send.
+- **`organizer <group> <player> --reason`**: the command `restoreOrganizer`, server only. The member linked to that Player becomes an organizer. It covers a group left with none, and a guardian's request where the minor is the only organizer.
+- **`forget <player> --as <person> --reason`**: `forgetPlayer` as an organizer who agreed. Its `reason` is refused from anyone but the operator, so free text from a client never stays in the log.
+
+Further rules:
+- **An erasure ends the organizer role with the link.** The erased Players stay members and are counted as no organizer. So a group left with none has none, and the member who takes it over is its only organizer, with the usual guard.
+- **The reason is kept in the log for good.** It says what kind of request came, from where, and how it was checked. It never names a person, an email or the proof.
+- **All of it is shut with erasures** (`erasuresWritable`).
+
+**Not built:** the line on a group's home saying it has no organizer (2.2). Until then the group simply offers no organizer's actions.

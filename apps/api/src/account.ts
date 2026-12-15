@@ -783,19 +783,7 @@ async function askErasure(account: Account, request: Request): Promise<Response>
    * again. The other order could leave a request waiting with a session
    * still open, which day 8 would have to catch.
    */
-  const ended = await database().transaction(async (tx) => {
-    const sessions = await tx.query('SELECT id FROM auth_session WHERE user_id = $1', [
-      account.userId,
-    ])
-    await endAgentTokens(
-      tx,
-      sessions.map((record) => text(record, 'id')),
-    )
-    await endAgentGrants(tx, account.userId)
-    return await tx.query('DELETE FROM auth_session WHERE user_id = $1 RETURNING id', [
-      account.userId,
-    ])
-  })
+  const ended = await endEverySession(account.userId)
   const commandId = randomUUID()
   const asked = await execute(
     'requestErasure',
@@ -1048,6 +1036,23 @@ export function handleSignOut(request: Request): Promise<Response> {
  * allowed `offline_access`. A session deleted here directly skips that
  * cleanup, and the delete clears `session_id`, so this runs first.
  */
+/**
+ * Every session of an account, and every assistant it allowed, ended in one
+ * transaction: before an erasure is asked for or carried out. Answers the
+ * sessions ended.
+ */
+export async function endEverySession(userId: string): Promise<readonly unknown[]> {
+  return await database().transaction(async (tx) => {
+    const sessions = await tx.query('SELECT id FROM auth_session WHERE user_id = $1', [userId])
+    await endAgentTokens(
+      tx,
+      sessions.map((record) => text(record, 'id')),
+    )
+    await endAgentGrants(tx, userId)
+    return await tx.query('DELETE FROM auth_session WHERE user_id = $1 RETURNING id', [userId])
+  })
+}
+
 async function endAgentTokens(db: Queryable, sessionIds: readonly string[]): Promise<void> {
   if (sessionIds.length === 0) return
   const ids = JSON.stringify(sessionIds)

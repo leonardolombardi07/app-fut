@@ -19831,7 +19831,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Forgets a player of the group whom no person holds, for good: its name becomes the neutral 'Jogador N' (N numbered per group, fixed once given) and its last name, nickname, photo, contact, birth date, body, country, club and code go; position, attributes and playstyles stay, and so does every game, money row and opinion of the group. For a guest's family asking to remove them. Organizers only (roster.edit). The players joined into it earlier were the same person: the group's log of links names them by the label too. Refused for a player linked to a person or held for an erasure (the person erases their own account) and for one already forgotten, and with the code unavailable (nothing written) until erasures are open on this server, since their daily run finishes it. A balance still owed stays on 'Jogador N'. Changes: players, photos, playerLinks.",
+        "description": "Forgets a player of the group whom no person holds, for good: its name becomes the neutral 'Jogador N' (N numbered per group, fixed once given) and its last name, nickname, photo, contact, birth date, body, country, club and code go; position, attributes and playstyles stay, and so does every game, money row and opinion of the group. For a guest's family asking to remove them. Organizers only (roster.edit). The players joined into it earlier were the same person: the group's log of links names them by the label too. Refused for a player linked to a person or held for an erasure (the person erases their own account) and for one already forgotten, and with the code unavailable (nothing written) until erasures are open on this server, since their daily run finishes it. A balance still owed stays on 'Jogador N'. The reason field is the operator's alone (acting for a family by the contact): sent by anyone else it is refused. Changes: players, photos, playerLinks.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -19875,6 +19875,11 @@
                       "playerId": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
                       }
                     },
                     "required": [
@@ -57282,7 +57287,7 @@
         "tags": [
           "commands"
         ],
-        "description": "The signed-in person asks to have their data erased. At once their players in every group read as unlinked and nobody finds them by their code; after a grace of seven days the erasure itself may run. Signing in again within the grace cancels it. Refused to the only organizer of a group, who hands it over or deletes it first. Sent only by the account's own page after a sign-in in the last ten minutes, which also signs the person out everywhere; refused to assistants and to POST /commands. Changes: people, players.",
+        "description": "The signed-in person asks to have their data erased. At once their players in every group read as unlinked and nobody finds them by their code; after a grace of seven days the erasure itself may run. Signing in again within the grace cancels it. Refused to the only organizer of a group, who hands it over or deletes it first, except a group the operator names in orphaning (a request by the contact the person would not answer), which is left with no organizer until a member takes it over. Sent only by the account's own page (or the operator) after a sign-in in the last ten minutes, which also signs the person out everywhere; refused to assistants and to POST /commands. Changes: people, players.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -57325,6 +57330,14 @@
                         "maxLength": 100
                       },
                       "groupIds": {
+                        "maxItems": 500,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "orphaning": {
                         "maxItems": 500,
                         "type": "array",
                         "items": {
@@ -57862,13 +57875,302 @@
         }
       }
     },
+    "/api/v1/commands/restoreOrganizer": {
+      "post": {
+        "operationId": "restoreOrganizer",
+        "tags": [
+          "commands"
+        ],
+        "description": "Makes the person acting an organizer of the group, where they are a member: by the operator, with their agreement by the contact, for a group whose only organizer is erased or must be (a guardian's request). The reason is kept in the log and names no one. Refused with the code unavailable while erasures are not open on this server; refused to assistants and to POST /commands. Changes: players.",
+        "x-money": false,
+        "x-trust": true,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "groupId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "groupId",
+                      "reason"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commands/erasePerson": {
       "post": {
         "operationId": "erasePerson",
         "tags": [
           "commands"
         ],
-        "description": "Carries out a person's request to be erased, past the seven days of grace (or earlier, by the operator, on a request made by the contact). Irreversible: their players stay in each group as the group recorded them, with every game, tally and money entry, and are unlinked for good; their profile, photos, availability, the vouches they gave, open invitations, pending applications and tags in media go. Run by the server's daily job; refused to assistants and to POST /commands. Changes: people, players, playerLinks, photos, availabilities, vouches, groupInvitations, openCalls, media, attachments, mediaFiles.",
+        "description": "Carries out a person's request to be erased, past the seven days of grace (or earlier, by the operator, on a request made by the contact). Irreversible: their players stay in each group as the group recorded them, with every game, tally and money entry, and are unlinked for good; their profile, photos, availability, the vouches they gave, open invitations, pending applications and tags in media go. Their organizer role ends with the link: a group they alone organized has none. The operator's early erasure keeps a reason in the log that names no one. Run by the server's daily job; refused to assistants and to POST /commands. Changes: people, players, playerLinks, photos, availabilities, vouches, groupInvitations, openCalls, media, attachments, mediaFiles.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -58038,6 +58340,11 @@
                       "early": {
                         "type": "boolean",
                         "const": true
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
                       }
                     },
                     "required": [

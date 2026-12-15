@@ -1,6 +1,7 @@
 import {
   CommandEnvelope,
   accountRouteCommands,
+  operatorOnlyField,
   GroupId,
   commandNames,
   ledgerAccess,
@@ -102,6 +103,14 @@ export async function dryRun(
     }
   }
   const envelope = CommandEnvelope.safeParse(body)
+  if (isCommand(name) && operatorOnlyField(name, envelope.data?.input) !== null) {
+    return {
+      accepted: false,
+      status: 403,
+      error: { code: 'forbidden', message: 'Only the operator sends this field' },
+      seq: 0,
+    }
+  }
   const result = await preview(name, body, actor, envelope.success ? envelope.data.commandId : '')
   if (!result.accepted) return result
   const issued =
@@ -156,6 +165,9 @@ export async function applyCommand(
   }
   const envelope = CommandEnvelope.safeParse(body)
   const commandId = envelope.success ? envelope.data.commandId : ''
+  if (isCommand(name) && operatorOnlyField(name, envelope.data?.input) !== null) {
+    return refused(403, 'forbidden', 'Only the operator sends this field')
+  }
   if (
     foundsGroup(name, envelope.success ? envelope.data.input : undefined) &&
     !mayFoundGroup(actor)

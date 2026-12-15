@@ -673,3 +673,79 @@ describe('forgetting a guest (decision D)', () => {
     world.refused('forgetPlayer', { groupId: group, playerId: people.member }, 'admin', 'conflict')
   })
 })
+
+describe('an organizer by the operator (restoreOrganizer)', () => {
+  it('is refused, writing nothing, while erasures are not open', () => {
+    const world = harness({ open: { erasures: false } })
+    const rows = world.snapshot()
+    world.refused('restoreOrganizer', { groupId: group, reason: 'r' }, 'member', 'unavailable')
+    expect(world.snapshot()).toBe(rows)
+  })
+
+  it('leaves a group with no organizer only when the operator names it, until a member takes it over', () => {
+    const world = harness()
+    world.ok(
+      'requestErasure',
+      { erasureId: 'erasure-1', groupIds: [group], orphaning: [group] },
+      'admin',
+    )
+    world.ok(
+      'erasePerson',
+      { erasureId: 'erasure-1', groupIds: [group], photoIds: [], early: true, reason: 'by email' },
+      'admin',
+      erasureCommandId(ErasureId.parse('erasure-1')),
+    )
+    /* The erased organizer's Player is no organizer any more: the group has none. */
+    expect(world.db.get('players', people.admin)?.standing).toMatchObject({ role: 'member' })
+    const charge = {
+      entryId: 'c-1',
+      groupId: group,
+      playerId: people.member,
+      amount: 100,
+      reason: 'other',
+    }
+    world.refused('addCharge', charge, 'member', 'forbidden')
+    world.ok(
+      'restoreOrganizer',
+      { groupId: group, reason: 'member asked by the contact' },
+      'member',
+    )
+    world.ok('addCharge', charge, 'member')
+    /* The one who took it over is its only organizer, and the guard holds for them. */
+    world.refused(
+      'requestErasure',
+      { erasureId: 'erasure-2', groupIds: [group] },
+      'member',
+      'conflict',
+    )
+  })
+
+  it('makes the member acting an organizer, so the only one may be erased after', () => {
+    const world = harness()
+    world.refused(
+      'requestErasure',
+      { erasureId: 'erasure-1', groupIds: [group] },
+      'admin',
+      'conflict',
+    )
+    const added = appendsOnly(world, () => {
+      world.ok(
+        'restoreOrganizer',
+        { groupId: group, reason: 'guardian request, checked' },
+        'member',
+      )
+    })
+    expect(added).toEqual([])
+    expect(world.db.get('players', people.member)?.standing).toMatchObject({ role: 'admin' })
+    world.ok('requestErasure', { erasureId: 'erasure-1', groupIds: [group] }, 'admin')
+  })
+
+  it('is refused, writing nothing, to someone outside the group and to an organizer already', () => {
+    const world = harness()
+    const rows = world.snapshot()
+    world.refused('restoreOrganizer', { groupId: group, reason: 'r' }, 'outsider', 'notFound')
+    world.refused('restoreOrganizer', { groupId: group, reason: 'r' }, 'admin', 'conflict')
+    world.refused('restoreOrganizer', { groupId: group, reason: 'r' }, null, 'unauthenticated')
+    expect(world.snapshot()).toBe(rows)
+  })
+})

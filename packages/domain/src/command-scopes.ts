@@ -270,6 +270,7 @@ export const commandScopes = {
   }),
   unlinkPlayer: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
   /* The group whole: its Players and log of links give the next N; the Player's own scope for its photos. */
+  restoreOrganizer: (input) => coreOf(group(input.groupId)),
   forgetPlayer: (input) => ({ whole: [group(input.groupId)], people: [input.playerId] }),
   setEntryPolicy: (input) => coreOf(group(input.groupId)),
   setGroupTimeZone: (input) => coreOf(group(input.groupId)),

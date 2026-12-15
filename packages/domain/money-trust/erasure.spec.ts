@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  accountRouteCommands,
+  operatorOnlyField,
   ErasureId,
   Instant,
   erasedCommandInput,
@@ -210,5 +212,18 @@ describe('forgetting a Player (decision D)', () => {
       undefined,
     )
     expect(forgottenCommandInput('addCharge', { playerId: 'p-ze' }, 'p-ze', 7)).toBe(undefined)
+  })
+})
+
+describe("the operator's fields", () => {
+  it("refuses a forget's reason from anyone but the operator, and nothing else", () => {
+    expect(operatorOnlyField('forgetPlayer', { groupId: 'g', playerId: 'p', reason: 'x' })).toBe(
+      'reason',
+    )
+    expect(operatorOnlyField('forgetPlayer', { groupId: 'g', playerId: 'p' })).toBeNull()
+    expect(operatorOnlyField('updatePlayer', { reason: 'x' })).toBeNull()
+    /* Server-only commands are refused whole to clients, whatever they carry. */
+    expect(accountRouteCommands.has('restoreOrganizer')).toBe(true)
+    expect(accountRouteCommands.has('requestErasure')).toBe(true)
   })
 })

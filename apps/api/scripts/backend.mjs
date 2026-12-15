@@ -46,6 +46,20 @@
  *   node scripts/backend.mjs prune                    drop the subject log past 30 days (daily, by
  *                                                     subjects-prune.yml); a device holding less
  *                                                     reads its subjects whole
+ *   node scripts/backend.mjs erasures                 who asked to be erased and when it is due, and the
+ *                                                     erasures and forgotten guests still being finished
+ *                                                     (ids and times only)
+ *   node scripts/backend.mjs erase <personId> --reason "..."
+ *                                                     erase now, no grace: a guardian's request or one
+ *                                                     by email the person confirmed (operations.md)
+ *       [--leave-groups]                              even as a group's only organizer, which then
+ *                                                     has none until `organizer`
+ *   node scripts/backend.mjs forget <playerId> --as <personId> --reason "..."
+ *                                                     forget a guest for their family, as an organizer
+ *                                                     of its group who agreed
+ *   node scripts/backend.mjs organizer <groupId> <playerId> --reason "..."
+ *                                                     make the person linked to that Player an organizer
+ *                                                     of the group (they agreed by the contact)
  *   node scripts/backend.mjs erasures run [--through <step>]
  *                                                     day 8 of each request to be erased, and the
  *                                                     finish of every erasure logged (daily, by
@@ -119,7 +133,16 @@ import { URL, URLSearchParams } from 'node:url'
 const args = process.argv.slice(2)
 const options = new Map()
 const positional = []
-const switches = new Set(['json', 'dry', 'abandon', 'rebind', 'back', 'apply', 'web-rolled-back'])
+const switches = new Set([
+  'json',
+  'dry',
+  'abandon',
+  'rebind',
+  'back',
+  'apply',
+  'web-rolled-back',
+  'leave-groups',
+])
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index]
   if (arg.startsWith('--')) {
@@ -878,9 +901,53 @@ if (action === 'health') {
   console.log(`${String(known.length)} known, ${String(pending.length)} pending`)
   for (const name of pending) console.log(`pending  ${name}`)
   if (pending.length > 0) console.log('Run them with: node scripts/migrate.mjs upgrade')
+} else if (action === 'erasures' && rest[0] === undefined) {
+  const listed = await call('GET', 'erasures')
+  if (asJson) console.log(JSON.stringify(listed, null, 2))
+  else {
+    for (const w of listed.waiting) console.log(`waiting  ${w.personId}  due ${w.dueAt}`)
+    for (const e of listed.erased) {
+      console.log(`erased   ${e.personId}  ${e.at}${e.accountLeft ? '  account still there' : ''}`)
+    }
+    for (const f of listed.forgotten) console.log(`forgot   player ${f.playerId}  ${f.at}`)
+    console.log(
+      `${String(listed.waiting.length)} waiting, ${String(listed.erased.length)} erased and ${String(listed.forgotten.length)} forgotten in the last 40 days.`,
+    )
+  }
+} else if (action === 'erase' || action === 'forget' || action === 'organizer') {
+  const reason = options.get('reason')
+  if (typeof reason !== 'string' || reason.trim() === '') {
+    stop(
+      `${action} needs --reason "<what kind of request, checked how>" (no names, emails or proof)`,
+    )
+  }
+  let answer
+  if (action === 'erase') {
+    const [personId] = rest
+    if (personId === undefined) stop('erase <personId> --reason "..." [--leave-groups]')
+    answer = await call('POST', 'erasures/now', {
+      personId,
+      reason,
+      leaveGroups: options.get('leave-groups') === true,
+    })
+  } else if (action === 'forget') {
+    const [playerId] = rest
+    const as = options.get('as')
+    if (playerId === undefined || typeof as !== 'string') {
+      stop('forget <playerId> --as <personId of an organizer of its group> --reason "..."')
+    }
+    answer = await call('POST', 'erasures/forget', { playerId, as, reason })
+  } else {
+    const [groupId, playerId] = rest
+    if (groupId === undefined || playerId === undefined) {
+      stop('organizer <groupId> <playerId> --reason "..."')
+    }
+    answer = await call('POST', 'erasures/organizer', { groupId, playerId, reason })
+  }
+  console.log(JSON.stringify(answer, null, 2))
 } else if (action === 'erasures') {
   const [step] = rest
-  if (step !== 'run') stop('erasures run [--through command|rows|log|files|sign-in|account]')
+  if (step !== 'run') stop('erasures [run [--through command|rows|log|files|sign-in|account]]')
   const through = options.get('through')
   const run = await call('POST', 'erasures/run', through === undefined ? {} : { through })
   if (asJson) console.log(JSON.stringify(run, null, 2))
