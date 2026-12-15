@@ -1766,6 +1766,12 @@ export const commands = {
       early: z.literal(true).optional(),
       /** The operator's, with `early`: why, never who or how it was proven. */
       reason: OperatorReason.optional(),
+      /**
+       * Their sign-in account's id, as the server knows it: an export's list
+       * names it, so an import of a file from before the person claimed a
+       * profile still removes the account (C27.14 P6). An id, never an email.
+       */
+      accountId: z.string().max(200).optional(),
     }),
     touches: [
       'people',

@@ -80,6 +80,18 @@ export function membershipsOf(db: Db): Membership[] {
   return db.rows('players').flatMap((player) => membershipOfPlayer(player) ?? [])
 }
 
+/**
+ * Whether a membership puts someone in charge of its group: an organizer's,
+ * unless their Player is held for their erasure (C27.14). A person on their
+ * way out counts for no group, so nobody else may leave it to them alone, and
+ * day 8 never leaves a group with no organizer that nobody chose.
+ */
+export function inCharge(db: Db, membership: Membership): boolean {
+  return (
+    membership.role === 'admin' && db.get('players', membership.playerId)?.erasureHold === undefined
+  )
+}
+
 /** `membershipsOf` without the deleted groups': their Players are hidden with them. */
 export function visibleMembershipsOf(db: Db): Membership[] {
   return visibleRows(db, 'players').flatMap((player) => membershipOfPlayer(player) ?? [])

@@ -319,6 +319,7 @@ import {
   asksActor,
   isActor,
   listedRows,
+  inCharge,
   membershipsOf,
   namedOutside,
   playerIn,
@@ -1804,7 +1805,7 @@ function changeStanding(
   input: { role?: MemberRole | undefined; billing?: Billing | undefined },
 ): void {
   const demotesLastAdmin =
-    membership.role === 'admin' &&
+    inCharge(ctx.db, membership) &&
     input.role !== undefined &&
     input.role !== 'admin' &&
     adminCount(ctx, membership.groupId) === 1
@@ -2261,7 +2262,7 @@ function askedPrice(call: OpenCall, asks: Centavos | undefined): Centavos | unde
 }
 
 function adminCount(ctx: Context, groupId: GroupId): number {
-  return membershipsOf(ctx.db).filter((row) => row.groupId === groupId && row.role === 'admin')
+  return membershipsOf(ctx.db).filter((row) => row.groupId === groupId && inCharge(ctx.db, row))
     .length
 }
 
@@ -2483,7 +2484,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   removeMember(ctx, input) {
     const membership = found(membershipById(ctx.db, input.membershipId), 'Member')
     allow(ctx, membership.groupId, 'roster.edit')
-    if (membership.role === 'admin' && adminCount(ctx, membership.groupId) === 1) {
+    if (inCharge(ctx.db, membership) && adminCount(ctx, membership.groupId) === 1) {
       refuse('conflict', 'A group needs at least one organizer')
     }
     /*
@@ -2645,7 +2646,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const selves = new Set<string>([person.id, ...theirs.map((row) => row.id)])
     /* A deleted group needs nobody in charge: handing over or deleting are the two ways out. */
     const organizers = membershipsOf(ctx.db)
-      .filter((membership) => membership.role === 'admin')
+      .filter((membership) => inCharge(ctx.db, membership))
       .filter((membership) => ctx.db.deletion('group', membership.groupId) === undefined)
       .map((membership) => ({ groupId: membership.groupId, playerId: membership.playerId }))
     const left = new Set<string>(input.orphaning ?? [])

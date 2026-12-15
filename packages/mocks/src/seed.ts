@@ -1898,7 +1898,12 @@ export function createSeed(now: Date): Seed {
         colour: 'yellow',
         colours: ['#facc15', '#15803d', '#1d4ed8'],
       },
-      { id: '1b8e4fa2-3d5c-4e9f-87b2-a06f3e8d5c41', name: 'Hermanos', colour: 'white', colours: ['#7dd3fc', '#ffffff'] },
+      {
+        id: '1b8e4fa2-3d5c-4e9f-87b2-a06f3e8d5c41',
+        name: 'Hermanos',
+        colour: 'white',
+        colours: ['#7dd3fc', '#ffffff'],
+      },
       { id: '2c9f5ab3-4e6d-4fa0-98c3-b17a4f9e6d52', name: 'Lusitanos', colour: 'red' },
       { id: '3da06bc4-5f7e-4ab1-a9d4-c28b5fa07e63', name: 'Les Bleus', colour: 'blue' },
       { id: '4eb17cd5-6a8f-4bc2-bae5-d39c6ab18f74', name: 'Azzurra', colour: 'green' },

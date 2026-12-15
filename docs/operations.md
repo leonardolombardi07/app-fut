@@ -976,7 +976,9 @@ fails for you to see if they do not organize that group in the old file; then us
 and `forget` ("The operator's door"). The steps after (the names in the log, the photos'
 files) are the daily run's: run `erasures run` once. `erasures reapply <list>` does the same
 step alone, after an import made without the flag. Erasures must be open on the store you
-import into.
+import into. The list is applied after the import finishes, so the store already takes writes.
+**If that step fails, the people on the list are back until it succeeds**: run `erasures
+reapply <list>` again at once.
 
 ## Moving to the typed store
 

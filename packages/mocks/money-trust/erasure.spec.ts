@@ -675,6 +675,21 @@ describe('forgetting a guest (decision D)', () => {
 })
 
 describe('an organizer by the operator (restoreOrganizer)', () => {
+  it('counts an organizer waiting to be erased as no one: the other may not leave the group to them', () => {
+    const world = harness()
+    world.ok('restoreOrganizer', { groupId: group, reason: 'second organizer' }, 'member')
+    ask(world, 'erasure-1', [group], 'admin')
+    const rows = world.snapshot()
+    world.refused('updatePlayer', { playerId: people.member, role: 'member' }, 'member', 'conflict')
+    world.refused(
+      'requestErasure',
+      { erasureId: 'erasure-2', groupIds: [group] },
+      'member',
+      'conflict',
+    )
+    expect(world.snapshot()).toBe(rows)
+  })
+
   it('is refused, writing nothing, while erasures are not open', () => {
     const world = harness({ open: { erasures: false } })
     const rows = world.snapshot()

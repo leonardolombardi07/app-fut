@@ -560,6 +560,7 @@ function erasureOf(record) {
       kind: 'erased',
       personId: record.actor,
       erasureId: input.erasureId,
+      ...(input.accountId === undefined ? {} : { accountId: input.accountId }),
       at: record.at,
     }
   }
@@ -757,6 +758,10 @@ async function reapplyFrom(file) {
       /* The list's own lines say their type; the server takes the entry alone. */
       listed.push(Object.fromEntries(Object.entries(erasure).filter(([key]) => key !== 'type')))
     }
+  }
+  if (listed.length === 0) {
+    console.log('Erasures and forgets: none on the list.')
+    return
   }
   const done = await call('POST', 'erasures/reapply', { listed })
   console.log(

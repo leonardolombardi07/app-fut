@@ -443,11 +443,11 @@ Further rules:
 - **The list.** `backend.mjs export --out f` also writes `f.erasures.ndjson`: one line per erasure and forget in the export.
   - Each line holds ids and times only: the person, or the player with its group and the organizer who forgot it.
   - It is read from the command log, so no table holds it, and any export can serve as the list.
-  - Account ids are not in it. An account is found again by its Person, and an erasure re-applied deletes it.
+  - It names the person's account by id (`erasePerson`'s `accountId`, filled by the server), never by email. An account that signed in before the file, and claimed and was erased after it, is untied to the person in the file, so it is found by that id: the import deletes it, and so does the daily run after a restore.
 - **The import.** `import old --erasures <newest list or export>` loads the file, then applies every line again (`POST /api/admin/erasures/reapply`). `erasures reapply <list>` does the same alone.
   - Each line is safe to repeat: one already in the file is only finished, and one whose person is not in the file is skipped.
   - An erasure is re-applied with its original erasure id (the same command id), no grace, and even for an only organizer (the person asked already).
   - A forget runs as the organizer who made it. It fails for the operator to see if that person does not organize the group in the old file.
   - The steps after each command are the daily run's.
-- **A restore** replays the log, which already holds the erasures (section 10).
+- **A restore** replays the log, which already holds the erasures (section 10). Proven: the operator's commands (`restoreOrganizer`, `requestErasure` with `orphaning`, `erasePerson` with `early`, `forgetPlayer` with a reason) replay through `backend.mjs replay`, and the daily run then finishes each erasure, by account id where needed.
 - **Waits for the bucket** (record only): keeping the list in the bucket beside each export, and the export's 28-day age (owner item 15).

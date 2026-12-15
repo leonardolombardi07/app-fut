@@ -12,7 +12,7 @@ import {
   type ErasureRequest,
   type LinkOfferSummary,
 } from '@repo/domain'
-import { linkOfferOf, visibleMembershipsOf, visibleRows, type Db } from '@repo/mocks'
+import { inCharge, linkOfferOf, visibleMembershipsOf, visibleRows, type Db } from '@repo/mocks'
 import { currentRequest, note } from './context'
 import { recordEvent } from './events'
 import { markObjectErased, s3Place } from './s3'
@@ -58,7 +58,7 @@ export async function erasureFactsOf(personId: string): Promise<ErasureFacts> {
     const theirs = db.rows('players').filter((row) => row.personId === personId)
     const selves = new Set<string>([personId, ...theirs.map((row) => row.id)])
     const organizers = visibleMembershipsOf(db)
-      .filter((membership) => membership.role === 'admin')
+      .filter((membership) => inCharge(db, membership))
       .map((membership) => ({ groupId: membership.groupId, playerId: membership.playerId }))
     const live = new Set<string>(visibleRows(db, 'groups').map((group) => group.id))
     const now = new Date()
@@ -280,7 +280,11 @@ async function finishErased(
      * Finished: no account, and past the days a restore could bring
      * anything back (a restore brings the account back too).
      */
-    const account = await accountOf(done.personId)
+    /*
+     * By its person, or by the id the command logged: a store from before
+     * the claim (an import, a restore) holds the account untied to them.
+     */
+    const account = (await accountOf(done.personId)) ?? (await accountById(done.accountId))
     if (account === undefined && age(done, now) > retagDays) return
     await leftNothing(done.personId)
     await emptyRemovedRows(done.personId)
@@ -427,12 +431,19 @@ function unusedUploadsOf(db: Db, selves: ReadonlySet<string>): ErasedUpload[] {
   return found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
-async function erase(due: Due, early?: { reason: string }): Promise<boolean> {
+async function erase(
+  due: Due,
+  early?: { reason: string },
+  /** An account the list named, when the store holds it untied to them (an import). */
+  listedAccountId?: string,
+): Promise<boolean> {
   const erasureId = ErasureId.parse(due.erasureId)
   const commandId = erasureCommandId(erasureId)
+  const account = (await accountOf(due.personId)) ?? (await accountById(listedAccountId))
   const input = {
     erasureId,
     ...(await erasureInput(due.personId)),
+    ...(account === undefined ? {} : { accountId: account.id }),
     ...(early === undefined ? {} : { early: true as const, reason: early.reason }),
   }
   const answer = await execute('erasePerson', { commandId, input }, due.personId, null, commandId, {
@@ -446,7 +457,7 @@ async function erase(due: Due, early?: { reason: string }): Promise<boolean> {
 }
 
 /** An erasure as logged; `fileIds` are the uploads whose bytes go (their photos and unused uploads). */
-type Logged = { personId: string; at: Date; fileIds: string[] }
+type Logged = { personId: string; at: Date; fileIds: string[]; accountId?: string }
 
 /** Every erasure the log holds: what the steps after the command are finished from. */
 async function loggedErasures(): Promise<Logged[]> {
@@ -457,6 +468,7 @@ async function loggedErasures(): Promise<Logged[]> {
     input: z.object({
       photoIds: z.array(z.string()),
       unusedUploads: z.array(z.object({ id: z.string() })).default([]),
+      accountId: z.string().optional(),
     }),
   })
   return rows.flatMap((row) => {
@@ -473,6 +485,9 @@ async function loggedErasures(): Promise<Logged[]> {
               ...parsed.data.input.photoIds,
               ...parsed.data.input.unusedUploads.map((upload) => upload.id),
             ],
+            ...(parsed.data.input.accountId === undefined
+              ? {}
+              : { accountId: parsed.data.input.accountId }),
           },
         ]
   })
@@ -605,6 +620,12 @@ async function dropFiles(done: { at: Date; fileIds: readonly string[] }, now: Da
 }
 
 type Account = { id: string; email: string }
+
+async function accountById(id: string | undefined): Promise<Account | undefined> {
+  if (id === undefined) return undefined
+  const [row] = await database().query('SELECT id, email FROM auth_user WHERE id = $1', [id])
+  return row === undefined ? undefined : { id: text(row, 'id'), email: text(row, 'email') }
+}
 
 async function accountOf(personId: string): Promise<Account | undefined> {
   const [row] = await database().query('SELECT id, email FROM auth_user WHERE person_id = $1', [
@@ -801,8 +822,8 @@ export async function eraseNow(
   reason: string,
   leaveGroups: boolean,
   endSessions: (userId: string) => Promise<unknown>,
-  /** The original request's, when an erasure is applied again (an import): the same command id. */
-  erasureId?: string,
+  /** An erasure applied again (an import): the original request's id (the same command id) and account. */
+  again?: { erasureId: string; accountId?: string | undefined },
 ): Promise<OperatorAnswer> {
   if (!erasuresWritable()) return { done: false, reason: 'Erasures are not open on this server' }
   const run: ErasureRun = {
@@ -823,7 +844,7 @@ export async function eraseNow(
   const orphaning = facts.alone.map((group) => group.groupId)
   const account = await accountOf(personId)
   if (account !== undefined) await endSessions(account.id)
-  const waitingId = facts.waiting?.id ?? erasureId ?? randomUUID()
+  const waitingId = facts.waiting?.id ?? again?.erasureId ?? randomUUID()
   if (facts.waiting === null) {
     const commandId = randomUUID()
     const asked = await execute(
@@ -847,7 +868,7 @@ export async function eraseNow(
   }
   const askedAt = facts.waiting?.askedAt ?? new Date().toISOString()
   try {
-    await erase({ personId, erasureId: waitingId, askedAt }, { reason })
+    await erase({ personId, erasureId: waitingId, askedAt }, { reason }, again?.accountId)
   } catch (error) {
     return { done: false, reason: describe(error) }
   }
@@ -922,6 +943,7 @@ export const ListedErasure = z.discriminatedUnion('kind', [
     kind: z.literal('erased'),
     personId: z.string(),
     erasureId: z.string(),
+    accountId: z.string().optional(),
     at: z.string(),
   }),
   z.object({
@@ -964,7 +986,18 @@ export async function reapplyErasures(
       const id = entry.personId
       const { result: present } = await read((_backend, db) => db.get('people', id) !== undefined)
       if (!present && !logged.has(id)) {
-        result.absent.push(id)
+        /*
+         * Their account may be in the file without them (signed in, then
+         * claimed and erased after it): it goes, with what lets anyone in as it.
+         */
+        const account = await accountById(entry.accountId)
+        if (account === undefined) {
+          result.absent.push(id)
+          continue
+        }
+        await dropSignIns(id, account)
+        await database().query('DELETE FROM auth_user WHERE id = $1', [account.id])
+        result.applied.push(id)
         continue
       }
       const answer = await eraseNow(
@@ -972,7 +1005,7 @@ export async function reapplyErasures(
         `applied again after an import from before ${entry.at}`,
         true,
         endSessions,
-        entry.erasureId,
+        { erasureId: entry.erasureId, accountId: entry.accountId },
       )
       if (!answer.done) result.failed.push({ id, reason: answer.reason })
       else (logged.has(id) ? result.already : result.applied).push(id)
