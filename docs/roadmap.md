@@ -4,7 +4,7 @@ What is open. Rules and their reasons live in [architecture.md](architecture.md)
 
 Build order (architecture.md section 2): the whole-product UI on web against mocks (done), the backend (in production since 2026-12-08), then the native app.
 
-The work that is ready to be built is in [backlog.csv](backlog.csv), one row per task, edited by the coordinating session: waves 20 and 21 (scoped reads, invite links), 22 (how the app loads data) and 23 (hardening). An item below that names a row (C22.3) is tracked there; the rest waits for a decision or a date. The 182 rows built in waves 10 to 21 left the file on 2026-12-09: `git show 64aae206:docs/backlog.csv`. This file's history is in git too (`git log -p -- docs/roadmap.md`).
+The work that is ready to be built is in [backlog.csv](backlog.csv), one row per open task, edited by the coordinating session. Finished and cancelled rows leave the file; git keeps them (`git show eff54302:docs/backlog.csv`). The rest of this file waits for a decision or a date.
 
 ## 1. What exists
 
