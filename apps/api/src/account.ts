@@ -711,8 +711,9 @@ async function ownData(account: Account): Promise<Response> {
     own === null
       ? []
       : await database().query(
-          'SELECT name, at FROM store_commands WHERE actor = ANY($1::text[]) ORDER BY seq',
-          [own.selves],
+          `SELECT name, at FROM store_commands
+            WHERE actor IN (SELECT jsonb_array_elements_text($1::jsonb)) ORDER BY seq`,
+          [JSON.stringify(own.selves)],
         )
   const at = new Date()
   const file = {
