@@ -524,10 +524,11 @@ left.
 
 1. **Vercel:** Account Settings, Tokens. Make two tokens with an expiration (90 days): one for
    `VERCEL_TOKEN` in GitHub (previews, the copy), one kept for releases only if you ever split
-   them. Delete any token without an expiration you no longer use. A Vercel token cannot be
+   them. Delete any token you no longer use. A Vercel token cannot be
    limited to previews: a leaked one can deploy production until you revoke it.
-2. **Neon:** Organization or account settings, API keys. Prefer a key scoped to the `app-fut`
-   project over a personal key for `NEON_API_KEY`. It still reaches the `production` branch.
+2. **Neon:** if the project belongs to an organization, make an organization API key scoped to
+   the `app-fut` project (Neon docs, "Manage API Keys") and use it for `NEON_API_KEY` instead of
+   a personal key. It can reach only that project, `production` branch included.
 3. **After the release:** Actions, "Seed preview", Run workflow on `main`, so previews hold the
    invented people instead of the old ones.
 4. **If the API's logs show `admin.tokenShort`**: rotate `ADMIN_TOKEN` to 32 random characters
