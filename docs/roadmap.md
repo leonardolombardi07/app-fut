@@ -16,7 +16,7 @@ Production is a beta: one invited group, Google sign-in only, invite only.
 - **Publish the Google client** (it is in "Testing", so each person is added by hand), together with invite links and accounts (C21.15): the privacy policy's links on the consent screen, and whether Google accepts a `*.vercel.app` domain.
 - **Its own domain**, once, at the launch, with a sending domain for email: it changes `AUTH_URL` (also the agents' OAuth issuer) and the cookies' host, so everyone is signed out, connectors break and shared links need redirects. `VITE_SITE_URL` changes in the same release.
 - **Neon's paid plan** (history beyond 6 hours): Free is enough while in beta.
-- **The legal consultation**: minors (ECA Digital, Lei 15.211/2025; LGPD art. 14, while age is ignored), a group keeping a deleted account's Player and debts under LGPD, the no-custody question if money ever moves, and the terms.
+- **The legal consultation**: minors (ECA Digital, Lei 15.211/2025; LGPD art. 14, while age is ignored), a group keeping a deleted account's Player and debts under LGPD, whether a person's own data (C29.5) should hold the reviews others wrote of them (left out for now, the reviewers' privacy first), the no-custody question if money ever moves, and the terms.
 - **Account erasure switched on** (C27.14), after the S3 test file is gone (from 2026-12-20).
 - **The tests come back** (architecture.md section 12): the Playwright suite from git history up to `1ef24ab` and branch `parked/e2e-browser-test-edits`, the parked Vitest unit and contract tests brought up to date, Linux visual baselines in CI.
 - The owner's settings still to do are in [owner-setup.md](owner-setup.md).

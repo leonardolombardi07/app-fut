@@ -715,6 +715,7 @@ async function ownData(account: Account): Promise<Response> {
             WHERE actor IN (SELECT jsonb_array_elements_text($1::jsonb)) ORDER BY seq`,
           [JSON.stringify(own.selves)],
         )
+  const createdAt = user === undefined ? null : isoOf(user.created_at)
   const at = new Date()
   const file = {
     kind: 'ownData',
@@ -723,11 +724,18 @@ async function ownData(account: Account): Promise<Response> {
     account: {
       email: account.email,
       name: account.name,
-      createdAt: user === undefined ? null : isoOf(user.created_at),
-      waysIn: ways.map((way) => ({
-        provider: text(way, 'provider_id'),
-        since: isoOf(way.created_at),
-      })),
+      createdAt,
+      /*
+       * An emailed link keeps no row of its own (only a provider does): the
+       * address is a way in from the account's first day.
+       */
+      waysIn: [
+        ...(account.email === '' ? [] : [{ provider: 'email', since: createdAt }]),
+        ...ways.map((way) => ({
+          provider: text(way, 'provider_id'),
+          since: isoOf(way.created_at),
+        })),
+      ],
       /* Without their ids: a session's would let whoever holds the file end it. */
       devices: (await sessionsOf(account)).map((session) => ({
         current: session.current,
