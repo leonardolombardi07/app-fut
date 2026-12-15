@@ -87,15 +87,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Build the web app as the release does
-        env:
-          NITRO_PRESET: vercel
-          VITE_PROTOTYPE: '0'
-        run: pnpm --filter @repo/web build
-      - name: The web build holds nothing of the prototype and serves no source map
-        run: node scripts/prototype-left-out.mjs apps/web/.vercel/output
-      - name: The maps that would go to Sentry carry nothing of the prototype
-        run: node scripts/prototype-left-out.mjs --maps apps/web/.source-maps
+      # The build and both scans, as the rehearsal runs them on this machine.
+      - name: Build the web app as the release does, and scan it
+        run: node scripts/release-build.mjs
 
   migrations:
     # Only for a pull request that adds migration files. The pull request's own
@@ -132,17 +126,9 @@ jobs:
         if: steps.new.outputs.files != ''
       - name: Squawk (what locks or rewrites a table)
         if: steps.new.outputs.files != ''
-        run: |
-          for file in ${{ steps.new.outputs.files }}; do
-            # A file that runs outside a transaction is linted as one.
-            # Read, not piped into grep -q: an early exit there would fail the pipe.
-            first=$(head -n 1 "$file")
-            if [[ "$first" == '-- migrate:no-transaction'* ]]; then
-              npx --yes squawk-cli@2.75.0 --config .squawk.toml --no-assume-in-transaction "$file"
-            else
-              npx --yes squawk-cli@2.75.0 --config .squawk.toml "$file"
-            fi
-          done
+        # The same script `pnpm db:check` runs on a branch: the pinned Squawk, `.squawk.toml`,
+        # and a `-- migrate:no-transaction` file linted as running outside a transaction.
+        run: node apps/api/scripts/squawk.mjs ${{ steps.new.outputs.files }}
 
   rehearsal:
     # On a copy of production. Only the branch this merges into runs code here

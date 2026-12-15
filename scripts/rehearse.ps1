@@ -449,6 +449,25 @@ function Build-Now([string]$id) {
 }
 
 <#
+  release.yml builds the web app with NITRO_PRESET=vercel and VITE_PROTOTYPE=0 and scans it for the
+  prototype before anything is migrated; the candidate's own scripts/release-build.mjs does the
+  same here, so a leftover stops the rehearsal rather than the release. A candidate older than the
+  script has none to run.
+#>
+function Test-ReleaseBuild { Invoke-WithoutAddress { Test-ReleaseBuildNow } }
+
+function Test-ReleaseBuildNow {
+  $script = Join-Path $Steps 'scripts\release-build.mjs'
+  if (-not (Test-Path $script)) { Write-Step '  release build: the candidate has no scripts\release-build.mjs'; return }
+  Write-Step '  the web app built as the release builds it, and scanned'
+  Push-Location $Steps
+  $out = Invoke-Quiet "node `"$script`""
+  $code = $LASTEXITCODE
+  Pop-Location
+  if ($code -ne 0) { Write-Lines ($out | Select-Object -Last 20); Stop-With 'The release build failed or holds something of the prototype (release.yml would stop there).' }
+}
+
+<#
   migrate.mjs status prints one JSON line (migrate.status) with the lists pending, changed and
   unknown. Its text always holds the word "pending", so the line is read, not searched. $null when
   no such line could be read.
@@ -595,6 +614,7 @@ for ($index = $first; $index -le $last; $index++) {
   $release.Sha = $sha
   Install-IfNeeded
   Build-Api $release.Id
+  if ($release.Id -ne 'prod') { Test-ReleaseBuild }
 
   if ($Copy -and $release.Seed) {
     # Before the first write: the copy must be production as the plan last read it, with every

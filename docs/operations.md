@@ -362,8 +362,9 @@ What it cannot do, honestly:
 Who runs what:
 
 - **On a branch, a session runs `pnpm check:branch`** (`scripts/check-branch.mjs`). It runs the
-  steps of `pnpm check` (lint, build, type-check, the money and trust suite, the route-tree
-  guard, the share cards' check) only for the packages changed since the merge base with `staging`, and every package
+  steps of `pnpm check` (the lockfile against the manifests, lint, build, type-check, the money
+  and trust suite, the route-tree guard, the share cards' check, `pnpm db:check`) only for the
+  packages changed since the merge base with `staging`, and every package
   that depends on them. It prints what it checked and what it skipped, and runs every phase even
   after one fails, so one run reports every failure.
 - **On `staging`, the coordinator runs the full `pnpm check`**: the gate before a push.
@@ -378,7 +379,7 @@ root file other than `scripts/`, `docs/`, `.github/`, `.claude/` and top-level m
 lockfile, `package.json`, `turbo.json`, `eslint.config.js`, `.gitignore`, a tsconfig), or a file
 under `apps/` or `packages/` that is in no package. The suite runs when `@repo/domain` or
 `@repo/mocks` or `@repo/api` is affected; the guard and the share cards' check when `@repo/web`
-is. What draws a card (templates, texts, tokens, fonts, resvg) is spread over the web app and two
+is; `pnpm db:check` when `@repo/api` is; the lockfile check when any package changed. What draws a card (templates, texts, tokens, fonts, resvg) is spread over the web app and two
 packages, so the cards are checked whenever the web app is affected rather than by a list of
 files that could miss one; it takes seconds.
 
@@ -416,6 +417,35 @@ builds the web app needs about 8.7 GB free beyond the holders' debt, which this 
 GB free) does not have: those run one at a time, like full checks. An `apps/api` or `scripts/`
 light check needs about 5.1 or 4.1 GB, so it can run beside a holder that is past its peak; the
 lock decides.
+
+### What the release refuses, met first here
+
+Nothing merges through a pull request here, so a check that only GitHub runs is first met by the
+release itself, after the owner pressed the button: run 49477217014 stopped at Squawk on
+2026-12-15 although the full check and the rehearsal had passed (C27.26). So every step of
+`release.yml` that can refuse before the first write is met on this machine first, unless it
+needs a secret or a real database:
+
+| The release refuses at | Met first by |
+| --- | --- |
+| `pnpm install --frozen-lockfile` | `pnpm check` and `check:branch`: the same install, lockfile only (about a second) |
+| Lint, build, type-check, the money and trust suite, the share cards | `pnpm check`, `check:branch` |
+| `pnpm db:check` against production: the migrations' journal (`drizzle-kit check`) and the row shape | `pnpm check`, `check:branch` against `origin/main`; `scripts/rehearse.ps1` against production's commit |
+| A migration production has that changed (`new-migrations.mjs`, rule 4), and Squawk on the new ones | `pnpm db:check` (`apps/api/scripts/squawk.mjs`, the pinned `squawk-cli`, `.squawk.toml`, the `migrate:no-transaction` rule): so `pnpm check`, `check:branch` and the rehearsal. The workflows call the same script |
+| The web app built as the release builds it (`NITRO_PRESET=vercel`, `VITE_PROTOTYPE=0`), and `prototype-left-out.mjs` on it and on the Sentry maps | `scripts/rehearse.ps1`, on the candidate (`scripts/release-build.mjs`, a whole web build, so not in every check); the pull request job calls the same script |
+
+Only GitHub makes these, each needing a secret, production or a real database:
+
+- every secret and variable set (`scripts/release-dry.mjs` refuses a step that names a secret the
+  first step does not check);
+- the inputs of two hops and `via`'s own build;
+- the commit production reports (the rehearsal asks the same address, or takes `-Production`);
+- `vercel pull` and `vercel build --prod` with the web project's own variables (the build is the
+  same as `release-build.mjs` but for those variables);
+- the rehearsal on a Neon copy of production with its invariants (the local rehearsal runs the
+  same hops on PGlite, or on a branch the owner makes with `-Copy`);
+- `migrate.mjs status` on production and the branch kept before it;
+- what serves each address, and the day's room for deployments on Vercel.
 
 ## The offline worker
 
@@ -1333,7 +1363,7 @@ already polls fast.
   reaches one Neon branch of sample data, deleted when the pull request closes; a
   branch-scoped Preview variable set by the workflow would keep it secret, at the price of one
   more Vercel API call per push.
-- Never run: the release's rollback steps, Squawk and the migration rehearsal (in a pull request
+- Never run: the release's rollback steps, the migration rehearsal (in a pull request
   or in the release), the release's rehearsal with upgrades and invariants on a Neon copy, the
   two hops (the gate, via's deployment, the way back), the one-at-a-time `pre-release`
   branch and the lookup of the deployment serving an address (both proven only on local

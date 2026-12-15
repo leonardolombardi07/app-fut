@@ -193,8 +193,9 @@ moves to containers when the worker (queue, scheduled jobs) is built, which Verc
   fails instead of blocking the app, runs one transaction per file, refuses to go on when a
   file already applied has changed, and does nothing when no database is configured. `status`
   changes nothing; `upgrade` asks the deployed build to run its row upgrades (rule 3).
-- **Squawk** (`.squawk.toml`) lints every new migration file in CI, and again in the release,
-  for what locks or rewrites a table. **Neon** gives a copy of production to rehearse on, a branch per preview and restore
+- **Squawk** (`.squawk.toml`) lints every new migration file in `pnpm db:check`, in CI, and
+  again in the release, for what locks or rewrites a table, all through
+  `apps/api/scripts/squawk.mjs` and the pinned `squawk-cli`. **Neon** gives a copy of production to rehearse on, a branch per preview and restore
   of a branch to a moment. **GitHub Actions** is the only thing that migrates production, in a
   concurrency group that is never cancelled.
 - **No down files.** A down script is code that runs only in an emergency and was never run
@@ -1531,7 +1532,7 @@ its own app (built before 7).
 | `OIDC_LINK_DOMAINS` | API | Email domains, comma-separated (`example.com`), for which the OpenID Connect provider may join an account that already exists with the same verified address. Unset = it only makes new accounts: an address that already has one is refused (`/entrar?erro=conta`). Google always joins. |
 | `MIGRATE_LOCK_TIMEOUT`, `MIGRATE_STATEMENT_TIMEOUT`, `MIGRATE_LOCK_WAIT` | migrator | `5s`, `60s`, and `600` seconds waiting for another migrator, unless set. |
 | `MIGRATE_REDACT` | migrator | `1` leaves a failure's text out of its lines and keeps the SQLSTATE: set by the rehearsal. |
-| `SHAPE_BASE` | `pnpm db:check` | The git ref whose `rowShape` this checkout is compared with. Unset = `origin/main`. `unknown` fails the check: the release job passes it when production's commit could not be learned. |
+| `SHAPE_BASE` | `pnpm db:check` | The git ref whose `rowShape` this checkout is compared with, and whose migrations Squawk leaves out. Unset = `origin/main`. `unknown` fails the check: the release job passes it when production's commit could not be learned. |
 | `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to: the API's address, or the web app's, which passes `/api` on. |
 | `WEB_URL` | operator's scripts | The web app's origin, for the claim links `backend.mjs` prints when the API does not name it (an API before C27.19); the same as `--web`. An API that names it (`AUTH_URL`) is believed over it. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | operator's scripts | Lets them reach a deployment behind Vercel's protection (a preview, a release not yet promoted). |
@@ -1573,8 +1574,8 @@ says otherwise. What each package proved, its review fixes and the measurements 
 ### Never run
 
 - The release workflow's rollback steps, and so a rollback or an Instant Rollback for real.
-- Squawk and the migration rehearsal (no pull request has carried a migration), in a pull
-  request or in the release: watch the first.
+- The migration rehearsal in a pull request or in the release: watch the first. Squawk has run
+  in a release (run 49477217014, which it stopped, C27.26).
 - The page check after a deploy (`backend.mjs page`) on Vercel; it was run only against a local
   production build.
 - The nightly export (no bucket), and the hourly uptime check (`uptime.yml`, written

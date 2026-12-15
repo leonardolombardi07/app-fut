@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "db:generate": "drizzle-kit generate",
-    "db:check": "drizzle-kit check && node scripts/shape-check.mjs",
+    "db:check": "drizzle-kit check && node scripts/shape-check.mjs && node scripts/squawk.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:status": "node scripts/migrate.mjs status",
     "db:upgrade": "node scripts/migrate.mjs upgrade"
@@ -41,6 +41,7 @@
     "@types/node": "^24.0.0",
     "drizzle-kit": "1.0.0-rc.6",
     "rolldown": "1.2.19",
+    "squawk-cli": "2.75.0",
     "typescript": "~6.0.0"
   }
 }
