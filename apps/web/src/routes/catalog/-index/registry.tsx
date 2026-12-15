@@ -1461,7 +1461,7 @@ export const catalog: CatalogEntry[] = [
             <TeamBadge
               colours={[wine]}
               name="Vinho"
-              picture="/seed-photos/photo-macacos-0gavJOKbUVahbkjDPEhZ.webp"
+              picture="/seed-media/media-seed-1.jpg"
               size="lg"
             />
             <TeamBadge colours={[navy]} name="Real Madrid" size="lg" />
@@ -1478,7 +1478,7 @@ export const catalog: CatalogEntry[] = [
                 key={size}
                 colours={[wine]}
                 name="Vinho"
-                picture="/seed-photos/photo-macacos-0gavJOKbUVahbkjDPEhZ.webp"
+                picture="/seed-media/media-seed-1.jpg"
                 size={size}
                 zoom={{
                   open: 'Ampliar a imagem de Vinho',

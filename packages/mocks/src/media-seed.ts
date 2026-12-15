@@ -19,8 +19,7 @@ import {
 /*
  * Photos of the invented group's last pelada and of its championship. Their
  * bytes are drawn scenes that ship as static files (`apps/web/public/seed-media`),
- * read by the browser's file store for a seeded id (`seedMediaPath`), as the
- * real group's photos are. Nothing here is real footage.
+ * read by the browser's file store for a seeded id (`seedMediaPath`). Nothing here is real footage.
  */
 
 const prefix = 'media-seed-'

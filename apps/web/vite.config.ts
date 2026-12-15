@@ -81,8 +81,7 @@ const routeRules = {
 
 /**
  * `public`, as Nitro copies it into the deployment. Its seed folders and the
- * mock server's worker serve only the prototype, and the seed photos are the
- * real group's: a build that talks to the real API (`VITE_PROTOTYPE=0`) leaves
+ * mock server's worker serve only the prototype: a build that talks to the real API (`VITE_PROTOTYPE=0`) leaves
  * them out, so no one reaches them by guessing the address. The dev server
  * serves `public` whole.
  */

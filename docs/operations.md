@@ -522,7 +522,7 @@ release at once, naming it.
    checked: `node scripts/prototype-left-out.mjs .vercel/output` (and `apps/web/.vercel/output`
    if `vercel build` left it there; neither existing fails) stops it, naming the file, if what a
    browser can fetch holds `seed-photos/`, `seed-media/`, `mockServiceWorker.js`, or a string
-   only `@repo/mocks`' backend and seed hold (the seed is the real group's data; the markers and
+   only `@repo/mocks`' backend and seed hold (the seed's sample data; the markers and
    why they are those are in the script), or serves a source map. A marker that a real build
    comes to need is replaced in the script, never dropped. Every check that needs no deployed
    address runs before the first write; what stays after needs one (health, the page check).

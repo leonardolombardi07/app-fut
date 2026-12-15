@@ -2,9 +2,9 @@
 /*
  * A real build (`VITE_PROTOTYPE=0`) must hold nothing of the prototype in what
  * a browser can fetch: not the seed's photos and pictures (`seed-photos`,
- * `seed-media`, the real group's faces), not the mock server's worker
+ * `seed-media`), not the mock server's worker
  * (`mockServiceWorker.js`), and not the chunks of `@repo/mocks`' backend and
- * seed, which hold the real group's data. Two things keep them out: Nitro's
+ * seed, which hold the sample data. Two things keep them out: Nitro's
  * `publicAssets` ignore list (`apps/web/vite.config.ts`) and `ensureBackend`
  * testing `import.meta.env.VITE_PROTOTYPE` as a literal
  * (`apps/web/src/lib/data/backend.ts`). This checks the result, after the
@@ -14,7 +14,7 @@
  *
  * The output is Vercel's (`.vercel/output`, whose `static` is served) or
  * Nitro's own (`.output`, whose `public` is). Exits 1 naming each file and what
- * was found in it, never the text around it: the seed is personal data.
+ * was found in it, never the text around it: the seed is not the app's to serve.
  *
  * The markers are strings a minifier keeps (literals and property names), found
  * only in `packages/mocks/src` outside `ids.ts` (which the app imports by value
@@ -33,7 +33,7 @@
  *
  * checks those maps before they go to Sentry (`scripts/source-maps-upload.mjs`):
  * no source of `@repo/mocks` but `ids.ts`, and none of the seed's markers in
- * their text (the seed is personal data, and Sentry is a third party).
+ * their text (the seed is not the app's to send, and Sentry is a third party).
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -43,9 +43,9 @@ import { join, relative, sep } from 'node:path'
 const markers = [
   ['membership-macacos-leo', "the seed (@repo/mocks' seed.ts)"],
   ['series-macacos-sunday', "the seed's bookings (@repo/mocks' venue-seed.ts)"],
-  ['bestPlayersRankingIds', "the real group's export (@repo/mocks' macacos/)"],
-  ['weakFootAbility', "the real group's export (@repo/mocks' macacos/)"],
-  ['nationalPhoneNumber', "the real group's export (@repo/mocks' macacos/)"],
+  ['bestPlayersRankingIds', "the older app's export (@repo/mocks' macacos/)"],
+  ['weakFootAbility', "the older app's export (@repo/mocks' macacos/)"],
+  ['nationalPhoneNumber', "the older app's export (@repo/mocks' macacos/)"],
 ]
 
 /*

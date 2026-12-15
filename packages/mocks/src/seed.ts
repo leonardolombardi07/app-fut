@@ -2481,12 +2481,12 @@ export function createSeed(now: Date): Seed {
     },
   ]
 
-  /* A real group's history, apart from everything invented above: no id is shared. */
+  /* A group's history in an older app's shape, apart from everything above: no id is shared. */
   const real = createMacacosSeed()
   /*
-   * The real group is one more group of the organizer's, so it is in their
+   * That group is one more of the organizer's, so it is in their
    * group switcher beside the invented ones. They run it and nothing else:
-   * no attributes, no attendance, no match, so the real roster's ratings,
+   * no attributes, no attendance, no match, so the roster's ratings,
    * rankings and totals stay what the export says. Only the count of members
    * gains one.
    */
