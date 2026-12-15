@@ -55,6 +55,9 @@ The owner accepted these; none has a backlog row yet.
 - **Files** (C23.4): later, multipart uploads, a CDN, a copy of the bucket; static keys or a role is the owner's call. Uploads no row names are pruned (the replaced photo first) only once that has a clear value.
 - **Agents**: a yes per sensitive agent action (elicitation); the OAuth decisions in `docs/backend.md`, "Status".
 - `search` cuts its list before sorting it; `groupTies`, `groupOverview` and `playerProfile` are unsorted too.
+- Rotate the AppSync publishing key before 2027-12-01 (`docs/owner-setup.md`, item 13).
+- `release-window.mjs` holds the last two-hop release's migrations and shapes: re-cut it before another two-hop release.
+- The services move from the owner's personal accounts to accounts the project owns (`docs/operations.md`, "Where things are").
 - Bot protection on asking for a sign-in link; email sign-in needs a sending domain.
 - A championship of no group created before groups were made for them is operated by nobody: whether production has any, and whether to give them an organizer, is the owner's.
 
