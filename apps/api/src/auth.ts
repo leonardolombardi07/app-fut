@@ -29,7 +29,7 @@ import { database, whole } from './sql'
 
 /*
  * Sign-in: Better Auth, inside this server and in the same Postgres
- * (docs/backend.md, package 6). It proves one thing, "this person holds this
+ * (docs/backend.md, "Sign-in"). It proves one thing, "this person holds this
  * email address", by a link sent to it or by a provider that vouches for it.
  * Which player an account acts as is the app's own business (`account.ts`).
  *
