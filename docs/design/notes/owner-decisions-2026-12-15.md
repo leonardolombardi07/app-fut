@@ -51,3 +51,38 @@ His two standing principles (2026-12-14) weigh on every recommendation: the righ
 **Answer.** "A. Aprovar como está (Recomendado)"
 
 **What it changes.** The sentence ships as written, with the release that carries C27.14.
+
+## 72 to 74, answered together
+
+While 72 was open the owner answered for everything left: **"Ok, pode aceitar todas as decisões daqui pra frente. Siga os princípios anteriores."** So 72, 73 and 74 are the recommendations as put, weighed by his two principles. He did not read 73 and 74 as journeys first; the summary table he asked for at the end names them, so he can still object.
+
+### 72. The erasure's migration rides the next release
+
+**What it is.** `20261215003946_erased_person_links` (branch `claude/c27-14-erasure-build`) is one statement: it drops the key that makes every line of the link log point at a Person that still exists. It deletes, changes and moves no row.
+
+**Journey.** Leo, the operator, restores a backup taken after someone was erased. The export carries no erased Person, so without the migration the restore stops at that person's link line. With it the backup comes back whole and the person stays erased.
+
+**Proven on throwaway PGlite only** (`c27-14-p3-proof.md` in the coordinator's notes): production's build (f849ab12) runs normally with the key gone; the way back is the key added again `NOT VALID`.
+
+**The cost he was told.** If the API is ever rolled back to a build from before this feature after a real erasure, that build lets a new account claim the erased person's Player; the daily job then stops with an error and deletes nothing. Erasure starts switched off (73).
+
+**Decision: yes.** The migration is carried by the next release, rehearsed on a copy of production first as every release is. The release itself is still on his word at the time.
+
+### 73. Erasure ships switched off; what must be true before `ERASURES=on`
+
+**Journey.** Bruno opens `/entrar/apagar` the day C27.14 reaches production. With the switch off the page offers no button and sends him to the contact in the privacy policy, as today; nothing is promised that cannot be carried out. With it on, the page promises that backups delete themselves within 30 days, which is true only once the buckets and Neon are set for it.
+
+**Read on the branch.** C27.14's own release only learns the new row shape; the API keeps erasures shut until a later build writes it, whatever the variable says. So the first release cannot switch it on in any case. The steps are written as item 15 of `docs/owner-setup.md` on the erasure branch (the building session wrote it; this session adds no second item): (a) the upload bucket's lifecycle rule for objects tagged `erased`, old versions included; (b) the export bucket's age; (c) Neon's `pre-release` and other branches kept for days, never past 30; (d) the switch: the repository variable and the API's `ERASURES=on`, with the web's `VITE_SHOW_ERASURES`.
+
+**Decision: the recommendations.**
+- Erasure ships switched off, and stays off until the owner has made (a), (b) and (c) himself. No session makes them.
+- The export bucket goes from 180 days to **28**, not 30: the two days cover the day S3 may lag and an export taken the day before an erasure, so "em até 30 dias" stays true. His 30 days (decision 65) is the promise; 28 is the setting that keeps it.
+- (a) is proven by its own test, not assumed: a file tagged by hand, with "Show versions" on, gone with its versions within four days. That a tag filter reaches old versions is still unverified (`erasure.md` section 8); the switch waits for that test to pass.
+- Before the switch the owner looks at the irreversible part working on staging with sample data, as `erasure.md` section 7 already asked.
+- The switch does **not** wait for the lawyer (decision 65 E). What the lawyer decides is whether an erased person's Players keep the group's name; if the answer is no, `forgetPlayer` is applied to those Players then, which is still possible because they stay. The reverse (waiting) leaves every request done by hand through the contact.
+
+### 74. A general prune of uploads nobody uses
+
+**Journey.** Ana picks a receipt for an expense and closes the sheet without saving. The file is confirmed in the bucket and no row names it; it stays there. An upload that was never confirmed is already removed after one day (the `pending` rule), and an erased person's own unused uploads already go with the erasure (C27.14 P3, round 2). The proposal is a job that removes confirmed uploads no row names, by anyone.
+
+**Decision: not built now.** Its value to a person using the app is unclear (his second principle): nobody sees these files, they cost cents, and whoever asks to be erased already takes theirs along. It is recorded as a possible row for the day storage or a privacy review asks for it, and comes back to him then.
