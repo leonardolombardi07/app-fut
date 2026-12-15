@@ -37,10 +37,15 @@
  *
  *   node scripts/backend.mjs export [--out <file>]    everything, one JSON record per line: rows,
  *                                                     the command log, uploads, sessions,
- *                                                     accounts (ids of their ways in, no tokens)
- *   node scripts/backend.mjs import <file>            load an export into an empty, migrated store;
+ *                                                     accounts (ids of their ways in, no tokens);
+ *                                                     with --out, its erasures and forgets beside
+ *                                                     it (<file>.erasures.ndjson, ids and times)
+ *   node scripts/backend.mjs import <file> [--erasures <later list or export>]
+ *                                                     load an export into an empty, migrated store;
  *                                                     nothing else writes meanwhile, and the same
- *                                                     file run again picks up where it stopped
+ *                                                     file run again picks up where it stopped;
+ *                                                     then every erasure and forget on the list is
+ *                                                     applied again
  *   node scripts/backend.mjs import --abandon         give up an import: empty what it loaded
  *   node scripts/backend.mjs upgrades                 which row upgrades are known and pending
  *   node scripts/backend.mjs prune                    drop the subject log past 30 days (daily, by
@@ -60,6 +65,8 @@
  *   node scripts/backend.mjs organizer <groupId> <playerId> --reason "..."
  *                                                     make the person linked to that Player an organizer
  *                                                     of the group (they agreed by the contact)
+ *   node scripts/backend.mjs erasures reapply <file>  apply again every erasure and forget a later export
+ *                                                     (or the .erasures.ndjson beside it) lists
  *   node scripts/backend.mjs erasures run [--through <step>]
  *                                                     day 8 of each request to be erased, and the
  *                                                     finish of every erasure logged (daily, by
@@ -126,7 +133,7 @@
 
 import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
+import { createReadStream, createWriteStream, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { URL, URLSearchParams } from 'node:url'
 
@@ -175,7 +182,7 @@ function stop(message) {
 const usage = `Usage: node scripts/backend.mjs [--url <origin>] <action>
   health | page | setup | person <first> [last] | people | link <playerId> | seed
   (person, link and seed print a claim link: --web <origin> for an API before C27.19)
-  export [--out <file>] | import <file> | upgrades | prune | epoch | store | verify | move [--back]
+  export [--out <file>] | import <file> [--erasures <file>] | upgrades | prune | epoch | store | verify | move [--back]
   files copy|prune [--apply]
   erasures run [--through command|rows|log|files|sign-in|account]
   shadow [--days <n>]
@@ -500,7 +507,10 @@ async function exportAction() {
   const out = options.get('out')
   for (let attempt = 1; ; attempt += 1) {
     const stream = typeof out === 'string' ? createWriteStream(out) : process.stdout
+    const erasures = []
     async function write(record) {
+      const erasure = erasureOf(record)
+      if (erasure !== null) erasures.push(erasure)
       if (!stream.write(`${JSON.stringify(record)}\n`)) {
         await new Promise((resume) => stream.once('drain', resume))
       }
@@ -508,6 +518,19 @@ async function exportAction() {
     try {
       const done = await exportTo(write)
       if (stream !== process.stdout) await new Promise((closed) => stream.end(closed))
+      /*
+       * Beside the export, the erasures and forgets in it: a file from before
+       * them, imported, gets them applied again (`import --erasures`).
+       */
+      if (typeof out === 'string') {
+        writeFileSync(
+          `${out}.erasures.ndjson`,
+          erasures.map((erasure) => `${JSON.stringify(erasure)}\n`).join(''),
+        )
+        console.error(
+          `${String(erasures.length)} erasures and forgets listed in ${out}.erasures.ndjson.`,
+        )
+      }
       console.error(
         `Exported at seq ${String(done.seq)}: ${String(done.row)} rows, ${String(done.command)} commands, ${String(done.session)} sessions, ${String(done.account)} accounts, ${String(done.file)} files.`,
       )
@@ -520,6 +543,38 @@ async function exportAction() {
       await new Promise((closed) => stream.end(closed))
     }
   }
+}
+
+/**
+ * An erasure or forget as an export's record shows it: the companion list's
+ * own line, or its command in the log (so any later export serves as a list).
+ * Ids and times only.
+ */
+function erasureOf(record) {
+  if (record.type === 'erasure') return record
+  if (record.type !== 'command') return null
+  if (record.name === 'erasePerson' && record.actor !== null) {
+    const { input } = JSON.parse(record.body)
+    return {
+      type: 'erasure',
+      kind: 'erased',
+      personId: record.actor,
+      erasureId: input.erasureId,
+      at: record.at,
+    }
+  }
+  if (record.name === 'forgetPlayer' && record.actor !== null) {
+    const { input } = JSON.parse(record.body)
+    return {
+      type: 'erasure',
+      kind: 'forgotten',
+      playerId: input.playerId,
+      groupId: input.groupId,
+      by: record.actor,
+      at: record.at,
+    }
+  }
+  return null
 }
 
 /** The records of an export file, one per line. */
@@ -675,6 +730,40 @@ async function importAction(file) {
   console.log(
     `Imported up to seq ${String(meta.seq)}: ${String(counts.rows)} rows, ${String(counts.commands)} commands, ${String(counts.sessions)} sessions, ${String(counts.accounts)} accounts, ${String(counts.files)} files.`,
   )
+  await reapplyAfterImport()
+}
+
+/**
+ * Erasures outlive an old export (C27.14 P6): every erasure and forget on the
+ * newest list (`--erasures`: a later export, or the list beside it) is applied
+ * again; each is safe to repeat, so the whole list is sent.
+ */
+async function reapplyAfterImport() {
+  const list = options.get('erasures')
+  if (typeof list !== 'string') {
+    console.log(
+      'No --erasures list: if a later export exists, run `erasures reapply <its .erasures.ndjson or the export>` now, or someone erased after this file comes back.',
+    )
+    return
+  }
+  await reapplyFrom(list)
+}
+
+async function reapplyFrom(file) {
+  const listed = []
+  for await (const record of recordsOf(file)) {
+    const erasure = erasureOf(record)
+    if (erasure !== null) {
+      /* The list's own lines say their type; the server takes the entry alone. */
+      listed.push(Object.fromEntries(Object.entries(erasure).filter(([key]) => key !== 'type')))
+    }
+  }
+  const done = await call('POST', 'erasures/reapply', { listed })
+  console.log(
+    `Erasures and forgets: ${String(done.applied.length)} applied again, ${String(done.already.length)} already here, ${String(done.absent.length)} not in this store, ${String(done.failed.length)} failed.`,
+  )
+  for (const failed of done.failed) console.log(`failed  ${failed.id}: ${failed.reason}`)
+  if (done.failed.length > 0) process.exit(1)
 }
 
 async function replayAction(file) {
@@ -945,6 +1034,9 @@ if (action === 'health') {
     answer = await call('POST', 'erasures/organizer', { groupId, playerId, reason })
   }
   console.log(JSON.stringify(answer, null, 2))
+} else if (action === 'erasures' && rest[0] === 'reapply') {
+  if (rest[1] === undefined) stop('erasures reapply <an export, or the list beside one>')
+  await reapplyFrom(rest[1])
 } else if (action === 'erasures') {
   const [step] = rest
   if (step !== 'run') stop('erasures [run [--through command|rows|log|files|sign-in|account]]')

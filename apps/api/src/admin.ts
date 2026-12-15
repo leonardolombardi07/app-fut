@@ -240,6 +240,16 @@ async function answer(request: Request): Promise<Response> {
     const { erasuresList } = await import('./erasure')
     return json(200, await erasuresList())
   }
+  if (action === 'erasures/reapply' && method === 'POST') {
+    const { ListedErasure, reapplyErasures } = await import('./erasure')
+    const input = z
+      .object({ listed: z.array(ListedErasure).max(10000) })
+      .safeParse(await body(request))
+    if (!input.success) return json(400, { error: input.error.message })
+    const { endEverySession } = await import('./account')
+    const answer = await reapplyErasures(input.data.listed, endEverySession)
+    return json('done' in answer ? 409 : 200, answer)
+  }
   if (
     (action === 'erasures/now' ||
       action === 'erasures/forget' ||

@@ -801,6 +801,8 @@ export async function eraseNow(
   reason: string,
   leaveGroups: boolean,
   endSessions: (userId: string) => Promise<unknown>,
+  /** The original request's, when an erasure is applied again (an import): the same command id. */
+  erasureId?: string,
 ): Promise<OperatorAnswer> {
   if (!erasuresWritable()) return { done: false, reason: 'Erasures are not open on this server' }
   const run: ErasureRun = {
@@ -821,7 +823,7 @@ export async function eraseNow(
   const orphaning = facts.alone.map((group) => group.groupId)
   const account = await accountOf(personId)
   if (account !== undefined) await endSessions(account.id)
-  const erasureId = facts.waiting?.id ?? randomUUID()
+  const waitingId = facts.waiting?.id ?? erasureId ?? randomUUID()
   if (facts.waiting === null) {
     const commandId = randomUUID()
     const asked = await execute(
@@ -829,7 +831,7 @@ export async function eraseNow(
       {
         commandId,
         input: {
-          erasureId,
+          erasureId: waitingId,
           groupIds: facts.groupIds,
           ...(orphaning.length === 0 ? {} : { orphaning }),
         },
@@ -845,7 +847,7 @@ export async function eraseNow(
   }
   const askedAt = facts.waiting?.askedAt ?? new Date().toISOString()
   try {
-    await erase({ personId, erasureId, askedAt }, { reason })
+    await erase({ personId, erasureId: waitingId, askedAt }, { reason })
   } catch (error) {
     return { done: false, reason: describe(error) }
   }
@@ -909,4 +911,95 @@ export async function organizerFor(
     return { done: false, reason: 'Not a Player of this group linked to a person' }
   }
   return await asOperator('restoreOrganizer', { groupId, reason }, personId)
+}
+
+/**
+ * One erasure or forget as an export's companion file lists it
+ * (`backend.mjs export`), taken from the command log: ids and times only.
+ */
+export const ListedErasure = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('erased'),
+    personId: z.string(),
+    erasureId: z.string(),
+    at: z.string(),
+  }),
+  z.object({
+    kind: z.literal('forgotten'),
+    playerId: z.string(),
+    groupId: z.string(),
+    by: z.string(),
+    at: z.string(),
+  }),
+])
+export type ListedErasure = z.infer<typeof ListedErasure>
+
+export type Reapplied = {
+  /** Applied again: the imported file was from before it. */
+  applied: string[]
+  /** Already in the imported file. */
+  already: string[]
+  /** Nothing of them in the imported file. */
+  absent: string[]
+  failed: { id: string; reason: string }[]
+}
+
+/**
+ * After an import (C27.14 P6): every erasure and forget on a later export's
+ * list is applied again, each one safe to repeat, so a file from before it
+ * never brings the person back. An erasure runs as the operator's, with no
+ * grace and even for an only organizer (the person asked already); a forget
+ * as the organizer who did it, and fails for the operator to see if they no
+ * longer organize the group in that file (then `organizer`, and `forget`).
+ */
+export async function reapplyErasures(
+  listed: readonly ListedErasure[],
+  endSessions: (userId: string) => Promise<unknown>,
+): Promise<Reapplied | { done: false; reason: string }> {
+  if (!erasuresWritable()) return { done: false, reason: 'Erasures are not open on this server' }
+  const result: Reapplied = { applied: [], already: [], absent: [], failed: [] }
+  const logged = new Set((await loggedErasures()).map((done) => done.personId))
+  for (const entry of listed) {
+    if (entry.kind === 'erased') {
+      const id = entry.personId
+      const { result: present } = await read((_backend, db) => db.get('people', id) !== undefined)
+      if (!present && !logged.has(id)) {
+        result.absent.push(id)
+        continue
+      }
+      const answer = await eraseNow(
+        id,
+        `applied again after an import from before ${entry.at}`,
+        true,
+        endSessions,
+        entry.erasureId,
+      )
+      if (!answer.done) result.failed.push({ id, reason: answer.reason })
+      else (logged.has(id) ? result.already : result.applied).push(id)
+      continue
+    }
+    const id = entry.playerId
+    const { result: player } = await read((_backend, db) => db.get('players', id))
+    if (player === undefined) {
+      result.absent.push(id)
+      continue
+    }
+    if (player.forgotten !== undefined) {
+      result.already.push(id)
+      continue
+    }
+    const answer = await asOperator(
+      'forgetPlayer',
+      {
+        groupId: entry.groupId,
+        playerId: id,
+        reason: `applied again after an import from before ${entry.at}`,
+      },
+      entry.by,
+    )
+    if (answer.done) result.applied.push(id)
+    else result.failed.push({ id, reason: answer.reason })
+  }
+  /* The steps after each command (the log's names, the photos' files) are the daily run's. */
+  return result
 }

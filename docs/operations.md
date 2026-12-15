@@ -965,6 +965,19 @@ command with the same file again: it picks up, since every piece is safe to send
 give it up with `node scripts/backend.mjs import --abandon`, which removes what was loaded
 and lets the store take writes again. A different file is refused until one of the two is done.
 
+**Erasures outlive an old file.** With `--out`, an export also writes the erasures and forgets
+it holds beside it (`store.ndjson.erasures.ndjson`: ids and times, no names or emails). A file
+from before someone was erased would bring them back. So import with the newest list:
+`import old.ndjson --erasures <newest .erasures.ndjson, or the newest export itself>`. Once the
+file is loaded, every erasure and forget on the list is applied again. One already in the file
+is only finished, and one whose person is not in the file is skipped. An erasure runs with no
+grace and even for a group's only organizer. A forget runs as the organizer who made it, and
+fails for you to see if they do not organize that group in the old file; then use `organizer`
+and `forget` ("The operator's door"). The steps after (the names in the log, the photos'
+files) are the daily run's: run `erasures run` once. `erasures reapply <list>` does the same
+step alone, after an import made without the flag. Erasures must be open on the store you
+import into.
+
 ## Moving to the typed store
 
 **Production started on `typed`** (it was set up empty), so there was no move. A store that
