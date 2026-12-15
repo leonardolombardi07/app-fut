@@ -8,11 +8,13 @@ import {
   type QueryInput,
   type QueryName,
   type QueryResult,
+  resourceNames,
   type ResourceName,
   type Row,
   type SeriesId,
   type Venue,
   type VenueId,
+  type Wrote,
 } from '@repo/domain'
 import {
   QueryClient,
@@ -47,8 +49,8 @@ import type * as NamedQueryClient from './named-query-client'
  * When an answer is asked again: such rows are in groups no change signal
  * names to this reader, so an answer is asked again once it is half a minute
  * old and a screen shows it again or the window comes back, and at once when
- * a list it is answered from is refreshed (`refresh`: this client's own
- * writes, and the signals it does hear).
+ * a resource it is answered from changed (`askAgain`: what this client's own
+ * write wrote, and the resources the change feed names).
  *
  * An answer the API tags (docs/design/data-loading.md section 17) says what
  * it was read from: it is asked again when one of those subjects moves
@@ -67,7 +69,7 @@ const namedQueryClient = new QueryClient({
   },
 })
 
-/** The lists each named query the screens ask is answered from, on the server. */
+/** The resources each named query the screens ask is answered from, on the server. */
 const answeredFrom = {
   findPeople: ['players', 'people'],
   networkCards: ['players', 'attendances', 'sessions', 'vouches', 'people'],
@@ -254,12 +256,11 @@ function tagsOf(data: unknown): Tag[] {
 }
 
 /**
- * Ask again the named queries answered from any of these lists, and the
- * history pages of each. `bySubject`: the lists were told by the change feed,
- * which tells the subjects too, so a tagged answer waits for those
- * (`onHeard`). This client's own writes ask every one: with the vendor's
- * socket open, its own signals are not heard back, and a tagged answer
- * still current costs only a `304`.
+ * Ask again the named queries answered from any of these resources, and the
+ * history pages of each. `bySubject`: the subjects that moved are told too
+ * (the change feed's `moved`, a write's `wrote`), so a tagged answer waits for
+ * those (`onHeard`, `askAfterWrite`). Otherwise every one is asked, and a
+ * tagged answer still current costs only a `304`.
  */
 export function askAgain(told: readonly ResourceName[], bySubject = false): Promise<void> {
   const changed = withReceipts(told)
@@ -279,6 +280,31 @@ export function askAgain(told: readonly ResourceName[], bySubject = false): Prom
   }
   /* Resolves once the lists on screen have their new answer: a failed one is reported where it is read. */
   return Promise.allSettled(asked).then(() => undefined)
+}
+
+/**
+ * Ask again what this client's own write may have changed, from what the API
+ * says it wrote: a tagged answer read from a subject it moved, and the
+ * untagged answers and history pages of the resources it wrote. Its own
+ * signals are not heard back (the vendor leaves out the sender), so this is
+ * how they learn. No `wrote` to go by (sent as someone else, an answer that
+ * came too late, a command id applied before, or a write outside every
+ * subject, as a venue's is): everything is asked again.
+ */
+export function askAfterWrite(wrote: readonly Wrote[] | undefined): Promise<void> {
+  if (wrote === undefined || wrote.length === 0) return askAgain(resourceNames)
+  tellTagged({ kind: 'moved', moved: wrote.map(({ subject, version }) => ({ subject, version })) })
+  return askAgain(writtenIn(wrote), true)
+}
+
+/** The resources a write put or removed rows of. */
+function writtenIn(wrote: readonly Wrote[]): ResourceName[] {
+  const written = new Set<string>()
+  for (const entry of wrote) {
+    for (const resource of Object.keys(entry.changed)) written.add(resource)
+    for (const resource of Object.keys(entry.gone)) written.add(resource)
+  }
+  return resourceNames.filter((resource) => written.has(resource))
 }
 
 /**
@@ -311,8 +337,11 @@ const recentMoves: HeardMove[] = []
 /* Far more than can come while one answer travels; older ones are long settled. */
 const recentMovesKept = 64
 
-/* A tagged answer is asked again when a subject it was read from moves; untagged ones follow their lists. */
-const stopHearing = onHeard((heard) => {
+/* A tagged answer is asked again when a subject it was read from moves; untagged ones follow their resources. */
+const stopHearing = onHeard(tellTagged)
+
+/** Ask again the tagged answers read from what moved, noting the move for those on their way. */
+function tellTagged(heard: Heard): void {
   const moved = new Set(heard.kind === 'moved' ? heard.moved.map((one) => one.subject) : [])
   movesHeard += 1
   recentMoves.push({ at: movesHeard, heard, moved })
@@ -321,7 +350,7 @@ const stopHearing = onHeard((heard) => {
     queryKey: ['named'],
     predicate: (query) => tagsOf(query.state.data).some((tag) => touches(tag, heard, moved)),
   })
-})
+}
 
 /**
  * Whether a move heard after `since` touches this tag: the answer was on its

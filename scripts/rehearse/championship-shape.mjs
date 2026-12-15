@@ -16,7 +16,8 @@
  * How the fixture got them:
  * production's migrations on an empty PGlite folder, production's API
  * (73e808bf) on it, the fixture as it was imported (`backend.mjs import`),
- * then this script, then `backend.mjs export`. The lines the export gained
+ * then this script, then `backend.mjs export`. It reads whole lists, which only that
+ * build answers: run it against 73e808bf alone. The lines the export gained
  * (rows, commands, the meta line's seq) went into the fixture; the sign-in it
  * makes (a session, an emailed link) is left out.
  *

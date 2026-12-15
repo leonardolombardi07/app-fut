@@ -146,7 +146,6 @@ import {
   uncountedGames,
   standingRulings,
   withdrawalsOf,
-  resources,
   ruleForStanding,
   sameBoardTeam,
   sharedPlayers,
@@ -308,7 +307,7 @@ import {
 import { noteOrganizers, voicesNow } from './organizers'
 import { closeDuePolls, hasDuePolls } from './poll-close'
 import { z } from 'zod'
-import { processedKey, wasApplied, type Db } from './db'
+import { processedKey, wasApplied, type Db, type DeletionKind } from './db'
 import { isHidden, keyedHidden, namesHidden, visibleRows } from './deletions'
 import { memoryFacts } from './memory-facts'
 import { memoryProbes } from './memory-probes'
@@ -324,7 +323,6 @@ import {
   departuresOf,
   asksActor,
   isActor,
-  listedRows,
   inCharge,
   membershipsOf,
   namedOutside,
@@ -6953,10 +6951,6 @@ function mayUpload(db: Db, owner: MediaFileOwner, actor: Actor): ApiResponse | u
     : refusal('forbidden', 'Not allowed: venue.edit')
 }
 
-function isResource(name: string): name is ResourceName {
-  return name in resources
-}
-
 function isCommand(name: string): name is CommandName {
   return name in commands
 }
@@ -6986,6 +6980,48 @@ function watched(name: CommandName, ctx: Context, data: unknown): Context {
   /* A fact is an answer, never rows: nothing is admitted, the ask is told. */
   const facts = declaredFacts(ctx.facts ?? memoryFacts(ctx.db), guarded.asked)
   return { ...ctx, db: guarded.store, probes, facts }
+}
+
+/** The resource each kind of tombstone marks. */
+const tombstoned: Record<DeletionKind, ResourceName> = {
+  session: 'sessions',
+  competition: 'competitions',
+  group: 'groups',
+  venue: 'venues',
+  teamDraft: 'teamDrafts',
+}
+
+/** `db`, noting each resource whose rows a command puts, removes or marks deleted. */
+function notingWrites(db: Db, written: Set<ResourceName>): Db {
+  return new Proxy(db, {
+    get(target, property, receiver) {
+      if (property === 'put') {
+        return (name: ResourceName, row: Row<ResourceName>) => {
+          written.add(name)
+          target.put(name, row)
+        }
+      }
+      if (property === 'remove') {
+        return (name: ResourceName, key: string) => {
+          written.add(name)
+          target.remove(name, key)
+        }
+      }
+      if (property === 'markDeleted') {
+        return (deletion: Parameters<Db['markDeleted']>[0]) => {
+          written.add(tombstoned[deletion.kind])
+          target.markDeleted(deletion)
+        }
+      }
+      if (property === 'unmarkDeleted') {
+        return (kind: DeletionKind, id: string) => {
+          written.add(tombstoned[kind])
+          target.unmarkDeleted(kind, id)
+        }
+      }
+      return Reflect.get(target, property, receiver) as unknown
+    },
+  })
 }
 
 /**
@@ -7028,11 +7064,14 @@ function matchAsked(ctx: Context, data: unknown): [MatchId, Match][] {
 
 /**
  * Run one validated command, then bring every championship it touched up to
- * date. Returns what else changed. The handler cast is sound: `name` selected
- * the schema that produced `data`, and it selects the matching handler here.
+ * date. Returns the resources it wrote. The handler cast is sound: `name`
+ * selected the schema that produced `data`, and it selects the matching
+ * handler here.
  */
 function run(name: CommandName, given: Context, data: unknown): ResourceName[] {
-  const ctx = watched(name, given, data)
+  const written = new Set<ResourceName>()
+  const watching = watched(name, given, data)
+  const ctx = { ...watching, db: notingWrites(watching.db, written) }
   const competitions = competitionsTouched(ctx, data)
   const before: Before = {
     competitions: new Map(
@@ -7051,25 +7090,19 @@ function run(name: CommandName, given: Context, data: unknown): ResourceName[] {
    * Every role starts or ends on a Player row: the groups whose Players it
    * wrote note their organizers, and a group it created starts its log.
    */
-  const noted =
-    ctx.open.voiceCount &&
-    [...new Set([...touched.players, ...touched.created])]
-      .map((groupId) => noteOrganizers(ctx.db, groupId, ctx.now, touched.created.has(groupId)))
-      .some(Boolean)
-  const settled = [...new Set([...competitions, ...competitionsTouched(ctx, data)])]
-    .map((id) => settleCompetition(ctx, id))
-    .some(Boolean)
-  const logged = writeHistory(name, ctx, data, before)
-  return [
-    ...(settled ? (['matches', 'competitions'] as const) : []),
-    ...(logged ? (['competitionLog'] as const) : []),
-    ...(noted ? (['groups'] as const) : []),
-  ]
+  if (ctx.open.voiceCount) {
+    for (const groupId of new Set([...touched.players, ...touched.created])) {
+      noteOrganizers(ctx.db, groupId, ctx.now, touched.created.has(groupId))
+    }
+  }
+  for (const id of new Set([...competitions, ...competitionsTouched(ctx, data)])) {
+    settleCompetition(ctx, id)
+  }
+  writeHistory(name, ctx, data, before)
+  return [...written]
 }
 
 export type MockBackend = {
-  /** `GET /api/v1/{resource}` */
-  list: (resource: string) => ApiResponse
   /**
    * Close the polls past their deadline (`closeDuePolls`) in the groups the
    * reader belongs to, as the server does before answering: the mock's HTTP
@@ -7652,16 +7685,6 @@ export function createMockBackend(options: {
 
     downloadMedia: (id) => files.get(id),
 
-    list(resource) {
-      if (!isResource(resource)) {
-        return refusal('notFound', `Unknown resource: ${resource}`)
-      }
-      db.sync()
-      /* Read scoping by actor is NOT simulated: every row in sight is returned. */
-      const rows: Row<ResourceName>[] = listedRows(db, resource)
-      return { status: 200, body: { rows } }
-    },
-
     query(name, input, actorId) {
       db.sync()
       return answerQuery(db, options.now(), name, input, actorId)
@@ -7723,9 +7746,9 @@ export function createMockBackend(options: {
       if (!restores.has(name) && namesHidden(input.data, keyedHidden(db))) {
         return refusal('notFound', 'Not found: it was deleted')
       }
-      let alsoChanged: ResourceName[]
+      let written: ResourceName[]
       try {
-        alsoChanged = run(
+        written = run(
           name,
           {
             db,
@@ -7746,7 +7769,7 @@ export function createMockBackend(options: {
       }
       db.markProcessed(processedKey(actorId, envelope.data.commandId))
       db.commit()
-      options.signals?.publish([...new Set([...commands[name].touches, ...alsoChanged])])
+      options.signals?.publish(written)
       return { status: 204 }
     },
 

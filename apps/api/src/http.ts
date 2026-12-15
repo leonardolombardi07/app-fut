@@ -1,5 +1,7 @@
 import {
   ApiError,
+  commandDoc,
+  commandNames,
   type ChangeFeed,
   CommandBatch,
   Instant,
@@ -14,9 +16,9 @@ import {
   isPublicResource,
   knownToFeed,
   publicChannelAt,
-  publicRows,
   readerChannels,
   type ApiErrorCode,
+  type CommandName,
   type BatchOutcome,
   type ResourceName,
   type Row,
@@ -61,7 +63,6 @@ import {
   StoreUnavailable,
   changesAndMoved,
   changesSince,
-  isResource,
   read,
   readFile,
   upload,
@@ -248,6 +249,17 @@ async function answer(request: Request): Promise<Response> {
       note({ command: second, durable: true })
       return signedOut()
     }
+    /*
+     * Money from a web app older than the reads by subject (2026-12-14): today's
+     * sends a signed-in person's commands as a batch, those builds one by one.
+     * Such a tab cannot read back what it wrote, so it would report the entry
+     * as failed and invite a second one. Refused before anything is written;
+     * that build shows a conflict as "check and try again", and a reload ends it.
+     */
+    if (channel.kind === 'web' && isCommand(second) && commandDoc(second).money === true) {
+      note({ refusal: 'old web build' })
+      return refusal(409, 'conflict', 'This app is out of date: reload it')
+    }
     const dry = url.searchParams.get(dryRunParam) === '1'
     note({ command: second, ...(dry ? { dryRun: true } : { durable: true }) })
     /* Before the body is read: a refused request costs no parsing. A dry run is a read. */
@@ -255,7 +267,13 @@ async function answer(request: Request): Promise<Response> {
     if (wait !== undefined) return wait
     return await command(request, second, actor, origin, channel, dry)
   }
-  return await rest(request, url, first, second, actor, visiting, origin)
+  return await rest(request, url, first, second, actor, origin)
+}
+
+const commandNameSet: ReadonlySet<string> = new Set(commandNames)
+
+function isCommand(name: string): name is CommandName {
+  return commandNameSet.has(name)
 }
 
 /** Which keys the asking client's feed parses: 1, the first build's, when it does not say. */
@@ -581,14 +599,13 @@ async function command(
   return toResponse(await applyCommand(second, body, actor, origin, channel, confirmation))
 }
 
-/** Named queries, files and lists. */
+/** Named queries, files and history pages. */
 async function rest(
   request: Request,
   url: URL,
   first: string,
   second: string | undefined,
   actor: string | null,
-  visiting: string | null,
   origin: string | null,
 ): Promise<Response> {
   const { method } = request
@@ -792,73 +809,7 @@ async function rest(
     return await countedRead(request, actor, 'subjects', () => historyPage(url, first, actor))
   }
 
-  if (second === undefined && method === 'GET') {
-    if (actor === null && visiting === null) return signedOut()
-    return await countedRead(request, actor, 'lists', () => list(request, first, actor, visiting))
-  }
-
   return refusal(404, 'notFound', 'No such path')
-}
-
-/** `GET /{resource}`: the rows the caller may read. */
-async function list(
-  request: Request,
-  first: string,
-  actor: string | null,
-  visiting: string | null,
-): Promise<Response> {
-  const { visibleRows } = await import('@repo/mocks')
-  if (actor !== null) {
-    const { listAsRead, readerOf } = await import('@repo/mocks')
-    const at = Instant.parse(new Date().toISOString())
-    const { result, seq } = await read((backend, db): ApiResponse => {
-      const listed = backend.list(first)
-      if (listed.status !== 200 || !isResource(first)) return listed
-      const reader = readerOf(db, actor)
-      note({ reader: `member:${String(reader.groups.size)}` })
-      const own = listAsRead(reader, db, first, at)
-      /*
-       * Who is a visitor: on a public championship's page (`/c/$address`),
-       * someone signed in also reads what a signed-out visitor reads there,
-       * on top of their own rows, never instead of them (their own groups
-       * stay whole when they go on into the app). Their own copy of a row
-       * wins: the visitor's is stripped. That page is published (rule 3).
-       */
-      const address = request.headers.get(publicCompetitionHeader)
-      if (address === null || !isPublicResource(first)) {
-        return { status: 200, body: { rows: own } }
-      }
-      function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
-        return visibleRows(db, name)
-      }
-      const held = new Set<string>(own.map(idOf))
-      const added = publicRows(visible, address, first).filter((row) => !held.has(idOf(row)))
-      note({ reader: `member:${String(reader.groups.size)}+visitor` })
-      return { status: 200, body: { rows: [...own, ...added] } }
-    })
-    return toResponse(result, { [changeSeqHeader]: String(seq) })
-  }
-  if (visiting === null) return signedOut()
-  note({ reader: 'visitor' })
-  const { result, seq } = await read((backend, db): ApiResponse => {
-    /* An unknown resource is refused as for anyone else. */
-    const listed = backend.list(first)
-    if (listed.status !== 200 || !isPublicResource(first)) {
-      return listed.status === 200 ? { status: 200, body: { rows: [] } } : listed
-    }
-    function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
-      return visibleRows(db, name)
-    }
-    return { status: 200, body: { rows: publicRows(visible, visiting, first) } }
-  })
-  return toResponse(result, { [changeSeqHeader]: String(seq) })
-}
-
-/** A row's id; every row the visitor path gives has one. */
-function idOf(row: unknown): string {
-  return typeof row === 'object' && row !== null && 'id' in row && typeof row.id === 'string'
-    ? row.id
-    : ''
 }
 
 async function answerSafely(request: Request): Promise<Response> {

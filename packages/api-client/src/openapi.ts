@@ -31,7 +31,6 @@ import {
   queries,
   queryNames,
   photoWidths,
-  resourceNames,
   resources,
 } from '@repo/domain'
 import { z } from 'zod'
@@ -57,26 +56,6 @@ const errorResponse = {
 export function buildOpenApi(): JsonSchema {
   const paths: Record<string, unknown> = {}
 
-  for (const resource of resourceNames) {
-    paths[apiPaths.resource(resource)] = {
-      get: {
-        operationId: `list_${resource}`,
-        tags: ['resources'],
-        responses: {
-          200: {
-            description: `All ${resource} the actor may see`,
-            content: {
-              'application/json': {
-                schema: schemaOf(z.object({ rows: z.array(resources[resource]) })),
-              },
-            },
-          },
-          404: errorResponse,
-        },
-      },
-    }
-  }
-
   for (const name of commandNames) {
     const spec = commands[name]
     const flags = commandDoc(name)
@@ -84,7 +63,7 @@ export function buildOpenApi(): JsonSchema {
       post: {
         operationId: name,
         tags: ['commands'],
-        description: `${flags.description} Changes: ${spec.touches.join(', ')}.`,
+        description: flags.description,
         /* For a client that lists or guards commands, a model above all (docs/backend.md, "Agents"). */
         'x-money': flags.money === true,
         'x-trust': flags.trust === true,
@@ -472,7 +451,7 @@ export function buildOpenApi(): JsonSchema {
           in: 'query',
           required: false,
           description:
-            "The championship page the caller is on, by id or address: its public channel too. An unknown or unpublished one adds nothing.",
+            'The championship page the caller is on, by id or address: its public channel too. An unknown or unpublished one adds nothing.',
           schema: { type: 'string' },
         },
       ],
@@ -513,12 +492,11 @@ export function buildOpenApi(): JsonSchema {
   }
 
   for (const resource of historyResources) {
-    const listed = paths[apiPaths.resource(resource)] as { get: Record<string, unknown> }
-    listed.get.parameters = [
+    const parameters = [
       {
         name: 'subject',
         in: 'query',
-        required: false,
+        required: true,
         description: `With history:<group>: a page of that group's ${resource}, newest first, cut as the history subject is. Answers { rows, next }.`,
         schema: { type: 'string' },
       },
@@ -571,6 +549,28 @@ export function buildOpenApi(): JsonSchema {
           ]
         : []),
     ]
+    paths[apiPaths.resource(resource)] = {
+      get: {
+        operationId: `history_${resource}`,
+        tags: ['history'],
+        parameters,
+        responses: {
+          200: {
+            description: `A page of the group's ${resource}, newest first, cut for the caller`,
+            content: {
+              'application/json': {
+                schema: schemaOf(
+                  z.object({ rows: z.array(resources[resource]), next: z.string().nullable() }),
+                ),
+              },
+            },
+          },
+          400: errorResponse,
+          401: errorResponse,
+          404: errorResponse,
+        },
+      },
+    }
   }
 
   return {
@@ -579,7 +579,7 @@ export function buildOpenApi(): JsonSchema {
       title: 'Domain API',
       version: '0.1.0',
       description:
-        'Reads are resource lists and named queries; every write is a named command with a client-generated commandId for idempotency, which can be dry-run first.',
+        'Reads are subjects, pages of history and named queries; every write is a named command with a client-generated commandId for idempotency, which can be dry-run first.',
     },
     paths,
     components: {

@@ -28,7 +28,6 @@ import {
   type QueryResult,
   type QueryInput,
   type QueryName,
-  type ResourceName,
   type Row,
   type CommandBatch,
   type SubjectsRequest,
@@ -111,7 +110,6 @@ export type HistoryPage<Name extends HistoryResource> = { rows: Row<Name>[]; nex
 const BatchAnswer = z.object({ outcomes: z.array(BatchOutcome) })
 
 export type ApiClient = {
-  list: <Name extends ResourceName>(resource: Name) => Promise<Row<Name>[]>
   /**
    * Subjects whole or "since" what the device holds, each at one version, in
    * one request (`POST /api/v1/subjects`, docs/design/data-loading.md section
@@ -282,16 +280,6 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   return {
-    async list(resource) {
-      const response = await send(apiPaths.resource(resource), { method: 'GET' })
-      if (!response.ok) throw await failure(response)
-      const body = z.object({ rows: z.array(resources[resource]) }).safeParse(await response.json())
-      if (!body.success) {
-        throw new ApiRequestError('contract', `Rows of ${resource} do not match the contract`)
-      }
-      return body.data.rows
-    },
-
     async subjects(request, signal) {
       const response = await postJson(apiPaths.subjects, request, signal)
       if (!response.ok) throw await failure(response)
@@ -307,7 +295,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (!response.ok) throw await failure(response)
       const body = BatchAnswer.safeParse(await response.json())
       if (!body.success) {
-        throw new ApiRequestError('contract', 'The command batch answer does not match the contract')
+        throw new ApiRequestError(
+          'contract',
+          'The command batch answer does not match the contract',
+        )
       }
       return body.data.outcomes
     },

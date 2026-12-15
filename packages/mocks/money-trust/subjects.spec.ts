@@ -65,7 +65,6 @@ import { visibleRows } from '../src/deletions'
 import { closeReads, duePollIds } from '../src/poll-close'
 import { startOrganizerLogs, voicesOfGroupAt } from '../src/organizers'
 import { rowsDb } from '../src/rows-db'
-import { listAsRead } from '../src/list-as-read'
 import { readerOf } from '../src/standing'
 import { createMockBackend, type OpenAreas } from '../src/backend'
 import { harness, ids, people, start, subjectEpoch, type Harness, type Person } from './fixture'
@@ -4738,13 +4737,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
     return shown
   }
 
-  /** The list the API sends (`GET /api/v1/polls`): the same cut as a subject's. */
-  function listed(world: Harness, as: Person) {
-    const at = Instant.parse(world.now().toISOString())
-    return listAsRead(readerOf(world.db, people[as]), world.db, 'polls', at)
-  }
-
-  it("sends nobody Ada's ballot, on any path (the list included), while she is the one organizer who ranked", async () => {
+  it("sends nobody Ada's ballot, on any path, while she is the one organizer who ranked", async () => {
     const world = harness({ subjects: true, shared: true })
     world.ok(
       'finishSession',
@@ -4768,7 +4761,6 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       before.set(as, opened)
       const shown = shownTo(world, as, opened.rows.polls)
       expect(shown.detail, as).toBe('order')
-      expect(shownTo(world, as, listed(world, as)), as).toEqual(shown)
       /* No "Organizadores: Bruno 5o": the older tab's organizers' part is empty too. */
       const sent = (opened.rows.polls ?? []).map((row) => Poll.parse(row))
       for (const poll of sent) {
@@ -4816,7 +4808,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       ).subjects
       if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
       expect(shownTo(world, as, since.changed.polls).detail, as).toBe('full')
-      expect(shownTo(world, as, listed(world, as)).detail, as).toBe('full')
+      expect(shownTo(world, as, (await whole(world, as, day)).rows.polls).detail, as).toBe('full')
       held.set(as, await whole(world, as, day))
     }
 
@@ -4831,7 +4823,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
       expect(shownTo(world, as, since.changed.polls).detail, as).toBe('order')
       expect(shownTo(world, as, (await whole(world, as, day)).rows.polls).detail, as).toBe('order')
-      expect(shownTo(world, as, listed(world, as)).detail, as).toBe('order')
+      expect(shownTo(world, as, (await whole(world, as, day)).rows.polls).detail, as).toBe('order')
     }
   })
 })
@@ -4878,12 +4870,6 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     return shown
   }
 
-  /** The list the API sends (`GET /api/v1/polls`). */
-  function listed(world: Harness, as: Person) {
-    const at = Instant.parse(world.now().toISOString())
-    return listAsRead(readerOf(world.db, people[as]), world.db, 'polls', at)
-  }
-
   function logOf(world: Harness): number[] {
     return (world.db.get('groups', ids.group)?.organizers ?? []).map((line) => line.count)
   }
@@ -4908,7 +4894,6 @@ describe('a group of fewer than two organizers has one voice, by command and sub
           { playerId: people.monthly, place: 2 },
         ],
       })
-      expect(shownTo(world, as, listed(world, as)), as).toEqual(shown)
     }
 
     /* A third player ranks: three rankings in all, the scores show, and no part does. */
@@ -4945,7 +4930,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
       ).subjects
       if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
       expect(shownTo(world, as, since.changed.polls), as).toEqual(wrote)
-      expect(shownTo(world, as, listed(world, as)), as).toEqual(wrote)
+      expect(shownTo(world, as, (await whole(world, as, day)).rows.polls), as).toEqual(wrote)
     }
     /* Her ballot is still stamped an organizer's: one voice is how it is counted, not who she is. */
     const stored = world.db.get('polls', 'poll-v')
@@ -4983,7 +4968,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
         detail: 'order',
         voices: 'two',
       })
-      expect(shownTo(world, as, listed(world, as)).detail, as).toBe('order')
+      expect(shownTo(world, as, (await whole(world, as, day)).rows.polls).detail, as).toBe('order')
     }
 
     /* Closed with two organizers: so it is counted from then on. */
@@ -5093,7 +5078,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     }
   })
 
-  it("counts a championship's award vote with its group's organizers, alike by list, subject and since", async () => {
+  it("counts a championship's award vote with its group's organizers, alike by subject and since", async () => {
     const world = aloneTonight()
     const fit = presetFor('knockout', 4, stageNames)
     if (!fit.fits) throw new Error('A knockout of four does not fit')
@@ -5127,20 +5112,11 @@ describe('a group of fewer than two organizers has one voice, by command and sub
       const [poll] = (rows ?? []) as Row<'competitionPolls'>[]
       return poll?.result?.shown.detail
     }
-    function cupListed(as: Person) {
-      return listAsRead(
-        readerOf(world.db, people[as]),
-        world.db,
-        'competitionPolls',
-        Instant.parse(world.now().toISOString()),
-      ).filter((row) => (row as Row<'competitionPolls'>).id === 'poll-cup-voice')
-    }
     const held = new Map<Person, Awaited<ReturnType<typeof whole>>>()
     for (const as of readers) {
       const opened = await whole(world, as, key)
       held.set(as, opened)
       expect(cupShown(opened.rows.competitionPolls), as).toBe('single')
-      expect(cupShown(cupListed(as)), as).toBe('single')
     }
     world.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
     for (const as of readers) {
@@ -5150,7 +5126,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
         .subjects
       if (again?.kind !== 'whole') throw new Error(`${as}: ${String(again?.kind)}`)
       expect(cupShown(again.rows.competitionPolls), as).toBe('order')
-      expect(cupShown(cupListed(as)), as).toBe('order')
+      expect(cupShown((await whole(world, as, key)).rows.competitionPolls), as).toBe('order')
     }
   })
 
@@ -5285,15 +5261,6 @@ describe('a group of fewer than two organizers has one voice, by command and sub
       expect(groups.length, as).toBeGreaterThan(0)
       for (const group of groups)
         expect(Object.keys(group as object), as).not.toContain('organizers')
-      const list = listAsRead(
-        readerOf(world.db, people[as]),
-        world.db,
-        'groups',
-        Instant.parse(world.now().toISOString()),
-      )
-      for (const group of list) {
-        expect(Object.keys(group as object), as).not.toContain('organizers')
-      }
     }
   })
 })

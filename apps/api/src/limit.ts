@@ -24,7 +24,7 @@ import { database } from './sql'
 
 /** What is counted apart: each has a budget for an account and one for an address. */
 export type LimitKind =
-  'commands' | 'lists' | 'feed' | 'uploads' | 'queries' | 'pages' | 'mcp' | 'claims' | 'subjects'
+  'commands' | 'feed' | 'uploads' | 'queries' | 'pages' | 'mcp' | 'claims' | 'subjects'
 
 type Budget = { person: number; address: number }
 
@@ -36,17 +36,13 @@ type Budget = { person: number; address: number }
  */
 export const defaultBudgets: Readonly<Record<LimitKind, Budget>> = {
   commands: { person: 180, address: 60 },
-  lists: { person: 600, address: 2400 },
   feed: { person: 300, address: 1200 },
   uploads: { person: 30, address: 10 },
   queries: { person: 600, address: 300 },
   pages: { person: 300, address: 300 },
   mcp: { person: 120, address: 30 },
   claims: { person: 10, address: 10 },
-  /*
-   * One subjects request replaces a page's lists (27 on the players screen):
-   * opening the app, a day or a championship, and a "since" after a signal.
-   */
+  /* Opening the app, a day or a championship, and a "since" after a signal. */
   subjects: { person: 300, address: 1200 },
 }
 

@@ -363,8 +363,6 @@ const matchUp = {
 
 type CommandSpec<Input extends z.ZodType> = {
   input: Input
-  /** Resources this command can change, so a client knows what to refresh. */
-  touches: readonly ResourceName[]
   /** Callable without an actor: joining by an invite link, and what a guest who joined so does. */
   anonymous?: true
 }
@@ -372,41 +370,6 @@ type CommandSpec<Input extends z.ZodType> = {
 function command<Input extends z.ZodType>(spec: CommandSpec<Input>): CommandSpec<Input> {
   return spec
 }
-
-/** What leaves the screens with a group: every resource whose rows belong to one. */
-const groupScoped = [
-  'groups',
-  'attributeChanges',
-  'invites',
-  'sessions',
-  'attendances',
-  'teams',
-  'nextMatches',
-  'teamDrafts',
-  'tallies',
-  'ties',
-  'matches',
-  'matchEvents',
-  'ledger',
-  'paymentClaims',
-  'attachments',
-  'mediaFiles',
-  'media',
-  'mediaNotes',
-  'pools',
-  'competitions',
-  'rulings',
-  'competitionLog',
-  'noticesSeen',
-  'series',
-  'polls',
-  'competitionPolls',
-  'vouches',
-  'openCalls',
-  'reviews',
-  'overrides',
-  'playerLinks',
-] as const satisfies readonly ResourceName[]
 
 /** What someone is and how they play, as `updatePerson` and `updatePlayer` take it. `null` clears. */
 /**
@@ -457,7 +420,6 @@ export const commands = {
       monthlyFee: EntryCentavos,
       slots: UsualSlots,
     }),
-    touches: ['groups', 'players'],
   }),
   addPlayers: command({
     input: z.object({
@@ -508,16 +470,13 @@ export const commands = {
         )
         .min(1),
     }),
-    touches: ['players'],
   }),
   removeMember: command({
     input: z.object({ membershipId: MembershipId }),
-    touches: ['players'],
   }),
   /** The opposite of `removeMember`: the membership comes back exactly as it was. */
   restoreMember: command({
     input: z.object({ membershipId: MembershipId }),
-    touches: ['players'],
   }),
   /*
    * Person and Player (docs/design/person-player.md, section 4). A Person is
@@ -527,7 +486,6 @@ export const commands = {
   /** By the person: who they are and how they play, the same in every group. `null` clears. */
   updatePerson: command({
     input: z.object(personFields),
-    touches: ['people'],
   }),
   /**
    * By an organizer of the Player's group (`roster.edit`): its standing, the
@@ -543,7 +501,6 @@ export const commands = {
       billing: Billing.optional(),
       ...personFields,
     }),
-    touches: ['players'],
   }),
   /**
    * By the person, accepting a group's offer of one of its Players: an
@@ -556,7 +513,6 @@ export const commands = {
       playerId: PlayerId,
       take: z.array(PersonTrait).max(PersonTrait.options.length).optional(),
     }),
-    touches: ['players', 'people', 'groupInvitations', 'playerLinks'],
   }),
   /**
    * By the person at any time, or by an organizer of the Player's group
@@ -565,7 +521,6 @@ export const commands = {
    */
   unlinkPlayer: command({
     input: z.object({ playerId: PlayerId }),
-    touches: ['players', 'playerLinks'],
   }),
   /**
    * An organizer (`roster.edit`), asked by a guest's family, forgets a Player
@@ -581,7 +536,6 @@ export const commands = {
       /** The operator's, when it acts for a family by the contact (`backend.mjs forget`). */
       reason: OperatorReason.optional(),
     }),
-    touches: ['players', 'photos', 'playerLinks'],
   }),
   /**
    * Two Players of one group become one (`roster.edit`): every row of the
@@ -592,7 +546,6 @@ export const commands = {
    */
   mergePlayers: command({
     input: z.object({ groupId: GroupId, keep: PlayerId, merge: PlayerId }),
-    touches: [...groupScoped, 'players'],
   }),
   /**
    * The person's own code, to hand to an organizer. A new one ends the old;
@@ -602,11 +555,9 @@ export const commands = {
    */
   setPersonCode: command({
     input: z.object({ code: PlayerCode.nullable() }),
-    touches: ['people'],
   }),
   setEntryPolicy: command({
     input: z.object({ groupId: GroupId, policy: EntryRule }),
-    touches: ['groups'],
   }),
   /**
    * What a goalkeeper hired from outside reads of the pelada they were hired
@@ -615,7 +566,6 @@ export const commands = {
    */
   setKeeperView: command({
     input: z.object({ groupId: GroupId, keeperView: KeeperView }),
-    touches: ['groups'],
   }),
   /**
    * The time zone the group's days are kept in (`Group.timeZone`): its caixa's
@@ -625,7 +575,6 @@ export const commands = {
    */
   setGroupTimeZone: command({
     input: z.object({ groupId: GroupId, timeZone: GroupTimeZone }),
-    touches: ['groups', 'sessions'],
   }),
   /** Logged as an `AttributeChange` (id from the caller), so the overall's rise or fall is known. */
   setAttributes: command({
@@ -634,7 +583,6 @@ export const commands = {
       changeId: AttributeChangeId,
       attributes: Attributes,
     }),
-    touches: ['players', 'attributeChanges'],
   }),
   /**
    * A table's save: everyone's edited attributes at once, all or none. Each
@@ -661,12 +609,10 @@ export const commands = {
           'One entry per member',
         ),
     }),
-    touches: ['players', 'attributeChanges'],
   }),
   /** The organizers' word on what a player is known for in the group. Replaces the list. */
   setPlaystyles: command({
     input: z.object({ membershipId: MembershipId, playstyles: Playstyles }),
-    touches: ['players'],
   }),
   setTie: command({
     input: z.object({
@@ -675,7 +621,6 @@ export const commands = {
       b: PlayerId,
       kind: z.enum(['together', 'apart', 'none']),
     }),
-    touches: ['ties'],
   }),
   /**
    * How the group shows itself: its name, its short name, its icon, its
@@ -698,7 +643,6 @@ export const commands = {
        */
       avatar: MediaFileId.nullable().optional(),
     }),
-    touches: ['groups'],
   }),
   /**
    * How the group usually decides its next match, and how a match ends at a
@@ -708,7 +652,6 @@ export const commands = {
    */
   setGroupRotation: command({
     input: z.object({ groupId: GroupId, rotation: RotationRules }),
-    touches: ['groups'],
   }),
   /**
    * What the group charges: its prices, not a charge. Changes no balance; the
@@ -720,7 +663,6 @@ export const commands = {
       monthlyFee: EntryCentavos.refine((value) => value >= 0).optional(),
       dropInFee: EntryCentavos.refine((value) => value >= 0).optional(),
     }),
-    touches: ['groups'],
   }),
   /**
    * Add a usual day, or change one in place, whole. Its venue must exist; its court must be the
@@ -728,17 +670,14 @@ export const commands = {
    */
   setGroupSlot: command({
     input: z.object({ groupId: GroupId, slot: UsualSlot }),
-    touches: ['groups'],
   }),
   /** Refused for the last one: a group always has a usual day. */
   removeGroupSlot: command({
     input: z.object({ groupId: GroupId, slotId: SlotId }),
-    touches: ['groups'],
   }),
   /** Make a usual day the main one: the first, which new sessions start from. */
   setMainSlot: command({
     input: z.object({ groupId: GroupId, slotId: SlotId }),
-    touches: ['groups'],
   }),
 
   /*
@@ -762,7 +701,6 @@ export const commands = {
       ),
       location: GeoPoint.optional(),
     }),
-    touches: ['venues', 'venueChanges'],
   }),
   /** Only the fields sent change. `null` clears the address. */
   editVenue: command({
@@ -779,12 +717,10 @@ export const commands = {
       /** The pin on the map. `null` takes it off. */
       location: GeoPoint.nullable().optional(),
     }),
-    touches: ['venues', 'venueChanges'],
   }),
   /** Add a court or change one in place. */
   setCourt: command({
     input: z.object({ venueId: VenueId, changeId: VenueChangeId, court: Court }),
-    touches: ['venues', 'venueChanges'],
   }),
   /**
    * Refused for the last court, for one a session, a usual day, a championship or a game uses,
@@ -792,35 +728,28 @@ export const commands = {
    */
   removeCourt: command({
     input: z.object({ venueId: VenueId, changeId: VenueChangeId, courtId: CourtId }),
-    touches: ['venues', 'venueChanges'],
   }),
   /** Add someone who works at the venue, or change them in place. */
   setVenueStaff: command({
     input: z.object({ venueId: VenueId, changeId: VenueChangeId, staff: VenueStaff }),
-    touches: ['venues', 'venueChanges'],
   }),
   removeVenueStaff: command({
     input: z.object({ venueId: VenueId, changeId: VenueChangeId, staffId: StaffId }),
-    touches: ['venues', 'venueChanges'],
   }),
   /** Add a line to the price list, or change one in place. Its court, if any, must be the venue's. */
   setCourtRate: command({
     input: z.object({ venueId: VenueId, changeId: VenueChangeId, rate: CourtRate }),
-    touches: ['venues', 'venueChanges'],
   }),
   removeCourtRate: command({
     input: z.object({ venueId: VenueId, changeId: VenueChangeId, rateId: RateId }),
-    touches: ['venues', 'venueChanges'],
   }),
   /** A club's manager makes someone else a manager too. */
   addClubManager: command({
     input: z.object({ clubId: ClubId, playerId: PlayerId }),
-    touches: ['clubs'],
   }),
   /** Refused for the last manager. A manager may step down themself. */
   removeClubManager: command({
     input: z.object({ clubId: ClubId, playerId: PlayerId }),
-    touches: ['clubs'],
   }),
 
   /*
@@ -850,12 +779,10 @@ export const commands = {
           'A booking id is used once',
         ),
     }),
-    touches: ['bookings'],
   }),
   /** The venue's answer to a request. Managers only. */
   decideBooking: command({
     input: z.object({ bookingId: BookingId, decision: z.enum(['confirmed', 'declined']) }),
-    touches: ['bookings'],
   }),
   /**
    * Gives a booking up, or takes it back: the venue's managers, the group's
@@ -864,7 +791,6 @@ export const commands = {
    */
   cancelBooking: command({
     input: z.object({ bookingId: BookingId, following: z.boolean() }),
-    touches: ['bookings'],
   }),
 
   /*
@@ -879,7 +805,6 @@ export const commands = {
       source: MediaSource,
       caption: VenueMediaCaption.optional(),
     }),
-    touches: ['venueMedia'],
   }),
   /** Each field present is set; `null` clears it. */
   editVenueMedia: command({
@@ -888,15 +813,12 @@ export const commands = {
       courtId: CourtId.nullable().optional(),
       caption: VenueMediaCaption.nullable().optional(),
     }),
-    touches: ['venueMedia'],
   }),
   removeVenueMedia: command({
     input: z.object({ mediaId: VenueMediaId }),
-    touches: ['venueMedia'],
   }),
   restoreVenueMedia: command({
     input: z.object({ mediaId: VenueMediaId }),
-    touches: ['venueMedia'],
   }),
   createInvite: command({
     input: z.object({
@@ -910,7 +832,6 @@ export const commands = {
       sessionId: SessionId.optional(),
       requires: InviteRequirement,
     }),
-    touches: ['invites'],
   }),
   joinByInvite: command({
     input: z.object({
@@ -927,7 +848,6 @@ export const commands = {
       /** The link asked for a phone and the code step was passed. */
       phoneConfirmed: z.boolean(),
     }),
-    touches: ['players', 'invites', 'attendances'],
     anonymous: true,
   }),
 
@@ -958,7 +878,6 @@ export const commands = {
       capacity: z.number().int().min(2).optional(),
       courtCost: EntryCentavos,
     }),
-    touches: ['sessions'],
   }),
   updateSession: command({
     input: z.object({
@@ -969,7 +888,6 @@ export const commands = {
       /** Where, as one value: a court always belongs to the venue. */
       place: z.object({ venueId: VenueId, courtId: CourtId.optional() }).optional(),
     }),
-    touches: ['sessions'],
   }),
   /**
    * When the day is: its start and duration (architecture.md section 18, "When a day is played"),
@@ -978,7 +896,6 @@ export const commands = {
    */
   setSessionTiming: command({
     input: z.object({ sessionId: SessionId, before: SessionTiming, after: SessionTiming }),
-    touches: ['sessions'],
   }),
   /**
    * The previous release's form of `setSessionTiming`, kept for its web app (version skew): its
@@ -987,12 +904,10 @@ export const commands = {
    */
   setSessionTimes: command({
     input: z.object({ sessionId: SessionId, before: SessionTimes, after: SessionTimes }),
-    touches: ['sessions'],
   }),
   /** A name is a label: it can change at any time but after the day is called off. `null` clears it. */
   renameSession: command({
     input: z.object({ sessionId: SessionId, name: SessionName.nullable() }),
-    touches: ['sessions'],
   }),
   /**
    * The pelada's own address, `/p/{slug}` (`address.ts`), or `null` to have none. Refused when
@@ -1003,7 +918,6 @@ export const commands = {
    */
   setSessionAddress: command({
     input: z.object({ sessionId: SessionId, slug: Slug.nullable() }),
-    touches: ['sessions'],
   }),
   /**
    * What to know before the day, or how it went: Markdown, written by its organizers at any
@@ -1011,7 +925,6 @@ export const commands = {
    */
   setSessionDescription: command({
     input: z.object({ sessionId: SessionId, description: Markdown.nullable() }),
-    touches: ['sessions'],
   }),
   /**
    * How the day is played, places included. Unlike when and where, it can change while it is
@@ -1028,7 +941,6 @@ export const commands = {
       /** This day's own rules for its next match; `null` returns it to the group's; absent leaves it. */
       rotation: RotationRules.nullable().optional(),
     }),
-    touches: ['sessions'],
   }),
   /**
    * The venues and courts the day uses, its default first (architecture.md
@@ -1042,7 +954,6 @@ export const commands = {
       before: z.object({ main: MatchPlace, uses: VenueUses }),
       after: z.object({ main: MatchPlace, uses: VenueUses }),
     }),
-    touches: ['sessions'],
   }),
   saveTally: command({
     input: TallyBody.extend({
@@ -1059,12 +970,10 @@ export const commands = {
           : tallyProblem(body)
       if (problem !== undefined) context.addIssue({ code: 'custom', message: problem })
     }),
-    touches: ['tallies'],
   }),
   /** A court booked for it is given back. */
   cancelSession: command({
     input: z.object({ sessionId: SessionId }),
-    touches: ['sessions', 'bookings'],
   }),
   /**
    * Going or not. Open to the players while the day is scheduled; an
@@ -1080,18 +989,15 @@ export const commands = {
       playerId: PlayerId,
       answer: z.enum(['in', 'out']),
     }),
-    touches: ['attendances', 'overrides'],
     /* A guest who joined by link answers from that link, with no account. */
     anonymous: true,
   }),
   markPresence: command({
     /** `null` is "not checked yet". */
     input: z.object({ attendanceId: AttendanceId, present: z.boolean().nullable() }),
-    touches: ['attendances'],
   }),
   startSession: command({
     input: z.object({ sessionId: SessionId }),
-    touches: ['sessions'],
   }),
   /**
    * Close the day; refused while a match is live. With a court price set and
@@ -1101,7 +1007,6 @@ export const commands = {
    */
   finishSession: command({
     input: z.object({ sessionId: SessionId, pollId: PollId, courtEntryId: LedgerEntryId }),
-    touches: ['sessions', 'polls', 'ledger'],
   }),
   /**
    * Edit the session's teams, compare-and-set: each change says what the team
@@ -1122,7 +1027,6 @@ export const commands = {
           },
         ),
     }),
-    touches: ['teams'],
   }),
 
   /**
@@ -1138,7 +1042,6 @@ export const commands = {
       before: NextMatchPlan.nullable(),
       after: NextMatchPlan.nullable(),
     }),
-    touches: ['nextMatches'],
   }),
 
   /*
@@ -1160,7 +1063,6 @@ export const commands = {
       teams: TeamDraft.shape.teams,
       at: Instant,
     }),
-    touches: ['teamDrafts'],
   }),
   /**
    * A new draft of a championship's teams, or a copy of one, for who manages
@@ -1175,7 +1077,6 @@ export const commands = {
       teams: TeamDraft.shape.teams,
       at: Instant,
     }),
-    touches: ['teamDrafts'],
   }),
   /** Edit a draft's teams, compare-and-set per team, exactly as `changeTeams`. */
   changeTeamDraft: command({
@@ -1192,21 +1093,17 @@ export const commands = {
           },
         ),
     }),
-    touches: ['teamDrafts'],
   }),
   /** `null`: the draft goes back to being called by its number. */
   renameTeamDraft: command({
     input: z.object({ draftId: TeamDraftId, name: TeamDraftName.nullable() }),
-    touches: ['teamDrafts'],
   }),
   /** A tombstone: the draft leaves every read, and `restoreTeamDraft` brings it back as it was. */
   removeTeamDraft: command({
     input: z.object({ draftId: TeamDraftId }),
-    touches: ['teamDrafts'],
   }),
   restoreTeamDraft: command({
     input: z.object({ draftId: TeamDraftId }),
-    touches: ['teamDrafts'],
   }),
 
   /* Matches and their append-only log */
@@ -1219,7 +1116,6 @@ export const commands = {
    */
   startSessionMatch: command({
     input: z.object({ ...matchUp, goalLimit: GoalTarget.nullable().optional() }),
-    touches: ['matches', 'teams', 'sessions', 'nextMatches'],
   }),
   /**
    * A match entered after it happened: the result, and as much more as is known.
@@ -1258,21 +1154,17 @@ export const commands = {
         (input) => input.shootout === undefined || input.decider === undefined,
         'A shoot-out or a decider, not both',
       ),
-    touches: ['matches', 'matchEvents', 'teams'],
   }),
   /** The opposite of `discardMatch`. */
   restoreMatch: command({
     input: z.object({ matchId: MatchId }),
-    touches: ['matches', 'competitions', 'competitionLog'],
   }),
   /** The opposite of `finishMatch`. Only a session match played live, while its day is live. */
   reopenMatch: command({
     input: z.object({ matchId: MatchId }),
-    touches: ['matches'],
   }),
   discardMatch: command({
     input: z.object({ matchId: MatchId }),
-    touches: ['matches', 'competitions', 'competitionLog'],
   }),
   /**
    * A championship game back to before kick-off, to be played or entered
@@ -1287,7 +1179,6 @@ export const commands = {
       at: Instant,
       voids: z.array(z.object({ eventId: MatchEventId, targetId: MatchEventId })).max(500),
     }),
-    touches: ['matches', 'matchEvents', 'competitions', 'competitionLog'],
   }),
   /**
    * The colours one side wore in this match, such as other shirts in a clash.
@@ -1301,7 +1192,6 @@ export const commands = {
       side: z.enum(['home', 'away']),
       colours: TeamColours.nullable(),
     }),
-    touches: ['matches'],
   }),
   /**
    * Where a session match was played: one of the session's places.
@@ -1309,7 +1199,6 @@ export const commands = {
    */
   setMatchPlace: command({
     input: z.object({ matchId: MatchId, before: MatchPlace, after: MatchPlace }),
-    touches: ['matches'],
   }),
   /**
    * One command for both sides, so moving someone across can never half-apply. Any match with
@@ -1335,7 +1224,6 @@ export const commands = {
         .min(1)
         .max(2),
     }),
-    touches: ['matchEvents'],
   }),
   /**
    * When a match is meant to be and when it really was (architecture.md section 18, "When a
@@ -1345,7 +1233,6 @@ export const commands = {
    */
   setMatchTimes: command({
     input: z.object({ matchId: MatchId, before: MatchTimes, after: MatchTimes }),
-    touches: ['matches'],
   }),
   /**
    * Home becomes away and away home, in a session match: which side a team is on only says how
@@ -1354,7 +1241,6 @@ export const commands = {
    */
   swapMatchSides: command({
     input: z.object({ matchId: MatchId, homeTeamId: TeamId }),
-    touches: ['matches'],
   }),
   /**
    * The number of goals one session match is played to, for this match alone
@@ -1367,16 +1253,13 @@ export const commands = {
       before: GoalTarget.nullable(),
       after: GoalTarget.nullable(),
     }),
-    touches: ['matches'],
   }),
   startMatch: command({
     input: z.object({ matchId: MatchId, at: Instant }),
-    touches: ['matches'],
   }),
   finishMatch: command({
     input: z.object({ matchId: MatchId, at: Instant }),
     /* Finishing a knockout match can schedule the next round and end the competition. */
-    touches: ['matches', 'competitions', 'competitionLog'],
   }),
   recordGoal: command({
     input: z.object({
@@ -1390,7 +1273,6 @@ export const commands = {
       minute: MatchMinute.optional(),
       description: Markdown.optional(),
     }),
-    touches: ['matchEvents'],
   }),
   /** `teamId` is the team of whoever put it in; it counts for the other side. */
   recordOwnGoal: command({
@@ -1402,7 +1284,6 @@ export const commands = {
       minute: MatchMinute.optional(),
       description: Markdown.optional(),
     }),
-    touches: ['matchEvents'],
   }),
   /** Commentary: a save, a miss, a foul, a comment. Counts in no score or rating. */
   recordMoment: command({
@@ -1416,7 +1297,6 @@ export const commands = {
         description: Markdown.optional(),
       })
       .refine((input) => !momentIsEmpty(input), 'A moment names a player or says something'),
-    touches: ['matchEvents'],
   }),
   recordSubstitution: command({
     input: z.object({
@@ -1425,7 +1305,6 @@ export const commands = {
       change: LineupChange,
       minute: MatchMinute.optional(),
     }),
-    touches: ['matchEvents'],
   }),
   recordCard: command({
     input: z.object({
@@ -1436,11 +1315,9 @@ export const commands = {
       minute: MatchMinute.optional(),
       description: Markdown.optional(),
     }),
-    touches: ['matchEvents'],
   }),
   voidEvent: command({
     input: z.object({ ...eventStamp, targetId: MatchEventId }),
-    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
   /**
    * Edit a line of play: the whole new version of it, which may be of another
@@ -1460,7 +1337,6 @@ export const commands = {
         (input) => input.content.type !== 'moment' || !momentIsEmpty(input.content),
         'A moment names a player or says something',
       ),
-    touches: ['matchEvents', 'matches', 'competitions'],
   }),
 
   /**
@@ -1469,20 +1345,16 @@ export const commands = {
    */
   recordDecider: command({
     input: z.object({ ...eventStamp, teamId: TeamId, by: DeciderBy.optional() }),
-    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
   claimGoal: command({
     /** The claimant is the actor: nobody claims a goal for someone else. */
     input: z.object({ ...eventStamp, targetId: MatchEventId }),
-    touches: ['matchEvents'],
   }),
   confirmClaim: command({
     input: z.object({ ...eventStamp, targetId: MatchEventId }),
-    touches: ['matchEvents'],
   }),
   rejectClaim: command({
     input: z.object({ ...eventStamp, targetId: MatchEventId }),
-    touches: ['matchEvents'],
   }),
 
   /*
@@ -1491,7 +1363,6 @@ export const commands = {
    */
   setLedgerSettings: command({
     input: z.object({ groupId: GroupId, settings: LedgerSettings }),
-    touches: ['groups'],
   }),
   registerPayment: command({
     input: z
@@ -1518,7 +1389,6 @@ export const commands = {
         (input) => input.replacesId === undefined || input.settles === undefined,
         'A fee is marked paid or unpaid, not edited',
       ),
-    touches: ['ledger'],
   }),
   /*
    * A player says they paid the pot (architecture.md section 20, "Paid, said
@@ -1540,22 +1410,18 @@ export const commands = {
       /** Receipts the claimant uploaded. */
       attachments: AttachmentList.optional(),
     }),
-    touches: ['paymentClaims'],
   }),
   /** The money arrived: the claim becomes the payment `entryId`, exactly as if recorded by hand. */
   confirmPaymentClaim: command({
     input: z.object({ claimId: PaymentClaimId, entryId: LedgerEntryId }),
-    touches: ['paymentClaims', 'ledger'],
   }),
   /** The money did not arrive: nothing reaches the caixa. */
   refusePaymentClaim: command({
     input: z.object({ claimId: PaymentClaimId, reason: EntryNote.optional() }),
-    touches: ['paymentClaims'],
   }),
   /** The claimant takes it back while nobody has decided. */
   withdrawPaymentClaim: command({
     input: z.object({ claimId: PaymentClaimId }),
-    touches: ['paymentClaims'],
   }),
   addCharge: command({
     input: z.object({
@@ -1569,7 +1435,6 @@ export const commands = {
       note: EntryNote.optional(),
       attachments: AttachmentList.optional(),
     }),
-    touches: ['ledger'],
   }),
   /**
    * Money spent and how it is divided. The server resolves the split to
@@ -1596,7 +1461,6 @@ export const commands = {
       attachments: AttachmentList.optional(),
       replacesId: LedgerEntryId.optional(),
     }),
-    touches: ['ledger'],
   }),
   /**
    * What the pot already held when the caixa began here: its cash, nobody's
@@ -1613,7 +1477,6 @@ export const commands = {
       attachments: AttachmentList.optional(),
       replacesId: LedgerEntryId.optional(),
     }),
-    touches: ['ledger'],
   }),
   /** A rateio: who shares its expenses. Organizers, or members when the group lets them record. */
   createPool: command({
@@ -1623,7 +1486,6 @@ export const commands = {
       name: z.string().trim().min(1).max(60),
       members: PoolMembers,
     }),
-    touches: ['pools'],
   }),
   /** Rename or change who is in. Someone with entries in it can be taken out: what they spent stays. */
   editPool: command({
@@ -1632,31 +1494,25 @@ export const commands = {
       name: z.string().trim().min(1).max(60),
       members: PoolMembers,
     }),
-    touches: ['pools'],
   }),
   reverseEntry: command({
     input: z.object({ entryId: LedgerEntryId, targetId: LedgerEntryId }),
-    touches: ['ledger'],
   }),
   chargeDropIns: command({
     input: z.object({ sessionId: SessionId }),
-    touches: ['ledger'],
   }),
   chargeMonthly: command({
     input: z.object({ groupId: GroupId, period: BillingPeriod }),
-    touches: ['ledger'],
   }),
   /** The session's court cost, paid from the pot and divided evenly among those present. */
   splitCourt: command({
     input: z.object({ entryId: LedgerEntryId, sessionId: SessionId }),
-    touches: ['ledger'],
   }),
 
   /* Polls and trust */
   castVote: command({
     /** A single-choice poll only (best goal). `null` takes the vote back. */
     input: z.object({ pollId: PollId, choiceId: PlayerId.nullable() }),
-    touches: ['polls'],
   }),
   /**
    * The actor's ranking of the best of a finished session, whole, replacing
@@ -1666,7 +1522,6 @@ export const commands = {
    */
   submitBallot: command({
     input: z.object({ sessionId: SessionId, pollId: PollId, ranking: Ranking }),
-    touches: ['polls'],
   }),
   /**
    * Close a day's poll before its deadline (48 hours after the day ends, when
@@ -1675,7 +1530,6 @@ export const commands = {
    */
   closePoll: command({
     input: z.object({ pollId: PollId }),
-    touches: ['polls'],
   }),
   /**
    * The actor's review of a player: the main score, and whatever attributes
@@ -1696,26 +1550,21 @@ export const commands = {
       overall: SkillScore,
       attributes: Attributes,
     }),
-    touches: ['reviews'],
   }),
   /** Its author takes a review back: it stays, and counts nowhere. */
   withdrawReview: command({
     input: z.object({ reviewId: ReviewId }),
-    touches: ['reviews'],
   }),
   vouchFor: command({
     input: z.object({ vouchId: VouchId, groupId: GroupId, playerId: PlayerId }),
-    touches: ['vouches'],
   }),
   claimProfile: command({
     input: z.object({ playerId: PlayerId }),
-    touches: ['players', 'people', 'playerLinks'],
     /* The claim is how a link-in guest gets an account in the first place. */
     anonymous: true,
   }),
   verifyIdentity: command({
     input: z.object({ playerId: PlayerId }),
-    touches: ['players'],
   }),
   /**
    * The person asks to have their data erased (C27.14, decision 65): their
@@ -1739,7 +1588,6 @@ export const commands = {
        */
       orphaning: z.array(GroupId).max(500).optional(),
     }),
-    touches: ['people', 'players'],
   }),
   /** Signing in again within the grace: everything as it was. Sent only at sign-in. */
   cancelErasure: command({
@@ -1748,7 +1596,6 @@ export const commands = {
       /** Every group where a Player holds the person aside: refused if one is missing. */
       groupIds: z.array(GroupId).max(500),
     }),
-    touches: ['people', 'players'],
   }),
   /**
    * The erasure itself, past the grace (or at once, `early`, when the
@@ -1767,7 +1614,6 @@ export const commands = {
    */
   restoreOrganizer: command({
     input: z.object({ groupId: GroupId, reason: OperatorReason }),
-    touches: ['players'],
   }),
   erasePerson: command({
     input: z.object({
@@ -1793,19 +1639,6 @@ export const commands = {
        */
       accountId: z.string().max(200).optional(),
     }),
-    touches: [
-      'people',
-      'players',
-      'playerLinks',
-      'photos',
-      'availabilities',
-      'vouches',
-      'groupInvitations',
-      'openCalls',
-      'media',
-      'attachments',
-      'mediaFiles',
-    ],
   }),
 
   /* Discovery */
@@ -1844,11 +1677,9 @@ export const commands = {
         note: PostNote.optional(),
       }),
     ]),
-    touches: ['openCalls'],
   }),
   closeCall: command({
     input: z.object({ callId: OpenCallId }),
-    touches: ['openCalls'],
   }),
   applyToCall: command({
     input: z.object({
@@ -1858,7 +1689,6 @@ export const commands = {
       /** A goalkeeper's own price for a session, instead of the offer. Refused by other calls. */
       asks: amount.optional(),
     }),
-    touches: ['openCalls'],
   }),
   /**
    * The organizer answers someone who asked. Accepting brings them in: an
@@ -1883,12 +1713,10 @@ export const commands = {
        */
       price: EntryCentavos.optional(),
     }),
-    touches: ['openCalls', 'attendances', 'players', 'competitions', 'matches'],
   }),
   /** The organizer asks someone who said they are free. Only players who posted can be asked. */
   inviteToCall: command({
     input: z.object({ callId: OpenCallId, playerId: PlayerId }),
-    touches: ['openCalls'],
   }),
   /** The player answers the group. Accepting has the effect of an accepted application. */
   answerInvitation: command({
@@ -1903,7 +1731,6 @@ export const commands = {
        */
       asks: amount.optional(),
     }),
-    touches: ['openCalls', 'attendances', 'players', 'competitions'],
   }),
   /**
    * Take back a request (the player), an invitation (the organizers), or a
@@ -1912,7 +1739,6 @@ export const commands = {
    */
   withdrawApplication: command({
     input: z.object({ callId: OpenCallId, playerId: PlayerId }),
-    touches: ['openCalls', 'attendances'],
   }),
   /**
    * The actor's own contact, one channel at a time, with who may see it.
@@ -1934,7 +1760,6 @@ export const commands = {
         entry: PlayerContact.shape.instagram.unwrap().nullable(),
       }),
     ]),
-    touches: ['players'],
   }),
   /** Tell the network you are free to play. Replaces the poster's earlier post. */
   postAvailability: command({
@@ -1946,11 +1771,9 @@ export const commands = {
       area: PlayerAvailability.shape.area,
       note: PostNote.optional(),
     }),
-    touches: ['availabilities'],
   }),
   withdrawAvailability: command({
     input: z.object({ availabilityId: AvailabilityId }),
-    touches: ['availabilities'],
   }),
 
   /* Competitions */
@@ -2027,7 +1850,6 @@ export const commands = {
        */
       players: z.array(PlayerId).max(maxCompetitionPlayers).optional(),
     }),
-    touches: ['competitions', 'matches', 'competitionLog', 'groups', 'players'],
   }),
   /**
    * Sign players up for a championship, or take them off, before or between
@@ -2047,7 +1869,6 @@ export const commands = {
         (input) => !input.add.some((id) => input.remove.includes(id)),
         'A player is added or removed, not both',
       ),
-    touches: ['competitions', 'competitionLog'],
   }),
   /**
    * Edit a competition's teams and rosters, compare-and-set like `changeTeams`.
@@ -2066,7 +1887,6 @@ export const commands = {
           { message: 'A team changes once' },
         ),
     }),
-    touches: ['competitions', 'matches', 'competitionLog'],
   }),
   /** Add a game to a table stage by hand. Its opposite is `discardMatch`. */
   scheduleCompetitionMatch: command({
@@ -2078,7 +1898,6 @@ export const commands = {
         plan: MatchPlan,
       })
       .refine(({ plan }) => plan.homeTeamId !== plan.awayTeamId, 'A team does not play itself'),
-    touches: ['matches', 'competitionLog'],
   }),
   /**
    * Change when, where or between whom games are played: one game, or a whole
@@ -2101,12 +1920,10 @@ export const commands = {
           'A game changes once',
         ),
     }),
-    touches: ['matches', 'competitionLog'],
   }),
   /** A W.O.: who did not come. The stage's rule gives the score. Taken back by `voidEvent`. */
   recordWalkover: command({
     input: z.object({ ...eventStamp, absent: z.enum(['home', 'away', 'both']) }),
-    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
   /**
    * A game that stopped before its end, and what it is worth: undecided,
@@ -2115,7 +1932,6 @@ export const commands = {
    */
   abandonMatch: command({
     input: z.object({ ...eventStamp, decision: AbandonDecision, minute: MatchMinute.optional() }),
-    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
   /**
    * A decision others act on: a withdrawal, points taken, a suspension, a late
@@ -2129,7 +1945,6 @@ export const commands = {
       reason: z.string().trim().min(1).max(280),
       body: RulingBody,
     }),
-    touches: ['rulings', 'matches', 'competitions', 'competitionLog'],
   }),
   /**
    * Change the format, compare-and-set on the whole list of stages. Played
@@ -2145,7 +1960,6 @@ export const commands = {
         .max(6)
         .refine((stages) => stagesProblem(stages) === undefined, 'Stages that cannot run'),
     }),
-    touches: ['competitions', 'matches', 'competitionLog'],
   }),
   /**
    * Timing, time zone, discipline, registration, availability and referees,
@@ -2157,7 +1971,6 @@ export const commands = {
       before: CompetitionSettings,
       after: CompetitionSettings,
     }),
-    touches: ['competitions', 'competitionLog'],
   }),
   /**
    * When it starts and when it ends, compare-and-set. A change never gives a
@@ -2179,7 +1992,6 @@ export const commands = {
         .refine((ids) => new Set(ids).size === ids.length, 'A game is listed once')
         .default([]),
     }),
-    touches: ['competitions', 'matches', 'competitionLog'],
   }),
   /**
    * The championship's own address, `/c/{slug}` (`address.ts`), or `null` to have none: setting
@@ -2191,7 +2003,6 @@ export const commands = {
    */
   setCompetitionAddress: command({
     input: z.object({ competitionId: CompetitionId, slug: Slug.nullable() }),
-    touches: ['competitions'],
   }),
   /**
    * A championship's name, game format and players per team, after it was
@@ -2217,13 +2028,11 @@ export const commands = {
           input.playersPerTeam !== undefined,
         'Nothing to change',
       ),
-    touches: ['competitions'],
   }),
   /* The championship's overview: its description and its awards. */
   /** What the organizers write about a championship, or `null` to take it away. */
   setCompetitionDescription: command({
     input: z.object({ competitionId: CompetitionId, description: Markdown.nullable() }),
-    touches: ['competitions'],
   }),
   /**
    * The actor's ranking for one award of a finished championship, whole,
@@ -2238,7 +2047,6 @@ export const commands = {
       award: CompetitionAward,
       ranking: Ranking,
     }),
-    touches: ['competitionPolls'],
   }),
   /**
    * An organizer closes the awards' vote before its days run out
@@ -2248,7 +2056,6 @@ export const commands = {
    */
   closeCompetitionVote: command({
     input: z.object({ competitionId: CompetitionId }),
-    touches: ['competitions'],
   }),
   /**
    * The venues and courts the games use, the main venue first (`null`: none
@@ -2260,7 +2067,6 @@ export const commands = {
       before: z.object({ main: VenueId.nullable(), uses: VenueUses }),
       after: z.object({ main: VenueId.nullable(), uses: VenueUses }),
     }),
-    touches: ['competitions'],
   }),
   /* Media: photos and videos of a pelada or a championship (architecture.md section 24) */
   /**
@@ -2278,7 +2084,6 @@ export const commands = {
       match: MediaMatch.optional(),
       players: MediaPlayers,
     }),
-    touches: ['media'],
   }),
   /**
    * Changes what is said about a media item: each field present is set, and
@@ -2292,16 +2097,13 @@ export const commands = {
       match: MediaMatch.nullable().optional(),
       players: MediaPlayers.optional(),
     }),
-    touches: ['media'],
   }),
   /** Takes a media item down. Kept, so it can be put back. */
   removeMedia: command({
     input: z.object({ mediaId: MediaId }),
-    touches: ['media'],
   }),
   restoreMedia: command({
     input: z.object({ mediaId: MediaId }),
-    touches: ['media'],
   }),
   /** Pins a note on a media item. Anyone who may add media to its group. */
   addMediaNote: command({
@@ -2316,7 +2118,6 @@ export const commands = {
         text: MediaNoteText,
       })
       .refine(spanIsOrdered, 'A note ends after it starts'),
-    touches: ['mediaNotes'],
   }),
   /** Moves a note, retimes it or rewrites it. `null` clears a time. Its author, or an organizer. */
   editMediaNote: command({
@@ -2328,20 +2129,16 @@ export const commands = {
       until: VideoTime.nullable().optional(),
       text: MediaNoteText.optional(),
     }),
-    touches: ['mediaNotes'],
   }),
   removeMediaNote: command({
     input: z.object({ noteId: MediaNoteId }),
-    touches: ['mediaNotes'],
   }),
   restoreMediaNote: command({
     input: z.object({ noteId: MediaNoteId }),
-    touches: ['mediaNotes'],
   }),
   /** The actor has read a competition's notices, up to now. */
   markNoticesSeen: command({
     input: z.object({ competitionId: CompetitionId }),
-    touches: ['noticesSeen'],
   }),
   /**
    * Links competitions as the divisions of a series' first season, best
@@ -2358,7 +2155,6 @@ export const commands = {
         .max(10)
         .refine((ids) => new Set(ids).size === ids.length, 'A competition is one division'),
     }),
-    touches: ['series', 'competitions'],
   }),
   /**
    * The next season of a series: one new competition per division, with the
@@ -2374,7 +2170,6 @@ export const commands = {
         .min(1)
         .max(10),
     }),
-    touches: ['competitions', 'matches', 'competitionLog'],
   }),
 
   /*
@@ -2391,41 +2186,10 @@ export const commands = {
    */
   deleteSession: command({
     input: z.object({ sessionId: SessionId }),
-    touches: [
-      'sessions',
-      'attendances',
-      'teams',
-      'nextMatches',
-      'teamDrafts',
-      'tallies',
-      'matches',
-      'matchEvents',
-      'polls',
-      'media',
-      'mediaNotes',
-      'openCalls',
-      'invites',
-      'bookings',
-    ],
   }),
   /** The opposite of `deleteSession`. A court given back stays given back. */
   restoreSession: command({
     input: z.object({ sessionId: SessionId }),
-    touches: [
-      'sessions',
-      'attendances',
-      'teams',
-      'nextMatches',
-      'teamDrafts',
-      'tallies',
-      'matches',
-      'matchEvents',
-      'polls',
-      'media',
-      'mediaNotes',
-      'openCalls',
-      'invites',
-    ],
   }),
   /**
    * A championship, with its games, rulings and log. Courts booked for it are
@@ -2434,36 +2198,9 @@ export const commands = {
    */
   deleteCompetition: command({
     input: z.object({ competitionId: CompetitionId }),
-    touches: [
-      'bookings',
-      'competitions',
-      'teamDrafts',
-      'matches',
-      'matchEvents',
-      'rulings',
-      'competitionLog',
-      'noticesSeen',
-      'competitionPolls',
-      'media',
-      'mediaNotes',
-      'openCalls',
-    ],
   }),
   restoreCompetition: command({
     input: z.object({ competitionId: CompetitionId }),
-    touches: [
-      'competitions',
-      'teamDrafts',
-      'matches',
-      'matchEvents',
-      'rulings',
-      'competitionLog',
-      'noticesSeen',
-      'competitionPolls',
-      'media',
-      'mediaNotes',
-      'openCalls',
-    ],
   }),
   /**
    * The whole group: its members, peladas, championships, caixa and media
@@ -2473,11 +2210,9 @@ export const commands = {
    */
   deleteGroup: command({
     input: z.object({ groupId: GroupId }),
-    touches: [...groupScoped, 'bookings'],
   }),
   restoreGroup: command({
     input: z.object({ groupId: GroupId }),
-    touches: groupScoped,
   }),
   /**
    * A place nobody uses: no pelada, championship, usual day or booking
@@ -2485,16 +2220,13 @@ export const commands = {
    */
   deleteVenue: command({
     input: z.object({ venueId: VenueId }),
-    touches: ['venues', 'venueChanges', 'venueMedia', 'clubs'],
   }),
   restoreVenue: command({
     input: z.object({ venueId: VenueId }),
-    touches: ['venues', 'venueChanges', 'venueMedia', 'clubs'],
   }),
   /** Ends an invite link now. Who already joined by it stays. */
   revokeInvite: command({
     input: z.object({ inviteId: InviteId }),
-    touches: ['invites'],
   }),
   /**
    * What the day's court costs, which those present share. It changes until the day is
@@ -2503,7 +2235,6 @@ export const commands = {
    */
   setSessionCourtCost: command({
     input: z.object({ sessionId: SessionId, courtCost: EntryCentavos }),
-    touches: ['sessions'],
   }),
 
   /* People already in the app (people.ts; architecture.md section 6) */
@@ -2530,7 +2261,6 @@ export const commands = {
        */
       linkPlayerId: PlayerId.optional(),
     }),
-    touches: ['groupInvitations'],
   }),
   /**
    * By the person invited. Accepting makes them a member Player, or links the
@@ -2543,19 +2273,16 @@ export const commands = {
       take: z.array(PersonTrait).max(PersonTrait.options.length).optional(),
     }),
     /* The invitation itself closes: without it, the page answering would still show it waiting. */
-    touches: [...groupScoped, 'groupInvitations', 'players', 'people'],
   }),
   /** By an organizer of the group, while it waits. */
   withdrawGroupInvitation: command({
     input: z.object({ invitationId: GroupInvitationId }),
-    touches: ['groupInvitations'],
   }),
 
   /* Beyond normal time (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"): none of it is play. */
   /** Extra time began. Refused while one stands. */
   recordPeriod: command({
     input: z.object({ ...eventStamp, ...periodInput }),
-    touches: ['matchEvents'],
   }),
   /**
    * The running clock stops (`running` false) or goes on (`running` true).
@@ -2563,7 +2290,6 @@ export const commands = {
    */
   recordClock: command({
     input: z.object({ ...eventStamp, running: z.boolean() }),
-    touches: ['matchEvents'],
   }),
   /**
    * A shoot-out. With neither `score` nor `kicks` it starts, live. With `score`
@@ -2575,12 +2301,10 @@ export const commands = {
     input: z
       .object({ ...eventStamp, ...shootoutInput })
       .refine(notScoreAndKicks, 'A shoot-out is its score or its kicks, not both'),
-    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
   /** One kick of the match's standing shoot-out, live. */
   recordKick: command({
     input: z.object({ ...eventStamp, ...kickInput.shape }),
-    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
   /**
    * Edit a kick, as `amendEvent` edits a line of play: a void of it and its new
@@ -2594,7 +2318,6 @@ export const commands = {
       replacementId: MatchEventId,
       content: kickInput.omit({ shootoutId: true, order: true }),
     }),
-    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
 } as const
 

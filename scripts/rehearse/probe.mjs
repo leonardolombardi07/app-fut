@@ -110,9 +110,8 @@ async function uses(who, { cookie, acts }) {
       cookie,
     ),
   )
-  const listed = await call('/api/v1/players', undefined, cookie, 'GET')
-  if (!say(`${who} reads the players`, listed)) return
-  const { rows: players } = JSON.parse(await fullList(cookie))
+  const players = await playersOf(who, cookie)
+  if (players === undefined) return
   const guest = players.find(
     (player) => player.groupId !== undefined && player.personId === undefined,
   )
@@ -131,15 +130,43 @@ async function uses(who, { cookie, acts }) {
       cookie,
     ),
   )
-  say(`${who} reads the players again`, await call('/api/v1/players', undefined, cookie, 'GET'))
+  await playersOf(`${who} again`, cookie)
 }
 
-/* `call` keeps a short excerpt for the log; the list itself is read whole. */
-async function fullList(cookie) {
-  const answer = await fetch(`${apiUrl}/api/v1/players`, {
+/**
+ * The Players of the account's groups, as a screen reads them: its groups
+ * (`myGroups`), then each group's core subject. `call` keeps a short excerpt
+ * for the log; the answers themselves are read whole.
+ */
+async function playersOf(who, cookie) {
+  const asked = await readWhole('/api/v1/queries/myGroups', { input: {} }, cookie)
+  if (!say(`${who} reads their groups`, asked)) return undefined
+  const groups = asked.body.result.groups.map((group) => group.groupId)
+  if (groups.length === 0) return []
+  const read = await readWhole(
+    '/api/v1/subjects',
+    { subjects: groups.slice(0, 20).map((group) => ({ key: `core:${group}` })) },
+    cookie,
+  )
+  if (!say(`${who} reads the players`, read)) return undefined
+  return read.body.subjects.flatMap((subject) =>
+    subject.kind === 'whole' ? (subject.rows.players ?? []) : [],
+  )
+}
+
+async function readWhole(path, body, cookie) {
+  const answer = await fetch(apiUrl + path, {
+    method: 'POST',
     headers: { ...headers, cookie },
+    body: JSON.stringify(body),
   })
-  return await answer.text()
+  const text = await answer.text()
+  const ok = answer.status >= 200 && answer.status < 300
+  return {
+    status: answer.status,
+    text: text.slice(0, 300),
+    body: ok ? JSON.parse(text) : undefined,
+  }
 }
 
 const sessions = existsSync(sessionsFile)

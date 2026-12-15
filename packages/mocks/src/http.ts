@@ -278,7 +278,13 @@ export function createHttpHandlers(
     http.get('*/api/v1/:resource', async ({ params, request }) => {
       const query = new URL(request.url).searchParams
       const subject = query.get('subject')
-      if (subject === null) return toResponse(backend.list(String(params.resource)))
+      /* Whole lists are not answered any more (docs/operations.md, "The old lists"). */
+      if (subject === null) {
+        return toResponse({
+          status: 404,
+          body: { error: { code: 'notFound', message: 'No such path' } },
+        })
+      }
       return answerOf(
         await backend.historyPage(
           String(params.resource),

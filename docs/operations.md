@@ -708,8 +708,9 @@ the header of `apps/api/scripts/release-window.mjs`).
 | A two-hop release failed | Gated, keep the window closed. Forward: fix and run it again. Back: restore from `pre-release/<commit>`, promote the deployments the run began with, then open | The builds before cannot read a store migrated past them ("Two hops in one release") |
 
 A rollback never touches the database. Never promote a deployment from before the two-hop
-release of 2026-12-14 (its via web app aside, which that run deployed for this): it cannot
-read the store that release left. Vercel stops
+release of 2026-12-14: it cannot read the store that release left. Nor that run's via web app
+(dedc8211): like every web build before it, it reads only the whole lists, which the API no
+longer answers ("The old lists"). Vercel stops
 auto-assigning the production address after an Instant Rollback until a deployment is promoted
 again; the release job promotes explicitly, so the next release takes the address back. Never
 roll the API back alone while the web app of its release is promoted: that web app may need
@@ -1170,6 +1171,15 @@ already polls fast.
 - Vercel's Hobby plan takes 5,000 uploaded files a day, and a release that meets the limit
   stops at its deploy, after its migrations. The four deploys upload one archive
   (`--archive=tgz`), which counts as one file.
+
+## The old lists
+
+Whole lists (`GET /api/v1/<resource>` with no `subject`) are gone since the release after
+2026-12-14: `404`, as any unknown path. Only a web build from before 2026-12-14 asked for them.
+A tab of one left open keeps what it shows and reads nothing new; its money commands are
+refused before anything is written (it sends them one by one, today's build as a batch), shown
+as "check and try again". Reloading it fixes all of it. Never roll the web app back to
+such a build ("Rolling back").
 
 ## Sign-in
 

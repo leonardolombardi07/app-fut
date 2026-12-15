@@ -1,7 +1,6 @@
 import { ApiRequestError } from '@repo/api-client'
 import {
   ApiError,
-  commands,
   type BatchOutcome,
   type CommandInput,
   type CommandName,
@@ -305,7 +304,7 @@ function settle(commandId: string, settled: Settled): void {
     else askHeldAgain()
     const waiting = shown.get(commandId)?.waiting
     if (waiting !== undefined) {
-      const asked = askNamedAgain(waiting.name)
+      const asked = askNamedAgain(settled.wrote)
       /*
        * Only rows in a history kind wait for the lists: those are read by
        * query, not held. A board tap's rows are all in held subjects, so its
@@ -347,15 +346,13 @@ function notSavedHere(count: number, listed: boolean): void {
 }
 
 /**
- * The named queries answered from what an applied command touches: the
- * account's own writes are not heard back on the socket, so each tab asks
- * them itself, as a confirmed command does (`send.ts`). A tagged answer still
- * current costs a `304`. Dynamic: the named queries reach the store.
+ * The named queries and history pages answered from what an applied command
+ * wrote: the account's own writes are not heard back on the socket, so each
+ * tab asks them itself, as a confirmed command does (`send.ts`). A tagged
+ * answer still current costs a `304`. Dynamic: the named queries reach the store.
  */
-function askNamedAgain(name: string): Promise<void> {
-  if (!isCommandName(name)) return Promise.resolve()
-  const { touches } = commands[name]
-  return import('../named-queries').then(({ askAgain }) => askAgain(touches), reportCaught)
+function askNamedAgain(wrote: readonly Wrote[]): Promise<void> {
+  return import('../named-queries').then(({ askAfterWrite }) => askAfterWrite(wrote), reportCaught)
 }
 
 /**
@@ -374,11 +371,6 @@ function whenAskedAfter(commandId: string): Promise<void> {
     asked,
     new Promise<void>((resolve) => setTimeout(resolve, askedWaitAtMostMs)),
   ])
-}
-
-/** A kept command's name is a string: one of another build may be gone from this contract. */
-function isCommandName(name: string): name is CommandName {
-  return Object.hasOwn(commands, name)
 }
 
 /** List a command as not sent, or as refused and kept: from what this tab shows, else from storage. */

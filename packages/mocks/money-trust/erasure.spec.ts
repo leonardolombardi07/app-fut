@@ -4,7 +4,6 @@ import {
   ErasureId,
   erasureCommandId,
   GroupInvitation,
-  Instant,
   Media,
   MediaFile,
   OpenCall,
@@ -12,8 +11,6 @@ import {
   PhotoId,
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
-import { listAsRead } from '../src/list-as-read'
-import { readerOf } from '../src/standing'
 import { appendsOnly, harness, ids, people, subjectEpoch, type Harness } from './fixture'
 
 /*
@@ -858,16 +855,13 @@ describe('an invitation to someone on their way out (C27.16 crossing)', () => {
     )
     return { answer, cards }
   }
-  function keys(rows: readonly unknown[] | undefined): string[] {
-    return (rows ?? []).map((row) => String(Reflect.get(Object(row), 'id')))
-  }
   /** The status of the outsider's invitation among these rows, or none. */
   function statusOf(rows: readonly unknown[] | undefined): unknown {
     const row = (rows ?? []).find((item) => Reflect.get(Object(item), 'id') === 'inv-out')
     return row === undefined ? undefined : Reflect.get(Object(row), 'status')
   }
 
-  it('withdraws what asks them, so no card travels, by whole read, since, list and wrote; the cancel asks again', async () => {
+  it('withdraws what asks them, so no card travels, by whole read, since and wrote; the cancel asks again', async () => {
     const world = harness({ subjects: true })
     inviteOutsider(world)
     const before = await asAdmin(world)
@@ -911,11 +905,6 @@ describe('an invitation to someone on their way out (C27.16 crossing)', () => {
           : undefined
     expect(statusOf(told)).toBe('withdrawn')
     expect(since.cards).not.toContain(people.outsider)
-    /* The list as the API answers it, by the same rules: no Person, the invitation withdrawn. */
-    const reader = readerOf(world.db, people.admin)
-    const at = Instant.parse(world.db.get('groupInvitations', 'inv-out')?.invitedAt ?? '')
-    expect(statusOf(listAsRead(reader, world.db, 'groupInvitations', at))).toBe('withdrawn')
-    expect(keys(listAsRead(reader, world.db, 'people', at))).not.toContain(people.outsider)
     /* Signing in again asks again, and the card comes back. */
     world.ok('cancelErasure', { erasureId: 'erasure-o', groupIds: [group] }, 'outsider')
     const after = await asAdmin(world)
