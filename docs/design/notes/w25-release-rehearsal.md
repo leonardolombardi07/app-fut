@@ -23,81 +23,77 @@ The branch `claude/w25-rehearsal` is staging e6678ee5 with three branches merged
 
 ## How to run it
 
+Since C27.22 (owner decision 62, 2026-12-14) the script rehearses one release: what production runs now, then the candidate. The chain of the earlier plan (`prod` at `73e808bf` through `r21`, and `-Candidate`'s two hops through `dedc8211`) is in git history up to `d7ec62da`; the readings below are from it. When to run it is in `docs/operations.md`, "Deploying": every release that changes the database.
+
 ```powershell
-.\scripts\rehearse.ps1 -Data "$env:TEMP\app-fut-rehearsal"
+.\scripts\rehearse.ps1 -Candidate <sha> -Data "$env:TEMP\app-fut-rehearsal"
 ```
 
-`.\scripts\rehearse.ps1` runs the whole chain. It checks out each release's commit in a worktree
-of its own (`-Steps`, never this one), installs when the lockfile changed, and builds the API
-(`build:development`). For each release it then does what `release.yml` does, in that order:
+- **Production's commit** is what its API's public address reports (`https://app-fut-api.vercel.app/api/health`, the commit `release.yml` reads), unless `-Production <sha>` names it. It must be a commit of this history and an ancestor of the candidate; unknown stops the run. Nothing in the script names a commit, so nothing goes stale with the next release.
+- **The candidate** defaults to this checkout's `HEAD`. The script prints whether it adds a migration, changes `upgrades.ts` or changes `rowShape`.
 
-1. `db:check` with `SHAPE_BASE` set to the release before.
-2. The migrations on a copy, then on the folder.
-3. Start the API, run `migrate.mjs upgrade`, then `health --expect current`.
+It checks out each step's commit in a worktree of its own (`-Steps`, never this one), installs when the lockfile changed, and builds the API (`build:development`, which writes sign-in links to its log). Then:
 
-Around those steps it adds:
+1. **`prod`**: production's migrations on an empty folder; its API; the fixture imported, moved to the typed engine and verified; production's row upgrades (a fixture older than production's build is brought forward here); `health --expect current --commit <production>`.
+2. **`release`**: `db:check` with `SHAPE_BASE` set to production's commit; the plan's queries (`-Checks`), before; the migrations on a copy, then on the folder; its API; its row upgrades; `health --expect current --commit <candidate>`. Then:
+   - the probe (`scripts/rehearse/probe.mjs`): the organizer reads themself and writes, someone new signs up;
+   - the game pages (`scripts/rehearse/game-pages.mjs`), below;
+   - the queries after, and no invalid index;
+   - the rollback: production's build on what the release left must serve (`current`, or `ahead` when the release migrated) and be writable, and the probe runs on it too.
+3. A snapshot of the folder after each step, in `<Data>\after-<step>`.
 
-- the plan's read-only SQL, before and after (`scripts/rehearse/report.mjs`, one JSON line per
-  query);
-- assertions on the upgrades, the shape and invalid indexes;
-- a rollback check: the previous build on the new data must be healthy and writable;
-- a snapshot of the folder in `<Data>\after-<id>`.
+`release.yml` does the migrations, upgrades and health on a one-day Neon copy too, but signs no one in and asks no page; the probe, the game pages and the rollback are what only this run checks.
 
-From release 18 a step may carry `Probe`: `scripts/rehearse/probe.mjs` runs on the release and on its rollback. The accounts earlier probes signed in read themselves (the organizer also writes), and someone new signs up. `health` reads no account, so only this catches a build that names a dropped column of `auth_user`. A sign-up with no profile has no Person, so it reads and does not act. Links are asked sparingly: the API allows one a minute per address, and five per machine until a quiet minute.
+**The game pages.** `game-pages.mjs` reads every game of the fixture's championships with app-minted ids, as the organizer and as a member who joins Quinta by its open invite: the `cup:` subject (games and events), each game's media and reviews by its id, the championship's media, and the reader's own reviews (`reviewer=`), as the review card does. A championship with a game played must show events. Any refusal fails the step, and so does reaching no game id longer than 100 characters. It failed on `164e7ead` (24 refusals of the 115-character league ids) and passed on `3c7ad5ad` (C27.20b).
 
 Other modes:
 
-- `-From r09 -To r09` runs one release on what the earlier ones left.
-- `-Look` pauses after each release with the app up at http://127.0.0.1:3400.
-- `-Show r17` serves one release again on a copy of its snapshot. `-Stop` ends it.
+- `-From release` runs the candidate again on what the `prod` step left.
+- `-Look` pauses after each step with the app up at http://127.0.0.1:3400.
+- `-Show release` serves a step again on a copy of its snapshot. `-Stop` ends it.
+- `-Checks a,b` adds the plan's read-only queries (`scripts/rehearse/report.mjs`) before and after the candidate. The baseline (`meta`, `upgrades`, `migrations`, `invalid`) is always read.
 
 On a machine shared with other sessions, run the whole script under the heavy lock, since it
 installs and builds:
 
 ```bash
-bash "<notes>/heavy-lock.sh" run "<session>: release rehearsal" -- env NODE_OPTIONS=--max-old-space-size=6144 powershell -NoProfile -File scripts/rehearse.ps1 -Data "$TEMP/app-fut-rehearsal" > rehearse.log 2>&1
+bash "<notes>/heavy-lock.sh" run "<session>: release rehearsal" -- env NODE_OPTIONS=--max-old-space-size=6144 powershell -NoProfile -File scripts/rehearse.ps1 -Candidate <sha> -Data "$TEMP/app-fut-rehearsal" > rehearse.log 2>&1
 ```
 
 Two limits:
 
-- Ports 3400 and 3401 are fixed for the web app and the API.
+- Ports 3400 and 3401 are the defaults for the web app and the API (`-WebPort`, `-ApiPort`).
 - Each `-Show` needs a new sign-in. Use `/entrar` with `organizer@rehearsal.test`. The link is in
   `<Data>\logs\show-<id>.api.log`.
 
 The script clears every database, Neon, Vercel, Sentry, storage, email and auth variable. It
 refuses any store that is not `pglite://` and writes its own secrets into `<Data>\secrets.json`.
+Reading production's commit is one anonymous `GET` of its public health address; nothing else
+leaves the machine.
 
-The starting data is `scripts/rehearse/production-shape.ndjson`. It was exported by production's
-own build (73e808bf, `backend.mjs export`) after these test writes through production's app:
+### The fixture
 
-- the seed;
+The starting data is `scripts/rehearse/production-shape.ndjson`, exported by production's own build (`backend.mjs export`). It holds:
+
+- the sample data;
 - `organizer@rehearsal.test` signed in and claimed player-leo;
 - a member removed;
-- a pelada started and finished, which wrote an open poll and a court entry.
+- a pelada started and finished, which wrote an open poll and a court entry;
+- two championships made through production's API with the ids the app mints (C27.20): "Copa do Dono", a league of four in Quinta with rosters (one game finished with goals, one in play, one won by walkover, three not started; its game ids are 115 characters long), and "Mata-mata do Dono", a knockout of four (two semifinals, not started).
 
-Each early upgrade therefore has rows to change. The import is followed by `move` and `verify` to
-the typed engine (`-Engine`, finding 9).
+It holds no session, link or token, and no account or command a rehearsal's probes made.
 
-Then two championships, made through production's API (73e808bf) with the ids the app mints (C27.20). Before them no id in the fixture ran past 100 characters, so no rehearsal met a real championship game:
-
-- "Copa do Dono", a league of four in Quinta with rosters: one game finished with goals, one in play, one won by walkover, three not started. Its game ids are 115 characters long.
-- "Mata-mata do Dono", a knockout of four: two semifinals, not started.
-
-`scripts/rehearse/championship-shape.mjs` makes them, with fixed ids, command ids and times. To make them again:
-
-1. Run production's migrations on an empty PGlite folder.
-2. Start production's API on it (a build with no mail writes the sign-in link to its log).
-3. `backend.mjs import` the fixture as it was, then `backend.mjs export` (before).
-4. Run the script, then `backend.mjs export` (after).
-5. Keep the fixture's lines and append what the second export gained (43 lines: 11 commands, the competitions, their games, events and log, `_processed`). Set the meta line's `seq` to the new one (16).
-
-No account, session or link is added.
-
-`-Candidate <sha>` runs the two hops `release.yml` takes instead of the chain: `prod`, then `via` (`dedc8211`, every migration and upgrade at once), then `release` at `<sha>`. Both take the probe. The first hop takes `release.yml`'s row-shape check (`shape-check.mjs --at <via> --two-hops`, from this checkout) instead of `db:check`, and no rollback check: production's build cannot read what via writes, which is why the store is closed meanwhile. `release` also takes `GamePages` (`scripts/rehearse/game-pages.mjs`): it reads every game of the fixture's championships with app-minted ids, as the organizer and as a member who joins Quinta by its open invite. It reads the `cup:` subject (games and events), the game's media and reviews by its id, and the championship's media by its id, and the reader's own reviews (`reviewer=`), as the review card does. A championship with a game played must show events. Any refusal fails the step, and so does reaching no game id longer than 100 characters. `via` is not asked: it has the same 100-character cap, but it serves only the closed window, under production's web, which asks no history by game.
+**How it moves with production.** A later build imports an older export (`transfer.ts` accepts any row shape it reads) and its row upgrades bring the rows forward, so the fixture keeps working as production moves. After a release that changed the database ships, write it again as the new production exports it, and commit the change:
 
 ```powershell
-.\scripts\rehearse.ps1 -Candidate <sha> -Data "$env:TEMP\app-fut-hops"
+.\scripts\rehearse.ps1 -To prod -Refresh -Data "$env:TEMP\app-fut-rehearsal"
 ```
+
+**Proven 2026-12-14** (C27.22): `-Production f849ab12 -Candidate 56d36e37` (staging's tip, docs only, so nothing migrated) passed every check in 38 s warm: 2 championships, 16 game reads, longest id 115, production's build rolled back and writable. `-ProductionHealth` pointed at a local f849ab12 API read `f849ab12b591` and resolved it; `-To prod -Refresh` re-exported the fixture identical but for the meta line's time and epoch.
+
+`-Refresh` exports the `prod` step's store into the fixture after production's row upgrades and before any probe. It refuses with `-Copy`, `-Seed`, `-From` or `-Show`.
+
+**History.** It was first exported by `73e808bf` after the test writes above (the championships through `scripts/rehearse/championship-shape.mjs`, with fixed ids, command ids and times). On 2026-12-14 (C27.22) it was carried across the two hops production took (`73e808bf`, `dedc8211`, `f849ab12`, with no probe) and exported by `f849ab12`. To make the championships again on some build: run its migrations on an empty folder, start its API (a development build), import the fixture, run `championship-shape.mjs <api url> <web url> <api log>`, and export.
 
 ## What each release showed
 

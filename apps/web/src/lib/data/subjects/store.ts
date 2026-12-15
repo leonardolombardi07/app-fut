@@ -1207,6 +1207,8 @@ export function applyWrote(wrote: readonly Wrote[]): void {
   const origin = currentClientId()
   fakePublish(wrote.map((entry) => ({ subject: entry.subject, version: entry.version, origin })))
   const inPlace: SubjectsAnswer['subjects'] = []
+  /* Who a write brought into view (a new invitation's person, C27.16), as a read names them. */
+  const named: SubjectsAnswer['named'] = {}
   for (const entry of wrote) {
     const key = SubjectKey.safeParse(entry.subject)
     if (!key.success) continue
@@ -1227,11 +1229,14 @@ export function applyWrote(wrote: readonly Wrote[]): void {
         changed: entry.changed,
         gone: entry.gone,
       })
+      for (const [resource, rows] of Object.entries(entry.named ?? {})) {
+        named[resource] = [...(named[resource] ?? []), ...rows]
+      }
     } else wanted.add(key.data)
   }
   const epoch = index.epoch
   if (inPlace.length > 0 && epoch !== undefined) {
-    apply({ epoch, subjects: inPlace, named: {} })
+    apply({ epoch, subjects: inPlace, named })
   }
   changed()
   void pump()

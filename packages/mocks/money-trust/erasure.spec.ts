@@ -4,6 +4,7 @@ import {
   ErasureId,
   erasureCommandId,
   GroupInvitation,
+  Instant,
   Media,
   MediaFile,
   OpenCall,
@@ -11,6 +12,8 @@ import {
   PhotoId,
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
+import { listAsRead } from '../src/list-as-read'
+import { readerOf } from '../src/standing'
 import { appendsOnly, harness, ids, people, subjectEpoch, type Harness } from './fixture'
 
 /*
@@ -182,9 +185,12 @@ describe('their code', () => {
   it('finds nobody while the request waits, and comes back with a cancel', () => {
     const world = harness()
     world.ok('setPersonCode', { code: 'BRUN2345' }, 'member')
+    /* Minted by the server (C27.16): the one they were given. */
+    const code = world.person('member')?.code ?? ''
+    expect(code).not.toBe('')
     /* The other group's organizer looks the member up by the code they were given. */
     function found() {
-      const answer = world.query('findPeople', { groupId: other, text: 'BRUN2345' }, 'otherAdmin')
+      const answer = world.query('findPeople', { groupId: other, text: code }, 'otherAdmin')
       return 'body' in answer && 'result' in answer.body ? JSON.stringify(answer.body.result) : ''
     }
     expect(found()).toContain(people.member)
@@ -192,19 +198,51 @@ describe('their code', () => {
     expect(world.person('member')?.code).toBeUndefined()
     expect(found()).not.toContain(people.member)
     world.ok('cancelErasure', { erasureId: 'erasure-1', groupIds: [group] }, 'member')
-    expect(world.person('member')?.code).toBe('BRUN2345')
+    expect(world.person('member')?.code).toBe(code)
     expect(found()).toContain(people.member)
   })
 
   it('stays with whoever took it meanwhile: the cancel gives none back', () => {
     const world = harness({ shared: true })
     world.ok('setPersonCode', { code: 'BRUN2345' }, 'member')
+    const code = world.person('member')?.code
+    if (code === undefined) throw new Error('no code minted')
     ask(world, 'erasure-1', [group, other])
-    world.ok('setPersonCode', { code: 'BRUN2345' }, 'outsider')
+    /*
+     * A code is minted fresh, but a replay keeps the one it logged (C27.16):
+     * the freed code can come back to someone else while the request waits.
+     */
+    const outsider = world.person('outsider')
+    if (outsider === undefined) throw new Error('fixture')
+    world.db.put('people', { ...outsider, code })
     world.ok('cancelErasure', { erasureId: 'erasure-1', groupIds: [group, other] }, 'member')
     expect(world.person('member')?.code).toBeUndefined()
-    expect(world.person('outsider')?.code).toBe('BRUN2345')
+    expect(world.person('outsider')?.code).toBe(code)
     expect(world.player('member')?.personId).toBe(people.member)
+  })
+})
+
+describe('a code replayed from the log (C27.16 crossing)', () => {
+  it('sets none while the request waits, and none for someone erased: nobody finds them by it', () => {
+    const world = harness({ shared: true })
+    world.ok('setPersonCode', { code: 'BRUN2345' }, 'member')
+    const logged = world.idsTaken()
+    ask(world, 'erasure-1', [group, other])
+    const rows = world.snapshot()
+    const held = world.replay('setPersonCode', { code: 'BRUN2345' }, 'member', logged)
+    expect(held.response).toMatchObject({ status: 409 })
+    expect(world.snapshot()).toBe(rows)
+    world.ok(
+      'erasePerson',
+      { erasureId: 'erasure-1', groupIds: [group, other], photoIds: [], early: true },
+      'member',
+      erasureCommandId(ErasureId.parse('erasure-1')),
+    )
+    const after = world.snapshot()
+    const gone = world.replay('setPersonCode', { code: 'BRUN2345' }, 'member', logged)
+    expect(gone.response.status).not.toBe(204)
+    expect(world.snapshot()).toBe(after)
+    expect(world.person('member')).toBeUndefined()
   })
 })
 
@@ -369,7 +407,7 @@ describe('day 8: erasing for good', () => {
   it('ends each link for good and takes what was theirs; history and money stay', () => {
     const world = harness()
     seedTheirs(world)
-    ask(world, 'erasure-1', [group])
+    ask(world, 'erasure-1', [group, other])
     world.at(due)
     const owed = balances(world.ledger())
     const added = appendsOnly(world, () => {
@@ -390,9 +428,9 @@ describe('day 8: erasing for good', () => {
     expect(world.db.get('photos', photoId)).toBeUndefined()
     expect(world.db.get('availabilities', 'post-1')).toBeUndefined()
     expect(world.db.get('vouches', 'vouch-1')).toBeUndefined()
+    /* Withdrawn already by the request, and left so. */
     expect(world.db.get('groupInvitations', 'invitation-1')).toMatchObject({
       status: 'withdrawn',
-      closedAt: due,
     })
     expect(world.db.get('openCalls', 'call-1')?.applications).toEqual([
       expect.objectContaining({ playerId: people.member, status: 'withdrawn' }),
@@ -405,7 +443,7 @@ describe('day 8: erasing for good', () => {
   it('waits out the grace unless the operator erases early, and runs once', () => {
     const world = harness()
     seedTheirs(world)
-    ask(world, 'erasure-1', [group])
+    ask(world, 'erasure-1', [group, other])
     const input = { erasureId: 'erasure-1', groupIds: [group, other], photoIds: [photoId] }
     world.refused('erasePerson', input, 'member', 'conflict')
     erase(world, { early: true })
@@ -420,7 +458,7 @@ describe('day 8: erasing for good', () => {
     seedTheirs(world)
     const input = { erasureId: 'erasure-1', groupIds: [group, other], photoIds: [photoId] }
     world.refused('erasePerson', input, 'member', 'conflict')
-    ask(world, 'erasure-1', [group])
+    ask(world, 'erasure-1', [group, other])
     world.at(due)
     world.refused('erasePerson', { ...input, erasureId: 'erasure-9' }, 'member', 'conflict')
     world.refused('erasePerson', { ...input, groupIds: [other] }, 'member', 'invalid')
@@ -480,7 +518,7 @@ describe('day 8: erasing for good', () => {
         at,
       }),
     )
-    ask(world, 'erasure-1', [group])
+    ask(world, 'erasure-1', [group, other])
     world.at(due)
     const unused = [
       { kind: 'photo', id: 'photo-never', playerId: 'p-never' },
@@ -534,7 +572,7 @@ describe('day 8: erasing for good', () => {
   it('never gives the id of an erased person to someone claiming their old profile', () => {
     const world = harness()
     seedTheirs(world)
-    ask(world, 'erasure-1', [group])
+    ask(world, 'erasure-1', [group, other])
     world.at(due)
     erase(world)
     /* The member's Player shares their id (a profile from before Person and Player). */
@@ -735,6 +773,34 @@ describe('an organizer by the operator (restoreOrganizer)', () => {
     )
   })
 
+  it("keeps the opening the erased organizer recorded: the pot's cash, under their Player", () => {
+    const world = harness()
+    world.ok(
+      'recordOpening',
+      { entryId: 'open', groupId: group, amount: 34000, date: '2026-12-01' },
+      'admin',
+    )
+    world.ok(
+      'requestErasure',
+      { erasureId: 'erasure-1', groupIds: [group], orphaning: [group] },
+      'admin',
+    )
+    world.ok(
+      'erasePerson',
+      { erasureId: 'erasure-1', groupIds: [group], photoIds: [], early: true, reason: 'by email' },
+      'admin',
+      erasureCommandId(ErasureId.parse('erasure-1')),
+    )
+    /* Money rows are never edited: the record names the Player, which stays the group's. */
+    expect(world.ledger().find((entry) => entry.id === 'open')).toMatchObject({
+      recordedBy: people.admin,
+      amount: 34000,
+    })
+    expect(world.player('admin')?.personId).toBeUndefined()
+    const money = world.query('groupMoney', { groupId: group }, 'member')
+    expect(money.status).toBe(200)
+  })
+
   it('makes the member acting an organizer, so the only one may be erased after', () => {
     const world = harness()
     world.refused(
@@ -762,5 +828,130 @@ describe('an organizer by the operator (restoreOrganizer)', () => {
     world.refused('restoreOrganizer', { groupId: group, reason: 'r' }, 'admin', 'conflict')
     world.refused('restoreOrganizer', { groupId: group, reason: 'r' }, null, 'unauthenticated')
     expect(world.snapshot()).toBe(rows)
+  })
+})
+
+describe('an invitation to someone on their way out (C27.16 crossing)', () => {
+  const core = `core:${group}`
+  function inviteOutsider(world: Harness) {
+    world.ok(
+      'inviteToGroup',
+      {
+        invitationId: 'inv-out',
+        groupId: group,
+        playerId: people.outsider,
+        membershipId: 'm-inv-out',
+        code: world.newCode('outsider'),
+      },
+      'admin',
+    )
+  }
+  async function asAdmin(world: Harness, since?: { version: number; access: string }) {
+    const answered = await world.backend.subjects(
+      { epoch: subjectEpoch, subjects: [{ key: core, ...(since ?? {}) }] },
+      people.admin,
+    )
+    if (answered.status !== 200) throw new Error(JSON.stringify(answered.body))
+    const [answer] = answered.body.subjects
+    const cards = (answered.body.named.people ?? []).map((row) =>
+      String(Reflect.get(Object(row), 'id')),
+    )
+    return { answer, cards }
+  }
+  function keys(rows: readonly unknown[] | undefined): string[] {
+    return (rows ?? []).map((row) => String(Reflect.get(Object(row), 'id')))
+  }
+  /** The status of the outsider's invitation among these rows, or none. */
+  function statusOf(rows: readonly unknown[] | undefined): unknown {
+    const row = (rows ?? []).find((item) => Reflect.get(Object(item), 'id') === 'inv-out')
+    return row === undefined ? undefined : Reflect.get(Object(row), 'status')
+  }
+
+  it('withdraws what asks them, so no card travels, by whole read, since, list and wrote; the cancel asks again', async () => {
+    const world = harness({ subjects: true })
+    inviteOutsider(world)
+    const before = await asAdmin(world)
+    if (before.answer?.kind !== 'whole') throw new Error('whole')
+    expect(statusOf(before.answer.rows.groupInvitations)).toBe('pending')
+    expect(before.cards).toContain(people.outsider)
+    /* Every group whose invitation asks them is named, as their Players' are. */
+    world.refused('requestErasure', { erasureId: 'erasure-o', groupIds: [] }, 'outsider', 'invalid')
+    const sent = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'requestErasure',
+            commandId: 'c-ask',
+            input: { erasureId: 'erasure-o', groupIds: [group] },
+          },
+        ],
+      },
+      people.outsider,
+    )
+    if (sent.status !== 200) throw new Error(JSON.stringify(sent.body))
+    /* What their own command wrote names nobody to them but themself. */
+    const [outcome] = sent.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error('not applied')
+    expect(world.db.get('groupInvitations', 'inv-out')?.status).toBe('withdrawn')
+    const during = await asAdmin(world)
+    if (during.answer?.kind !== 'whole') throw new Error('whole')
+    expect(statusOf(during.answer.rows.groupInvitations)).toBe('withdrawn')
+    expect(during.cards).not.toContain(people.outsider)
+    /* A device that held it is told it was withdrawn, and gets no card. */
+    const since = await asAdmin(world, {
+      version: before.answer.version,
+      access: before.answer.access,
+    })
+    /* Told as a change, or the subject sent whole again: either way it reads withdrawn. */
+    const told =
+      since.answer?.kind === 'since'
+        ? since.answer.changed.groupInvitations
+        : since.answer?.kind === 'whole'
+          ? since.answer.rows.groupInvitations
+          : undefined
+    expect(statusOf(told)).toBe('withdrawn')
+    expect(since.cards).not.toContain(people.outsider)
+    /* The list as the API answers it, by the same rules: no Person, the invitation withdrawn. */
+    const reader = readerOf(world.db, people.admin)
+    const at = Instant.parse(world.db.get('groupInvitations', 'inv-out')?.invitedAt ?? '')
+    expect(statusOf(listAsRead(reader, world.db, 'groupInvitations', at))).toBe('withdrawn')
+    expect(keys(listAsRead(reader, world.db, 'people', at))).not.toContain(people.outsider)
+    /* Signing in again asks again, and the card comes back. */
+    world.ok('cancelErasure', { erasureId: 'erasure-o', groupIds: [group] }, 'outsider')
+    const after = await asAdmin(world)
+    if (after.answer?.kind !== 'whole') throw new Error('whole')
+    expect(statusOf(after.answer.rows.groupInvitations)).toBe('pending')
+    expect(after.cards).toContain(people.outsider)
+  })
+
+  it('cannot be sent to someone on their way out, by their Player or as a Person', () => {
+    const world = harness()
+    const code = world.newCode('outsider')
+    world.ok('requestErasure', { erasureId: 'erasure-o', groupIds: [] }, 'outsider')
+    const rows = world.snapshot()
+    const asked = {
+      invitationId: 'inv-out',
+      groupId: group,
+      playerId: people.outsider,
+      membershipId: 'm-inv-out',
+    }
+    world.refused('inviteToGroup', { ...asked, code }, 'admin', 'notFound')
+    world.refused('inviteToGroup', asked, 'admin', 'notFound')
+    expect(world.snapshot()).toBe(rows)
+  })
+
+  it('is withdrawn at the erasure, and the Person reads to no one', async () => {
+    const world = harness({ subjects: true })
+    inviteOutsider(world)
+    world.ok('requestErasure', { erasureId: 'erasure-o', groupIds: [group] }, 'outsider')
+    world.ok(
+      'erasePerson',
+      { erasureId: 'erasure-o', groupIds: [group], photoIds: [], early: true },
+      'outsider',
+      erasureCommandId(ErasureId.parse('erasure-o')),
+    )
+    expect(world.db.get('groupInvitations', 'inv-out')?.status).toBe('withdrawn')
+    expect(world.person('outsider')).toBeUndefined()
+    expect((await asAdmin(world)).cards).not.toContain(people.outsider)
   })
 })

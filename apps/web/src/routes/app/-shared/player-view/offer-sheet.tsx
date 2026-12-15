@@ -17,6 +17,7 @@ import {
   coreSubject,
   offerPlayer,
   useGroupInvitations,
+  useInvitees,
   usePeopleSearch,
   usePlayers,
   useToday,
@@ -76,12 +77,22 @@ function OfferBody({
   const today = useToday()
   const [query, setQuery] = useState('')
   const settled = useDeferredValue(query)
-  const found = usePeopleSearch(groupId, settled).filter((person) => person.account === 'claimed')
+  const search = usePeopleSearch(groupId, settled)
+  const found = search.people.filter((person) => person.account === 'claimed')
+  /* As the add-person search says it: a code typed wrong, the hour's budget, nobody by that code. */
+  const empty = search.slip
+    ? 'create.player.existing.slip'
+    : search.limited
+      ? 'create.player.existing.limited'
+      : search.byCode
+        ? 'create.player.existing.noCode'
+        : 'link.offer.empty'
   const searched = settled.trim().length >= peopleQueryMin
   const waiting = useGroupInvitations(groupId).filter(
     (invitation) => invitation.linkPlayerId === player.id,
   )
   const players = usePlayers([coreSubject(groupId)])
+  const invitees = useInvitees(groupId)
   const [sending, setSending] = useState<string>()
 
   async function send(person: FoundPerson): Promise<void> {
@@ -105,7 +116,10 @@ function OfferBody({
           </h3>
           <ul className="flex flex-col">
             {waiting.map((invitation) => {
-              const person = players.get(invitation.playerId)
+              /* Someone found by their code may have no Player here: the core names their card. */
+              const person =
+                players.get(invitation.playerId) ??
+                invitees.get(invitation.personId ?? invitation.playerId)
               return (
                 <li key={invitation.id} className="flex min-h-12 items-center gap-3">
                   {person === undefined ? null : (
@@ -149,7 +163,7 @@ function OfferBody({
         />
         {!searched ? null : found.length === 0 ? (
           <p role="status" className="text-sm text-text-muted" data-testid="link-offer-empty">
-            <FormattedMessage id="link.offer.empty" />
+            <FormattedMessage id={empty} />
           </p>
         ) : (
           <ul

@@ -534,6 +534,26 @@ and 9, for any page loaded before step 9, and after a web rollback, the API of r
 the web app of release N-1. So the API only adds, and a web app is never promoted before its
 API and is rolled back first.
 
+**A release that changes the database is rehearsed on this machine first.** It changes the
+database when it adds a migration (`apps/api/migrations`), changes `apps/api/src/upgrades.ts` or
+changes `rowShape` (`apps/api/src/store.ts`); the rehearsal prints which. On the candidate's
+commit, before asking the owner for the release:
+
+```powershell
+.\scripts\rehearse.ps1 -Candidate <sha> -Data "$env:TEMP\app-fut-rehearsal"
+```
+
+It runs on PGlite only, under the heavy lock on a shared machine (a few minutes; it installs and
+builds). Production's commit is what the API's public address reports, as the release job reads
+it, or `-Production <sha>`. It runs production's build on the fixture
+(`scripts/rehearse/production-shape.ndjson`), then the candidate with this job's own checks
+(`db:check` against production, the migrations on a copy first, the row upgrades, health), and
+adds what this job cannot: accounts that sign in and write (`probe.mjs`), every game of a real
+championship's page as an organizer and as a member (`game-pages.mjs`), and production's build
+rolled back onto the migrated data. "Every check passed" goes with the request for the release.
+After the release ships, `.\scripts\rehearse.ps1 -To prod -Refresh` writes the fixture again as the
+new production exports it; commit it. The details are in `docs/design/notes/w25-release-rehearsal.md`.
+
 `node scripts/release-dry.mjs [--two-hops --via <commit>]`, from the repository root, prints
 every step of the workflow in order with whether it runs in that mode, the secrets it would be
 given (named, never read) and its commands; it fails if the file does not parse or a step uses

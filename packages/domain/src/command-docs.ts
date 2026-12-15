@@ -95,7 +95,7 @@ export const commandDocs = {
   },
   setPersonCode: {
     description:
-      "Sets the signed-in person's code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. Only the person themself. Refused if the code is taken.",
+      'Gives the signed-in person a new code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. The server makes the code and ignores the one sent: read it back from the person. Only the person themself.',
     trust: true,
     destructive: true,
   },
@@ -523,7 +523,13 @@ export const commandDocs = {
   },
   recordExpense: {
     description:
-      'Records an expense in the ledger (caixa): who paid, the amount and how it is split (the server resolves shares); with replacesId it edits an earlier expense. It only records, no money moves. Organizers; a member when allowed, only what they paid themselves, never involving the pot. New ids: entryId.',
+      'Records an expense in the ledger (caixa): who paid, the amount and how it is split (the server resolves shares), and optionally who outside the group received it (payee, a name only, never a party); with replacesId it edits an earlier expense. It only records, no money moves. Organizers; a member when allowed, only what they paid themselves, never involving the pot. New ids: entryId.',
+    money: true,
+    undoneBy: 'reverseEntry',
+  },
+  recordOpening: {
+    description:
+      "Records the group's opening balance in the ledger (caixa): what the pot already held when the group began keeping its caixa in the app, on a date. It adds to the pot's cash and is nobody's debt; it only records, no money moves. One stands at a time: a second is refused while one stands, and replacesId corrects the standing one. Organizers only. New ids: entryId.",
     money: true,
     undoneBy: 'reverseEntry',
   },
@@ -539,7 +545,7 @@ export const commandDocs = {
   },
   reverseEntry: {
     description:
-      'Appends a reversal that cancels an earlier ledger (caixa) entry, which then stops counting; it only records, no money moves. To correct a payment or expense, use registerPayment or recordExpense with replacesId. Organizers; a member only for non-charge entries they recorded. New ids: entryId.',
+      'Appends a reversal that cancels an earlier ledger (caixa) entry, which then stops counting; it only records, no money moves. To correct a payment, expense or the opening balance, use registerPayment, recordExpense or recordOpening with replacesId. Organizers; a member only for non-charge entries they recorded. New ids: entryId.',
     money: true,
   },
   chargeDropIns: {
@@ -597,7 +603,7 @@ export const commandDocs = {
   },
   requestErasure: {
     description:
-      "The signed-in person asks to have their data erased. At once their players in every group read as unlinked and nobody finds them by their code; after a grace of seven days the erasure itself may run. Signing in again within the grace cancels it. Refused to the only organizer of a group, who hands it over or deletes it first, except a group the operator names in orphaning (a request by the contact the person would not answer), which is left with no organizer until a member takes it over. Sent only by the account's own page (or the operator) after a sign-in in the last ten minutes, which also signs the person out everywhere; refused to assistants and to POST /commands.",
+      "The signed-in person asks to have their data erased. At once their players in every group read as unlinked and nobody finds them by their code or invites them, and the invitations waiting for them are withdrawn (a cancel sends them again), so groupIds names those groups too; after a grace of seven days the erasure itself may run. Signing in again within the grace cancels it. Refused to the only organizer of a group, who hands it over or deletes it first, except a group the operator names in orphaning (a request by the contact the person would not answer), which is left with no organizer until a member takes it over. Sent only by the account's own page (or the operator) after a sign-in in the last ten minutes, which also signs the person out everywhere; refused to assistants and to POST /commands.",
     trust: true,
     destructive: true,
   },

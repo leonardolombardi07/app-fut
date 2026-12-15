@@ -167,7 +167,7 @@ const cache = {
  * release raises `writes` to 14, after shape 13's write half. No row
  * upgrade: nothing older holds any.
  */
-export const rowShape = { reads: 14, writes: 12 } as const
+export const rowShape = { reads: 14, writes: 13 } as const
 
 /** The shape erasures write (shape 14): they stay shut until this build writes it. */
 const erasureShape = 14
@@ -588,9 +588,11 @@ export function filesIn(db: Queryable): FileStore {
  * value. Named, never the whole module: a namespace keeps every export of
  * `@repo/mocks` in the function, the prototype's mock server and seed included.
  */
-export async function rules(): Promise<Pick<typeof Mocks, 'createMockBackend' | 'wasApplied'>> {
-  const { createMockBackend, wasApplied } = await import('@repo/mocks')
-  return { createMockBackend, wasApplied }
+export async function rules(): Promise<
+  Pick<typeof Mocks, 'createMockBackend' | 'mintsCodesFor' | 'wasApplied'>
+> {
+  const { createMockBackend, mintsCodesFor, wasApplied } = await import('@repo/mocks')
+  return { createMockBackend, mintsCodesFor, wasApplied }
 }
 
 /** One lock for every write: commands are applied one at a time, in the order they arrive. */
@@ -672,7 +674,7 @@ async function rowsWrite(
   ) => ApiResponse | Promise<ApiResponse>,
 ): Promise<Written> {
   const { arrival, upgrade, replay, dryRun, confirmed } = options
-  const { createMockBackend, wasApplied } = await rules()
+  const { createMockBackend, mintsCodesFor, wasApplied } = await rules()
   /* Read once, here: what runs inside the driver's callbacks may not see it. */
   const request = currentRequest()
   /* Waiting counts both the line of this instance's requests and the lock across instances. */
@@ -741,6 +743,7 @@ async function rowsWrite(
         signals: { publish },
         files: filesIn(tx),
         simulatedChecks: simulatedChecks(),
+        mintsCodes: mintsCodesFor(replay?.minted),
         open: openAreas(),
         scopeGuard: scopeWatch,
       })

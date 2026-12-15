@@ -19,6 +19,7 @@ import {
   MatchId,
   StageId,
   TeamId,
+  bestShown,
   competitionPollAsRead,
   pollAsRead,
   personAsRead,
@@ -60,6 +61,7 @@ import { seedIds } from '../src/ids'
 import { visibleRows } from '../src/deletions'
 import { closeReads, duePollIds } from '../src/poll-close'
 import { rowsDb } from '../src/rows-db'
+import { listAsRead } from '../src/list-as-read'
 import { readerOf } from '../src/standing'
 import { harness, ids, people, start, subjectEpoch, type Harness, type Person } from './fixture'
 
@@ -361,6 +363,64 @@ describe('what travels', () => {
     const member = keysOf('ledger', (await whole(world, 'member', history)).rows.ledger)
     expect(member).toContain('pay-member')
     expect(member).not.toContain('pay-drop-in')
+  })
+
+  it("sends the opening with the pot's cash: to who sees spending, never to who sees their own only", async () => {
+    const world = harness({ subjects: true, shared: true })
+    world.ok(
+      'recordOpening',
+      { entryId: 'open', groupId: ids.group, amount: 34000, date: '2026-12-01' },
+      'admin',
+    )
+    world.ok('reverseEntry', { entryId: 'rev-open', targetId: 'open' }, 'admin')
+    /* The new one carries a receipt (the old spreadsheet, a bank balance): it travels with it. */
+    world.db.put('attachments', {
+      id: AttachmentId.parse('open-receipt'),
+      groupId: GroupId.parse(ids.group),
+      name: 'saldo.jpg',
+      contentType: 'image/jpeg',
+      size: 1000,
+      uploadedBy: PlayerId.parse(people.admin),
+      at: Instant.parse(start),
+    })
+    const recorded = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'recordOpening',
+            commandId: 'c-open-2',
+            input: {
+              entryId: 'open-2',
+              groupId: ids.group,
+              amount: 34000,
+              date: '2026-12-01',
+              note: 'Saldo da planilha',
+              attachments: ['open-receipt'],
+            },
+          },
+        ],
+      },
+      people.admin,
+    )
+    if (recorded.status !== 200) throw new Error(JSON.stringify(recorded.body))
+    const [outcome] = recorded.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error('not applied')
+    const wrote = outcome.wrote.find((entry) => entry.subject === history)
+    expect(keysOf('ledger', wrote?.changed.ledger)).toEqual(['open-2'])
+    expect(keysOf('attachments', wrote?.changed.attachments)).toEqual(['open-receipt'])
+    const memberRead = (await whole(world, 'member', history)).rows
+    expect(keysOf('ledger', memberRead.ledger)).toEqual(
+      expect.arrayContaining(['open', 'rev-open', 'open-2']),
+    )
+    expect(keysOf('attachments', memberRead.attachments)).toContain('open-receipt')
+    const guestRead = (await whole(world, 'guest', history)).rows
+    const guest = keysOf('ledger', guestRead.ledger)
+    expect(guest).not.toContain('open')
+    expect(guest).not.toContain('rev-open')
+    expect(guest).not.toContain('open-2')
+    expect(keysOf('attachments', guestRead.attachments)).not.toContain('open-receipt')
+    /* The opening is recorded as the organizer's Player in the group. */
+    expect(world.db.get('ledger', 'open-2')).toMatchObject({ recordedBy: people.admin })
   })
 
   it('sends a receipt where what names it goes, and to its uploader (C27.5)', async () => {
@@ -734,7 +794,7 @@ describe('a group beside the subjects that name it', () => {
     expect(await groupsBeside('member')).toContainEqual(stored)
     /* Someone in no group of ours: nothing of it. */
     expect(keysOf('groups', await groupsBeside('outsider'))).not.toContain(ids.group)
-    world.ok('setPersonCode', { code: 'ABCD2345' }, 'outsider')
+    const code = world.newCode('outsider')
     world.ok(
       'inviteToGroup',
       {
@@ -742,7 +802,7 @@ describe('a group beside the subjects that name it', () => {
         groupId: ids.group,
         playerId: people.outsider,
         membershipId: 'm-inv-face',
-        code: 'ABCD2345',
+        code,
       },
       'admin',
     )
@@ -774,6 +834,82 @@ describe('a group beside the subjects that name it', () => {
     )
     /* `me` moves for none of it: a group's row is logged in its core alone (useGroups holds both). */
     expect(me?.kind === 'since' ? me.version : undefined).toBe(mine.version)
+  })
+})
+
+describe('an invitation to someone found by their code (C27.16)', () => {
+  it("sends the invitation and the invitee's card to who runs the roster, to the invitee their own, to a member neither", async () => {
+    const world = harness({ subjects: true })
+    const code = world.newCode('outsider')
+    const sent = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'inviteToGroup',
+            commandId: 'c-inv-code',
+            input: {
+              invitationId: 'inv-code',
+              groupId: ids.group,
+              playerId: people.outsider,
+              membershipId: 'm-inv-code',
+              code,
+            },
+          },
+        ],
+      },
+      people.admin,
+    )
+    if (sent.status !== 200) throw new Error(JSON.stringify(sent.body))
+    const [outcome] = sent.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error('not applied')
+    /* What the organizer's own command wrote names the invitee too: no read needed to show who waits. */
+    const wrote = outcome.wrote.find((entry) => entry.subject === core)
+    expect(keysOf('groupInvitations', wrote?.changed.groupInvitations)).toEqual(['inv-code'])
+    expect(wrote?.named?.people).toEqual([
+      { id: people.outsider, firstName: 'Hugo', ageBand: 'withheld', identityVerified: false },
+    ])
+    /* The organizer: the invitation, and who it waits on as a card (names and face only). */
+    const asAdmin = await read(world, 'admin', [{ key: core }])
+    const [adminCore] = asAdmin.subjects
+    expect(
+      adminCore?.kind === 'whole'
+        ? keysOf('groupInvitations', adminCore.rows.groupInvitations)
+        : [],
+    ).toContain('inv-code')
+    const card = (asAdmin.named.people ?? []).find(
+      (row) => rowKey('people', row as never) === people.outsider,
+    )
+    expect(card).toEqual({
+      id: people.outsider,
+      firstName: 'Hugo',
+      ageBand: 'withheld',
+      identityVerified: false,
+    })
+    expect(card).not.toHaveProperty('code')
+    /* A plain member: neither the invitation nor the card. */
+    const asMember = await read(world, 'member', [{ key: core }])
+    const [memberCore] = asMember.subjects
+    expect(
+      memberCore?.kind === 'whole'
+        ? keysOf('groupInvitations', memberCore.rows.groupInvitations)
+        : [],
+    ).toEqual([])
+    expect(keysOf('people', asMember.named.people)).not.toContain(people.outsider)
+    /* The invitee: their own invitation and the group's face, not its days or fees. */
+    const asInvitee = await read(world, 'outsider', [{ key: `me:${people.outsider}` }])
+    const [me] = asInvitee.subjects
+    expect(
+      me?.kind === 'whole' ? keysOf('groupInvitations', me.rows.groupInvitations) : [],
+    ).toEqual(['inv-code'])
+    const face = (asInvitee.named.groups ?? []).find(
+      (row) => rowKey('groups', row as never) === ids.group,
+    )
+    expect(face).toMatchObject({ id: ids.group, monthlyFee: 0, dropInFee: 0 })
+    expect(face).not.toHaveProperty('slots')
+    /* Once answered, the card no longer travels with the core. */
+    world.ok('answerGroupInvitation', { invitationId: 'inv-code', accept: false }, 'outsider')
+    const after = await read(world, 'admin', [{ key: core }])
+    expect(keysOf('people', after.named.people)).not.toContain(people.outsider)
   })
 })
 
@@ -4360,7 +4496,7 @@ describe('polls by subject (C27.9)', () => {
         expect(sent.result?.tally, sent.id).toEqual(tallyVotes(stored.votes))
       }
       if (stored.kind === 'bestPlayer' && sent.kind === 'bestPlayer') {
-        expect(sent.result?.best, sent.id).toEqual(bestOf(stored.ballots))
+        expect(sent.result?.shown, sent.id).toEqual(bestShown(bestOf(stored.ballots)))
       }
     }
     return rows?.length ?? 0
@@ -4527,7 +4663,141 @@ describe('polls by subject (C27.9)', () => {
         poll?.ballots.every((ballot) => ballot.voterId === people[as]),
         as,
       ).toBe(true)
-      expect(poll?.result?.best, as).toEqual(bestOf(row.ballots))
+      /* One organizer ranked: the order alone (C27.21, decision 60). */
+      expect(poll?.result?.shown, as).toEqual(bestShown(bestOf(row.ballots)))
+      expect(poll?.result?.shown.detail, as).toBe('order')
+    }
+  })
+})
+
+describe('a ranked poll never shows a single ballot, by subject (C27.21, decision 60)', () => {
+  /** What a result sends besides who is where: any of these lets a ballot be worked back. */
+  const detail = /"(score|firsts|parts|weight|ballots)"/
+
+  /**
+   * The day's ranked vote as sent to `as`: their own ballot at most, what the
+   * rule shows of every ballot, and for an older tab nothing but the order.
+   */
+  function shownTo(world: Harness, as: Person, rows: readonly unknown[] | undefined) {
+    const sent = (rows ?? []).map((row) => Poll.parse(row)).find((row) => row.id === 'poll-one')
+    const stored = world.db.get('polls', 'poll-one')
+    if (sent?.kind !== 'bestPlayer' || stored?.kind !== 'bestPlayer') {
+      throw new Error(`no ranked vote to ${as}`)
+    }
+    expect(sent, as).toEqual(pollAsRead(new Set([people[as]]), stored))
+    expect(
+      sent.ballots.every((ballot) => ballot.voterId === people[as]),
+      as,
+    ).toBe(true)
+    const shown = sent.result?.shown
+    if (shown === undefined) throw new Error(`no result to ${as}`)
+    expect(shown, as).toEqual(bestShown(bestOf(stored.ballots)))
+    if (shown.detail === 'order') {
+      expect(JSON.stringify(shown), as).not.toMatch(detail)
+      expect(
+        sent.result?.best.standings.every((row) => row.score === 0 && row.firsts === 0),
+        as,
+      ).toBe(true)
+      expect(sent.result?.best.parts.organizer.ballots, as).toBe(0)
+      expect(sent.result?.best.parts.player.ballots, as).toBe(0)
+    } else expect(sent.result?.best, as).toEqual(bestOf(stored.ballots))
+    return shown
+  }
+
+  /** The list the API sends (`GET /api/v1/polls`): the same cut as a subject's. */
+  function listed(world: Harness, as: Person) {
+    const at = Instant.parse(world.now().toISOString())
+    return listAsRead(readerOf(world.db, people[as]), world.db, 'polls', at)
+  }
+
+  it("sends nobody Ada's ballot, on any path (the list included), while she is the one organizer who ranked", async () => {
+    const world = harness({ subjects: true, shared: true })
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-one', courtEntryId: 'court-one' },
+      'admin',
+    )
+    /* Ada is the only organizer; she puts Bruno fifth. Two players rank. */
+    const adas = [people.monthly, people.hired, people.dropIn, people.guest, people.member]
+    world.ok('submitBallot', { sessionId: ids.live, pollId: 'poll-one', ranking: adas }, 'admin')
+    for (const [as, ranking] of [
+      ['member', [people.monthly, people.hired]],
+      ['hired', [people.member, people.monthly]],
+    ] as const) {
+      world.ok('submitBallot', { sessionId: ids.live, pollId: 'poll-one', ranking }, as)
+    }
+
+    const readers = ['admin', 'member', 'monthly', 'guest'] as const
+    const before = new Map<Person, Awaited<ReturnType<typeof whole>>>()
+    for (const as of readers) {
+      const opened = await whole(world, as, day)
+      before.set(as, opened)
+      const shown = shownTo(world, as, opened.rows.polls)
+      expect(shown.detail, as).toBe('order')
+      expect(shownTo(world, as, listed(world, as)), as).toEqual(shown)
+      /* No "Organizadores: Bruno 5o": the older tab's organizers' part is empty too. */
+      const sent = (opened.rows.polls ?? []).map((row) => Poll.parse(row))
+      for (const poll of sent) {
+        if (poll.kind === 'bestPlayer')
+          expect(poll.result?.best.parts.organizer.standings).toEqual([])
+      }
+    }
+
+    /* A command's rows: a third player ranks; what comes back is the order. */
+    const answered = await world.backend.executeBatch(
+      {
+        commands: [
+          {
+            name: 'submitBallot',
+            commandId: 'c-rank',
+            input: { sessionId: ids.live, pollId: 'poll-one', ranking: [people.member] },
+          },
+        ],
+      },
+      people.dropIn,
+    )
+    if (answered.status !== 200) throw new Error(JSON.stringify(answered.body))
+    const [outcome] = answered.body.outcomes
+    if (outcome?.outcome !== 'applied') throw new Error(JSON.stringify(outcome))
+    const wrote = outcome.wrote.find((entry) => entry.subject === day)
+    expect(shownTo(world, 'dropIn', wrote?.changed.polls).detail).toBe('order')
+
+    /* Caio becomes an organizer and ranks: two in each voice, and everything shows. */
+    world.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
+    world.ok(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-one', ranking: [people.member, people.hired] },
+      'monthly',
+    )
+    const stored = world.db.get('polls', 'poll-one')
+    expect(
+      stored?.kind === 'bestPlayer' ? stored.ballots.map((ballot) => ballot.voice) : [],
+    ).toEqual(['organizer', 'player', 'player', 'player', 'organizer'])
+    const held = new Map<Person, Awaited<ReturnType<typeof whole>>>()
+    for (const as of ['admin', 'member', 'guest'] as const) {
+      const from = before.get(as)
+      if (from === undefined) throw new Error(as)
+      const [since] = (
+        await read(world, as, [{ key: day, since: from.version, access: from.access }])
+      ).subjects
+      if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
+      expect(shownTo(world, as, since.changed.polls).detail, as).toBe('full')
+      expect(shownTo(world, as, listed(world, as)).detail, as).toBe('full')
+      held.set(as, await whole(world, as, day))
+    }
+
+    /* Caio takes his ballot back: Ada is alone again, and the detail goes with it. */
+    world.ok('submitBallot', { sessionId: ids.live, pollId: 'poll-one', ranking: [] }, 'monthly')
+    for (const as of ['admin', 'member', 'guest'] as const) {
+      const from = held.get(as)
+      if (from === undefined) throw new Error(as)
+      const [since] = (
+        await read(world, as, [{ key: day, since: from.version, access: from.access }])
+      ).subjects
+      if (since?.kind !== 'since') throw new Error(`${as}: ${String(since?.kind)}`)
+      expect(shownTo(world, as, since.changed.polls).detail, as).toBe('order')
+      expect(shownTo(world, as, (await whole(world, as, day)).rows.polls).detail, as).toBe('order')
+      expect(shownTo(world, as, listed(world, as)).detail, as).toBe('order')
     }
   })
 })

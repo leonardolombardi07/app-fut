@@ -50,6 +50,7 @@ import { QuickActionsStrip, useQuickActions } from '../../../-shared/quick-actio
 import { Competitions, Sessions } from './recent'
 import { HeaderLinks, headerLinkClass } from './header-links'
 import { DebtBanner } from './debt-banner'
+import { NoOrganizer } from './no-organizer'
 import { EmptyBlock } from './empty-block'
 import { KeeperCard } from '../../../-shared/keeper-card'
 import { MyNumbers } from './my-numbers'
@@ -294,6 +295,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     () => new Set(memberships.map((membership) => membership.playerId)),
     [memberships],
   )
+  /* Nobody in charge: only an erasure by the operator leaves a group so (decision C). */
+  const orphaned =
+    memberships.length > 0 && !memberships.some((membership) => membership.role === 'admin')
 
   const viewer = players.get(viewerId)
   /* Positive: the person owes the group. The shell's own answer, so the banner and the badge agree. */
@@ -362,6 +366,11 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
         {/* A phone reads one column in the order of the rail's Resumo card. */}
         <div className="flex flex-col gap-6 @3xl/screen:grid @3xl/screen:grid-cols-3 @3xl/screen:items-start @3xl/screen:gap-8">
           <div className="contents @3xl/screen:col-span-2 @3xl/screen:flex @3xl/screen:flex-col @3xl/screen:gap-6">
+            {orphaned ? (
+              <div className="order-first @3xl/screen:order-none">
+                <NoOrganizer />
+              </div>
+            ) : null}
             {owed !== undefined && owed > 0 ? (
               <div className="order-first @3xl/screen:order-none">
                 <DebtBanner groupId={groupId} owed={owed} />

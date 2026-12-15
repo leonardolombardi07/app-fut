@@ -227,7 +227,7 @@ export function moneyText(amount: number): string {
 }
 
 /** An entry that is corrected by recording a new version of it. */
-export type EditableEntry = ExpenseEntry | PaymentEntry
+export type EditableEntry = ExpenseEntry | PaymentEntry | OpeningEntry
 
 /**
  * A payment that marks a fee paid is not edited: the fee's toggle unmarks it,
@@ -238,7 +238,9 @@ export function editableOf(
   access: LedgerAccess,
   viewer: PlayerId,
 ): EditableEntry | undefined {
-  if (item.kind !== 'expense' && item.kind !== 'payment') return undefined
+  if (item.kind !== 'expense' && item.kind !== 'payment' && item.kind !== 'opening') {
+    return undefined
+  }
   if (!mayAmend(access, viewer, item.entry)) return undefined
   if (item.kind === 'payment' && item.entry.settles !== undefined) return undefined
   return item.entry

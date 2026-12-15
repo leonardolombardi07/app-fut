@@ -1,4 +1,14 @@
-import { PlayerId, balances, positions, presetFor, type CommandName } from '@repo/domain'
+import {
+  AttendanceId,
+  Instant,
+  PlayerId,
+  SessionId,
+  balances,
+  positions,
+  presetFor,
+  queries,
+  type CommandName,
+} from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { appendsOnly, harness, ids, people, start, type Harness } from './fixture'
 
@@ -646,5 +656,208 @@ describe('deleting a day or a championship that money still counts on', () => {
     world.refused('deleteCompetition', { competitionId: 'cup-1' }, 'admin', 'conflict')
     world.ok('reverseEntry', { entryId: 'undo-fee-cup', targetId: 'fee-cup' }, 'admin')
     world.ok('deleteCompetition', { competitionId: 'cup-1' }, 'admin')
+  })
+})
+
+/*
+ * C27.3: Ana's group had R$ 340 in the kitty before the app; she pays the
+ * court's owner, Seu Zé, who is not in the group.
+ */
+describe('the opening balance and who outside the group was paid', () => {
+  function opening(entryId: string, amount: number, more: object = {}) {
+    return { entryId, groupId: group, amount, date: '2026-12-01', ...more }
+  }
+  function pot(world: Harness, as: 'admin' | 'member' = 'admin') {
+    const answer = world.query('groupMoney', { groupId: group }, as)
+    return answer.status === 200
+      ? queries.groupMoney.output.parse(answer.body.result).pot
+      : undefined
+  }
+
+  it("records the opening as the pot's cash, once per command id, and moves nobody's balance", () => {
+    const world = harness()
+    const before = positions(world.ledger())
+    const cash = pot(world)?.cash ?? 0
+    const added = appendsOnly(world, () => {
+      world.ok('recordOpening', opening('open', 34000, { note: 'Planilha' }), 'admin', 'same')
+      world.ok('recordOpening', opening('open', 99999), 'admin', 'same')
+    })
+    expect(added).toEqual([
+      {
+        id: 'open',
+        groupId: group,
+        at: start,
+        recordedBy: people.admin,
+        kind: 'opening',
+        amount: 34000,
+        date: '2026-12-01',
+        note: 'Planilha',
+        attachments: [],
+      },
+    ])
+    expect(positions(world.ledger())).toEqual(before)
+    expect(pot(world)).toMatchObject({ cash: cash + 34000, opening: 34000 })
+    /* A member who sees the spending sees the cash it is part of. */
+    expect(pot(world, 'member')).toMatchObject({ opening: 34000 })
+  })
+
+  it('refuses, writing nothing, an opening from anyone but who manages the caixa', () => {
+    const world = harness()
+    world.ok(
+      'setLedgerSettings',
+      { groupId: group, settings: { recording: 'members', visibility: 'everything' } },
+      'admin',
+    )
+    world.refused('recordOpening', opening('o', 100), 'member', 'forbidden')
+    world.refused('recordOpening', opening('o', 100), 'guest', 'forbidden')
+    world.refused('recordOpening', opening('o', 100), 'outsider', 'forbidden')
+    world.refused('recordOpening', opening('o', 100), 'otherAdmin', 'forbidden')
+    world.refused('recordOpening', opening('o', 100), null, 'unauthenticated')
+    world.ok('recordOpening', opening('open', 34000), 'admin')
+    world.refused('reverseEntry', { entryId: 'r', targetId: 'open' }, 'member', 'forbidden')
+    world.refused(
+      'recordOpening',
+      opening('fix', 43000, { replacesId: 'open' }),
+      'member',
+      'forbidden',
+    )
+  })
+
+  it('lets one opening stand: a second is refused, a correction replaces it, a reversal makes room', () => {
+    const world = harness()
+    world.ok('recordOpening', opening('open', 43000), 'admin')
+    world.refused('recordOpening', opening('again', 34000), 'admin', 'conflict')
+    world.ok('recordOpening', opening('fix', 34000, { replacesId: 'open' }), 'admin')
+    expect(pot(world)).toMatchObject({ opening: 34000 })
+    /* Correcting a version already corrected is refused: someone changed it meanwhile. */
+    world.refused(
+      'recordOpening',
+      opening('stale', 1000, { replacesId: 'open' }),
+      'admin',
+      'conflict',
+    )
+    world.ok('registerPayment', payment('pay', people.member, 'pot', 2400), 'admin')
+    world.refused(
+      'recordOpening',
+      opening('wrong', 1000, { replacesId: 'pay' }),
+      'admin',
+      'invalid',
+    )
+    world.refused('recordOpening', opening('zero', 0), 'admin', 'invalid')
+    world.ok('reverseEntry', { entryId: 'rev', targetId: 'fix' }, 'admin')
+    expect(pot(world)).not.toHaveProperty('opening')
+    world.ok('recordOpening', opening('anew', 20000), 'admin')
+    expect(pot(world)).toMatchObject({ opening: 20000 })
+    /* Nothing was edited: every version is still there as written. */
+    expect(row(world, 'open')).toMatchObject({ amount: 43000 })
+    expect(row(world, 'fix')).toMatchObject({ amount: 34000, replacesId: 'open' })
+  })
+
+  it('names who outside the group was paid, as typed, and keeps them out of every balance', () => {
+    const world = harness()
+    const before = positions(world.ledger())
+    world.ok(
+      'recordExpense',
+      expense('court', 'pot', 18000, ['pot'], { category: 'court', payee: '  Seu Zé ' }),
+      'admin',
+    )
+    expect(row(world, 'court')).toMatchObject({ payee: 'Seu Zé', paidBy: 'pot' })
+    /* Paid and carried by the pot: Seu Zé is no party, so nobody's position moves. */
+    expect(positions(world.ledger())).toEqual(before)
+    world.refused(
+      'recordExpense',
+      expense('long', 'pot', 100, ['pot'], { payee: 'x'.repeat(81) }),
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'recordExpense',
+      expense('blank', 'pot', 100, ['pot'], { payee: '   ' }),
+      'admin',
+      'invalid',
+    )
+  })
+
+  it('suggests earlier payees to who may record, never to who may not', () => {
+    const world = harness()
+    world.ok('recordExpense', expense('a', 'pot', 100, ['pot'], { payee: 'Seu Zé' }), 'admin')
+    world.ok('recordExpense', expense('b', 'pot', 100, ['pot'], { payee: 'Juiz Carlos' }), 'admin')
+    world.ok('recordExpense', expense('c', 'pot', 100, ['pot'], { payee: 'Seu Zé' }), 'admin')
+    const admin = world.query('groupMoney', { groupId: group }, 'admin')
+    expect(admin).toMatchObject({ body: { result: { payees: ['Seu Zé', 'Juiz Carlos'] } } })
+    /* Recording is the organizers' here: a member is offered no names. */
+    expect(JSON.stringify(world.query('groupMoney', { groupId: group }, 'member'))).not.toContain(
+      '"payees"',
+    )
+    world.ok(
+      'setLedgerSettings',
+      { groupId: group, settings: { recording: 'members', visibility: 'own' } },
+      'admin',
+    )
+    /* Allowed to record, but seeing only their own: none of the pot's expenses, so no names. */
+    expect(world.query('groupMoney', { groupId: group }, 'member')).toMatchObject({
+      body: { result: { payees: [] } },
+    })
+  })
+})
+
+describe('who a ledger row says recorded it (C27.23)', () => {
+  it("records an organizer's Player in the row's group, never their account, in each of two groups", () => {
+    /* Bruno is a member of the first group (his Player there is his account's id) and an organizer of the second (a Player of its own). */
+    const world = harness({ shared: true })
+    const players = world.db.rows('players')
+    const there = players.find(
+      (row) => row.personId === people.member && row.groupId === ids.otherGroup,
+    )
+    if (there === undefined) throw new Error('No Player of Bruno in the second group')
+    expect(there.id).not.toBe(people.member)
+    const other = players.find(
+      (row) => row.personId === people.otherAdmin && row.groupId === ids.otherGroup,
+    )
+    if (other?.standing?.kind !== 'member')
+      throw new Error('No organizer Player in the second group')
+    /* Iara is billed monthly and Bruno came as a drop-in: each command has someone to charge. */
+    world.db.put('players', { ...other, standing: { ...other.standing, billing: 'monthly' } })
+    if (there.standing?.kind !== 'member') throw new Error('Bruno stands in the second group')
+    world.db.put('players', { ...there, standing: { ...there.standing, billing: 'dropIn' } })
+    world.db.put('attendances', {
+      id: AttendanceId.parse('a-bruno-other'),
+      sessionId: SessionId.parse(ids.otherLive),
+      playerId: there.id,
+      answer: 'in',
+      answeredAt: Instant.parse('2026-12-09T13:00:00.000Z'),
+      present: true,
+    })
+    const before = new Set(world.db.rows('ledger').map((row) => row.id))
+    world.ok(
+      'addCharge',
+      {
+        entryId: 'r-charge',
+        groupId: ids.otherGroup,
+        playerId: other.id,
+        amount: 2500,
+        reason: 'other',
+      },
+      'member',
+    )
+    world.ok('chargeMonthly', { groupId: ids.otherGroup, period: '2026-12' }, 'member')
+    world.ok('chargeDropIns', { sessionId: ids.otherLive }, 'member')
+    world.ok('splitCourt', { entryId: 'r-court', sessionId: ids.otherLive }, 'member')
+    world.ok(
+      'recordOpening',
+      { entryId: 'r-open', groupId: ids.otherGroup, amount: 1000, date: '2026-12-01' },
+      'member',
+    )
+    const written = world.db.rows('ledger').filter((row) => !before.has(row.id))
+    const kinds = new Set(
+      written.map((row) => `${row.kind}${row.kind === 'charge' ? `:${row.reason}` : ''}`),
+    )
+    expect(kinds).toEqual(
+      new Set(['charge:other', 'charge:monthly', 'charge:dropIn', 'expense', 'opening']),
+    )
+    for (const row of written) expect(row.recordedBy, row.id).toBe(there.id)
+    /* In the first group, where his account is his Player, the organizer there records as before. */
+    world.ok('addCharge', charge('r-first', people.member, 100), 'admin')
+    expect(world.db.get('ledger', 'r-first')).toMatchObject({ recordedBy: people.admin })
   })
 })

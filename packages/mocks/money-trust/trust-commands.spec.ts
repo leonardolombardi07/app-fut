@@ -630,7 +630,7 @@ describe('age is ignored', () => {
   it('asks someone recorded as a minor what it asks an adult, years before their 18th', () => {
     const world = harness()
     world.ok('setContact', whatsapp, 'teen')
-    world.ok('setPersonCode', { code: 'ABCD2345' }, 'teen')
+    world.newCode('teen')
     world.ok('postAvailability', availability, 'teen')
     world.ok('updatePerson', { heightCm: 170, weightKg: 60 }, 'teen')
     /* The birth date is kept as it is said, as anyone's. */
@@ -676,10 +676,10 @@ describe('a player named on a public page', () => {
       'notFound',
     )
     /* The code the person handed over is the way in, at any age. */
-    world.ok('setPersonCode', { code: 'ABCD2345' }, 'teen')
+    const code = world.newCode('teen')
     world.ok(
       'inviteToGroup',
-      { ...into, invitationId: 'inv-2', playerId: people.teen, code: 'ABCD2345' },
+      { ...into, invitationId: 'inv-2', playerId: people.teen, code },
       'otherAdmin',
     )
   })

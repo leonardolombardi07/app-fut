@@ -113,6 +113,7 @@ import {
   BillingPeriod,
   ChargeReason,
   EntryNote,
+  Payee,
   ExpenseCategory,
   LedgerEntry,
   LedgerSettings,
@@ -595,9 +596,9 @@ export const commands = {
   }),
   /**
    * The person's own code, to hand to an organizer. A new one ends the old;
-   * `null` leaves them with none. Adults with an account only. The caller
-   * brings the code as it brings ids in this contract; the real API should
-   * mint it itself and refuse one that is taken.
+   * `null` leaves them with none. Adults with an account only. The API mints
+   * the code itself, one nobody holds, and ignores the one sent (C27.16): read
+   * it back from the person's own subject. The prototype keeps the device's.
    */
   setPersonCode: command({
     input: z.object({ code: PlayerCode.nullable() }),
@@ -1583,12 +1584,31 @@ export const commands = {
       category: ExpenseCategory,
       amount,
       paidBy: Party,
+      /** Who outside the group received it: a name, never a party. */
+      payee: Payee.optional(),
       date: LocalDate,
       split: SplitInput,
       sessionId: SessionId.optional(),
       competitionId: CompetitionId.optional(),
       poolId: PoolId.optional(),
       period: BillingPeriod.optional(),
+      note: EntryNote.optional(),
+      attachments: AttachmentList.optional(),
+      replacesId: LedgerEntryId.optional(),
+    }),
+    touches: ['ledger'],
+  }),
+  /**
+   * What the pot already held when the caixa began here: its cash, nobody's
+   * debt. One stands at a time; with `replacesId` it corrects the standing one.
+   * Organizers only.
+   */
+  recordOpening: command({
+    input: z.object({
+      entryId: LedgerEntryId,
+      groupId: GroupId,
+      amount,
+      date: LocalDate,
       note: EntryNote.optional(),
       attachments: AttachmentList.optional(),
       replacesId: LedgerEntryId.optional(),

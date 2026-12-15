@@ -436,6 +436,8 @@ export const commandScopes = {
     game: refs(optional('competitions', input.competitionId)),
     facts: ['attendees'],
   }),
+  /* The standing opening, and the one it corrects, are the group's money */
+  recordOpening: (input) => historyOf(group(input.groupId), 'money'),
   createPool: (input) => ({ ...historyOf(group(input.groupId), 'money'), facts: ['attendees'] }),
   editPool: (input) => ({
     ...historyOf(row('pools', input.poolId), 'money'),

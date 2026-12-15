@@ -14,12 +14,15 @@ import {
 import {
   processedKey,
   subjectWrites,
+  mintsCodesFor,
   wasApplied,
   wroteOf,
   type ApiResponse,
   type Db,
   type Deletion,
   type DeletionKind,
+  scopeOfRow,
+  sessionOfRow,
   type MockBackend,
   type WrittenRow,
 } from '@repo/mocks'
@@ -369,119 +372,6 @@ function field(row: unknown, name: string): string | undefined {
   const value: unknown = Reflect.get(row, name)
   return typeof value === 'string' ? value : undefined
 }
-
-function nested(row: unknown, outer: string, name: string): string | undefined {
-  if (typeof row !== 'object' || row === null || !(outer in row)) return undefined
-  return field(Reflect.get(row, outer), name)
-}
-
-function groupOf(
-  lookup: Lookup,
-  resource: 'sessions' | 'competitions' | 'media',
-  id: string | undefined,
-): string {
-  const parent = id === undefined ? undefined : lookup(resource, id)
-  const group = field(parent, 'groupId')
-  if (group !== undefined) return `g:${group}`
-  /* A championship run by no group is a scope of its own. */
-  if (resource === 'competitions' && parent !== undefined && id !== undefined) return `k:${id}`
-  throw new Error(`No group for ${resource} ${String(id)}`)
-}
-
-function contextScope(lookup: Lookup, row: unknown): string {
-  const session = nested(row, 'context', 'sessionId')
-  if (session !== undefined) return groupOf(lookup, 'sessions', session)
-  return groupOf(lookup, 'competitions', nested(row, 'context', 'competitionId'))
-}
-
-/**
- * Whose a row is: `g:<group>`, `p:<player>`, `v:<venue>` or `c:<club>`. Rows
- * that reach their group through a parent ask `lookup` for it.
- */
-export function scopeOfRow(resource: ResourceName, row: unknown, lookup: Lookup): string {
-  const spec = specOf(resource)
-  function must(value: string | undefined, what: string): string {
-    if (value === undefined) throw new Error(`A row of ${resource} has no ${what}`)
-    return value
-  }
-  switch (spec.owner) {
-    case 'self':
-      return `g:${must(field(row, 'id'), 'id')}`
-    case 'group': {
-      const group = field(row, 'groupId')
-      /* An open championship or league belongs to no group: it is its own scope. */
-      if (group === undefined && resource === 'competitions')
-        return `k:${must(field(row, 'id'), 'id')}`
-      if (group === undefined && resource === 'series') return `s:${must(field(row, 'id'), 'id')}`
-      return `g:${must(group, 'groupId')}`
-    }
-    case 'player': {
-      /*
-       * A Person, and a Player of today's shape, is its own scope; a Player
-       * that says its group (P2's shape) is its group's
-       * (docs/design/person-player.md).
-       */
-      if (resource === 'people') return `p:${must(field(row, 'id'), 'id')}`
-      if (resource === 'players') {
-        const group = field(row, 'groupId')
-        return group === undefined ? `p:${must(field(row, 'id'), 'id')}` : `g:${group}`
-      }
-      return `p:${must(field(row, 'playerId'), 'player')}`
-    }
-    case 'venue':
-      return `v:${must(resource === 'venues' ? field(row, 'id') : field(row, 'venueId'), 'venue')}`
-    case 'club':
-      return `c:${must(field(row, 'id'), 'id')}`
-    case 'parent':
-      break
-  }
-  if (resource === 'matches' || resource === 'teamDrafts') return contextScope(lookup, row)
-  if (resource === 'matchEvents') {
-    return contextScope(lookup, lookup('matches', must(field(row, 'matchId'), 'matchId')))
-  }
-  if (competitionChildren.has(resource)) {
-    return groupOf(lookup, 'competitions', field(row, 'competitionId'))
-  }
-  if (resource === 'mediaNotes') return groupOf(lookup, 'media', field(row, 'mediaId'))
-  if (resource === 'mediaFiles') {
-    const group = nested(row, 'owner', 'groupId')
-    return group === undefined
-      ? `v:${must(nested(row, 'owner', 'venueId'), 'owner')}`
-      : `g:${group}`
-  }
-  /* attendances, teams, nextMatches, tallies, polls */
-  return groupOf(lookup, 'sessions', field(row, 'sessionId'))
-}
-
-/** A day's own rows besides the session itself: they say their session. */
-const dayChildren = new Set<string>(['attendances', 'teams', 'nextMatches', 'tallies', 'polls'])
-
-/**
- * The pelada day a day's own row belongs to (the session itself, its matches
- * and their events, its teams, answers, next match and tally), else
- * undefined: what someone hired from outside to play it reads, its polls
- * included
- * (`hiredDays` in `@repo/domain`).
- */
-export function sessionOfRow(resource: string, row: unknown, lookup: Lookup): string | undefined {
-  if (resource === 'sessions') return field(row, 'id')
-  if (dayChildren.has(resource)) return field(row, 'sessionId')
-  if (resource === 'matches') return nested(row, 'context', 'sessionId')
-  if (resource === 'matchEvents') {
-    const match = field(row, 'matchId')
-    return match === undefined
-      ? undefined
-      : nested(lookup('matches', match), 'context', 'sessionId')
-  }
-  return undefined
-}
-
-const competitionChildren = new Set<ResourceName>([
-  'rulings',
-  'competitionLog',
-  'noticesSeen',
-  'competitionPolls',
-])
 
 function groupIdOf(scope: string): string | null {
   return scope.startsWith('g:') ? scope.slice(2) : null
@@ -1467,6 +1357,7 @@ export async function typedWrite(
                 signals: { publish },
                 files: filesIn(tx),
                 simulatedChecks: simulatedChecks(),
+                mintsCodes: mintsCodesFor(replay?.minted),
                 open: openAreas(),
                 scopeGuard: scopeWatch,
               })

@@ -10,6 +10,7 @@ import {
   MatchId,
   MediaFileId,
   OpenCallId,
+  PersonId,
   PhotoId,
   PlayerId,
   LocalDate,
@@ -1247,12 +1248,15 @@ export const queries = {
 
   findPeople: query({
     description:
-      "People not yet in a group whom one of its organizers may bring in (then inviteToGroup): by a name, those who share another group with the caller; by a person's code, the one person it belongs to. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
+      "People not yet in a group whom one of its organizers may bring in (then inviteToGroup), one per person: by a name, those who share another group with the caller; by a person's code, the one person it belongs to, whether or not they are in any group. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
     input: z.object({ groupId: GroupId, text: z.string().trim().min(2).max(80) }),
     output: z.object({
       people: z.array(
         z.object({
+          /** For someone with an account, their Person's id: what `inviteToGroup` takes and an invitation keeps. */
           playerId: PlayerId,
+          /** Who they are, the same in every group (C27.16). Absent from an API before it. */
+          personId: PersonId.optional(),
           firstName: PersonName,
           lastName: PersonName.optional(),
           nickname: z.string().optional(),

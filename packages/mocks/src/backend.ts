@@ -104,12 +104,14 @@ import {
   can,
   effectiveEntries,
   standingEntriesFor,
+  standingOpening,
   ledgerAccess,
   mayEditPool,
   paidCharges,
   poolProblem,
   mayAmend,
   mayRecordExpense,
+  mayRecordOpening,
   mayRecordPayment,
   mayClaimPayment,
   mayDecideClaim,
@@ -272,6 +274,7 @@ import {
   joinWayOf,
   reachOf as personReach,
   isMinorOn,
+  playerCodeOfId,
   type PlayerCode,
   deciderOf,
   extraTimeOf,
@@ -402,6 +405,12 @@ type Context = {
    * prototype only; the real API refuses them (`simulated`).
    */
   simulatedChecks: boolean
+  /**
+   * Whether this backend mints a person's code itself (`setPersonCode`),
+   * from an id it mints, ignoring the one sent: the API, so nobody chooses
+   * a code. Off, the prototype takes the device's.
+   */
+  mintsCodes?: boolean
   /** The areas open here (`OpenAreas`); a command of a closed one is refused with `unavailable`. */
   open: OpenAreas
   /** The command being run, whose entry in `commandPermissions` bounds what `allow` may check. */
@@ -902,6 +911,8 @@ function reachedPerson(
   /* A Person (P2), shown as the Player rows of today read; else a player of today's shape. */
   const row = ctx.db.get('players', input.playerId)
   const person = ctx.db.get('people', row?.personId ?? input.playerId)
+  /* Someone on their way out is found by no one, as if gone (C27.14): the same answer. */
+  if (person?.erasure !== undefined) refuse('notFound', 'Player not found')
   const player =
     person === undefined ? found(row, 'Player') : shownPlayer(row ?? personAsPlayer(person), person)
   function groupsOf(players: ReadonlySet<string>): Set<GroupId> {
@@ -1954,15 +1965,47 @@ function linkTo(
 
 /** A Person with a new code, or none. A code is unique among Persons and Players alike. */
 function personWithCode(ctx: Context, person: Person, code: PlayerCode | null): Person {
-  // Mock only: the real API mints the code itself instead of taking the client's.
   const rest = without(person, ['code'])
   if (code === null) return rest
+  if (codeTaken(ctx, person, code)) refuse('conflict', 'This code is taken')
+  return { ...rest, code }
+}
+
+/** Whether someone else holds this code. */
+function codeTaken(ctx: Context, person: Person, code: PlayerCode): boolean {
   const holders = probesOf(ctx).codeHolders(code)
-  const taken =
+  return (
     holders.people.some((row) => row.id !== person.id && row.code === code) ||
     holders.players.some((row) => !sameId(row.id, person.id) && row.code === code)
-  if (taken) refuse('conflict', 'This code is taken')
-  return { ...rest, code }
+  )
+}
+
+/**
+ * Whether a command mints a person's code (`Context.mintsCodes`): always when
+ * it arrives; sent again from the log (a restore's replay), only when the log
+ * recorded ids for it. A replay reproduces what the log recorded: a
+ * `setPersonCode` logged before the API minted codes (C27.16) took no id and
+ * set the code it carries, and keeps that code; one logged since took its ids
+ * and mints the same code from them (`playerCodeOfId`).
+ */
+export function mintsCodesFor(logged?: readonly string[]): boolean {
+  return logged === undefined || logged.length > 0
+}
+
+/** How many codes a mint tries before it gives up: with a million live codes, one in a million is taken. */
+const mintTries = 5
+
+/**
+ * A code nobody holds, minted here from ids the server mints (`playerCodeOfId`),
+ * so the command run again mints the same one. Refused `conflict` in the
+ * near-impossible case that every try is taken: asking again tries others.
+ */
+function mintedCode(ctx: Context, person: Person): PlayerCode {
+  for (let attempt = 0; attempt < mintTries; attempt++) {
+    const code = playerCodeOfId(ctx.newId())
+    if (code !== person.code && !codeTaken(ctx, person, code)) return code
+  }
+  return refuse('conflict', 'No free code was found: ask again')
 }
 
 /**
@@ -2631,7 +2674,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setPersonCode(ctx, input) {
     const person = actingPerson(ctx)
     if (isMinorOn(person, ctx.now)) refuse('forbidden', 'A minor is never found by a code')
-    ctx.db.put('people', personWithCode(ctx, person, input.code))
+    /* Someone on their way out is found by no one: a code now would undo that (C27.14). */
+    if (person.erasure !== undefined)
+      refuse('conflict', 'A request to erase this account is waiting')
+    /* The API mints the code: one a device chose could be chosen by anyone (C27.16). */
+    const code =
+      input.code === null || ctx.mintsCodes !== true ? input.code : mintedCode(ctx, person)
+    ctx.db.put('people', personWithCode(ctx, person, code))
   },
 
   requestErasure(ctx, input) {
@@ -2644,6 +2693,17 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const theirs = ctx.db.rows('players').filter((row) => row.personId === person.id)
     everyGroupNamed(theirs, input.groupIds)
     const selves = new Set<string>([person.id, ...theirs.map((row) => row.id)])
+    /* What asks them waits on nobody now: withdrawn, and asked again by a cancel. */
+    const asking = ctx.db
+      .rows('groupInvitations')
+      .filter(
+        (row) =>
+          row.status === 'pending' && (row.personId === person.id || selves.has(row.playerId)),
+      )
+    const named = new Set<string>(input.groupIds)
+    if (asking.some((row) => !named.has(row.groupId))) {
+      refuse('invalid', 'Every group of this person must be named')
+    }
     /* A deleted group needs nobody in charge: handing over or deleting are the two ways out. */
     const organizers = membershipsOf(ctx.db)
       .filter((membership) => inCharge(ctx.db, membership))
@@ -2657,11 +2717,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     /* Held aside, not ended: the groups see each Player unlinked, and a cancel links it back. */
     for (const player of theirs)
       ctx.db.put('players', renamedKey(player, 'personId', 'erasureHold'))
+    for (const row of asking) {
+      ctx.db.put('groupInvitations', { ...row, status: 'withdrawn', closedAt: ctx.now })
+    }
     const request: ErasureRequest = {
       id: input.erasureId,
       askedAt: ctx.now,
       dueAt: erasureDueAt(ctx.now),
       ...(person.code === undefined ? {} : { code: person.code }),
+      ...(asking.length === 0 ? {} : { invitations: asking.map((row) => row.id) }),
     }
     ctx.db.put('people', { ...without(person, ['code']), erasure: request })
   },
@@ -2674,6 +2738,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const held = ctx.db.rows('players').filter((row) => row.erasureHold === person.id)
     everyGroupNamed(held, input.groupIds)
     for (const player of held) ctx.db.put('players', renamedKey(player, 'erasureHold', 'personId'))
+    /* What the request withdrew asks again: nothing else closes an invitation to someone found by no one. */
+    const named = new Set<string>(input.groupIds)
+    for (const id of request.invitations ?? []) {
+      const row = ctx.db.get('groupInvitations', id)
+      if (row?.status !== 'withdrawn') continue
+      if (!named.has(row.groupId)) refuse('invalid', 'Every group of this person must be named')
+      ctx.db.put('groupInvitations', { ...without(row, ['closedAt']), status: 'pending' })
+    }
     /* Their code comes back unless someone took it meanwhile: then they make a new one. */
     const code = request.code
     const holders = code === undefined ? undefined : probesOf(ctx).codeHolders(code)
@@ -4694,6 +4766,38 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       kind: 'expense',
       method: split.method,
       shares: resolved.shares,
+      attachments: groupAttachments(ctx, input.groupId, attachments),
+    })
+  },
+
+  recordOpening(ctx, input) {
+    allow(ctx, input.groupId, 'ledger.edit')
+    /* Recorded as the organizer's Player in this group, as every ledger row names them. */
+    const { actor, access } = ledgerActor(ctx, input.groupId)
+    if (!mayRecordOpening(access)) refuse('forbidden', 'Only an organizer sets the opening balance')
+    refuseTakenId(ctx, 'ledger', input.entryId)
+    const ledger = groupLedger(ctx, input.groupId)
+    const standing = standingOpening(ledger)
+    if (input.replacesId === undefined) {
+      /* One stands at a time: a second would count the same cash twice. */
+      if (standing !== undefined) refuse('conflict', 'The caixa already has an opening balance')
+    } else {
+      const target = found(ctx.db.get('ledger', input.replacesId), 'Entry')
+      if (target.groupId !== input.groupId || target.kind !== 'opening') {
+        refuse('invalid', 'Only the opening balance of this group can be corrected')
+      }
+      /* Compare-and-set: correcting a version someone already replaced or reversed is refused. */
+      if (supersededIds(ledger).has(target.id)) {
+        refuse('conflict', 'The opening balance was changed in the meantime')
+      }
+    }
+    const { entryId, attachments, ...opening } = input
+    ctx.db.put('ledger', {
+      ...opening,
+      id: entryId,
+      at: ctx.now,
+      recordedBy: actor,
+      kind: 'opening',
       attachments: groupAttachments(ctx, input.groupId, attachments),
     })
   },
@@ -7096,6 +7200,8 @@ export function createMockBackend(options: {
    * prototype in the browser turns it on.
    */
   simulatedChecks?: boolean
+  /** Mint a person's code here, ignoring the one sent (`Context.mintsCodes`): the API does. */
+  mintsCodes?: boolean
   /** The areas open here. Each is closed unless asked for: the prototype opens what it shows. */
   open?: Partial<OpenAreas>
   /** Keep subjects and versions in this log, and answer `subjects` and command batches from it. */
@@ -7122,6 +7228,7 @@ export function createMockBackend(options: {
     bookings: options.open?.bookings === true,
     erasures: options.open?.erasures === true,
   }
+  const mintsCodes = options.mintsCodes === true
 
   function at(): Instant {
     return Instant.parse(options.now().toISOString())
@@ -7579,6 +7686,7 @@ export function createMockBackend(options: {
             now: Instant.parse(options.now().toISOString()),
             newId: options.newId,
             simulatedChecks,
+            mintsCodes,
             open,
             ...(options.scopeGuard === undefined ? {} : { guard: options.scopeGuard }),
             ...options.ports,

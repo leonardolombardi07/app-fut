@@ -26,6 +26,10 @@ export const session = {
   'home.debt.title': 'Você deve {amount}',
   'home.debt.description': 'Acerte agora para o caixa do grupo fechar as contas.',
   'home.debt.action': 'Pagar agora',
+  'home.noOrganizer.title': 'Este grupo está sem organizador',
+  'home.noOrganizer.description':
+    'Quem organizava saiu do app. Tudo o que o grupo registrou continua aqui para ver, mas ninguém pode marcar peladas, mexer no caixa ou no elenco. Para assumir a organização, escreva para o contato do app.',
+  'home.noOrganizer.action': 'Escrever para o contato',
   'home.owed.title': '{amount} em aberto no grupo',
   'home.owed.description': '{count, plural, one {# pessoa deve} other {# pessoas devem}}',
   'home.owed.action': 'Abrir',

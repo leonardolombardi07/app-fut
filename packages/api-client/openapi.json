@@ -1251,6 +1251,14 @@
                               "code": {
                                 "type": "string",
                                 "pattern": "^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$"
+                              },
+                              "invitations": {
+                                "maxItems": 500,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
                               }
                             },
                             "required": [
@@ -13497,6 +13505,214 @@
                               "result": {
                                 "type": "object",
                                 "properties": {
+                                  "shown": {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "detail": {
+                                            "type": "string",
+                                            "const": "full"
+                                          },
+                                          "standings": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "playerId": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "place": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "score": {
+                                                  "type": "number",
+                                                  "minimum": 0
+                                                },
+                                                "firsts": {
+                                                  "type": "number",
+                                                  "minimum": 0
+                                                }
+                                              },
+                                              "required": [
+                                                "playerId",
+                                                "place",
+                                                "score",
+                                                "firsts"
+                                              ]
+                                            }
+                                          },
+                                          "parts": {
+                                            "type": "object",
+                                            "properties": {
+                                              "organizer": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "voice": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "organizer",
+                                                      "player"
+                                                    ]
+                                                  },
+                                                  "ballots": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 9007199254740991
+                                                  },
+                                                  "weight": {
+                                                    "type": "number",
+                                                    "minimum": 0
+                                                  },
+                                                  "standings": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "playerId": {
+                                                          "type": "string",
+                                                          "minLength": 1
+                                                        },
+                                                        "place": {
+                                                          "type": "integer",
+                                                          "exclusiveMinimum": 0,
+                                                          "maximum": 9007199254740991
+                                                        },
+                                                        "score": {
+                                                          "type": "number",
+                                                          "minimum": 0
+                                                        },
+                                                        "firsts": {
+                                                          "type": "number",
+                                                          "minimum": 0
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "playerId",
+                                                        "place",
+                                                        "score",
+                                                        "firsts"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "voice",
+                                                  "ballots",
+                                                  "weight",
+                                                  "standings"
+                                                ]
+                                              },
+                                              "player": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "voice": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "organizer",
+                                                      "player"
+                                                    ]
+                                                  },
+                                                  "ballots": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 9007199254740991
+                                                  },
+                                                  "weight": {
+                                                    "type": "number",
+                                                    "minimum": 0
+                                                  },
+                                                  "standings": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "playerId": {
+                                                          "type": "string",
+                                                          "minLength": 1
+                                                        },
+                                                        "place": {
+                                                          "type": "integer",
+                                                          "exclusiveMinimum": 0,
+                                                          "maximum": 9007199254740991
+                                                        },
+                                                        "score": {
+                                                          "type": "number",
+                                                          "minimum": 0
+                                                        },
+                                                        "firsts": {
+                                                          "type": "number",
+                                                          "minimum": 0
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "playerId",
+                                                        "place",
+                                                        "score",
+                                                        "firsts"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "voice",
+                                                  "ballots",
+                                                  "weight",
+                                                  "standings"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "organizer",
+                                              "player"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "detail",
+                                          "standings",
+                                          "parts"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "detail": {
+                                            "type": "string",
+                                            "const": "order"
+                                          },
+                                          "standings": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "playerId": {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                "place": {
+                                                  "type": "integer",
+                                                  "exclusiveMinimum": 0,
+                                                  "maximum": 9007199254740991
+                                                }
+                                              },
+                                              "required": [
+                                                "playerId",
+                                                "place"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "detail",
+                                          "standings"
+                                        ]
+                                      }
+                                    ]
+                                  },
                                   "best": {
                                     "type": "object",
                                     "properties": {
@@ -13664,6 +13880,7 @@
                                   }
                                 },
                                 "required": [
+                                  "shown",
                                   "best"
                                 ]
                               }
@@ -13892,6 +14109,214 @@
                           "result": {
                             "type": "object",
                             "properties": {
+                              "shown": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "detail": {
+                                        "type": "string",
+                                        "const": "full"
+                                      },
+                                      "standings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "playerId": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "place": {
+                                              "type": "integer",
+                                              "exclusiveMinimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "score": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            },
+                                            "firsts": {
+                                              "type": "number",
+                                              "minimum": 0
+                                            }
+                                          },
+                                          "required": [
+                                            "playerId",
+                                            "place",
+                                            "score",
+                                            "firsts"
+                                          ]
+                                        }
+                                      },
+                                      "parts": {
+                                        "type": "object",
+                                        "properties": {
+                                          "organizer": {
+                                            "type": "object",
+                                            "properties": {
+                                              "voice": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "organizer",
+                                                  "player"
+                                                ]
+                                              },
+                                              "ballots": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "weight": {
+                                                "type": "number",
+                                                "minimum": 0
+                                              },
+                                              "standings": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "playerId": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "place": {
+                                                      "type": "integer",
+                                                      "exclusiveMinimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "score": {
+                                                      "type": "number",
+                                                      "minimum": 0
+                                                    },
+                                                    "firsts": {
+                                                      "type": "number",
+                                                      "minimum": 0
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "playerId",
+                                                    "place",
+                                                    "score",
+                                                    "firsts"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "voice",
+                                              "ballots",
+                                              "weight",
+                                              "standings"
+                                            ]
+                                          },
+                                          "player": {
+                                            "type": "object",
+                                            "properties": {
+                                              "voice": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "organizer",
+                                                  "player"
+                                                ]
+                                              },
+                                              "ballots": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "weight": {
+                                                "type": "number",
+                                                "minimum": 0
+                                              },
+                                              "standings": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "playerId": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "place": {
+                                                      "type": "integer",
+                                                      "exclusiveMinimum": 0,
+                                                      "maximum": 9007199254740991
+                                                    },
+                                                    "score": {
+                                                      "type": "number",
+                                                      "minimum": 0
+                                                    },
+                                                    "firsts": {
+                                                      "type": "number",
+                                                      "minimum": 0
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "playerId",
+                                                    "place",
+                                                    "score",
+                                                    "firsts"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "voice",
+                                              "ballots",
+                                              "weight",
+                                              "standings"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "organizer",
+                                          "player"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "detail",
+                                      "standings",
+                                      "parts"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "detail": {
+                                        "type": "string",
+                                        "const": "order"
+                                      },
+                                      "standings": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "playerId": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "place": {
+                                              "type": "integer",
+                                              "exclusiveMinimum": 0,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "playerId",
+                                            "place"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "detail",
+                                      "standings"
+                                    ]
+                                  }
+                                ]
+                              },
                               "best": {
                                 "type": "object",
                                 "properties": {
@@ -14059,6 +14484,7 @@
                               }
                             },
                             "required": [
+                              "shown",
                               "best"
                             ]
                           }
@@ -20417,7 +20843,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Sets the signed-in person's code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. Only the person themself. Refused if the code is taken. Changes: people.",
+        "description": "Gives the signed-in person a new code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. The server makes the code and ignores the one sent: read it back from the person. Only the person themself. Changes: people.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -52152,7 +52578,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Records an expense in the ledger (caixa): who paid, the amount and how it is split (the server resolves shares); with replacesId it edits an earlier expense. It only records, no money moves. Organizers; a member when allowed, only what they paid themselves, never involving the pot. New ids: entryId. Changes: ledger.",
+        "description": "Records an expense in the ledger (caixa): who paid, the amount and how it is split (the server resolves shares), and optionally who outside the group received it (payee, a name only, never a party); with replacesId it edits an earlier expense. It only records, no money moves. Organizers; a member when allowed, only what they paid themselves, never involving the pot. New ids: entryId. Changes: ledger.",
         "x-money": true,
         "x-trust": false,
         "x-destructive": false,
@@ -52230,6 +52656,11 @@
                             "minLength": 1
                           }
                         ]
+                      },
+                      "payee": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
                       },
                       "date": {
                         "type": "string",
@@ -52400,6 +52831,324 @@
                       "paidBy",
                       "date",
                       "split"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/recordOpening": {
+      "post": {
+        "operationId": "recordOpening",
+        "tags": [
+          "commands"
+        ],
+        "description": "Records the group's opening balance in the ledger (caixa): what the pot already held when the group began keeping its caixa in the app, on a date. It adds to the pot's cash and is nobody's debt; it only records, no money moves. One stands at a time: a second is refused while one stands, and replacesId corrects the standing one. Organizers only. New ids: entryId. Changes: ledger.",
+        "x-money": true,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "x-undone-by": "reverseEntry",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "entryId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "groupId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "note": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "attachments": {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "replacesId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "entryId",
+                      "groupId",
+                      "amount",
+                      "date"
                     ]
                   }
                 },
@@ -53242,7 +53991,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Appends a reversal that cancels an earlier ledger (caixa) entry, which then stops counting; it only records, no money moves. To correct a payment or expense, use registerPayment or recordExpense with replacesId. Organizers; a member only for non-charge entries they recorded. New ids: entryId. Changes: ledger.",
+        "description": "Appends a reversal that cancels an earlier ledger (caixa) entry, which then stops counting; it only records, no money moves. To correct a payment, expense or the opening balance, use registerPayment, recordExpense or recordOpening with replacesId. Organizers; a member only for non-charge entries they recorded. New ids: entryId. Changes: ledger.",
         "x-money": true,
         "x-trust": false,
         "x-destructive": false,
@@ -57287,7 +58036,7 @@
         "tags": [
           "commands"
         ],
-        "description": "The signed-in person asks to have their data erased. At once their players in every group read as unlinked and nobody finds them by their code; after a grace of seven days the erasure itself may run. Signing in again within the grace cancels it. Refused to the only organizer of a group, who hands it over or deletes it first, except a group the operator names in orphaning (a request by the contact the person would not answer), which is left with no organizer until a member takes it over. Sent only by the account's own page (or the operator) after a sign-in in the last ten minutes, which also signs the person out everywhere; refused to assistants and to POST /commands. Changes: people, players.",
+        "description": "The signed-in person asks to have their data erased. At once their players in every group read as unlinked and nobody finds them by their code or invites them, and the invitations waiting for them are withdrawn (a cancel sends them again), so groupIds names those groups too; after a grace of seven days the erasure itself may run. Signing in again within the grace cancels it. Refused to the only organizer of a group, who hands it over or deletes it first, except a group the operator names in orphaning (a request by the contact the person would not answer), which is left with no organizer until a member takes it over. Sent only by the account's own page (or the operator) after a sign-in in the last ten minutes, which also signs the person out everywhere; refused to assistants and to POST /commands. Changes: people, players.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -105040,7 +105789,7 @@
         "tags": [
           "queries"
         ],
-        "description": "People not yet in a group whom one of its organizers may bring in (then inviteToGroup): by a name, those who share another group with the caller; by a person's code, the one person it belongs to. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
+        "description": "People not yet in a group whom one of its organizers may bring in (then inviteToGroup), one per person: by a name, those who share another group with the caller; by a person's code, the one person it belongs to, whether or not they are in any group. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
         "requestBody": {
           "required": true,
           "content": {
@@ -105093,6 +105842,10 @@
                             "type": "object",
                             "properties": {
                               "playerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "personId": {
                                 "type": "string",
                                 "minLength": 1
                               },
@@ -121290,6 +122043,16 @@
                                         "items": {
                                           "type": "string"
                                         }
+                                      }
+                                    },
+                                    "named": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "array",
+                                        "items": {}
                                       }
                                     }
                                   },

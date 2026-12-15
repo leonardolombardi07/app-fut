@@ -1,5 +1,14 @@
 import { z } from 'zod'
-import { AttachmentId, ErasureId, GroupId, Instant, MediaFileId, PhotoId, PlayerId } from './ids'
+import {
+  AttachmentId,
+  ErasureId,
+  GroupId,
+  GroupInvitationId,
+  Instant,
+  MediaFileId,
+  PhotoId,
+  PlayerId,
+} from './ids'
 import { MediaFileOwner } from './media'
 import { type ResourceName } from './contract'
 import { Player, PlayerCode } from './player'
@@ -28,6 +37,12 @@ export const ErasureRequest = z.object({
   dueAt: Instant,
   /** Their code, held aside: nobody finds them by it while it waits, and a cancel gives it back. */
   code: PlayerCode.optional(),
+  /**
+   * The invitations that asked them, withdrawn by the request: a group sees
+   * nobody waits on someone on their way out, by every read alike (the
+   * invitation and the card it carries, C27.16). A cancel asks again.
+   */
+  invitations: z.array(GroupInvitationId).max(500).optional(),
 })
 export type ErasureRequest = z.infer<typeof ErasureRequest>
 

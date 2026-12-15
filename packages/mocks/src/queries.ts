@@ -1694,6 +1694,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       viewerId,
       groupId: group.id,
       players: ctx.rows('players'),
+      people: ctx.rows('people'),
       memberships: ctx
         .memberships()
         .map((row) => (names(ctx, row.playerId) ? { ...row, playerId: viewerId } : row)),

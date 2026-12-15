@@ -82,8 +82,8 @@ export type BestPart = z.infer<typeof BestPart>
 
 /**
  * The combined ranking and each voice's own. Computed by the server from
- * every ballot and sent beside the reader's own ballot (`pollAsRead`): never
- * who ranked whom, and never stored.
+ * every ballot and never stored; a reader is sent what of it shows
+ * (`bestShown`), never who ranked whom.
  */
 export const BestOf = z.object({
   standings: z.array(BestStanding),
@@ -195,26 +195,85 @@ export function bestOf(ballots: readonly RankedBallot[]): BestOf {
   }
 }
 
+/** A place in the combined ranking, with nothing of what made it. */
+export const BestPlace = z.object({
+  playerId: PlayerId,
+  /** 1 is the best. Players level on score and first places share a place. */
+  place: z.number().int().positive(),
+})
+export type BestPlace = z.infer<typeof BestPlace>
+
+/** A voice shows its part from this many ballots (the owner's decision 60, 2026-12-14). */
+export const shownPartBallots = 2
+
 /**
- * A ranked vote's result as the reader has it: the server's projection when
- * the row carries one (the ballots then hold only the reader's own), else
- * computed from the ballots, which are then all of them (the server's own
- * rows, an older API's).
+ * A ranked vote's result as every reader is sent it (decision 60). `full`:
+ * the combined ranking with its scores and each voice's part, as `bestOf`
+ * counts it. `order`: the combined places alone, while a voice has fewer than
+ * `shownPartBallots` ballots: a part of one ballot is that ballot, and the
+ * scores, first places, weights or counts of the other part would let it be
+ * worked back. The same for every reader, the one who cast it included.
+ */
+export const BestShown = z.discriminatedUnion('detail', [
+  z.object({
+    detail: z.literal('full'),
+    standings: z.array(BestStanding),
+    parts: z.object({ organizer: BestPart, player: BestPart }),
+  }),
+  z.object({ detail: z.literal('order'), standings: z.array(BestPlace) }),
+])
+export type BestShown = z.infer<typeof BestShown>
+export type BestShownFull = Extract<BestShown, { detail: 'full' }>
+
+/** What of `best` every reader is sent: all of it, or the order alone (decision 60). */
+export function bestShown(best: BestOf): BestShown {
+  const { organizer, player } = best.parts
+  if (organizer.ballots >= shownPartBallots && player.ballots >= shownPartBallots) {
+    return { detail: 'full', ...best }
+  }
+  return {
+    detail: 'order',
+    standings: best.standings.map(({ playerId, place }) => ({ playerId, place })),
+  }
+}
+
+/**
+ * `best` as the web app of f849ab12 reads it (`result.best`, which it parses
+ * whole): all of it when it shows, else the order with every score, first
+ * place, weight and count at 0, so a tab opened before this release still
+ * shows the order and nothing to work a ballot back from. Goes the release
+ * after the one that brings `result.shown` (docs/roadmap.md).
+ */
+export function bestOfBefore(shown: BestShown): BestOf {
+  if (shown.detail === 'full') return { standings: shown.standings, parts: shown.parts }
+  function empty(voice: BallotVoice): BestPart {
+    return { voice, ballots: 0, weight: 0, standings: [] }
+  }
+  return {
+    standings: shown.standings.map((row) => ({ ...row, score: 0, firsts: 0 })),
+    parts: { organizer: empty('organizer'), player: empty('player') },
+  }
+}
+
+/**
+ * A ranked vote's result as the reader has it: the server's when the row
+ * carries one (the ballots then hold only the reader's own), else worked out
+ * from the ballots, which are then all of them (the server's own rows).
  */
 export function bestOfServed(poll: {
   ballots: readonly RankedBallot[]
-  result?: { best: BestOf } | undefined
-}): BestOf {
-  return poll.result?.best ?? bestOf(poll.ballots)
+  result?: { shown: BestShown } | undefined
+}): BestShown {
+  return poll.result?.shown ?? bestShown(bestOf(poll.ballots))
 }
 
-/** How many ballots a ranked vote holds, all voices together. */
-export function ballotCount(best: BestOf): number {
+/** How many ballots a ranked vote holds, all voices together; only a full result says. */
+export function ballotCount(best: BestShownFull): number {
   return best.parts.organizer.ballots + best.parts.player.ballots
 }
 
 /** Who the ranking crowns: the one first place, never a shared one. */
-export function bestOfWinner(standings: readonly BestStanding[]): PlayerId | null {
+export function bestOfWinner(standings: readonly BestPlace[]): PlayerId | null {
   const [first, second] = standings
   if (first === undefined) return null
   return second?.place === first.place ? null : first.playerId

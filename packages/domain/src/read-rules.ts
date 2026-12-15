@@ -1,4 +1,4 @@
-import { bestOf } from './best-of'
+import { bestOf, bestOfBefore, bestShown, type RankedBallot } from './best-of'
 import { takesPrice, tallyVotes, type OpenCall, type Poll } from './community'
 import { type CompetitionPoll } from './competition-awards'
 import { contactAsSeen } from './contact'
@@ -241,6 +241,11 @@ export type RowFacts = {
   shownPhotoOf: (playerId: string) => string | undefined
   /** A group's picture, for a media file: a group's face shows that one alone. */
   avatarOf: (groupId: string) => string | undefined
+  /**
+   * Whether this Person waits to be erased (C27.14): to everyone but
+   * themself they are already gone (their invitations are withdrawn).
+   */
+  erasing: (personId: string) => boolean
   /** What of the caixa the reader is sent (`caixaSeen`). Asked at most once a request. */
   caixa: () => CaixaSeen
 }
@@ -386,6 +391,13 @@ function personRow(reader: Reader, row: unknown, facts: RowFacts): boolean {
   return fullView(reader, row) || facts.named().has(id)
 }
 
+/** A Person waiting to be erased reads to themself alone: no card of them anywhere (C27.14). */
+function personOnly(reader: Reader, row: unknown, facts: RowFacts): boolean {
+  const id = fieldOf(row, 'id')
+  if (id !== undefined && !reader.selves.has(id) && facts.erasing(id)) return false
+  return personRow(reader, row, facts)
+}
+
 /**
  * Who reads each resource. A resource with no entry here does not compile;
  * a name that is not a resource reads nothing (`seesRow`).
@@ -393,7 +405,7 @@ function personRow(reader: Reader, row: unknown, facts: RowFacts): boolean {
 const access: Record<ResourceName, Decide> = {
   /* Rule 4 (rule 1 for a Player of their group, rule 2 for their own). */
   players: personRow,
-  people: personRow,
+  people: personOnly,
   /* A group's row is its members'; a group named where they look shows its face (`groupAsRead`). */
   groups: (reader, row, facts) => {
     const id = fieldOf(row, 'id')
@@ -647,14 +659,16 @@ export function sessionAsRead(reader: Reader, row: Session): Session {
  * or ballot and what all of them add up to, computed here from every one
  * (the tally, or the ranking with each voice's part), never who voted for
  * whom. The same for everyone who may read the poll, its organizers included,
- * open or closed. The result is computed on every read and never stored.
+ * open or closed. The result is computed on every read and never stored. A
+ * ranking shows only its order while a voice has fewer than two ballots
+ * (decision 60, `bestShown`), so no part is one person's ballot.
  */
 export function pollAsRead(selves: ReadonlySet<string>, row: Poll): Poll {
   if (row.kind === 'bestPlayer') {
     return {
       ...row,
       ballots: row.ballots.filter((ballot) => selves.has(ballot.voterId)),
-      result: { best: bestOf(row.ballots) },
+      result: rankedAsRead(row.ballots),
     }
   }
   return {
@@ -672,8 +686,14 @@ export function competitionPollAsRead(
   return {
     ...row,
     ballots: row.ballots.filter((ballot) => selves.has(ballot.voterId)),
-    result: { best: bestOf(row.ballots) },
+    result: rankedAsRead(row.ballots),
   }
+}
+
+/** A ranked vote's result as every reader gets it: what of it shows (decision 60), and that for an older tab. */
+function rankedAsRead(ballots: readonly RankedBallot[]) {
+  const shown = bestShown(bestOf(ballots))
+  return { shown, best: bestOfBefore(shown) }
 }
 
 /**

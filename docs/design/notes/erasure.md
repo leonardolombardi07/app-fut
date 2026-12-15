@@ -436,7 +436,11 @@ Further rules:
 - **The reason is kept in the log for good.** It says what kind of request came, from where, and how it was checked. It never names a person, an email or the proof.
 - **All of it is shut with erasures** (`erasuresWritable`).
 
-**Not built:** the line on a group's home saying it has no organizer (2.2). Until then the group simply offers no organizer's actions.
+**The line on the home (2.2), built 2026-12-15.** Rafa plays in Quinta. Ana, its only organizer, was erased by email. Rafa opens Quinta and, above everything else, reads that the group has no organizer:
+- what that means: everything recorded is still there to see, but no one can schedule a game or touch the caixa or the roster;
+- the one way out: a button that writes to the app's contact, where he asks to take it over and the operator runs `organizer`.
+
+Every member sees the same block, so nobody meets a silent dead end. It shows only after the erasure: during the grace, Ana may still cancel, and her held Player keeps the role (`inCharge` already counts it as no organizer, so nobody can be erased leaning on her). Once a member takes the group over, the block is gone. The block is calm, never volt, since this is about trust.
 
 ## 13. Erasures outlive an old export, as built (C27.14 P6, 2026-12-15)
 
@@ -451,3 +455,25 @@ Further rules:
   - The steps after each command are the daily run's.
 - **A restore** replays the log, which already holds the erasures (section 10). Proven: the operator's commands (`restoreOrganizer`, `requestErasure` with `orphaning`, `erasePerson` with `early`, `forgetPlayer` with a reason) replay through `backend.mjs replay`, and the daily run then finishes each erasure, by account id where needed.
 - **Waits for the bucket** (record only): keeping the list in the bucket beside each export, and the export's 28-day age (owner item 15).
+
+## 14. Crossing staging, as built (merge of 75ea9b68, 2026-12-15)
+
+Staging brought codes minted by the server, invitations that carry the Person's card (C27.16), and the opening's write half (C27.3). Where they meet erasure:
+
+- **Bruno asks to be erased while Quinta's invitation waits for him.**
+  - The request withdraws every pending invitation that asks him, and keeps their ids. So the group's list, its subject and a "since" all show it withdrawn, and his card travels with none.
+  - `requestErasure` names those groups too, as it names his Players' groups.
+  - If he signs in within the grace, the cancel asks again: each invitation is pending once more.
+  - At day 8 they simply stay withdrawn.
+- **Nobody reaches him meanwhile.**
+  - A Person waiting to be erased reads to themself alone, by the list and by the named cards alike.
+  - Inviting him, by code or by his Player, finds nobody (`notFound`, the same as someone gone).
+- **His code.**
+  - It is held aside at the request, so nobody finds him by it.
+  - No new one is minted while he waits.
+  - A replayed `setPersonCode` from the log is refused while he waits, and finds no one after he is erased.
+- **Ana recorded Quinta's opening and was then erased.**
+  - The entry names her Player, which stays the group's. The pot's cash and the entry are unchanged, as for any money row.
+- **`rulesVersion` stays 8.**
+  - Nothing a device already holds turns hidden without a write: the invitations change by a write that "since" carries.
+  - No Person was waiting to be erased before this build, since erasures are shut.

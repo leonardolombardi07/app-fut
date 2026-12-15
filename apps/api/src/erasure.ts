@@ -64,8 +64,18 @@ export async function erasureFactsOf(personId: string): Promise<ErasureFacts> {
     const now = new Date()
     return {
       waiting: person?.erasure ?? null,
+      /* And every group whose pending invitation asks them: the request withdraws it. */
       groupIds: [
-        ...new Set(theirs.flatMap((row) => (row.groupId === undefined ? [] : [row.groupId]))),
+        ...new Set([
+          ...theirs.flatMap((row) => (row.groupId === undefined ? [] : [row.groupId])),
+          ...db
+            .rows('groupInvitations')
+            .filter(
+              (row) =>
+                row.status === 'pending' && (row.personId === personId || selves.has(row.playerId)),
+            )
+            .map((row) => row.groupId),
+        ]),
       ],
       alone: soleOrganizerGroups(selves, organizers).map((groupId) => ({
         groupId,
@@ -126,7 +136,11 @@ async function cancelFor(userId: string): Promise<boolean> {
       .rows('players')
       .filter((row) => row.erasureHold === personId)
       .flatMap((row) => (row.groupId === undefined ? [] : [row.groupId]))
-    return { erasureId: request.id, groupIds: [...new Set(groups)] }
+    /* And the groups of the invitations it withdrew: the cancel asks again there. */
+    const asked = (request.invitations ?? []).flatMap(
+      (id) => db.get('groupInvitations', id)?.groupId ?? [],
+    )
+    return { erasureId: request.id, groupIds: [...new Set([...groups, ...asked])] }
   })
   /* Erased, its account not yet deleted (a run cut before its last step): nobody signs in. */
   if (held === 'gone' && (await wasErased(personId))) throw new AccountErased()

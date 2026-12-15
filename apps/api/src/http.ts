@@ -43,7 +43,14 @@ import {
 } from '@repo/domain/wire'
 import { note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
-import { knownOver, limitedAnswer, limitedResponse, overLimit, type LimitKind } from './limit'
+import {
+  knownOver,
+  limitedAnswer,
+  limitedResponse,
+  overLimit,
+  retryAfterIn,
+  type LimitKind,
+} from './limit'
 import { observe } from './observe'
 import { callerOf, feedCallerOf } from './channel'
 import { FileStoreFailed, s3Place } from './s3'
@@ -90,6 +97,14 @@ function toResponse(
     const refused = ApiError.safeParse(response.body)
     if (refused.success) {
       note({ outcome: refused.data.error.code, refusal: refused.data.error.message })
+      /* A budget kept past the request's own (`codes-limit.ts`) says when to ask again too. */
+      const seconds =
+        refused.data.error.code === 'limited' ? retryAfterIn(refused.data.error.message) : undefined
+      if (seconds !== undefined) {
+        /* Never kept in `store_events`, as `limitedResponse` says: a flood would write a row per request. */
+        note({ durable: false })
+        return json(response.status, response.body, { ...headers, 'retry-after': String(seconds) })
+      }
     }
   }
   return json(response.status, response.body, headers)
@@ -306,7 +321,7 @@ async function listenerOf(
   actor: string,
   from: ListenFrom,
 ): Promise<{ scopes: string[]; channels: SignalChannel[] }> {
-  const { feedScopes, readerOf } = await import('./scope')
+  const { feedScopes, readerOf } = await import('@repo/mocks')
   const reader =
     from === 'sql'
       ? await typedOnly(async () => (await import('./subjects')).listenerOf(actor))
@@ -443,7 +458,7 @@ async function readerFor(
       ? await typedOnly(async () => (await import('./subjects')).listenerOf(actor))
       : undefined
   if (reader !== undefined) return reader
-  const { readerOf } = await import('./scope')
+  const { readerOf } = await import('@repo/mocks')
   return (await read((_backend, db) => readerOf(db, actor))).result
 }
 
@@ -663,7 +678,7 @@ async function rest(
     if (actor === null) return signedOut()
     const id = second
     if (method === 'GET') {
-      const { mayReadFile, readerOf } = await import('./scope')
+      const { mayReadFile, readerOf } = await import('@repo/mocks')
       const at = Instant.parse(new Date().toISOString())
       const allowed = (
         await read((_backend, db) => mayReadFile(readerOf(db, actor), db, first, id, at))
@@ -794,7 +809,7 @@ async function list(
 ): Promise<Response> {
   const { visibleRows } = await import('@repo/mocks')
   if (actor !== null) {
-    const { listAsRead, readerOf } = await import('./scope')
+    const { listAsRead, readerOf } = await import('@repo/mocks')
     const at = Instant.parse(new Date().toISOString())
     const { result, seq } = await read((backend, db): ApiResponse => {
       const listed = backend.list(first)

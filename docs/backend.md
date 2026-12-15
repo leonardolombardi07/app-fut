@@ -151,7 +151,7 @@ moves to containers when the worker (queue, scheduled jobs) is built, which Verc
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
 | `execute` / `read` / `changesSince` in `store.ts` | two engines behind them (`store_meta.engine`): `rows` (`store_rows`) and `typed` (`typed-store.ts`, a table per resource), both running the prototype's handlers | `typed` only (release N+2); handlers per aggregate |
-| `scope.ts` (`readerOf`, `listAsRead`, `mayReadFile`, `feedScopes`) over `@repo/domain` `read-rules.ts` | who reads which rows, files and changes: the four read rules, on every request | the remaining field cuts of architecture.md section 10 inside a group |
+| `@repo/mocks` `list-as-read.ts` (`listAsRead`, `mayReadFile`, `feedScopes`) and `row-scope.ts` (`scopeOfRow`) over `@repo/domain` `read-rules.ts` | who reads which rows, files and changes: the four read rules, on every request | the remaining field cuts of architecture.md section 10 inside a group |
 | `actorOf(request)` in `session.ts` | Better Auth session cookie; on `/api/mcp`, an agent's OAuth access token through `agentGrantOf` (`channel.ts`) | the same |
 | `app.ts` and its two entries (`node.ts`, `vercel.ts`) | Hono on Node; a Vercel function | the same app in a container |
 | `forward.ts` and `ask.ts` in `apps/web/src/lib/api-link` | the web app's only ways to the API | same |
@@ -366,7 +366,7 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
   `competition_id`, `match_id`, `player_id`, `venue_id`, `membership_id`, `media_id` where the
   row has them; on `ledger` also `kind` and `amount` (`bigint` centavos). Rows that reach their
   group through a parent (an event through its match) get `group_id` and `scope` from the store,
-  written by one function (`scopeOfRow`) and checked by `verify`.
+  written by one function (`scopeOfRow`, `@repo/mocks` `row-scope.ts`) and checked by `verify`.
 - **Constraints** (the list is `typed-schema.ts`): foreign keys from child to parent, all
   `DEFERRABLE INITIALLY DEFERRED`, since a handler may put a child before its parent; unique
   among rows not `gone` (a person once per group, a person's answer once per pelada,
@@ -467,7 +467,7 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
   That is this release's ceiling: memory grows with the data. The way past it is to load per
   scope, which needs each command to say what it reads, a contract change of its own.
 - **The four read rules, on every request** (architecture.md section 10, "Who reads what";
-  C24.6). The rules are pure, in `@repo/domain` `read-rules.ts`; `scope.ts` gathers the facts
+  C24.6). The rules are pure, in `@repo/domain` `read-rules.ts`; `@repo/mocks` `list-as-read.ts` gathers the facts
   they ask (the reader's groups and roles, their Players, the rows' scopes, who a row names) and
   applies them to every list (`GET /api/v1/{resource}`), every file (`GET files|photos|media/{id}`)
   and the change feed, for both engines. Deny by default: a resource no rule names reads nothing,
@@ -1105,6 +1105,23 @@ a card in a few seconds, and every phone watching hears of it.
 | `mcp` | `/api/mcp` | 120 | 30 | An agent's calls; an anonymous one is refused when sign-in is configured. |
 | `claims` | claim links looked at or taken, emailed links spent (`/api/account/claim`, `/verify`) | 10 | 10 | A person opens one link; a secret has about 190 bits, so this only stops a script. The pages say `failure.limited`. |
 | sign-in | asking for an emailed link, a provider's start and callback | | | Better Auth's own limits and the email caps (above, "Sign-in"), closed when they cannot count, and not under `RATE_LIMITS`. |
+
+**Looking someone up by their code** (C27.16, `codes-limit.ts`) has a budget of its own, an
+**hour** long, beside the kinds above: `findPeople` whose text is a code and `inviteToGroup`
+that carries a code spend it when they **find nobody** (no card reached by the code; a refused
+invitation or dry run), through any channel (the web's queries and commands, a batch, an
+agent's tools; it is counted in `agent.ts`). A lookup that finds the person costs nothing.
+**30 misses an hour per account and 60 per group**, the group's count spent only by that
+group's own organizers, so nobody else can use it up. A code is the only key to someone
+outside the groups the asker shares, and a guess is almost always a miss: at 30 an hour,
+guessing one of a million live codes among 32^8 takes about four years an account. An
+organizer adding a whole team by code in one evening spends a lookup and an invitation per
+person, all hits, and only their typos count. Over it, `limited` (429) with `Retry-After`
+(`retryAfterIn` reads the seconds back from the refusal). Kept in `store_limits` as
+`w:hour:codes:{account}` and `w:hour:codes:g:{group}` (`countOne`), so no migration.
+`RATE_LIMIT_CODES=<account>,<group>` tunes it; `RATE_LIMITS=off` turns it off with the rest.
+Name searches are not counted here: they only find people the asker already shares a group
+with.
 
 Not counted: reading a file's bytes (`GET /files|photos|media/{id}`): a roster shows dozens of
 faces at once, an `<img>` that fails shows nothing and says nothing, and the answer is
