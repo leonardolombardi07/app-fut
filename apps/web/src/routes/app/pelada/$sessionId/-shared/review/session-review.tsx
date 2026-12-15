@@ -1,9 +1,11 @@
 import { type Session, type SessionId } from '@repo/domain'
 import { Suspense } from 'react'
+import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { onDemand } from '@/lib/on-demand'
 import { useOpenSide, type OpenSide } from '../../../../-shared/player-peek'
 import { ReviewButton } from '../../../../-shared/review/review-button'
+import { SideLoading } from '../../../../-shared/side-view'
 import { useHeaderReview, useReviewable } from './use-session-review'
 
 const side = onDemand(() => import('./review-side').then((module) => module.ReviewSide))
@@ -53,8 +55,14 @@ function Trigger({
 /** Opens the assistant's list beside the screen; also the header's overflow menu's way in. */
 export function openReview(openSide: OpenSide, sessionId: SessionId): void {
   openSide(`review-${sessionId}`, (close) => (
-    <Suspense fallback={null}>
+    /* Its frame opens at once; the list comes with its code. */
+    <Suspense fallback={<ReviewLoading onClose={close} />}>
       <ReviewSide sessionId={sessionId} openSide={openSide} onClose={close} />
     </Suspense>
   ))
+}
+
+function ReviewLoading({ onClose }: { onClose: () => void }) {
+  const intl = useIntl()
+  return <SideLoading title={intl.formatMessage({ id: 'dataReview.title' })} onClose={onClose} />
 }

@@ -13,7 +13,6 @@ import {
   type TeamSize,
 } from '@repo/domain'
 import {
-  Fragment,
   Suspense,
   useDeferredValue,
   useEffect,
@@ -24,6 +23,7 @@ import {
 } from 'react'
 import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Bar, Block, Loading } from '@/components/ui/skeleton'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { usePlayers, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -62,6 +62,7 @@ import { useBoards, useMetricBoard } from '../stats/use-boards'
 import { You, type YouDays } from '../stats/you'
 import { YouPicker, youSubject, youSubjectParam } from '../stats/you-picker'
 import { type YouView, youViewParam } from '../stats/you-view'
+import { SideLoading } from '../side-view'
 import { PlayersFrame } from './frame'
 import { type PlayersExtras, type PlayersPlace, type PlayersRouting } from './scope'
 import { listViewOf, type PlayersAddress, type PlayersTab, type View } from './search'
@@ -542,11 +543,21 @@ export function Numbers({
         />
       )}
       {side?.kind === 'view' ? (
-        <Fragment key={side.key}>
+        /* A view that reads what names it, or whose code is on its way, still opens at once. */
+        <Suspense
+          key={side.key}
+          fallback={
+            <SideLoading
+              onClose={() => {
+                setSide(undefined)
+              }}
+            />
+          }
+        >
           {side.render(() => {
             setSide(undefined)
           })}
-        </Fragment>
+        </Suspense>
       ) : null}
     </>
   )
@@ -621,7 +632,7 @@ export function Numbers({
         </You>
       </TabPanel>
       <TabPanel value="duelo" className="@container flex flex-col gap-4">
-        <Suspense fallback={<div className="min-h-dvh" />}>
+        <Suspense fallback={<DuelSkeleton />}>
           <DuelTab
             member={member}
             stats={stats}
@@ -767,4 +778,19 @@ function searchOfShape(
     ...(shape.size === usualSize ? {} : { jogadores: shape.size }),
     ...(formation === formationText(usual.formation) ? {} : { formacao: formation }),
   }
+}
+
+/** The duel before its code: the two sides, then their numbers row by row. */
+function DuelSkeleton() {
+  return (
+    <Loading className="flex min-h-dvh flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 @3xl:gap-8">
+        <Block className="h-40" />
+        <Block className="h-40" />
+      </div>
+      {Array.from({ length: 6 }, (_, index) => (
+        <Bar key={index} className="h-8" />
+      ))}
+    </Loading>
+  )
 }

@@ -1,12 +1,13 @@
 import { ToastAnchor } from '@/lib/toast-region'
 import { Dialog } from '@base-ui/react/dialog'
 import { ArrowLeft, Maximize2, Minimize2, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
+import { Loading, TitleLoading } from '@/components/ui/skeleton'
 import { peekOver } from './peek-over'
-import { useSideFull } from './player-peek'
+import { useSideFull } from './side-full'
 
 /** The usual body of something opened with `useOpenSide`. */
 export function SideView({
@@ -18,9 +19,11 @@ export function SideView({
   onClose,
   testId,
   column = false,
+  skeleton,
   children,
 }: {
-  title: string
+  /** `undefined` while what names it loads: a bar holds its place. */
+  title: string | undefined
   kicker?: string
   actions?: ReactNode
   /** Opened from a list in the same panel. */
@@ -30,6 +33,8 @@ export function SideView({
   testId?: string
   /** Stays a column even beside a screen that owns the window (the participants). */
   column?: boolean
+  /** The body's outline while what it reads arrives; a generic column of blocks without. */
+  skeleton?: ReactNode
   children: ReactNode
 }) {
   const intl = useIntl()
@@ -38,6 +43,9 @@ export function SideView({
   /* A screen that owns the window has no column to share: the view opens over it. */
   const full = useSideFull() && !column
   const closeLabel = intl.formatMessage({ id: 'common.close' })
+  /* What the view reads waits inside its frame, which opens at the press. */
+  const body = <Suspense fallback={<Loading>{skeleton}</Loading>}>{children}</Suspense>
+  const foot = footer === undefined ? undefined : <Suspense fallback={null}>{footer}</Suspense>
 
   if (split && (expanded || full)) {
     return (
@@ -72,7 +80,9 @@ export function SideView({
                     {kicker}
                   </p>
                 )}
-                <Dialog.Title className="truncate text-lg font-semibold">{title}</Dialog.Title>
+                <Dialog.Title className="truncate text-lg font-semibold">
+                  {title ?? <TitleLoading />}
+                </Dialog.Title>
               </div>
               {actions}
               {full ? null : (
@@ -92,11 +102,11 @@ export function SideView({
             </div>
             <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
               <div className="@container mx-auto flex w-full max-w-5xl flex-col gap-4 px-8 py-6">
-                {children}
+                {body}
               </div>
             </div>
-            {footer === undefined ? null : (
-              <div className="border-t border-border px-8 py-3">{footer}</div>
+            {foot === undefined ? null : (
+              <div className="border-t border-border px-8 py-3">{foot}</div>
             )}
           </Dialog.Popup>
         </Dialog.Portal>
@@ -111,7 +121,7 @@ export function SideView({
       title={title}
       {...(kicker === undefined ? {} : { kicker })}
       {...(back === undefined ? {} : { back })}
-      {...(footer === undefined ? {} : { footer })}
+      {...(foot === undefined ? {} : { footer: foot })}
       {...(testId === undefined ? {} : { testId })}
       actions={
         <>
@@ -134,7 +144,33 @@ export function SideView({
         resize: intl.formatMessage({ id: 'panel.resize' }),
       }}
     >
-      {children}
+      {body}
     </SidePanel>
+  )
+}
+
+/**
+ * A view's frame before the view itself can draw: its code is on its way, or
+ * it reads what names it. The shell's host shows it while the view suspends.
+ */
+export function SideLoading({
+  title,
+  kicker,
+  onClose,
+}: {
+  /** When the opener knows it; a bar holds its place without. */
+  title?: string
+  kicker?: string
+  onClose: () => void
+}) {
+  return (
+    <SideView
+      title={title}
+      {...(kicker === undefined ? {} : { kicker })}
+      onClose={onClose}
+      testId="side-loading"
+    >
+      <Loading />
+    </SideView>
   )
 }

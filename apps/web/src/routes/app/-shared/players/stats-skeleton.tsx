@@ -1,5 +1,6 @@
 import { GroupMark, type GroupLook } from '../group-mark'
-import { Bar, Block, ScreenSkeleton } from '../screen-skeleton'
+import { Bar, Block } from '@/components/ui/skeleton'
+import { ScreenSkeleton } from '../screen-skeleton'
 
 export function StatsSkeleton({ group, title }: { group: GroupLook | undefined; title: string }) {
   return (

@@ -1,7 +1,7 @@
 import { cardNames, kitColour, namedColour } from '@repo/design-tokens'
 import { teamPalette } from '@repo/domain'
 import { BarChart3, ExternalLink, List, Share2, Undo2 } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, use, useEffect, useState } from 'react'
 import { AbbreviationChip } from '@/components/ui/abbreviation-chip'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -45,6 +45,7 @@ import { Rating } from '@/components/ui/rating'
 import { Segmented } from '@/components/ui/segmented'
 import { lazySheet, Sheet, SheetFooter } from '@/components/ui/sheet'
 import { SidePanel } from '@/components/ui/side-panel'
+import { Bar, Block, Loading, TitleLoading } from '@/components/ui/skeleton'
 import { Slider } from '@/components/ui/slider'
 import { NumberInput } from '@/components/ui/number-input'
 import { Stepper } from '@/components/ui/stepper'
@@ -800,10 +801,13 @@ function NavigationProgressDemo({ initiallyActive = false }: { initiallyActive?:
 function SidePanelDemo({
   initiallyOpen,
   stacked = false,
+  loading = false,
 }: {
   initiallyOpen: boolean
   /** Opens on a view stacked over the first one, with the way back. */
   stacked?: boolean
+  /** Opened before what names it and fills it has arrived. */
+  loading?: boolean
 }) {
   const [open, setOpen] = useState(initiallyOpen)
   const [over, setOver] = useState(stacked)
@@ -829,7 +833,7 @@ function SidePanelDemo({
           setOpen(false)
         }}
         kicker={over ? 'Comparar jogadores' : 'Jogador'}
-        title="Renan Albuquerque"
+        title={loading ? undefined : 'Renan Albuquerque'}
         labels={{ close: 'Fechar painel', resize: 'Largura do painel' }}
         {...(over
           ? {
@@ -842,7 +846,9 @@ function SidePanelDemo({
             }
           : {})}
       >
-        {over ? (
+        {loading ? (
+          <Loading />
+        ) : over ? (
           <p>Renan Albuquerque contra Davi Nogueira</p>
         ) : (
           <>
@@ -862,16 +868,27 @@ function SidePanelDemo({
   )
 }
 
+/** Never arrives: shows what stands in while something loads. */
+const never = new Promise<never>(() => undefined)
+
+function Waits(): ReactNode {
+  use(never)
+  return null
+}
+
 function DrawerDemo({
   size = 'base',
   initiallyOpen = false,
   footer = true,
   help = false,
+  waiting = false,
 }: {
   size?: 'base' | 'wide'
   initiallyOpen?: boolean
   footer?: boolean
   help?: boolean
+  /** The body reads what has not arrived: the drawer opens with its outline. */
+  waiting?: boolean
 }) {
   const [open, setOpen] = useState(initiallyOpen)
   return (
@@ -907,6 +924,7 @@ function DrawerDemo({
             }
           : {})}
       >
+        {waiting ? <Waits /> : null}
         <TextField label="Nome" />
         <ComboboxDemo options={players} initial="Rafael Gomes" label="Copiar de" />
       </Drawer>
@@ -926,8 +944,20 @@ function SheetDemo({
    * `header`: a kicker above the title and a control beside the close button.
    * `help`: an explanation behind a "?" beside the title.
    * `read`: text to read before the first field, so a phone opens it without its keyboard.
+   * `waiting`: the body reads what has not arrived; the sheet opens with its outline.
+   * `unnamed`: what names it has not arrived either.
    */
-  variant?: 'footer' | 'none' | 'only' | 'long' | 'slot' | 'header' | 'help' | 'read'
+  variant?:
+    | 'footer'
+    | 'none'
+    | 'only'
+    | 'long'
+    | 'slot'
+    | 'header'
+    | 'help'
+    | 'read'
+    | 'waiting'
+    | 'unnamed'
 }) {
   const [open, setOpen] = useState(false)
   function close() {
@@ -973,8 +1003,8 @@ function SheetDemo({
           size={size}
           phone={phone}
           onOpenChange={setOpen}
-          title="Registrar pagamento"
-          description="Pedro Henrique"
+          title={variant === 'unnamed' ? undefined : 'Registrar pagamento'}
+          {...(variant === 'unnamed' ? {} : { description: 'Pedro Henrique' })}
           labels={{ close: 'Fechar' }}
           {...(variant === 'footer' || variant === 'long' ? { footer: action } : {})}
           {...(variant === 'help'
@@ -991,6 +1021,7 @@ function SheetDemo({
               }
             : {})}
         >
+          {variant === 'waiting' || variant === 'unnamed' ? <Waits /> : null}
           <div className="flex flex-col gap-4">
             {variant === 'read' ? (
               <p className="text-sm text-text-muted">
@@ -1303,6 +1334,10 @@ export const catalog: CatalogEntry[] = [
       { name: 'closed, wide', render: () => <DrawerDemo size="wide" /> },
       { name: 'closed, no footer', render: () => <DrawerDemo footer={false} /> },
       { name: 'help behind a "?" beside the title', render: () => <DrawerDemo help /> },
+      {
+        name: 'body still loading: opens at the press with its outline',
+        render: () => <DrawerDemo waiting />,
+      },
     ],
   },
   {
@@ -1800,6 +1835,14 @@ export const catalog: CatalogEntry[] = [
         name: 'full screen at every width (a guide over a full-screen flow)',
         render: () => <SheetDemo size="full" variant="long" />,
       },
+      {
+        name: 'body still loading: opens at the press with its outline',
+        render: () => <SheetDemo variant="waiting" />,
+      },
+      {
+        name: 'title still loading too',
+        render: () => <SheetDemo variant="unnamed" />,
+      },
     ],
   },
   {
@@ -1809,6 +1852,38 @@ export const catalog: CatalogEntry[] = [
       { name: 'closed', render: () => <SidePanelDemo initiallyOpen={false} /> },
       { name: 'open beside a list', render: () => <SidePanelDemo initiallyOpen /> },
       { name: 'stacked, with back', render: () => <SidePanelDemo initiallyOpen stacked /> },
+      {
+        name: 'opened at the press, before its data (skeleton title and body)',
+        render: () => <SidePanelDemo initiallyOpen loading />,
+      },
+    ],
+  },
+  {
+    id: 'skeleton',
+    title: 'Skeleton',
+    states: [
+      { name: 'a loading region, generic body', render: () => <Loading /> },
+      {
+        name: 'shaped: bars and blocks',
+        render: () => (
+          <Loading className="flex flex-col gap-3">
+            <Bar className="h-4 w-40" />
+            <div className="grid grid-cols-2 gap-3">
+              <Block className="h-24" />
+              <Block className="h-24" />
+            </div>
+            <Bar className="h-8" />
+          </Loading>
+        ),
+      },
+      {
+        name: 'a heading whose text has not arrived',
+        render: () => (
+          <h2 className="text-lg font-semibold">
+            <TitleLoading />
+          </h2>
+        ),
+      },
     ],
   },
   {

@@ -1,7 +1,7 @@
 import { type GroupId, type PlayerId, type SessionId } from '@repo/domain'
 import { Link, useLocation } from '@tanstack/react-router'
 import {
-  Fragment,
+  Suspense,
   createContext,
   useContext,
   useEffect,
@@ -11,6 +11,8 @@ import {
 } from 'react'
 import { PlayerPanel, opened, preloadPlayerPanel, type OpenPlayer } from './player-panel'
 import { type ProfileTab } from './player-view/profile-tab'
+import { SideFullContext } from './side-full'
+import { SideLoading } from './side-view'
 
 /*
  * The shell hosts one panel for every screen; a screen that keeps its own
@@ -76,13 +78,6 @@ export function PeekProvider({
 }
 
 const SideGroupContext = createContext<GroupId | undefined>(undefined)
-const SideFullContext = createContext(false)
-
-/** The screen owns the whole window (the board, the scoreboard): a view opens over it. */
-export function useSideFull(): boolean {
-  return useContext(SideFullContext)
-}
-
 /** The group the shell's panel reads: the one on screen, else the viewer's last. */
 export function useSideGroupId(): GroupId | undefined {
   return useContext(SideGroupContext)
@@ -262,7 +257,10 @@ export function PeekHost({
               {children}
               {player ??
                 (side === undefined ? null : (
-                  <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
+                  /* A view that reads what names it, or whose code is on its way, still opens at once. */
+                  <Suspense key={side.key} fallback={<SideLoading onClose={closeSide} />}>
+                    {side.render(closeSide)}
+                  </Suspense>
                 ))}
             </PeekContext>
           </SideFullContext>

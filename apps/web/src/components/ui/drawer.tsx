@@ -1,11 +1,12 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
-import { useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Suspense, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { cn } from '@/lib/cn'
 import { firstField } from '@/lib/first-field'
 import { FieldHelp } from './field'
 import { IconButton } from './icon-button'
 import { useOpenChangeComplete } from './sheet'
+import { Loading } from './skeleton'
 import { ToastAnchor } from '@/lib/toast-region'
 
 /*
@@ -117,7 +118,8 @@ export function Drawer({
             ref={body}
             className="scroll-even flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5"
           >
-            {children}
+            {/* What the body reads waits inside the drawer: it slides in at the press. */}
+            <Suspense fallback={<Loading />}>{children}</Suspense>
           </div>
           {footer === undefined ? null : (
             <div className="gutter-even pb-safe shrink-0 border-t border-border px-5 pt-3">

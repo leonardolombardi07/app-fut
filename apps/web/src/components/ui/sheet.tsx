@@ -18,11 +18,13 @@ import { FieldHelp } from './field'
 import { onDemand } from '@/lib/on-demand'
 import { IconButton } from './icon-button'
 import { ToastAnchor } from '@/lib/toast-region'
+import { Loading, TitleLoading } from './skeleton'
 
 type SheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  title: string
+  /** `undefined` while what names it loads: a bar holds its place. */
+  title: string | undefined
   kicker?: string
   /** One line, when the title alone is not enough to act. An explanation goes in `help`. */
   description?: string
@@ -175,8 +177,10 @@ export function Sheet({
                   {kicker}
                 </p>
               )}
-              {help === undefined ? (
-                <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
+              {help === undefined || title === undefined ? (
+                <Dialog.Title className="text-xl font-semibold">
+                  {title ?? <TitleLoading />}
+                </Dialog.Title>
               ) : (
                 <div className="flex items-center gap-1">
                   <Dialog.Title className="min-w-0 text-xl font-semibold">{title}</Dialog.Title>
@@ -208,7 +212,10 @@ export function Sheet({
               ref={body}
               className="scroll-even min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-3 md:px-6"
             >
-              <FooterSlot value={slot}>{children}</FooterSlot>
+              <FooterSlot value={slot}>
+                {/* What the body reads waits inside the sheet: it slides in at the press. */}
+                <Suspense fallback={<Loading />}>{children}</Suspense>
+              </FooterSlot>
             </div>
           )}
           {/* Empty, it is only the bottom padding: then neither divider nor gap. */}
