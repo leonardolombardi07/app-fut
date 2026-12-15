@@ -6,6 +6,7 @@ import { MenuItem } from '@/components/ui/menu'
 import { onDemand } from '@/lib/on-demand'
 import { useOpenSide, type OpenSide } from '../../../../-shared/player-peek'
 import { ReviewButton } from '../../../../-shared/review/review-button'
+import { SideLoading } from '../../../../-shared/side-view'
 import { useHeaderReview } from './use-championship-review'
 
 /* The same review as a pelada's (architecture.md 18 "The logging review"). */
@@ -72,8 +73,14 @@ function Item({ competition, openSide }: { competition: Competition; openSide: O
 
 function openReview(openSide: OpenSide, competitionId: CompetitionId): void {
   openSide(`review-${competitionId}`, (close) => (
-    <Suspense fallback={null}>
+    /* Its frame opens at once; the list comes with its code. */
+    <Suspense fallback={<ReviewLoading onClose={close} />}>
       <ReviewSide competitionId={competitionId} onClose={close} />
     </Suspense>
   ))
+}
+
+function ReviewLoading({ onClose }: { onClose: () => void }) {
+  const intl = useIntl()
+  return <SideLoading title={intl.formatMessage({ id: 'dataReview.title' })} onClose={onClose} />
 }

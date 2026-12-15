@@ -46,7 +46,7 @@ import { SearchBox } from '../data-table/search-box'
 import { PlayerAvatar } from '../player-avatar'
 import { ScoreChip } from '../skill/score-chip'
 import { useAboutLabel } from './about-label'
-import { Bar, Block } from '../screen-skeleton'
+import { Bar, Block } from '@/components/ui/skeleton'
 import { reviewSubjects, useAboutRows, useOverallReview, useRefusalWith } from './eligibility'
 
 export type ReviewSheetProps = {

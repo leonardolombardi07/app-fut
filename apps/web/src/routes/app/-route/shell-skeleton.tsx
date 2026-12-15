@@ -1,5 +1,6 @@
 import { cn } from '@/lib/cn'
-import { Bar, SkeletonFor } from '../-shared/screen-skeleton'
+import { Bar } from '@/components/ui/skeleton'
+import { SkeletonFor } from '../-shared/screen-skeleton'
 import { useRailKnown } from './use-rail'
 
 /**

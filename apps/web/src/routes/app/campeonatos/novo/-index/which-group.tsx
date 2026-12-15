@@ -10,7 +10,7 @@ import { RowIcon, sheetCardClass, sheetRowClass } from '../../../-shared/group-s
 import { GroupMark } from '../../../-shared/group-mark'
 import { useMyGroups, type MyGroup } from '../../../-shared/my-groups'
 import { Screen, Section } from '../../../-shared/screen'
-import { Block } from '../../../-shared/screen-skeleton'
+import { Block } from '@/components/ui/skeleton'
 import { noGroup } from './search'
 
 /** The groups whose championships the reader creates: where they may manage them. */

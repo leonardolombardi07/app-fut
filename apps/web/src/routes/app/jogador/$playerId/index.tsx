@@ -7,15 +7,17 @@ import {
   type Player,
 } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { z } from 'zod'
+import { Loading } from '@/components/ui/skeleton'
 import { coreSubject, useHomeGroupId, usePlayer, useStanding, useViewer } from '@/lib/data'
 import { CompareLink } from '../../-shared/compare-link'
 import { MemberMenu } from '../../-shared/player-view/member-menu'
 import { NotFound } from '../../-shared/not-found'
 import { PlayerAvatar } from '../../-shared/player-avatar'
 import { PlayerView } from '../../-shared/player-view/player-view'
+import { PlayerViewSkeleton } from '../../-shared/player-view/player-view-skeleton'
 import { ProfileTab } from '../../-shared/player-view/profile-tab'
 import { useOpenSide } from '../../-shared/player-peek'
 import { SideView } from '../../-shared/side-view'
@@ -75,36 +77,45 @@ function Profile({ player, groupId }: { player: Player; groupId: GroupId }) {
             )
           }
         >
-          <PlayerView
-            player={player}
-            groupId={groupId}
-            tab={aba ?? 'geral'}
-            onTabChange={(next) => {
-              void navigate({
-                search: { aba: next === 'geral' ? undefined : next },
-                replace: true,
-                resetScroll: false,
-              })
-            }}
-            onAttributeInfo={setAttribute}
-            onAttributeHistory={
-              openSide === undefined
-                ? undefined
-                : () => {
-                    setAttribute(undefined)
-                    openSide(`attribute-history:${player.id}`, (close) => (
-                      <SideView
-                        title={intl.formatMessage({ id: 'snapshot.history.title' })}
-                        kicker={displayName(player)}
-                        onClose={close}
-                        testId="attribute-history-side"
-                      >
-                        <AttributeHistoryView groupId={groupId} playerId={player.id} />
-                      </SideView>
-                    ))
-                  }
+          {/* The header is drawn at once; the numbers wait under it. */}
+          <Suspense
+            fallback={
+              <Loading>
+                <PlayerViewSkeleton />
+              </Loading>
             }
-          />
+          >
+            <PlayerView
+              player={player}
+              groupId={groupId}
+              tab={aba ?? 'geral'}
+              onTabChange={(next) => {
+                void navigate({
+                  search: { aba: next === 'geral' ? undefined : next },
+                  replace: true,
+                  resetScroll: false,
+                })
+              }}
+              onAttributeInfo={setAttribute}
+              onAttributeHistory={
+                openSide === undefined
+                  ? undefined
+                  : () => {
+                      setAttribute(undefined)
+                      openSide(`attribute-history:${player.id}`, (close) => (
+                        <SideView
+                          title={intl.formatMessage({ id: 'snapshot.history.title' })}
+                          kicker={displayName(player)}
+                          onClose={close}
+                          testId="attribute-history-side"
+                        >
+                          <AttributeHistoryView groupId={groupId} playerId={player.id} />
+                        </SideView>
+                      ))
+                    }
+              }
+            />
+          </Suspense>
         </Screen>
       </div>
       {attribute === undefined ? null : (

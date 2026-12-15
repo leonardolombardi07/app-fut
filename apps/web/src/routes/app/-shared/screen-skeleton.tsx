@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
+import { Bar, Block } from '@/components/ui/skeleton'
 import { cn } from '@/lib/cn'
 
 /*
@@ -7,16 +8,6 @@ import { cn } from '@/lib/cn'
  * nothing moves when the real one replaces it. Reads no data.
  */
 
-const bar = 'block animate-pulse rounded bg-surface-muted'
-const block = 'block animate-pulse rounded-2xl bg-surface-muted'
-
-export function Bar({ className }: { className: string }) {
-  return <span className={cn(bar, className)} />
-}
-
-export function Block({ className }: { className: string }) {
-  return <span className={cn(block, className)} />
-}
 
 /*
  * The group's mark comes in as an element (`<GroupMark zoomable={false} />`):
@@ -58,7 +49,7 @@ export function ScreenSkeleton({
               </p>
             )}
             {title === undefined ? (
-              <span className={cn(bar, 'my-1 h-6 w-48 max-w-full')} />
+              <Bar className="my-1 h-6 w-48 max-w-full" />
             ) : (
               <p className="truncate font-display text-2xl leading-tight uppercase">{title}</p>
             )}
@@ -169,9 +160,9 @@ export function SkeletonFor({ pathname }: { pathname: string }) {
 export function CardsSkeleton() {
   return (
     <>
-      <span className={cn(block, 'h-40')} />
-      <span className={cn(block, 'h-20')} />
-      <span className={cn(block, 'h-20')} />
+      <Block className="h-40" />
+      <Block className="h-20" />
+      <Block className="h-20" />
     </>
   )
 }
@@ -180,7 +171,7 @@ export function CardsSkeleton() {
 export function SectionSkeleton({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className={cn(bar, 'h-4 w-32')} />
+      <Bar className="h-4 w-32" />
       {children}
     </div>
   )
