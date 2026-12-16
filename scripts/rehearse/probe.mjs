@@ -58,6 +58,24 @@ async function call(path, body, cookie, method = 'POST') {
   return { status: answer.status, text: text.slice(0, 300), cookies: answer.headers.getSetCookie() }
 }
 
+/**
+ * One command as today's web app sends a signed-in person's: in a batch. The
+ * API refuses a money command sent alone from the web (an older build's way,
+ * `apps/api/src/http.ts`); the batch's one outcome stands for the answer.
+ */
+async function sent(name, commandId, input, cookie) {
+  const answer = await fetch(`${apiUrl}/api/v1/commands`, {
+    method: 'POST',
+    headers: { ...headers, cookie },
+    body: JSON.stringify({ commands: [{ name, commandId, input }] }),
+  })
+  const text = await answer.text()
+  const outcome = answer.status === 200 ? JSON.parse(text).outcomes?.[0] : undefined
+  const status =
+    outcome === undefined ? answer.status : outcome.outcome === 'applied' ? 200 : outcome.status
+  return { status, text: text.slice(0, 300), cookies: answer.headers.getSetCookie() }
+}
+
 function say(step, answer) {
   const ok = answer.status >= 200 && answer.status < 300
   if (!ok) failed = true
@@ -121,12 +139,10 @@ async function uses(who, { cookie, acts }) {
   }
   say(
     `${who} rewrites a guest (updatePlayer)`,
-    await call(
-      '/api/v1/commands/updatePlayer',
-      {
-        commandId: `probe-${label}-${who.replaceAll(' ', '-')}-player`,
-        input: { playerId: guest.id, nickname: `probe ${label}` },
-      },
+    await sent(
+      'updatePlayer',
+      `probe-${label}-${who.replaceAll(' ', '-')}-player`,
+      { playerId: guest.id, nickname: `probe ${label}` },
       cookie,
     ),
   )
