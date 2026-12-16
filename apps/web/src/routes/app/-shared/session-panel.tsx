@@ -11,7 +11,7 @@ import {
   type Venue,
 } from '@repo/domain'
 import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -162,6 +162,12 @@ export function AnswerPanel({
   const profile = useTrustProfile(group.id, viewerId)
   const { standing } = useStanding(group.id, viewerId)
   const place = placeOf(roster, viewerId)
+  const navigate = useNavigate()
+  /* A place booked through a call: the group counts on it, so giving it up asks first (C30.16). */
+  const booked = roster.confirmed.some(
+    (attendance) => attendance.playerId === viewerId && attendance.booked !== undefined,
+  )
+  const [confirming, setConfirming] = useState(false)
   /* An answer the entry policy weighs is confirmed first, so it shows only once stored; until then the tapped button says it is on its way. Any other shows at the tap. A failure is reported by the command. */
   const [sending, setSending] = useState<'in' | 'out' | null>(null)
 
@@ -175,9 +181,14 @@ export function AnswerPanel({
 
   function answer(value: 'in' | 'out') {
     setSending(value)
-    void answerSession({ sessionId: session.id, playerId: viewerId, answer: value }).finally(() => {
-      setSending(null)
-    })
+    void answerSession({ sessionId: session.id, playerId: viewerId, answer: value }).then(
+      (answered) => {
+        setSending(null)
+        setConfirming(false)
+        /* A visitor who gave the place up no longer sees the day: their bookings are on Você. */
+        if (answered && booked && standing === 'outsider') void navigate({ to: '/app/voce' })
+      },
+    )
   }
 
   if (place.status === 'confirmed' || place.status === 'waitlisted') {
@@ -193,17 +204,62 @@ export function AnswerPanel({
             />
           )}
         </Badge>
-        <Button
-          variant="secondary"
-          size="sm"
-          data-testid="answer-out"
-          pending={sending === 'out'}
-          onClick={() => {
-            answer('out')
-          }}
-        >
-          <FormattedMessage id="session.answer.change.out" />
-        </Button>
+        {booked && !confirming ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="answer-out"
+            onClick={() => {
+              setConfirming(true)
+            }}
+          >
+            <FormattedMessage id="hire.mine.cancel" />
+          </Button>
+        ) : booked ? null : (
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="answer-out"
+            pending={sending === 'out'}
+            onClick={() => {
+              answer('out')
+            }}
+          >
+            <FormattedMessage id="session.answer.change.out" />
+          </Button>
+        )}
+        {confirming ? (
+          <div
+            className="flex w-full flex-col gap-2 rounded-xl border border-border p-3 sm:flex-row sm:items-center"
+            data-testid="answer-out-booked"
+          >
+            <p className="flex-1 text-sm">
+              <FormattedMessage id="hire.mine.cancelSure" />
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setConfirming(false)
+                }}
+              >
+                <FormattedMessage id="hire.mine.keep" />
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                pending={sending === 'out'}
+                data-testid="answer-out-confirm"
+                onClick={() => {
+                  answer('out')
+                }}
+              >
+                <FormattedMessage id="hire.mine.cancel" />
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
     )
   }

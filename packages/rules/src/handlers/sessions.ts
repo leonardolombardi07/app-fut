@@ -482,7 +482,17 @@ export const sessionsHandlers = {
       })
     }
     const standing = standingOf(ctx, group.id, input.playerId)
-    if (standing === 'outsider') refuse('forbidden', 'Not a member of this group')
+    const existing = ctx.db
+      .rows('attendances')
+      .find((row) => row.sessionId === session.id && row.playerId === input.playerId)
+    /*
+     * Someone from outside, booked onto this day through a call, is its visitor,
+     * not a member: they (or an organizer for them) may only give the place up
+     * (C30.16). Coming back takes the call again.
+     */
+    const givesUpBooking = existing?.booked !== undefined && input.answer === 'out'
+    if (standing === 'outsider' && !givesUpBooking)
+      refuse('forbidden', 'Not a member of this group')
 
     const actsForSelf = isActor(ctx.db, ctx.actor, input.playerId)
     /*
@@ -492,9 +502,6 @@ export const sessionsHandlers = {
     const linkGuest = ctx.actor === undefined && !taken(player)
     if (!actsForSelf && !linkGuest && !manages) refuse('forbidden', 'Not your answer to give')
 
-    const existing = ctx.db
-      .rows('attendances')
-      .find((row) => row.sessionId === session.id && row.playerId === input.playerId)
     if (existing?.answer === input.answer) return
     /* Their own row keeps its id; a first answer may not take another row's. */
     if (existing === undefined) refuseTakenId(ctx, 'attendances', input.attendanceId)
@@ -502,6 +509,9 @@ export const sessionsHandlers = {
     const booking =
       existing?.booked === undefined ? undefined : heldCallById(ctx.db, existing.booked)
     if (input.answer === 'out' && booking !== undefined && isPlayerCall(booking)) {
+      /* As cancelling the booking on the call: a started day no longer gives a place back. */
+      if (session.status !== 'scheduled')
+        refuse('conflict', 'This session already started', { id: 'started', subject: 'session' })
       release(ctx, booking, input.playerId)
       return
     }

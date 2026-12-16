@@ -8,7 +8,7 @@ import {
   type SessionId,
 } from '@repo/domain'
 import { Search, UserPlus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -96,10 +96,14 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
   const [guest, setGuest] = useState<{ open: boolean; name: string }>({ open: false, name: '' })
   /* Answers on their way: the box waits for the API instead of guessing. */
   const [pending, setPending] = useState<ReadonlySet<PlayerId>>(() => new Set())
+  /* Taking off a place booked through a call reopens the call: it asks first (C30.16). */
+  const [releasing, setReleasing] = useState<PlayerId | null>(null)
 
   const fill = fillOf(roster)
   /* A booked place is on top of the capacity: only the others fill it. */
   const full = session.capacity !== undefined && fill.taken >= session.capacity
+  /* Who may be put on the list: a visitor came through a call, and comes back only through it. */
+  const members = useMemo(() => new Set(memberships.map((row) => row.playerId)), [memberships])
   const guests = useMemo(
     () => new Set(memberships.filter((row) => row.role === 'guest').map((row) => row.playerId)),
     [memberships],
@@ -183,6 +187,7 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
       playerId,
       answer: going ? 'in' : 'out',
     }).then(() => {
+      setReleasing(null)
       setPending((current) => {
         const next = new Set(current)
         next.delete(playerId)
@@ -215,47 +220,83 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
               ? lists.confirmed.findIndex((row) => row.player.id === player.id)
               : lists.waitlist.findIndex((row) => row.player.id === player.id)
           const going = attendance?.answer === 'in'
+          const booked = going && attendance.booked !== undefined
           const name = displayName(player)
+          const toggles = going || members.has(player.id)
           return (
-            <PlayerRow
-              key={player.id}
-              player={player}
-              {...(inGroup || player.position !== undefined
-                ? { detail: <FormattedMessage id={`position.${player.position ?? 'none'}`} /> }
-                : {})}
-              {...(numbered
-                ? {
-                    leading: (
-                      <span className="w-5 shrink-0 text-center text-sm text-text-muted tabular-nums">
-                        {place + 1}
-                      </span>
-                    ),
-                  }
-                : {})}
-              trailing={
-                <>
-                  {guests.has(player.id) ? (
-                    <Badge>
-                      <FormattedMessage id="role.guest" />
-                    </Badge>
-                  ) : null}
-                  {answers ? (
-                    <ListToggle
-                      label={intl.formatMessage(
-                        { id: going ? 'participants.remove' : 'participants.put' },
-                        { name },
-                      )}
-                      going={going}
-                      busy={pending.has(player.id)}
-                      testId={`participants-${going ? 'remove' : 'add'}-${player.id}`}
-                      onToggle={() => {
-                        answer(player.id, !going)
+            <Fragment key={player.id}>
+              <PlayerRow
+                player={player}
+                {...(inGroup || player.position !== undefined
+                  ? { detail: <FormattedMessage id={`position.${player.position ?? 'none'}`} /> }
+                  : {})}
+                {...(numbered
+                  ? {
+                      leading: (
+                        <span className="w-5 shrink-0 text-center text-sm text-text-muted tabular-nums">
+                          {place + 1}
+                        </span>
+                      ),
+                    }
+                  : {})}
+                trailing={
+                  <>
+                    {guests.has(player.id) ? (
+                      <Badge>
+                        <FormattedMessage id="role.guest" />
+                      </Badge>
+                    ) : null}
+                    {answers && toggles ? (
+                      <ListToggle
+                        label={intl.formatMessage(
+                          { id: going ? 'participants.remove' : 'participants.put' },
+                          { name },
+                        )}
+                        going={going}
+                        busy={pending.has(player.id)}
+                        testId={`participants-${going ? 'remove' : 'add'}-${player.id}`}
+                        onToggle={() => {
+                          if (booked) setReleasing(player.id)
+                          else answer(player.id, !going)
+                        }}
+                      />
+                    ) : null}
+                  </>
+                }
+              />
+              {releasing === player.id ? (
+                <li
+                  className="flex flex-col gap-2 rounded-xl border border-border p-3 @md:flex-row @md:items-center"
+                  data-testid={`participants-release-${player.id}`}
+                >
+                  <p className="flex-1 text-sm">
+                    <FormattedMessage id="participants.booked.sure" values={{ name }} />
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setReleasing(null)
                       }}
-                    />
-                  ) : null}
-                </>
-              }
-            />
+                    >
+                      <FormattedMessage id="hire.mine.keep" />
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      pending={pending.has(player.id)}
+                      data-testid={`participants-release-confirm-${player.id}`}
+                      onClick={() => {
+                        answer(player.id, false)
+                      }}
+                    >
+                      <FormattedMessage id="participants.booked.release" />
+                    </Button>
+                  </div>
+                </li>
+              ) : null}
+            </Fragment>
           )
         })}
       </ol>
