@@ -381,7 +381,7 @@ export const commandDocs = {
   },
   recordMatch: {
     description:
-      'Enters a session match after it was played, finished at once with its goals and optional extra time, shoot-out or decider. Organizers only. Refused on a cancelled session. For a live match use startSessionMatch. New ids: matchId, eventId of each goal, period, shootout, kick, decider.',
+      'Enters a session match after it was played, finished at once with its goals and optional extra time, shoot-out or decider. Each goal is a line as the match log stores it: type goal (teamId the team that scored, scorerId, assistId) or type ownGoal (teamId the team of whoever put it in, who is playerId; it counts for the other team). Organizers only. Refused on a cancelled session. For a live match use startSessionMatch. New ids: matchId, eventId of each goal, period, shootout, kick, decider.',
     undoneBy: 'discardMatch',
   },
   restoreMatch: {

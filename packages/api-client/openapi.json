@@ -25477,7 +25477,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Enters a session match after it was played, finished at once with its goals and optional extra time, shoot-out or decider. Organizers only. Refused on a cancelled session. For a live match use startSessionMatch. New ids: matchId, eventId of each goal, period, shootout, kick, decider.",
+        "description": "Enters a session match after it was played, finished at once with its goals and optional extra time, shoot-out or decider. Each goal is a line as the match log stores it: type goal (teamId the team that scored, scorerId, assistId) or type ownGoal (teamId the team of whoever put it in, who is playerId; it counts for the other team). Organizers only. Refused on a cancelled session. For a live match use startSessionMatch. New ids: matchId, eventId of each goal, period, shootout, kick, decider.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -25759,37 +25759,136 @@
                         "maxItems": 100,
                         "type": "array",
                         "items": {
-                          "type": "object",
-                          "properties": {
-                            "eventId": {
-                              "type": "string",
-                              "minLength": 1
+                          "anyOf": [
+                            {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "eventId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "const": "goal"
+                                    },
+                                    "teamId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "scorerId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "assistId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "penalty": {
+                                      "type": "boolean",
+                                      "const": true
+                                    },
+                                    "extraTime": {
+                                      "type": "boolean",
+                                      "const": true
+                                    },
+                                    "minute": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 240
+                                    },
+                                    "description": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2000
+                                    }
+                                  },
+                                  "required": [
+                                    "eventId",
+                                    "type",
+                                    "teamId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "eventId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "const": "ownGoal"
+                                    },
+                                    "teamId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "playerId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "extraTime": {
+                                      "type": "boolean",
+                                      "const": true
+                                    },
+                                    "minute": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 240
+                                    },
+                                    "description": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2000
+                                    }
+                                  },
+                                  "required": [
+                                    "eventId",
+                                    "type",
+                                    "teamId"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
                             },
-                            "teamId": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "scorerId": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "ownGoal": {
-                              "type": "boolean",
-                              "const": true
-                            },
-                            "minute": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 240
-                            },
-                            "extraTime": {
-                              "type": "boolean",
-                              "const": true
+                            {
+                              "type": "object",
+                              "properties": {
+                                "eventId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "teamId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "scorerId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "ownGoal": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
+                                "minute": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 240
+                                },
+                                "extraTime": {
+                                  "type": "boolean",
+                                  "const": true
+                                }
+                              },
+                              "required": [
+                                "eventId",
+                                "teamId"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "eventId",
-                            "teamId"
                           ]
                         }
                       },

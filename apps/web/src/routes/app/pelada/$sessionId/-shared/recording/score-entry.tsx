@@ -5,7 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { control } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
-import { teamPicture } from '@/lib/data'
+import { teamPicture, type GoalToRecord } from '@/lib/data'
 import { useTeamName } from '@/lib/team-label'
 import { LookIcon, type Look } from '../../../../-shared/match/event-look'
 import { ScoreSides } from '../../../../-shared/match/score-sides'
@@ -42,14 +42,6 @@ type Entry = {
 }
 
 export type People = Record<Side, readonly PlayerId[]>
-
-type RecordedGoal = {
-  teamId: string
-  scorerId?: string
-  ownGoal?: true
-  minute?: number
-  extraTime?: true
-}
 
 /** The highest minute a goal can be given, as `MatchMinute` allows. */
 const lastMinute = 240
@@ -141,7 +133,7 @@ export function useScoreEntry(people: People) {
      * the rest. `extra`: that many of each side's goals were scored in extra
      * time, the goals with no author first, then the named ones entered last.
      */
-    goals(teams: Record<Side, Pick<TeamSheet, 'id'>>, extra?: Score): RecordedGoal[] {
+    goals(teams: Record<Side, Pick<TeamSheet, 'id'>>, extra?: Score): GoalToRecord[] {
       const unnamedExtra = {
         home: Math.min(extra?.home ?? 0, entry.unnamed.home),
         away: Math.min(extra?.away ?? 0, entry.unnamed.away),
@@ -157,18 +149,30 @@ export function useScoreEntry(people: People) {
         namedLeft[goal.side] -= 1
       }
       return [
-        ...entry.named.map((goal) => ({
-          teamId: teams[goal.side].id,
-          scorerId: goal.playerId,
-          ...(goal.own ? { ownGoal: true as const } : {}),
-          ...(goal.minute === null ? {} : { minute: goal.minute }),
-          ...(flagged.has(goal.id) ? { extraTime: true as const } : {}),
-        })),
+        ...entry.named.map((goal): GoalToRecord => {
+          const when = {
+            ...(goal.minute === null ? {} : { minute: goal.minute }),
+            ...(flagged.has(goal.id) ? { extraTime: true as const } : {}),
+          }
+          /* As the log has it: an own goal is on the team of whoever put it in. */
+          return goal.own
+            ? {
+                type: 'ownGoal',
+                teamId: teams[otherSide(goal.side)].id,
+                playerId: goal.playerId,
+                ...when,
+              }
+            : { type: 'goal', teamId: teams[goal.side].id, scorerId: goal.playerId, ...when }
+        }),
         ...sides.flatMap((side) =>
-          Array.from({ length: entry.unnamed[side] }, (_, index) => ({
-            teamId: teams[side].id,
-            ...(index < unnamedExtra[side] ? { extraTime: true as const } : {}),
-          })),
+          Array.from(
+            { length: entry.unnamed[side] },
+            (_, index): GoalToRecord => ({
+              type: 'goal',
+              teamId: teams[side].id,
+              ...(index < unnamedExtra[side] ? { extraTime: true as const } : {}),
+            }),
+          ),
         ),
       ]
     },

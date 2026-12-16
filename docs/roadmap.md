@@ -30,6 +30,7 @@ Production is a beta: one invited group, Google sign-in only, invite only.
 ## Backend, no date
 
 - **A worker** (a Postgres queue, scheduled jobs, the OAuth sweep, an outbox publisher), and with it the move from Vercel functions to containers (architecture.md section 14). Which server-side effects stay in the command's transaction and which move to it.
+- `recordMatch` still takes the goal shape from before C30.4 (`GoalBeforeC304`: an own goal on the team it counts for) from an older web build: remove it once no such build can be served.
 - **The typed store's last two steps**: stop writing `store_rows`, then drop it (`docs/backend.md`, "What later releases remove").
 - **Files** (C23.4): later, multipart uploads, a CDN, a copy of the bucket; static keys or a role is the owner's call. Uploads no row names are pruned (the replaced photo first) only once that has a clear value.
 - **Agents**: a yes per sensitive agent action (elicitation); the OAuth decisions in `docs/backend.md`, "Status".

@@ -158,6 +158,7 @@ import {
   sideAtKickOff,
   askedReinforcements,
   datedAtStart,
+  recordedGoalOf,
   matchTimesOf,
   reinforcementsOf,
   sameNextPlan,
@@ -3919,10 +3920,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const recordedBy = allow(ctx, session.groupId, 'board.operate')
     const match = newSessionMatch(ctx, session, input)
+    /* In the log's shape and meaning, whichever shape an older build sent (C30.4). */
+    const goals = input.goals.map((goal) => recordedGoalOf(goal, match))
     /* Everything is checked before the first write, so a refusal leaves no half match. */
     const ids = new Set<MatchEventId>()
     const scorers: PlayerId[] = []
-    for (const goal of input.goals) {
+    for (const goal of goals) {
       if (goal.teamId !== match.homeTeamId && goal.teamId !== match.awayTeamId) {
         refuse('invalid', 'A goal for a team that did not play')
       }
@@ -3930,9 +3933,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         refuse('conflict', 'This event id is taken')
       }
       ids.add(goal.eventId)
-      if (goal.scorerId !== undefined) scorers.push(goal.scorerId)
+      const named = goal.type === 'goal' ? [goal.scorerId, goal.assistId] : [goal.playerId]
+      for (const id of named) if (id !== undefined) scorers.push(id)
     }
-    if (input.period === undefined && input.goals.some((goal) => goal.extraTime === true)) {
+    if (input.period === undefined && goals.some((goal) => goal.extraTime === true)) {
       refuse('invalid', 'A goal in extra time needs extra time')
     }
     /* Extra time, the shoot-out or the decider: checked here too, before any write. */
@@ -3952,38 +3956,20 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     mayPlay(ctx, session, scorers)
     /* No start time: nobody ran a clock, so nothing here can invent minutes. */
     ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
-    input.goals.forEach(({ eventId, ...goal }, seq) => {
-      const base = {
+    goals.forEach(({ eventId, ...goal }, seq) => {
+      ctx.db.put('matchEvents', {
+        ...goal,
         id: eventId,
         matchId: match.id,
         at: input.at,
         seq,
         recordedBy,
-        source: 'admin' as const,
-        status: 'official' as const,
-        ...(goal.minute === undefined ? {} : { minute: goal.minute }),
-        ...(goal.extraTime === true ? { extraTime: true as const } : {}),
-      }
-      if (goal.ownGoal) {
-        /* Stored on the team of whoever put it in: the other one. */
-        const conceding = goal.teamId === match.homeTeamId ? match.awayTeamId : match.homeTeamId
-        ctx.db.put('matchEvents', {
-          ...base,
-          type: 'ownGoal',
-          teamId: conceding,
-          ...(goal.scorerId === undefined ? {} : { playerId: goal.scorerId }),
-        })
-        return
-      }
-      ctx.db.put('matchEvents', {
-        ...base,
-        type: 'goal',
-        teamId: goal.teamId,
-        ...(goal.scorerId === undefined ? {} : { scorerId: goal.scorerId }),
+        source: 'admin',
+        status: 'official',
       })
     })
     /* After the goals, each with the next `seq`: extra time, then the shoot-out and its kicks, or the decider. */
-    let seq = input.goals.length
+    let seq = goals.length
     function lineBase(id: MatchEventId) {
       const base = {
         id,

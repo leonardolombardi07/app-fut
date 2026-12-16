@@ -779,7 +779,7 @@ A player's WhatsApp, phone and Instagram, each with its audience (nobody, groups
 
 ### Own goals, card colours and moments
 
-- **An own goal is an event of its own**, on the team of whoever put it in; it counts for the other side through `scoreOf` and is never credited to anyone.
+- **An own goal is an event of its own**, on the team of whoever put it in; it counts for the other side through `scoreOf` and is never credited to anyone. Every command that writes one says it so, `recordMatch` too: its goals are the log's lines (`RecordedGoal`).
 - **Cards** are yellow, red, or a group's own colours; discipline and tiebreakers count only yellow and red.
 - **A moment tells without counting**: up to six players, who count as having been on the pitch, and nothing feeds a score, ranking or rating.
 - **Editing any line is one command**: a void and the whole new version. Every line is optimistic (section 9).
