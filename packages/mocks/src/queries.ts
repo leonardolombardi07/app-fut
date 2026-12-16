@@ -133,6 +133,7 @@ import {
   type Player,
   PlayerId,
   type QueryData,
+  type OwnQueryName,
   type QueryName,
   type QueryResult,
   type Reader,
@@ -152,6 +153,7 @@ import {
   type LinkOfferSummary,
   venueCursorOf,
   venueDirectoryPage,
+  sourceQuery,
 } from '@repo/domain'
 import { type Db } from './db'
 import { dayBothWereThere } from './repoint'
@@ -684,7 +686,7 @@ function selfOf(ctx: Context, actor: Actor) {
   )
 }
 
-const resolvers: { [Name in QueryName]: Resolver<Name> } = {
+const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
   whoAmI(ctx) {
     const actor = signedIn(ctx)
     const me = selfOf(ctx, actor)
@@ -3315,8 +3317,8 @@ function refusal(code: ApiErrorCode, message: string): QueryResponse {
   return { status: statusOf[code], body: { error: { code, message } } }
 }
 
-function isQuery(name: string): name is QueryName {
-  return name in queries
+function isQuery(name: string): name is OwnQueryName {
+  return name in resolvers
 }
 
 /**
@@ -3327,14 +3329,16 @@ function isQuery(name: string): name is QueryName {
 export function answerQuery(
   store: Db,
   now: Date,
-  name: string,
+  asked: string,
   input: unknown,
   actorId: string | null,
 ): QueryResponse {
-  if (!isQuery(name)) return refusal('notFound', `Unknown query: ${name}`)
+  /* A page copy is answered as its source (`sourceQuery`). */
+  const source = sourceQuery(asked)
+  if (!isQuery(source)) return refusal('notFound', `Unknown query: ${asked}`)
   /* Every answer shows a linked Player as its Person (`person-player.ts`). */
   const db = shownView(store)
-  const spec = queries[name]
+  const spec = queries[source]
   const parsed = spec.input.safeParse(input ?? {})
   if (!parsed.success) {
     return refusal(
@@ -3351,7 +3355,7 @@ export function answerQuery(
   }
   const ctx = queryContext(db, now, actor)
   try {
-    const resolver = resolvers[name] as (ctx: Context, input: unknown) => unknown
+    const resolver = resolvers[source] as (ctx: Context, input: unknown) => unknown
     return { status: 200, body: { result: spec.output.parse(resolver(ctx, parsed.data)) } }
   } catch (error) {
     if (error instanceof Refused) return refusal(error.code, error.message)

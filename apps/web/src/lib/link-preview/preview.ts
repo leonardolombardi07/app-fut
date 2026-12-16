@@ -50,7 +50,7 @@ export type SessionLanding =
   /** `preview`: its name and picture, only from its own chosen address. */
   | { kind: 'visitor'; preview: Preview | undefined }
 
-type Championship = QueryResult<'championship'>
+type Championship = QueryResult<'championshipOnPage'>
 
 /** A championship's dates in words, on its own clock, as its pages show them. */
 function datesText(championship: Championship): string {
@@ -187,7 +187,7 @@ function competitionData(championship: Championship, preview: Preview): Structur
  * while the page itself says it is not there (C27.20).
  */
 export async function competitionPage(address: string): Promise<CompetitionPage | undefined> {
-  const asked = await askQuery('championship', { competition: address }, 'anyone')
+  const asked = await askQuery('championshipOnPage', { competition: address }, 'anyone')
   if (asked.kind !== 'answered') return asked.status === 404 ? { kind: 'missing' } : undefined
   const championship = asked.result
   if (championship.formerAddress) {
@@ -396,7 +396,7 @@ async function pictureAt(
 /** `/og/c/{id}/{version}.png`: a published championship's picture. */
 export function competitionPictureResponse(id: string, file: string): Promise<Response> {
   return pictureAt('c', id, file, async () => {
-    const asked = await askQuery('championship', { competition: id }, 'anyone')
+    const asked = await askQuery('championshipOnPage', { competition: id }, 'anyone')
     if (asked.kind !== 'answered') return { kind: asked.status === 404 ? 'gone' : 'down' }
     /* By id only: the picture's address never changes with the championship's. */
     if (asked.result.competitionId !== id) return { kind: 'gone' }

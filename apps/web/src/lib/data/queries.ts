@@ -629,7 +629,7 @@ export function useVenuesById(venueIds: readonly VenueId[]): Venue[] {
     }
     return chunks
   }, [wanted, held])
-  const answers = useNamedQueries('venueDirectory', inputs, (input) => {
+  const answers = useNamedQueries('venueDirectoryOnPage', inputs, (input) => {
     const seen = seenVenues()
     const venues = (input.ids ?? []).flatMap((id) => seen.get(id) ?? [])
     return venues.length === (input.ids ?? []).length ? { venues, nextCursor: null } : undefined

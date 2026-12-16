@@ -94,8 +94,8 @@ export function useLinkOffer(
   invitationId: GroupInvitationId,
   // While it is answered: an invitation no longer waiting has no summary.
   answering = false,
-): QueryResult<'linkOffer'> | undefined {
-  return useNamedQueryUnwaited('linkOffer', { invitationId }, answering)
+): QueryResult<'linkOfferOnPage'> | undefined {
+  return useNamedQueryUnwaited('linkOfferOnPage', { invitationId }, answering)
 }
 
 /** Two Players of a group before an organizer joins them. `undefined` while it comes or with none chosen. */
@@ -103,8 +103,8 @@ export function useJoinPreview(
   input: { groupId: GroupId; keep: PlayerId; merge: PlayerId } | undefined,
   // While the join runs: the record it removes would answer "not found".
   joining = false,
-): QueryResult<'joinPreview'> | undefined {
-  return useNamedQueryUnwaited('joinPreview', input, joining)
+): QueryResult<'joinPreviewOnPage'> | undefined {
+  return useNamedQueryUnwaited('joinPreviewOnPage', input, joining)
 }
 
 /** Players of the organizer's other groups a new Player may start from, by a name of two letters or more. */

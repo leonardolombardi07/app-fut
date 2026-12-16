@@ -13,6 +13,7 @@ import {
   type ResourceName,
   type Row,
   type SubjectKey,
+  sourceQuery,
 } from '@repo/domain'
 import { type Db } from './db'
 import { answerQuery, type QueryResponse } from './queries'
@@ -333,12 +334,14 @@ async function sliceOf(
 export async function answerQueryBySubject(
   source: SubjectSource,
   reader: SubjectReader,
-  name: string,
+  asked: string,
   input: unknown,
   ifNoneMatch: string | null,
   now: Date,
   whole?: Db,
 ): Promise<TaggedQueryResponse> {
+  /* A page copy is answered as its source (`sourceQuery`), tagged as it. */
+  const name = sourceQuery(asked)
   const keys =
     queryReads(name, input, { person: reader.person, groups: [...reader.standing.keys()] }) ?? []
   const tag = keys.length === 0 ? undefined : await tagOf(source, reader, name, input, keys, now)

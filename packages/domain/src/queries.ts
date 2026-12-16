@@ -137,6 +137,18 @@ function query<Input extends z.ZodType, Output extends z.ZodType>(
   return spec
 }
 
+/** A query only the web app's pages ask: its mark is part of its type (`PageQueryName`). */
+function pageQuery<Input extends z.ZodType, Output extends z.ZodType>(
+  spec: QuerySpec<Input, Output> & { forPages: true },
+): QuerySpec<Input, Output> & { forPages: true } {
+  return spec
+}
+
+/** A page copy of a query agents are offered: the same spec, marked for pages. */
+function onPage<Spec extends QuerySpec<z.ZodType, z.ZodType>>(spec: Spec): Spec & { forPages: true } {
+  return { ...spec, forPages: true }
+}
+
 /** How many days one `dayLabels` question names by id. */
 export const dayLabelsMax = 50
 
@@ -415,7 +427,7 @@ const careerNumbers = z.object({
   goalsAgainstTimed: count,
 })
 
-export const queries = {
+const ownQueries = {
   whoAmI: query({
     description:
       'Who the caller is and every group they belong to, with their role in each. Call this first: its groupId values are what most other queries and commands need.',
@@ -638,7 +650,7 @@ export const queries = {
     }),
   }),
 
-  championshipPage: query({
+  championshipPage: pageQuery({
     description:
       "The rows a published championship's public page is drawn from: the championship, its games and their events, its rulings, and the series, venues and players they name, as a visitor reads them (players by name only, venues without contact or prices). The same for every reader, signed in or not; refused for an unpublished championship or an unknown address.",
     input: z.object({ address: z.string().min(1).max(80) }),
@@ -681,7 +693,7 @@ export const queries = {
     }),
   }),
 
-  groupStats: query({
+  groupStats: pageQuery({
     forPages: true,
     /*
      * The finished days are the history's, the championships' games the group's
@@ -727,7 +739,7 @@ export const queries = {
       }),
     }),
   }),
-  groupForm: query({
+  groupForm: pageQuery({
     forPages: true,
     /* The finished days and their logs are the history's; who is a member, the core's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
@@ -782,7 +794,7 @@ export const queries = {
     }),
   }),
 
-  groupBonds: query({
+  groupBonds: pageQuery({
     forPages: true,
     /* Who is in, who brought whom, vouches and ties are the core's; games and days together, the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
@@ -835,7 +847,7 @@ export const queries = {
     }),
   }),
 
-  myGroups: query({
+  myGroups: pageQuery({
     forPages: true,
     /* Who they are and where they play is their own; each group's face and open days, its core; their balance, its history. */
     reads: (_input, reader) => [
@@ -888,7 +900,7 @@ export const queries = {
     }),
   }),
 
-  groupFacts: query({
+  groupFacts: pageQuery({
     forPages: true,
     /* Finished days are the history's; championships and their games and rulings, the cups head; who may ask, the core. */
     /* A later page holds days alone: the cups head is the first page's. */
@@ -1093,7 +1105,7 @@ export const queries = {
     }),
   }),
 
-  playerReviews: query({
+  playerReviews: pageQuery({
     forPages: true,
     /* The reviews are the history's; who is in the group and who is a minor, the core's. */
     /* A review's day or game, which `abouts` names, is the history's; a championship game, `cups:<group>`. */
@@ -1137,7 +1149,7 @@ export const queries = {
     }),
   }),
 
-  reviewOptions: query({
+  reviewOptions: pageQuery({
     forPages: true,
     /* Finished days and the reviews' rule are the history's; who plays, the core's; championship games, `cups:<group>`. */
     reads: (input) => [
@@ -1174,7 +1186,7 @@ export const queries = {
     }),
   }),
 
-  trustProfile: query({
+  trustProfile: pageQuery({
     forPages: true,
     /* Vouches and who the players are, the core's; finished days and the caixa, the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
@@ -1211,7 +1223,7 @@ export const queries = {
     }),
   }),
 
-  sessionAt: query({
+  sessionAt: pageQuery({
     description:
       "Where a pelada's address leads the caller: a member of its group to the pelada itself, anyone else to its name alone when the address is its own chosen one, and to nothing of it otherwise. An id, an unknown address and one the caller may not open answer alike.",
     input: z.object({ address: z.string().min(1).max(80) }),
@@ -1278,7 +1290,7 @@ export const queries = {
     }),
   }),
 
-  startFromCandidates: query({
+  startFromCandidates: pageQuery({
     forPages: true,
     /* Each group's Players and who runs it are its core; only the reader's groups can be organized by them. */
     reads: (_input, reader) => reader.groups.map((group) => subjectKey('core', group)),
@@ -1361,7 +1373,7 @@ export const queries = {
     }),
   }),
 
-  freePlayers: query({
+  freePlayers: pageQuery({
     description:
       "One page of the players who posted that they are free to play, for whoever runs the calls of a group (they invite them to a call): each open post (role, weekdays, periods, area, note, when posted and until when) with what recognises its player (names and photo), newest first (by when posted, then by id). Never the asker's own post (it is theirs in `me`), a minor's, a withdrawn or lapsed one, and never contact. Anyone who runs no calls gets an empty page. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'playerIds' (at most 100), it answers those players' open posts alone, no cursor with it: what a panel opened by its address reads. 'role' keeps the posts that fit it (one free for either fits both). 'outside' leaves out the players of that group, for whoever runs its calls (a group's own hiring); anyone else is refused as forbidden. 'total' is how many posts the whole list holds under the same filters, the same on every page.",
     input: z.object({
@@ -1449,7 +1461,7 @@ export const queries = {
     output: VenueDirectoryAnswer,
   }),
 
-  dayLabels: query({
+  dayLabels: pageQuery({
     forPages: true,
     /* Who may ask, the core; a day still open, the core too; a finished one, the history. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
@@ -1613,7 +1625,7 @@ export const queries = {
     }),
   }),
 
-  discoverFeed: query({
+  discoverFeed: pageQuery({
     description:
       "One page of the network feed the asker reads in Descobrir: open calls of other groups for a player, a goalkeeper or a team that the asker may answer, newest first (by when the call was opened, then by id), with only what a card shows (the group's and venue's names, when, how it is played, how many places are left, the asker's own answer; never who else answered). Calls of groups the asker runs, calls whose pelada or championship is over, a pelada of a group the asker is in or already plays, and a championship the asker plays in are left out (`offeredInFeed`). A minor gets nothing: no invitations, no items, and nothing by 'callId'. 'kind' and 'role' narrow it as the screen's chips do. Calls inviting the asker come apart, on the first page only (no cursor), unfiltered. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give, or whose call the asker can no longer see, is refused as invalid: start again without one. With 'callId', it answers that one call in 'items' if the feed offers it to the asker or it invites them, else nothing; no cursor or filter with it.",
     input: z.object({
@@ -1632,7 +1644,7 @@ export const queries = {
     forPages: true,
   }),
 
-  invite: query({
+  invite: pageQuery({
     description:
       "What an invite link shows the signed-in person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and who is going, in roster order, each as the minimal card (names and the shown photo, no id). Given the player this browser joined as, also their own place, with no name, if that player is the asker and joined through an invite of the same organizer. A closed invite answers its state, and to someone who takes part in its pelada (a member of its group, or answered for it) which pelada it is, to read there: access comes from taking part, not from the link. For someone signed in, by invite id.",
     input: z.object({
@@ -1727,7 +1739,7 @@ export const queries = {
     }),
   }),
 
-  keeperJob: query({
+  keeperJob: pageQuery({
     description:
       "For a goalkeeper hired through a pelada's call, by call id: the group's organizers by display name, each with the ways to reach them that their own contact settings show this goalkeeper (by the same rule as everywhere: while the booking is for a pelada scheduled or being played, the goalkeeper counts as someone who plays with the group), the agreed fee, and whether the group opens the pelada's tabs to its hired goalkeepers (`day`). Answers `none` to anyone the call did not hire. Never who else plays, ratings or the group's money.",
     input: z.object({ callId: OpenCallId }),
@@ -1754,7 +1766,7 @@ export const queries = {
     forPages: true,
   }),
 
-  myCalls: query({
+  myCalls: pageQuery({
     description:
       "The calls for a player or a goalkeeper that concern the asker, from any group, for their own agenda and to-do list: every one they asked to join, were invited to, were booked through or took back (whatever its state), and every open call for a goalkeeper that the network feed offers them (`offeredInFeed`: never to a minor, nor a pelada of their own group). Each with what a feed card says of the call (what it is for, its state, places left, what it pays) and only the asker's own answer, absent on an offer they have not answered; and the name and look of each group named (no picture). Never who else answered, nor which organizer asked them. Calls for whole teams are answered in the feed. Oldest first.",
     input: z.object({}),
@@ -1772,7 +1784,7 @@ export const queries = {
     forPages: true,
   }),
 
-  careerOutside: query({
+  careerOutside: pageQuery({
     description:
       "The asker's own career in the groups they are not in now: groups they left, and those they played in as a guest or a hired goalkeeper. Per group its name and look (no picture) and, for one they left, when they joined and left (`leftAt` absent: not known, a departure from before the day was kept). Per pelada and championship day they played, the day and their own matches: the score, the team labels, their side, and their own goals, assists, own goals and cards, whether they started in goal, their goals in the day's total and the day's polls they won. Never anyone else's name or id, nor ratings, notes, ties, the caixa or anything of the group beyond its label. Days of a group they left are served up to the day they left (else their last answered day there), and after it only those they played. A group they are in again is not here: its rows are theirs again. Nothing of a deleted group.",
     input: z.object({}),
@@ -1795,7 +1807,7 @@ export const queries = {
 
   /* ---- C22.3 stage B: career, seriesTable, addressFree (kept together) ---- */
 
-  career: query({
+  career: pageQuery({
     forPages: true,
     /*
      * The finished days are each group's history; who is whose Player, its core.
@@ -1857,7 +1869,7 @@ export const queries = {
     }),
   }),
 
-  seriesCompetitions: query({
+  seriesCompetitions: pageQuery({
     forPages: true,
     description:
       "The league itself and its championships, every season and division: what a league's page opens one by one. A league of a group only to the group's members (refused as not found otherwise); a league of no group to anyone signed in, as its championships are.",
@@ -1865,7 +1877,7 @@ export const queries = {
     output: z.object({ series: Series, competitions: z.array(Competition) }),
   }),
 
-  seriesTable: query({
+  seriesTable: pageQuery({
     forPages: true,
     /* The league and its championships are the core's; their games and rulings, each championship's. */
     reads: (input) => [subjectKey('core', input.groupId), cupsHead(input.groupId)],
@@ -1911,7 +1923,7 @@ export const queries = {
     }),
   }),
 
-  addressFree: query({
+  addressFree: pageQuery({
     forPages: true,
     description:
       "Whether an address may be a championship's or a pelada's own (`/c/{address}`, `/p/{address}`): free, or why not (its shape, a reserved word, the shape of an id, or taken by another championship or pelada, now or before). 'owner' is the championship or pelada choosing it: its own addresses, now and former, are free to it. Never remembered: ask again before saving.",
@@ -1927,7 +1939,52 @@ export const queries = {
   }),
 } as const
 
+/*
+ * Page copies (C30.7): a query agents are offered that the web app's pages ask
+ * too has a copy the pages ask instead, so a change made for a page never
+ * changes an agent's tool (agent queries only add: docs/backend.md, "Version
+ * skew"). A copy starts as its source's spec, marked for pages; the server
+ * answers it as its source (`sourceQuery`), so every rule keyed by a query's
+ * name (read rules, the code-lookup limit) holds for the copy too.
+ */
+const pageCopyOf = {
+  findPeopleOnPage: 'findPeople',
+  networkCardsOnPage: 'networkCards',
+  callSessionsOnPage: 'callSessions',
+  callCompetitionsOnPage: 'callCompetitions',
+  comingGamesOnPage: 'comingGames',
+  groupMoneyOnPage: 'groupMoney',
+  contactsOnPage: 'contacts',
+  venueDirectoryOnPage: 'venueDirectory',
+  receiptsOnPage: 'receipts',
+  venuePageOnPage: 'venuePage',
+  venueAgendaOnPage: 'venueAgenda',
+  linkOfferOnPage: 'linkOffer',
+  joinPreviewOnPage: 'joinPreview',
+  championshipOnPage: 'championship',
+} as const satisfies Record<string, keyof typeof ownQueries>
+
+export const queries = {
+  ...ownQueries,
+  findPeopleOnPage: onPage(ownQueries.findPeople),
+  networkCardsOnPage: onPage(ownQueries.networkCards),
+  callSessionsOnPage: onPage(ownQueries.callSessions),
+  callCompetitionsOnPage: onPage(ownQueries.callCompetitions),
+  comingGamesOnPage: onPage(ownQueries.comingGames),
+  groupMoneyOnPage: onPage(ownQueries.groupMoney),
+  contactsOnPage: onPage(ownQueries.contacts),
+  venueDirectoryOnPage: onPage(ownQueries.venueDirectory),
+  receiptsOnPage: onPage(ownQueries.receipts),
+  venuePageOnPage: onPage(ownQueries.venuePage),
+  venueAgendaOnPage: onPage(ownQueries.venueAgenda),
+  linkOfferOnPage: onPage(ownQueries.linkOffer),
+  joinPreviewOnPage: onPage(ownQueries.joinPreview),
+  championshipOnPage: onPage(ownQueries.championship),
+} as const
+
 export type QueryName = keyof typeof queries
+/** The queries answered by their own code: every name but the page copies. */
+export type OwnQueryName = keyof typeof ownQueries
 export const queryNames = Object.keys(queries) as QueryName[]
 export type QueryInput<Name extends QueryName> = z.input<(typeof queries)[Name]['input']>
 export type QueryData<Name extends QueryName> = z.output<(typeof queries)[Name]['input']>
@@ -1949,4 +2006,18 @@ export const publicQueryNames = queryNames.filter((name) => 'public' in queries[
 /** The queries an agent is offered as tools: all but those the web app's pages ask. */
 export function isAgentQuery(name: QueryName): boolean {
   return !('forPages' in queries[name])
+}
+
+/** The queries the web app's pages may ask: the only ones its query calls take. */
+export type PageQueryName = {
+  [Name in QueryName]: (typeof queries)[Name] extends { forPages: true } ? Name : never
+}[QueryName]
+
+/** The query a name is answered as: a page copy's source, else the name itself. */
+export function sourceQuery(name: string): string {
+  return isPageCopy(name) ? pageCopyOf[name] : name
+}
+
+function isPageCopy(name: string): name is keyof typeof pageCopyOf {
+  return Object.hasOwn(pageCopyOf, name)
 }

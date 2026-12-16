@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { useNamedQueries } from './named-queries'
 
 /** A venue's own page as served (`venuePage`); `venue` is null when there is no such venue. */
-export type VenuePage = QueryResult<'venuePage'>
+export type VenuePage = QueryResult<'venuePageOnPage'>
 
 /**
  * A venue's own page: the venue, its club, who changed it, its photos and its
@@ -22,6 +22,6 @@ const noPage: VenuePage = {
 
 export function useVenuePage(venueId: VenueId): VenuePage {
   const inputs = useMemo(() => [{ venueId }], [venueId])
-  const [answer] = useNamedQueries('venuePage', inputs)
+  const [answer] = useNamedQueries('venuePageOnPage', inputs)
   return answer ?? noPage
 }

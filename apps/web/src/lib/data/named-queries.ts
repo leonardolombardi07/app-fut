@@ -6,7 +6,7 @@ import {
   type HistoryResource,
   type PlayerId,
   type QueryInput,
-  type QueryName,
+  type PageQueryName,
   type QueryResult,
   resourceNames,
   type ResourceName,
@@ -71,11 +71,11 @@ const namedQueryClient = new QueryClient({
 
 /** The resources each named query the screens ask is answered from, on the server. */
 const answeredFrom = {
-  findPeople: ['players', 'people'],
-  networkCards: ['players', 'attendances', 'sessions', 'vouches', 'people'],
+  findPeopleOnPage: ['players', 'people'],
+  networkCardsOnPage: ['players', 'attendances', 'sessions', 'vouches', 'people'],
   freePlayers: ['availabilities', 'players', 'people'],
-  callSessions: ['openCalls', 'sessions', 'attendances'],
-  callCompetitions: ['openCalls', 'competitions', 'matches'],
+  callSessionsOnPage: ['openCalls', 'sessions', 'attendances'],
+  callCompetitionsOnPage: ['openCalls', 'competitions', 'matches'],
   /*
    * Not the games, tallies or presence, for the reason given at `groupForm`:
    * a day joins a career when it is finished, a change to `sessions`, and a
@@ -121,23 +121,23 @@ const answeredFrom = {
   /* Each group's face, the reader's role and open days, their balance there and the claims waiting on them. */
   myGroups: ['groups', 'players', 'sessions', 'ledger', 'paymentClaims'],
   /* Who is on which side, the schedule, and which groups the reader is in. */
-  comingGames: ['competitions', 'matches', 'players'],
+  comingGamesOnPage: ['competitions', 'matches', 'players'],
   /* What moves money or decides who may see it: the caixa's settings live on the group. */
-  groupMoney: ['ledger', 'paymentClaims', 'pools', 'players', 'groups', 'people'],
+  groupMoneyOnPage: ['ledger', 'paymentClaims', 'pools', 'players', 'groups', 'people'],
   /*
    * A channel or its audience changed, a membership (a Player row), or a
    * booking that opens a contact while its pelada is scheduled or live.
    */
-  contacts: ['players', 'people', 'attendances', 'sessions', 'openCalls', 'availabilities'],
+  contactsOnPage: ['players', 'people', 'attendances', 'sessions', 'openCalls', 'availabilities'],
   /* A venue renamed, moved or added shows at the next ask. */
-  venueDirectory: ['venues'],
+  venueDirectoryOnPage: ['venues'],
   /* A venue's own page: its edits, club, photos and bookings, asked again after each of these. */
   /* A day put, moved, renamed or finished; who is a member, a Player row. */
   dayLabels: ['sessions', 'players'],
   /* A file uploaded or named, an entry or claim seen or not (the caixa's settings, a member's role). */
-  receipts: ['attachments', 'ledger', 'paymentClaims', 'groups', 'players'],
-  venuePage: ['venues', 'venueChanges', 'clubs', 'venueMedia', 'bookings'],
-  venueAgenda: [
+  receiptsOnPage: ['attachments', 'ledger', 'paymentClaims', 'groups', 'players'],
+  venuePageOnPage: ['venues', 'venueChanges', 'clubs', 'venueMedia', 'bookings'],
+  venueAgendaOnPage: [
     'sessions',
     'competitions',
     'matches',
@@ -180,9 +180,9 @@ const answeredFrom = {
   addressFree: ['competitions', 'sessions'],
   seriesTable: ['series', 'competitions', 'matches', 'rulings'],
   /* The offer itself, and what moves the offered Player's days and balance. */
-  linkOffer: ['groupInvitations', 'players', 'groups', 'ledger', 'sessions', 'competitions'],
+  linkOfferOnPage: ['groupInvitations', 'players', 'groups', 'ledger', 'sessions', 'competitions'],
   /* A day both were there is a presence, a goal or a side; the balances are the caixa's. */
-  joinPreview: ['players', 'ledger', 'sessions', 'competitions', 'matches', 'attendances'],
+  joinPreviewOnPage: ['players', 'ledger', 'sessions', 'competitions', 'matches', 'attendances'],
   startFromCandidates: ['players', 'groups'],
   /*
    * A championship's public page, the same for every reader: tagged by its
@@ -197,7 +197,7 @@ const answeredFrom = {
     'venues',
     'players',
   ],
-} as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
+} as const satisfies Partial<Record<PageQueryName, readonly ResourceName[]>>
 
 type ScreenQuery = keyof typeof answeredFrom
 
@@ -692,8 +692,8 @@ export function seenDayLabels(groupId: GroupId): Map<string, DayLabelsAnswer['da
 /** Every receipt of a group the `receipts` answers this device keeps have brought, by id. */
 export function seenReceipts(groupId: GroupId): Map<string, Attachment> {
   const seen = new Map<string, Attachment>()
-  for (const [, data] of namedQueryClient.getQueriesData<QueryResult<'receipts'>>({
-    queryKey: ['named', 'receipts'],
+  for (const [, data] of namedQueryClient.getQueriesData<QueryResult<'receiptsOnPage'>>({
+    queryKey: ['named', 'receiptsOnPage'],
   })) {
     if (data?.groupId !== groupId) continue
     for (const file of data.receipts) seen.set(file.id, file)
@@ -708,18 +708,18 @@ export function seenReceipts(groupId: GroupId): Map<string, Attachment> {
  */
 export async function learnReceipts(groupId: GroupId, ids: readonly AttachmentId[]): Promise<void> {
   const input = { groupId, ids: [...ids] }
-  const queryKey = keyOf('receipts', currentPlayerId(), input)
+  const queryKey = keyOf('receiptsOnPage', currentPlayerId(), input)
   try {
     await namedQueryClient.query({
       queryKey,
-      queryFn: () => ask('receipts', input, { queryKey }),
+      queryFn: () => ask('receiptsOnPage', input, { queryKey }),
     })
   } catch {
     /* The read that shows it asks again and reports. */
   }
 }
 
-type DirectoryAnswer = QueryResult<'venueDirectory'>
+type DirectoryAnswer = QueryResult<'venueDirectoryOnPage'>
 
 /**
  * Every venue the answers this device keeps have brought (the directory's
@@ -730,12 +730,12 @@ export function seenVenues(): Map<string, Venue> {
   const seen = new Map<string, Venue>()
   for (const [, data] of namedQueryClient.getQueriesData<
     DirectoryAnswer | InfiniteData<DirectoryAnswer, string | null>
-  >({ queryKey: ['named', 'venueDirectory'] })) {
+  >({ queryKey: ['named', 'venueDirectoryOnPage'] })) {
     const pages = data === undefined ? [] : 'pages' in data ? data.pages : [data]
     for (const page of pages) for (const venue of page.venues) seen.set(venue.id, venue)
   }
-  for (const [, data] of namedQueryClient.getQueriesData<QueryResult<'venuePage'>>({
-    queryKey: ['named', 'venuePage'],
+  for (const [, data] of namedQueryClient.getQueriesData<QueryResult<'venuePageOnPage'>>({
+    queryKey: ['named', 'venuePageOnPage'],
   })) {
     if (data?.venue) seen.set(data.venue.id, data.venue)
   }
@@ -749,11 +749,11 @@ export function seenVenues(): Map<string, Venue> {
  */
 export async function learnVenues(venueIds: readonly VenueId[]): Promise<void> {
   const input = { ids: [...venueIds], limit: venueIds.length }
-  const queryKey = keyOf('venueDirectory', currentPlayerId(), input)
+  const queryKey = keyOf('venueDirectoryOnPage', currentPlayerId(), input)
   try {
     await namedQueryClient.query({
       queryKey,
-      queryFn: () => ask('venueDirectory', input, { queryKey }),
+      queryFn: () => ask('venueDirectoryOnPage', input, { queryKey }),
     })
   } catch {
     /* The read that looks it up asks again and reports. */
@@ -893,9 +893,9 @@ export function useAddressFree(input: QueryInput<'addressFree'> | undefined): {
  * A group's money in one view (`groupMoney`). Another view of the same group
  * stands in while the new one is asked; another group's never does.
  */
-export function useGroupMoney(input: QueryInput<'groupMoney'>): Kept<QueryResult<'groupMoney'>> {
+export function useGroupMoney(input: QueryInput<'groupMoneyOnPage'>): Kept<QueryResult<'groupMoneyOnPage'>> {
   return useKept(
-    'groupMoney',
+    'groupMoneyOnPage',
     input,
     (earlier) =>
       typeof earlier === 'object' &&
@@ -913,14 +913,14 @@ export function useGroupMoney(input: QueryInput<'groupMoney'>): Kept<QueryResult
  * answer never stands in.
  */
 export function useGroupMoneyUnwaited(
-  input: QueryInput<'groupMoney'> | undefined,
-): QueryResult<'groupMoney'> | undefined {
+  input: QueryInput<'groupMoneyOnPage'> | undefined,
+): QueryResult<'groupMoneyOnPage'> | undefined {
   const viewer = useViewer().playerId
-  const queryKey = keyOf('groupMoney', viewer, input ?? null)
+  const queryKey = keyOf('groupMoneyOnPage', viewer, input ?? null)
   return useQuery(
     {
       queryKey,
-      queryFn: input === undefined ? skipToken : () => ask('groupMoney', input, { queryKey }),
+      queryFn: input === undefined ? skipToken : () => ask('groupMoneyOnPage', input, { queryKey }),
       placeholderData: (previous, previousQuery) => {
         const earlier = previousQuery?.queryKey[3]
         return previous !== undefined &&
@@ -938,7 +938,7 @@ export function useGroupMoneyUnwaited(
 }
 
 /** A query answered page by page: it takes a `cursor` and answers the next one. */
-type PagedQuery = 'discoverFeed' | 'freePlayers' | 'venueDirectory'
+type PagedQuery = 'discoverFeed' | 'freePlayers' | 'venueDirectoryOnPage'
 
 /** The first page is asked for without a cursor. */
 const firstPage: string | null = null
@@ -977,9 +977,9 @@ export function useNamedQueryPages(
  * choose, by its words or nearest first; the venues a group already uses
  * come with its subjects instead.
  */
-export function useVenueDirectoryPages(input: Omit<QueryInput<'venueDirectory'>, 'cursor'>) {
-  return usePages('venueDirectory', input, (cursor, at) =>
-    ask('venueDirectory', cursor === null ? input : { ...input, cursor }, at),
+export function useVenueDirectoryPages(input: Omit<QueryInput<'venueDirectoryOnPage'>, 'cursor'>) {
+  return usePages('venueDirectoryOnPage', input, (cursor, at) =>
+    ask('venueDirectoryOnPage', cursor === null ? input : { ...input, cursor }, at),
   )
 }
 

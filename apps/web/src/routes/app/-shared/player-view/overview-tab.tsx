@@ -254,7 +254,7 @@ export function useAskOverviewAhead(groupId: GroupId, playerId: PlayerId, shown:
   useAskAhead('playerReviews', shown ? { groupId, playerId } : undefined)
   /* `ContactCard`'s question, as `useContacts` builds it: the viewer and the player, sorted. */
   useAskAhead(
-    'contacts',
+    'contactsOnPage',
     shown && viewerId !== playerId ? { playerIds: [viewerId, playerId].sort() } : undefined,
   )
 }

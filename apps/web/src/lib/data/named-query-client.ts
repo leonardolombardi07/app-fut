@@ -8,6 +8,7 @@ import {
   type HistoryFilter,
   type HistoryResource,
   type QueryInput,
+  type PageQueryName,
   type QueryName,
   type QueryResult,
 } from '@repo/domain'
@@ -23,7 +24,7 @@ import { apiOptions, ensureBackend } from './backend'
 const client = createQueryClient(apiOptions)
 
 /** Ask a named query; `holds` is the `ETag` of the answer kept, told `held` while it is current. */
-export async function askNamed<Name extends QueryName>(
+export async function askNamed<Name extends PageQueryName>(
   name: Name,
   input: QueryInput<Name>,
   holds?: string,

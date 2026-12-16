@@ -9,6 +9,8 @@ import {
   inviteCodeBytes,
   inviteCodeFrom,
   presetFor,
+  queryNames,
+  sourceQuery,
   trialCompetition,
   type Competition,
 } from '@repo/domain'
@@ -573,5 +575,51 @@ describe("a championship's awards' vote closes by its days, written (C30.6)", ()
     const competition = world.db.get('competitions', 'copa-g')
     if (competition === undefined) throw new Error('The championship is there')
     expect(awardVote(competition, Instant.parse(deadline))).toEqual({ kind: 'closed' })
+  })
+})
+
+describe("a page's copy of a query agents are offered", () => {
+  /* What each copied query is asked here: a question with something to tell. */
+  const asked: Record<string, object> = {
+    findPeople: { groupId: group, text: 'Mem' },
+    networkCards: { playerIds: [people.member, people.admin, people.outsider] },
+    callSessions: { callIds: [call.callId] },
+    callCompetitions: { callIds: [call.callId] },
+    comingGames: {},
+    groupMoney: { groupId: group },
+    contacts: { playerIds: [people.member, people.admin] },
+    venueDirectory: { ids: [ids.venue] },
+    receipts: { groupId: group, ids: ['a-1'] },
+    venuePage: { venueId: ids.venue },
+    venueAgenda: { venueId: ids.venue },
+    linkOffer: { invitationId: 'inv-1' },
+    joinPreview: { groupId: group, keep: people.member, merge: people.guest },
+    championship: { competition: 'cup-1' },
+  }
+  const copies = queryNames.filter((name) => sourceQuery(name) !== name)
+  const readers: (Person | null)[] = [
+    null,
+    ...Object.keys(people).filter((key): key is Person => key in people),
+  ]
+
+  it('is answered exactly as its source, to every reader, refusals included', () => {
+    const world = harness()
+    world.ok('openCall', call, 'admin')
+    expect(copies.length).toBeGreaterThan(0)
+    /* How many readers each copy answered: the comparison is of answers, not only of refusals. */
+    const answeredTo = new Map<string, number>()
+    for (const copy of copies) {
+      const source = queryNames.find((name) => name === sourceQuery(copy))
+      const input = source === undefined ? undefined : asked[source]
+      if (source === undefined || input === undefined) throw new Error(`No question for ${copy}`)
+      const statuses = readers.map((as) => {
+        const answer = world.query(copy, input, as)
+        expect(answer, `${copy} as ${String(as)}`).toEqual(world.query(source, input, as))
+        return answer.status
+      })
+      answeredTo.set(copy, statuses.filter((status) => status === 200).length)
+    }
+    expect(answeredTo.get('groupMoneyOnPage')).toBeGreaterThan(0)
+    expect(answeredTo.get('receiptsOnPage')).toBeGreaterThan(0)
   })
 })

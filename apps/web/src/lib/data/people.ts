@@ -95,7 +95,7 @@ export function usePeopleSearch(groupId: GroupId, query: string): PeopleSearch {
     limited,
     openAt,
   } = useNamedQueryWhileTypingState(
-    'findPeople',
+    'findPeopleOnPage',
     asked.length >= peopleQueryMin && !slip ? { groupId, text: asked } : undefined,
   )
   const code = codeIn(asked)

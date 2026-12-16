@@ -155,7 +155,7 @@ export function useNetworkCards(playerIds: readonly PlayerId[]): Map<PlayerId, N
     }
     return chunks
   }, [playerIds])
-  const answers = useNamedQueries('networkCards', inputs)
+  const answers = useNamedQueries('networkCardsOnPage', inputs)
   return useMemo(() => {
     const cards = new Map<PlayerId, NetworkFacts>()
     for (const answer of answers) {
@@ -169,7 +169,7 @@ export function useNetworkCards(playerIds: readonly PlayerId[]): Map<PlayerId, N
 }
 
 /** The pelada behind an open call, as someone outside its group may know it. */
-export type CallSession = QueryResult<'callSessions'>['sessions'][number]
+export type CallSession = QueryResult<'callSessionsOnPage'>['sessions'][number]
 
 /**
  * The peladas behind these calls, by session id, from every group: answered
@@ -187,7 +187,7 @@ export function useCallSessions(calls: readonly OpenCall[]): Map<SessionId, Call
     }
     return chunks
   }, [calls])
-  const answers = useNamedQueries('callSessions', inputs)
+  const answers = useNamedQueries('callSessionsOnPage', inputs)
   return useMemo(() => {
     const sessions = new Map<SessionId, CallSession>()
     for (const answer of answers) {
@@ -197,7 +197,7 @@ export function useCallSessions(calls: readonly OpenCall[]): Map<SessionId, Call
   }, [answers])
 }
 
-type CompetitionAnswer = QueryResult<'callCompetitions'>['competitions'][number]
+type CompetitionAnswer = QueryResult<'callCompetitionsOnPage'>['competitions'][number]
 
 /** A team of a call's championship: its chosen name, if any, and how many play for it. */
 export type CallCompetitionTeam = { id: TeamId; name?: string | undefined; players: number }
@@ -224,7 +224,7 @@ export function useCallCompetitions(calls: readonly OpenCall[]): Map<OpenCallId,
     }
     return chunks
   }, [calls])
-  const answers = useNamedQueries('callCompetitions', inputs)
+  const answers = useNamedQueries('callCompetitionsOnPage', inputs)
   return useMemo(() => {
     const competitions = new Map<OpenCallId, CallCompetition>()
     for (const answer of answers) {
