@@ -586,7 +586,7 @@ async function emptyRemovedRows(personId: string): Promise<void> {
     ['attachments', `body->>'uploadedBy' = ANY($1::text[])`, selves],
     ['media_files', `body->>'uploadedBy' = ANY($1::text[])`, selves],
     ['availabilities', `body->>'playerId' = ANY($1::text[])`, selves],
-    ['call_applications', `body->>'personId' = ANY($1::text[])`, selves],
+    ['call_applications', `body->>'applicantId' = ANY($1::text[])`, selves],
     [
       'vouches',
       `(body->>'voucherId' = ANY($1::text[]) OR body->>'playerId' = ANY($1::text[]))`,

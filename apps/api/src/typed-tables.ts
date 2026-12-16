@@ -173,7 +173,7 @@ export const tables = {
     derived: [
       groupId,
       text('call_id', 'callId'),
-      text('person_id', 'personId'),
+      text('applicant_id', 'applicantId'),
       text('status', 'status'),
     ],
   },

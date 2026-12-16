@@ -259,7 +259,7 @@ describe('applications as rows (C30.12)', () => {
       expect(Object.keys(entry.changed), entry.subject).not.toContain('callApplications')
       expect(Object.keys(entry.gone), entry.subject).not.toContain('callApplications')
     }
-    expect(rowsOf(world).map((row) => row.personId)).toEqual([people.outsider])
+    expect(rowsOf(world).map((row) => row.applicantId)).toEqual([people.outsider])
   })
 
   it('moves the head of everyone on a row call when the call itself changes', () => {
@@ -405,7 +405,7 @@ describe('applications as rows (C30.12)', () => {
     expect(byPerson(held)).toEqual(byPerson(array.db.get('openCalls', callId)))
     expect(
       rowsOf(rows)
-        .map((row) => `${row.callId}:${row.personId}`)
+        .map((row) => `${row.callId}:${row.applicantId}`)
         .sort(),
     ).toEqual([`${callId}:${people.otherAdmin}`, `${callId}:${people.outsider}`].sort())
   })

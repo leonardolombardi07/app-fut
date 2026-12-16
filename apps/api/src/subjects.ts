@@ -586,7 +586,7 @@ const readerRows = `mine AS (
     SELECT key, body FROM open_calls WHERE NOT gone
       AND (${acceptedApplicants} ?| ARRAY(SELECT id FROM selves)
         OR key = ANY(ARRAY(SELECT call_id FROM call_applications
-          WHERE NOT gone AND status = 'accepted' AND person_id = ANY(ARRAY(SELECT id FROM selves))))))`
+          WHERE NOT gone AND status = 'accepted' AND applicant_id = ANY(ARRAY(SELECT id FROM selves))))))`
 
 const readerParts = `SELECT 'mine' AS r, body FROM mine
   UNION ALL SELECT 'players', body FROM players

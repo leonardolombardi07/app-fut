@@ -370,7 +370,7 @@ export function placementOf<Name extends ResourceName>(
       const people = new Set<string>()
       const named =
         call.applications?.map((application) => application.playerId) ??
-        lookup.applicationsOfCall(call.id).map((application) => application.personId)
+        lookup.applicationsOfCall(call.id).map((application) => application.applicantId)
       for (const id of named) people.add(lookup.get('players', id)?.personId ?? id)
       placed.moves.push(...[...people].sort().map(callsHead))
       return placed
@@ -380,7 +380,7 @@ export function placementOf<Name extends ResourceName>(
       const application = row as Row<'callApplications'>
       const placed = only(subjectKey('core', application.groupId))
       const person =
-        lookup.get('players', application.personId)?.personId ?? application.personId
+        lookup.get('players', application.applicantId)?.personId ?? application.applicantId
       placed.moves.push(callsHead(person))
       return placed
     }

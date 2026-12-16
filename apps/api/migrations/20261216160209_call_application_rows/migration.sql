@@ -19,7 +19,7 @@ CREATE TABLE "call_applications" (
 	"body" jsonb NOT NULL,
 	"group_id" text GENERATED ALWAYS AS (body #>> '{groupId}') STORED,
 	"call_id" text GENERATED ALWAYS AS (body #>> '{callId}') STORED,
-	"person_id" text GENERATED ALWAYS AS (body #>> '{personId}') STORED,
+	"applicant_id" text GENERATED ALWAYS AS (body #>> '{applicantId}') STORED,
 	"status" text GENERATED ALWAYS AS (body #>> '{status}') STORED,
 	CONSTRAINT "call_applications_scope_check" CHECK (scope IS NOT DISTINCT FROM ('g:' || group_id))
 );

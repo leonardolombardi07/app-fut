@@ -1,10 +1,5 @@
 import { z } from 'zod'
-import {
-  PlayerApplication,
-  TeamApplication,
-  type OpenCall,
-  type StoredCall,
-} from './community'
+import { PlayerApplication, TeamApplication, type OpenCall, type StoredCall } from './community'
 import { GroupId, OpenCallId, PersonId, PlayerId } from './ids'
 
 /*
@@ -17,16 +12,19 @@ import { GroupId, OpenCallId, PersonId, PlayerId } from './ids'
  * it always read, and the wire still carries the array. No read rule hands
  * an application row to anyone: a reader learns of it through its call.
  *
- * The row names its applicant `personId`, the Person it holds, from the
- * start; the array and the command inputs still say `playerId` until the
- * rename of the Person-holding fields (C30.15) renames them together.
+ * The row names its applicant `applicantId`: the Person who answers the
+ * call, or, for a guest with no account who answers as a Player of the group,
+ * that Player. The array and the command inputs still say `playerId` until
+ * C30.15 renames them.
  */
 
-/** An applicant of an application row: never a `:`, so its key splits back into its call and person. */
-const Applicant = PersonId.refine((id) => !id.includes(':'), 'An applicant id has no colon')
+/** An applicant of an application row: never a `:`, so its key splits back into its call and applicant. */
+const Applicant = z
+  .union([PersonId, PlayerId])
+  .refine((id) => !id.includes(':'), 'An applicant id has no colon')
 
 /** The call's group rides on the row: its scope, its group's hiding and its subject, with no parent read. */
-const applicationBase = { callId: OpenCallId, groupId: GroupId, personId: Applicant }
+const applicationBase = { callId: OpenCallId, groupId: GroupId, applicantId: Applicant }
 
 export const CallApplication = z.discriminatedUnion('kind', [
   /** Someone on a call for a player: a pelada day's or a championship team's. */
@@ -45,8 +43,8 @@ export const CallApplication = z.discriminatedUnion('kind', [
 export type CallApplication = z.infer<typeof CallApplication>
 
 /** An application row's key: one per person and call, so answering again replaces it. */
-export function applicationKey(row: { callId: string; personId: string }): string {
-  return `${row.callId}:${row.personId}`
+export function applicationKey(row: { callId: string; applicantId: string }): string {
+  return `${row.callId}:${row.applicantId}`
 }
 
 /** The call an application row's key names (an applicant id has no colon). */
@@ -64,9 +62,9 @@ export function keepsApplicationRows(call: StoredCall): boolean {
  * array call keeps the order its answers came in, which is the same order
  * wherever two did not come in the same instant.
  */
-function ordered<Row extends { at: string; personId: string }>(rows: readonly Row[]): Row[] {
+function ordered<Row extends { at: string; applicantId: string }>(rows: readonly Row[]): Row[] {
   return [...rows].sort((a, b) =>
-    a.at !== b.at ? (a.at < b.at ? -1 : 1) : a.personId < b.personId ? -1 : 1,
+    a.at !== b.at ? (a.at < b.at ? -1 : 1) : a.applicantId < b.applicantId ? -1 : 1,
   )
 }
 
@@ -82,8 +80,8 @@ export function withApplications(call: StoredCall, rows: readonly CallApplicatio
       ...call,
       applications: ordered(
         rows.flatMap((row) => (row.kind === 'team' && row.callId === call.id ? [row] : [])),
-      ).map(({ personId, teamName, status, at }) => ({
-        playerId: PlayerId.parse(personId),
+      ).map(({ applicantId, teamName, status, at }) => ({
+        playerId: PlayerId.parse(applicantId),
         teamName,
         status,
         at,
@@ -95,8 +93,8 @@ export function withApplications(call: StoredCall, rows: readonly CallApplicatio
     ...call,
     applications: ordered(
       rows.flatMap((row) => (row.kind === 'player' && row.callId === call.id ? [row] : [])),
-    ).map(({ personId, status, at, invitedBy, asks }) => ({
-      playerId: PlayerId.parse(personId),
+    ).map(({ applicantId, status, at, invitedBy, asks }) => ({
+      playerId: PlayerId.parse(applicantId),
       status,
       at,
       ...(invitedBy === undefined ? {} : { invitedBy }),
@@ -116,7 +114,7 @@ export function applicationRowsOf(call: OpenCall): CallApplication[] {
     return call.applications.map(({ playerId, teamName, status, at }) => ({
       ...base,
       kind: 'team' as const,
-      personId: PersonId.parse(playerId),
+      applicantId: PersonId.parse(playerId),
       teamName,
       status,
       at,
@@ -125,7 +123,7 @@ export function applicationRowsOf(call: OpenCall): CallApplication[] {
   return call.applications.map(({ playerId, status, at, invitedBy, asks }) => ({
     ...base,
     kind: 'player' as const,
-    personId: PersonId.parse(playerId),
+    applicantId: PersonId.parse(playerId),
     status,
     at,
     ...(invitedBy === undefined ? {} : { invitedBy }),

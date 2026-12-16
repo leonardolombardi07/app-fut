@@ -161,14 +161,14 @@
       "row": {
         "schema": "public",
         "table": "call_applications",
-        "name": "person_id",
+        "name": "applicant_id",
         "type": "text",
         "typeSchema": null,
         "notNull": false,
         "dimensions": 0,
         "default": null,
         "generated": {
-          "as": "body #>> '{personId}'",
+          "as": "body #>> '{applicantId}'",
           "type": "stored"
         },
         "identity": null,
