@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { CompetitionId, idMax, MatchId, PlayerId, PoolId, SessionId } from './ids'
 import { type ResourceName, type Row } from './contract'
 import { isPublished } from './public-view'
+import { RefusalReason } from './refusal-reason'
 import { calendarDay } from './schedule'
 
 /*
@@ -605,7 +606,12 @@ export const BatchOutcome = z.discriminatedUnion('outcome', [
     outcome: z.literal('refused'),
     commandId: z.string(),
     status: z.number().int(),
-    error: z.object({ code: z.string(), message: z.string() }),
+    error: z.object({
+      code: z.string(),
+      message: z.string(),
+      /* C30.8, added: as on a single refusal (`ApiError`). */
+      reason: RefusalReason.optional().catch(undefined),
+    }),
   }),
 ])
 export type BatchOutcome = z.infer<typeof BatchOutcome>

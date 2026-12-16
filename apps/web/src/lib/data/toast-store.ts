@@ -1,4 +1,5 @@
 import { type ApiRequestError } from '@repo/api-client'
+import { type Reason } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { useSyncExternalStore } from 'react'
 
@@ -22,6 +23,8 @@ export type Toast =
       reference: string | undefined
       /** For `limited`: when to try again (epoch ms), if the API named the wait (`Retry-After`). */
       openAt: number | undefined
+      /** For a conflict: why, when the API said and this build knows the reason (C30.8). */
+      reason: Reason | undefined
       /** Increases with every toast, so the same words twice are two toasts. */
       sequence: number
     }
@@ -53,9 +56,10 @@ export function showFailure(
   code: (Toast & { kind: 'failure' })['code'],
   reference?: string,
   openAt?: number,
+  reason?: Reason,
 ): void {
   sequence += 1
-  current = { kind: 'failure', code, reference, openAt, sequence }
+  current = { kind: 'failure', code, reference, openAt, reason, sequence }
   emit()
 }
 

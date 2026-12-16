@@ -63,6 +63,7 @@ Rejected: an API inside the web app or as TanStack Start server functions; micro
   - **The actor is never in the input**: it comes from the authenticated request. Three commands may be sent without one, for a guest who came by an invite link: `joinByInvite`, `answerSession`, `claimProfile`.
   - **New commands follow one verb table, one command per fact**: `set` replaces a value (compare-and-set when contended), `edit` changes only the fields sent, `change` is a list of before and after, `record` appends to a log. Older commands that break it (`updateSession`) are open work.
   - **A change to a shared, contended thing is compare-and-set**: the input carries what the caller saw (`before`) and the server refuses if it no longer holds (teams, the next-match plan, a game's plan, dates, places, times).
+  - **A conflict says why** (C30.8): beside its code and English message, a refusal carries a typed reason from a closed vocabulary (`refusal-reason.ts`), with what it is about as its one parameter. The reason's kind answers whether reloading helps: `stale` (what the person saw is out of date: changed, decided, removed, already saved) reloads and says so; `refused` (a rule says no, the screen is right) reloads nothing. When unsure a reason is `stale`. On the wire the reason is optional and read as plain strings, so a newer reason never makes an older build fail the refusal; a conflict with no reason reloads, as before. The English message stays for logs and agents.
 - **Append-only where history matters**, projections for everything read from it:
   - **The match log** (`matchEvents`): each event carries the client's time (`at`), a per-match `seq`, who recorded it, its `source` and its `status` (`official`, `pending`, `rejected`); projections read official events only. An edit is a void plus a new version (`amendEvent`). Scores, statistics, standings and who was on the pitch are projections.
   - **The session tally**: a day's goals logged without matches; the latest stands (section 18).
@@ -619,7 +620,7 @@ Four places keep a way back of their own, because one unasked tap loses real wor
 
 ### Toasts
 
-One toast at a time (`@/lib/data/toast-store`). Two kinds only: **failure** and **removed** (with "Desfazer"). **No success toast**: a write that worked shows in the screen. A toast sits at the top of whatever the person is working in, never over the bottom nav, a footer or the main action: the `ToastAnchor` mounted last wins.
+One toast at a time (`@/lib/data/toast-store`). Two kinds only: **failure** and **removed** (with "Desfazer"). A failure whose refusal names a reason this build knows says that reason (`refusal.*`, section 5) in place of the code's words. **No success toast**: a write that worked shows in the screen. A toast sits at the top of whatever the person is working in, never over the bottom nav, a footer or the main action: the `ToastAnchor` mounted last wins.
 
 Rejected: last write wins for teams (silent loss); CRDTs (heavy for a handful of organizers, and teams have rules); snapshot-based undo (erases other people's work); an undo and redo history per tab.
 

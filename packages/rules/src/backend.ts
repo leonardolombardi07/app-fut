@@ -33,6 +33,8 @@ import {
   scopeOf,
   ApiError,
   type ApiErrorCode,
+  type Reason,
+  reasonOnWire,
   type CommandName,
   type Competition,
   type CompetitionId,
@@ -531,8 +533,9 @@ const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409 | 429> = {
   limited: 429,
 }
 
-function refusal(code: ApiErrorCode, message: string): ApiResponse {
-  return { status: statusOf[code], body: { error: { code, message } } }
+function refusal(code: ApiErrorCode, message: string, reason?: Reason): ApiResponse {
+  const error = { code, message, ...(reason === undefined ? {} : { reason: reasonOnWire(reason) }) }
+  return { status: statusOf[code], body: { error } }
 }
 
 /** Why someone may not upload a file for this owner, if they may not. */
@@ -1371,7 +1374,7 @@ export function createMockBackend(options: {
           input.data,
         )
       } catch (error) {
-        if (error instanceof Refusal) return refusal(error.code, error.message)
+        if (error instanceof Refusal) return refusal(error.code, error.message, error.reason)
         throw error
       }
       db.markProcessed(processedKey(actorId, envelope.data.commandId))

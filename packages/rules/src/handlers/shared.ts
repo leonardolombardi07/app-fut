@@ -3,6 +3,7 @@ import {
   type Action,
   actionsChecked,
   type ApiErrorCode,
+  type Reason,
   type Attendance,
   calendarDay,
   can,
@@ -89,13 +90,16 @@ export class Refusal extends Error {
   constructor(
     readonly code: ApiErrorCode,
     message: string,
+    /** Why, for a conflict (C30.8): what the screen says and whether reloading helps. */
+    readonly reason?: Reason,
   ) {
     super(message)
   }
 }
 
-export function refuse(code: ApiErrorCode, message: string): never {
-  throw new Refusal(code, message)
+/** Refuses the command: nothing it did is kept. The English `message` is for logs and agents. */
+export function refuse(code: ApiErrorCode, message: string, reason?: Reason): never {
+  throw new Refusal(code, message, reason)
 }
 
 export type Context = {
@@ -264,7 +268,9 @@ export function presentAt(ctx: Context, session: Session): Attendance[] {
  * command id is acknowledged before any handler runs.
  */
 export function refuseTakenId(ctx: Context, resource: ResourceName, id: string): void {
-  if (ctx.db.get(resource, id) !== undefined) refuse('conflict', 'This id is taken')
+  if (ctx.db.get(resource, id) !== undefined) {
+    refuse('conflict', 'This id is taken', { id: 'alreadySaved' })
+  }
 }
 
 /**
@@ -465,7 +471,7 @@ export function refuseTakenIds(
     ids.membershipId !== undefined &&
     (membershipById(ctx.db, ids.membershipId) !== undefined ||
       ctx.db.rows('players').some((row) => row.membershipId === ids.membershipId))
-  if (player || membership) refuse('conflict', 'This id is taken')
+  if (player || membership) refuse('conflict', 'This id is taken', { id: 'alreadySaved' })
 }
 
 /**

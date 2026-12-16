@@ -1061,5 +1061,6 @@ export function refusalError(outcome: BatchOutcome & { outcome: 'refused' }): Ap
     undefined,
     /* A batch's refusal has no `Retry-After` of its own: its message names the seconds. */
     said === 'limited' ? retryAfterIn(outcome.error.message) : undefined,
+    outcome.error.reason,
   )
 }

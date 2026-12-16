@@ -15,6 +15,7 @@ import {
   TeamApplication,
 } from './community'
 import { CountryCode } from './country'
+import { RefusalReason } from './refusal-reason'
 import { ErasedUpload } from './erasure'
 import {
   Competition,
@@ -2474,6 +2475,10 @@ export type CommandEnvelope = z.infer<typeof CommandEnvelope>
  * window (status 429, with `Retry-After` in seconds); nothing was done. Its
  * message names the seconds too (`limitedMessage`), so a refusal inside a
  * command batch, which has no header of its own, still says when.
+ * `reason` (C30.8, added): why a conflict was refused, typed, for a screen to
+ * say and to know whether reloading helps (`refusal-reason.ts`). Optional for
+ * ever: an older API sends none, and one this build cannot read is dropped
+ * rather than failing the whole refusal.
  */
 export const ApiError = z.object({
   error: z.object({
@@ -2488,6 +2493,7 @@ export const ApiError = z.object({
       'limited',
     ]),
     message: z.string(),
+    reason: RefusalReason.optional().catch(undefined),
   }),
 })
 export type ApiError = z.infer<typeof ApiError>
