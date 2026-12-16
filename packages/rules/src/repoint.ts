@@ -150,10 +150,16 @@ export function repointGroup(
   }
   for (const row of db.rows('players')) {
     if (row.groupId !== groupId) continue
-    const { id, personId, ...rest } = row
+    /* Its Person, linked or held aside while an erasure waits, is never one of the Players moved. */
+    const { id, personId, erasureHold, ...rest } = row
     const moved = repointed(rest, ids, undefined) as typeof rest
     if (JSON.stringify(moved) === JSON.stringify(rest)) continue
-    db.put('players', { ...moved, id, ...(personId === undefined ? {} : { personId }) })
+    db.put('players', {
+      ...moved,
+      id,
+      ...(personId === undefined ? {} : { personId }),
+      ...(erasureHold === undefined ? {} : { erasureHold }),
+    })
     touched.add('players')
   }
   return touched

@@ -74,7 +74,6 @@ import {
   foundGroup,
   type Handlers,
   joinState,
-  personActing,
   planFits,
   played,
   probesOf,
@@ -876,7 +875,7 @@ export const championshipsHandlers = {
     if (groupId !== undefined) {
       refuseStandingMoney(ctx, groupId, { competitionId: competition.id })
     }
-    releaseCourts(ctx, personActing(ctx), { competitions: [competition.id] })
+    releaseCourts(ctx, { competitions: [competition.id] })
     ctx.db.markDeleted({ kind: 'competition', id: competition.id, by: actor, at: ctx.now })
   },
   restoreCompetition(ctx, input) {

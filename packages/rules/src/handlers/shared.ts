@@ -646,8 +646,12 @@ export function refuseStandingMoney(
   }
 }
 
-/** Courts held for what will not happen are given back. */
-export function releaseCourts(ctx: Context, actor: PlayerId, target: BookingTarget): void {
+/**
+ * Courts held for what will not happen are given back. A booking is the
+ * venue's, outside any group: who cancelled it is the Person, never a group's Player.
+ */
+export function releaseCourts(ctx: Context, target: BookingTarget): void {
+  const actor = personActing(ctx)
   for (const booking of probesOf(ctx).bookingsFor(target)) {
     if (holdsCourt(booking)) {
       ctx.db.put('bookings', {
