@@ -1,6 +1,7 @@
 import {
   PlayerId,
   TeamId,
+  Venue,
   commands,
   emptyLineup,
   sessionMatchStarted,
@@ -72,6 +73,45 @@ describe('a game started and ended with no connection', () => {
     expect(world.db.rows('teams').filter((team) => team.sessionId === ids.live)).toHaveLength(
       shown.teams.length,
     )
+  })
+
+  it('is stamped with the size of the court it is played on, the same on the device and stored', () => {
+    /* The day plays 5 on its own court; a second place is a campo court, eleven a side. */
+    const world = harness()
+    world.db.put(
+      'venues',
+      Venue.parse({
+        id: 'venue-campo',
+        name: 'Campo',
+        neighborhood: 'Tijuca',
+        city: 'Rio de Janeiro',
+        courts: [{ id: 'court-campo', name: 'Campo 1', format: 'campo' }],
+      }),
+    )
+    const main = { venueId: ids.venue }
+    world.ok(
+      'setSessionPlaces',
+      {
+        sessionId: ids.live,
+        before: { main, uses: [] },
+        after: { main, uses: [{ venueId: 'venue-campo', courtIds: ['court-campo'] }] },
+      },
+      'admin',
+    )
+    const away = {
+      ...start('game-campo'),
+      place: { venueId: 'venue-campo', courtId: 'court-campo' },
+    }
+    const shown = sessionMatchStarted(commands.startSessionMatch.input.parse(away), dayOf(world))
+    world.ok('startSessionMatch', away, 'admin')
+    expect(world.db.get('matches', 'game-campo')).toEqual(shown.match)
+    expect(world.db.get('matches', 'game-campo')?.context).toMatchObject({ playersPerTeam: 11 })
+    world.ok('finishMatch', { matchId: 'game-campo', at }, 'admin')
+    const home = start('game-home')
+    const atHome = sessionMatchStarted(commands.startSessionMatch.input.parse(home), dayOf(world))
+    world.ok('startSessionMatch', home, 'admin')
+    expect(world.db.get('matches', 'game-home')).toEqual(atHome.match)
+    expect(world.db.get('matches', 'game-home')?.context).toMatchObject({ playersPerTeam: 5 })
   })
 
   it('takes a goal tapped while its start waited, in order, and changes nothing when all is sent again', () => {

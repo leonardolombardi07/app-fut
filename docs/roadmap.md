@@ -6,6 +6,7 @@ What waits for a decision, a date or a backlog row, and ideas for later. Work re
 
 - **Notifications outside the app**: in-app notices per person, then push, then paid channels (WhatsApp, SMS) with a budget; needs the worker (below).
 - **The model changes** (C30.1 to C30.10), those that touch every handler after C22.8.
+- **What C30.1 B left** (a game is stamped with its court's size, formations are kept per size): a match lineup at another size offered that size's kept formations (`kept-formations.tsx` steps the lineup alone); both sides lined up at the court's size when a game starts on a smaller court (the rest to the bench); a day's size optional (`Session.playersPerTeam`), its own pair of releases.
 - **The fixed pelada link** (`/app/grupo/{id}/pelada`): owner to decide whether its preview should name the group or date, and whether there is one link per usual day (each needs a stored shape).
 - **Security review**: what is open, including the invite codes' second step, is in [reviews/2026-12-12-security.md](reviews/2026-12-12-security.md).
 
