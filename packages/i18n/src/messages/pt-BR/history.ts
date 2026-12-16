@@ -25,7 +25,8 @@ export const history = {
 
   'matchHistory.day.session': 'Pelada',
   'matchHistory.day.undated': 'Sem data',
-  'matchHistory.day.games': '{count, plural, one {# partida} other {# partidas}} de {total}',
+  'matchHistory.day.games':
+    '{kind, select, session {{count, plural, one {# partida} other {# partidas}}} other {{count, plural, one {# jogo} other {# jogos}}}} de {total}',
   'matchHistory.day.bothSides':
     '{count, plural, one {# deles pelos dois lados} other {# deles pelos dois lados}}',
   'matchHistory.day.goals': '{count, plural, one {# gol} other {# gols}}',
@@ -39,7 +40,7 @@ export const history = {
   'matchHistory.match.open': 'Abrir a partida: {home} {homeGoals} x {awayGoals} {away}',
   'matchHistory.match.noLineup': 'Sem escalação',
   'matchHistory.match.noLineup.hint':
-    'A partida cita o jogador, mas sem escalação não conta como partida.',
+    '{kind, select, session {A partida cita o jogador, mas sem escalação não conta como partida.} other {O jogo cita o jogador, mas sem escalação não conta como jogo.}}',
   'matchHistory.match.goals': '{count, plural, one {# gol} other {# gols}}',
   'matchHistory.match.assists': '{count, plural, one {# assistência} other {# assistências}}',
   'matchHistory.match.ownGoals': '{count, plural, one {# gol contra} other {# gols contra}}',

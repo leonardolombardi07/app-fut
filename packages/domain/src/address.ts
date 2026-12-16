@@ -88,6 +88,8 @@ const reservedSlugs: ReadonlySet<string> = new Set([
   'ligas',
   'goleiro',
   'campo',
+  'local',
+  'ao-vivo',
   'descobrir',
   'perfil',
   'voce',

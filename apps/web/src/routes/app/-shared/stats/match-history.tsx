@@ -264,7 +264,7 @@ function DayCard({
       : [
           intl.formatMessage(
             { id: 'matchHistory.day.games' },
-            { count: played, total: day.dayMatches },
+            { kind: day.occasion.kind, count: played, total: day.dayMatches },
           ),
           ...(totals.games > played
             ? [
@@ -345,13 +345,20 @@ function DayCard({
   )
 }
 
-function ResultMark({ result }: { result: PlayResult | null }) {
+function ResultMark({
+  result,
+  kind,
+}: {
+  result: PlayResult | null
+  /** A pelada's match is a partida, a championship's a jogo. */
+  kind: PlayerMatch['match']['context']['kind']
+}) {
   if (result !== null) return <ResultDisc result={result} size="md" />
   return (
     <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-dashed border-border text-sm font-bold text-text-muted">
       <span aria-hidden="true">{unknownValue}</span>
       <span className="sr-only">
-        <FormattedMessage id="matchHistory.match.noLineup" />
+        <FormattedMessage id="matchHistory.match.noLineup" values={{ kind }} />
       </span>
     </span>
   )
@@ -409,7 +416,13 @@ function MatchLine({
   }
   const did: ReactNode[] = [
     ...(result === null
-      ? [<FormattedMessage key="lineup" id="matchHistory.match.noLineup" />]
+      ? [
+          <FormattedMessage
+            key="lineup"
+            id="matchHistory.match.noLineup"
+            values={{ kind: match.context.kind }}
+          />,
+        ]
       : []),
     ...(item.goals === 0
       ? []
@@ -456,7 +469,7 @@ function MatchLine({
   ]
   const body = (
     <>
-      <ResultMark result={result} />
+      <ResultMark result={result} kind={match.context.kind} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         {kicker === undefined ? null : (
           <span className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">

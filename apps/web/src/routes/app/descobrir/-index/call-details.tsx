@@ -194,7 +194,7 @@ function SessionFacts({ session }: { session: CallSession }) {
             />
           )}
         </Fact>
-        <Fact label={intl.formatMessage({ id: 'discover.details.length' })}>
+        <Fact label={intl.formatMessage({ id: 'discover.details.length.session' })}>
           <FormattedMessage id="hub.minutes" values={{ minutes: session.matchMinutes }} />
         </Fact>
       </dl>

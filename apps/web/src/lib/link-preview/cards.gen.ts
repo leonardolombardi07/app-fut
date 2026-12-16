@@ -8,7 +8,7 @@ export const cardFiles: Record<CardName, string> = {
   session: '/og/session-5705478d.png',
   invite: '/og/invite-8abb7104.png',
   scoreboard: '/og/scoreboard-6857b63e.png',
-  recap: '/og/recap-e66619c5.png',
+  recap: '/og/recap-f249e21e.png',
   stats: '/og/stats-8a090e3a.png',
   media: '/og/media-00da3925.png',
   competition: '/og/competition-a2ea46fd.png',
@@ -22,4 +22,4 @@ export const cardFiles: Record<CardName, string> = {
 }
 
 /** A hash of what draws every picture: in the address of each one made from data. */
-export const drawing = '6e4cb5724933'
+export const drawing = '07b674086427'
