@@ -14,7 +14,7 @@ import {
 } from './ids'
 import { TeamSize } from './lineup'
 import { Centavos } from './money'
-import { zoned } from './zoned-time'
+import { isKnownTimeZone, zoned } from './zoned-time'
 
 /*
  * A venue is shared: every group that plays there sees the same page. Until a
@@ -205,6 +205,13 @@ export const Venue = z.object({
   rates: z.array(CourtRate).max(maxRates).default([]),
 })
 export type Venue = z.infer<typeof Venue>
+
+/** A time zone a venue may be set to: one the runtime knows, so every clock can read it. */
+export const VenueTimeZone = z
+  .string()
+  .min(3)
+  .max(60)
+  .refine(isKnownTimeZone, { message: 'Not a known time zone' })
 
 /** What a logged venue edit was about. */
 export const VenueChangeKind = z.enum([

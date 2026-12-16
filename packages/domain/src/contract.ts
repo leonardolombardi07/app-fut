@@ -60,6 +60,7 @@ import {
   Venue,
   VenueChange,
   VenueName,
+  VenueTimeZone,
   VenueStaff,
 } from './venue'
 import { Booking, BookingPurpose, maxBookingWeeks } from './booking'
@@ -770,6 +771,15 @@ export const commands = {
       /** The pin on the map. `null` takes it off. */
       location: GeoPoint.nullable().optional(),
     }),
+  }),
+  /**
+   * The venue's clock (C30.5): what its hours, prices, agenda and bookings
+   * are read on. Its own holds still ahead keep their day and time on the
+   * new clock; what a group asked for keeps its instant, as the group's
+   * days do.
+   */
+  setVenueTimeZone: command({
+    input: z.object({ venueId: VenueId, changeId: VenueChangeId, timeZone: VenueTimeZone }),
   }),
   /** Add a court or change one in place. */
   setCourt: command({
@@ -1878,7 +1888,7 @@ export const commands = {
       restMinutes: z.number().int().min(0).max(600).optional(),
       /** The preset it was made from, for the screens. */
       preset: z.string().min(1).max(40).optional(),
-      /** IANA name. Defaults to its group's (`groupTimeZone`), else America/Sao_Paulo. */
+      /** IANA name. Defaults to its main venue's, else its group's (`groupTimeZone`), else America/Sao_Paulo. */
       timeZone: z.string().min(3).max(60).optional(),
       /** Defaults to three yellows or a red for one game. */
       discipline: Discipline.optional(),

@@ -10,14 +10,16 @@ import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { TextField } from '@/components/ui/field'
+import { Combobox } from '@/components/ui/combobox'
+import { FieldHelp, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
-import { editVenue, useNow } from '@/lib/data'
+import { editVenue, setVenueTimeZone, useNow } from '@/lib/data'
 import { type Weekday } from '@/lib/weekday'
 import { Section } from '../../../-shared/screen'
+import { useZoneName, useZoneOptions } from '../../../-shared/time-zones'
 
 /* Read Monday first, as a week of games is planned. */
 const week: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0]
@@ -88,6 +90,7 @@ export function Hours({ venue, editable }: { venue: Venue; editable: boolean }) 
           </p>
         )}
       </Card>
+      <Clock venue={venue} editable={editable} />
       {editing ? (
         <HoursSheet
           venue={venue}
@@ -97,6 +100,41 @@ export function Hours({ venue, editable }: { venue: Venue; editable: boolean }) 
         />
       ) : null}
     </Section>
+  )
+}
+
+/** The clock the hours, prices, agenda and bookings are read on. Saved as it is picked. */
+function Clock({ venue, editable }: { venue: Venue; editable: boolean }) {
+  const intl = useIntl()
+  const nameOf = useZoneName()
+  const zone = venue.timeZone
+  const zoneOptions = useZoneOptions(zone)
+  const label = intl.formatMessage({ id: 'venue.timeZone' })
+  const help = intl.formatMessage({ id: 'venue.timeZone.help' })
+
+  return (
+    <Card className="flex flex-col gap-1" data-testid="venue-time-zone">
+      {editable ? (
+        <Combobox
+          label={label}
+          help={help}
+          value={zone}
+          options={zoneOptions}
+          data-testid="venue-time-zone-field"
+          onValueChange={(timeZone) => {
+            if (timeZone !== zone) void setVenueTimeZone({ venueId: venue.id, timeZone })
+          }}
+        />
+      ) : (
+        <>
+          <span className="flex items-center gap-1">
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{label}</span>
+            <FieldHelp label={label} help={help} />
+          </span>
+          <span className="text-sm">{nameOf(zone)}</span>
+        </>
+      )}
+    </Card>
   )
 }
 

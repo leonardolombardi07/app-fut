@@ -493,6 +493,7 @@ export const commandScopes = {
   /* A venue (and the groups the actor runs, [f]) */
   createVenue: (input) => venueOf(row('venues', input.venueId)),
   editVenue: (input) => venueOf(row('venues', input.venueId)),
+  setVenueTimeZone: (input) => venueOf(row('venues', input.venueId)),
   setCourt: (input) => venueOf(row('venues', input.venueId)),
   setVenueStaff: (input) => venueOf(row('venues', input.venueId)),
   removeVenueStaff: (input) => venueOf(row('venues', input.venueId)),
