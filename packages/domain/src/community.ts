@@ -296,6 +296,17 @@ export const StoredAvailability = z.preprocess(
   PlayerAvailability,
 )
 
+/**
+ * A stored row as code that takes rows unparsed reads it (the API's caches,
+ * C30.15): a post of shape 18 under the old name; any other row as it is.
+ */
+export function rowAsRead(resource: string, row: unknown): unknown {
+  if (resource !== 'availabilities' || typeof row !== 'object' || row === null) return row
+  if (!('personId' in row)) return row
+  const parsed = StoredAvailability.safeParse(row)
+  return parsed.success ? parsed.data : row
+}
+
 /** How long a post stays up unless withdrawn. */
 export const availabilityDays = 14
 

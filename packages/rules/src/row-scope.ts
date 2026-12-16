@@ -126,6 +126,10 @@ export function scopeOfRow(resource: ResourceName, row: unknown, lookup: RowLook
         const group = field(row, 'groupId')
         return group === undefined ? `p:${must(field(row, 'id'), 'id')}` : `g:${group}`
       }
+      /* A post names its Person as `personId` from shape 18, `playerId` before (C30.15). */
+      if (resource === 'availabilities') {
+        return `p:${must(field(row, 'personId') ?? field(row, 'playerId'), 'person')}`
+      }
       return `p:${must(field(row, 'playerId'), 'player')}`
     }
     case 'venue':

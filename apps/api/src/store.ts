@@ -6,6 +6,7 @@ import {
   resourceNames,
   resources,
   rowKey,
+  rowAsRead,
   type ApiError,
   type ResourceName,
   type Row,
@@ -364,7 +365,7 @@ async function catchUp(db: Queryable): Promise<Head> {
     if (record.resource === null) continue
     const resource = text(record, 'resource')
     const key = text(record, 'key')
-    const data = textOrNull(record, 'data')
+    const data = asRead(resource, textOrNull(record, 'data'))
     if (data === null) {
       tableOf(cache.rows, resource).delete(key)
       tableOf(cache.json, resource).delete(key)
@@ -375,6 +376,17 @@ async function catchUp(db: Queryable): Promise<Head> {
     cache.seq = Math.max(cache.seq, whole(record, 'seq'))
   }
   return head
+}
+
+/**
+ * A stored row as this build's handlers read it: they take rows unparsed, so
+ * a post of shape 18, which names its Person as `personId`, is read under the
+ * old name until the release that writes shape 18 (C30.15). Any other row is
+ * left as it is.
+ */
+function asRead(resource: string, data: string | null): string | null {
+  if (data === null || resource !== 'availabilities' || !data.includes('"personId"')) return data
+  return JSON.stringify(rowAsRead(resource, JSON.parse(data)))
 }
 
 /**

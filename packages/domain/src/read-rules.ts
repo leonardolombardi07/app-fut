@@ -418,8 +418,12 @@ const access: Record<ResourceName, Decide> = {
     if (reader.teammates.has(playerId) || reader.selves.has(playerId)) return true
     return facts.named().has(playerId) && facts.shownPhotoOf(playerId) === fieldOf(row, 'id')
   },
-  /* Rule 2, and a post to the organizers who hire (rule 3, to `call.manage` somewhere). */
-  availabilities: (reader, row) => reader.calls || own(reader, row, 'playerId'),
+  /*
+   * Rule 2, and a post to the organizers who hire (rule 3, to `call.manage`
+   * somewhere). Its Person is `personId` from shape 18, `playerId` before.
+   */
+  availabilities: (reader, row) =>
+    reader.calls || own(reader, row, 'personId') || own(reader, row, 'playerId'),
   /* Rule 2, and rule 1 for who manages the roster. */
   groupInvitations: (reader, row) =>
     own(reader, row, 'playerId') || reader.roster.has(fieldOf(row, 'groupId') ?? ''),

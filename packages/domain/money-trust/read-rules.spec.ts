@@ -191,6 +191,9 @@ describe('rule 2: what is about you is yours', () => {
     const free = { id: 'a', playerId: 'duda' }
     /* A post to the organizers who hire: Ana and Edu manage calls. */
     expect(readers('availabilities', free, facts(null))).toEqual(['ana', 'duda', 'edu'])
+    /* Stored under the new name (shape 18, C30.15): the same readers. */
+    const named = { id: 'a', personId: 'duda' }
+    expect(readers('availabilities', named, facts(null))).toEqual(['ana', 'duda', 'edu'])
   })
 
   it("opens a line of the log of links to the group's organizers and the person it names", () => {

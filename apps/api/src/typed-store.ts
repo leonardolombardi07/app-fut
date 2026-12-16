@@ -4,6 +4,7 @@ import {
   LedgerEntry,
   positions,
   resourceNames,
+  rowAsRead,
   rowKey,
   type ResourceName,
   type Row,
@@ -485,7 +486,8 @@ function take(resource: string, records: readonly Record_[]): void {
     const before = held.get(key)
     if (before !== undefined && before.version >= version) continue
     const gone = record.gone === true
-    const body: unknown = JSON.parse(text(record, 'body'))
+    /* A post of shape 18 is read under the old name until this build writes it (C30.15). */
+    const body = rowAsRead(resource, JSON.parse(text(record, 'body')))
     const scope = text(record, 'scope')
     held.set(key, {
       row: gone ? undefined : body,

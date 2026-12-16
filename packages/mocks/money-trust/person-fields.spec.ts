@@ -5,11 +5,14 @@ import {
   Media,
   OpenCall,
   resourceNames,
+  rowAsRead,
+  StoredAvailability,
   withApplications,
   withoutApplications,
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { repointGroup } from '@repo/rules/repoint'
+import { scopeOfRow } from '@repo/rules/row-scope'
 import { applicantsToPeople, heldCallById } from '@repo/rules/call-applications'
 import { harness, ids, people, type Harness } from './fixture'
 
@@ -107,6 +110,11 @@ describe('inputs named for a Person', () => {
     expect(applicants(world)).toEqual([{ playerId: people.member, status: 'invited' }])
   })
 
+  it('refuses a Player sent as personId, writing nothing: only the old name takes a Player', () => {
+    const world = withCall()
+    world.refused('inviteToCall', { callId, personId: elsewhere(world) }, 'admin', 'notFound')
+  })
+
   it('refuses an invitation that names nobody under either name', () => {
     withCall().refused('inviteToCall', { callId }, 'admin', 'invalid')
   })
@@ -165,6 +173,7 @@ describe('inputs named for a Person', () => {
         'admin',
       )
       world.ok('removeMember', { [name]: member }, 'admin')
+      world.ok('restoreMember', { [name]: member }, 'admin')
       return world
     })
     if (now === undefined || before === undefined) throw new Error('Both worlds')
@@ -249,6 +258,42 @@ describe('the row upgrade that makes applicants People', () => {
       expect(everything(world)).toBe(before)
     })
   }
+})
+
+describe('a post stored under personId (row shape 18)', () => {
+  const post = {
+    id: 'free',
+    personId: people.member,
+    role: 'outfield',
+    weekdays: [4],
+    periods: ['evening'],
+    area: 'Tijuca',
+    postedAt: '2026-12-09T12:00:00.000Z',
+    until: '2026-12-23T12:00:00.000Z',
+    status: 'open',
+  }
+
+  it('is read under the old name by code that takes rows unparsed, and parses to it', () => {
+    expect(rowAsRead('availabilities', post)).toMatchObject({ playerId: people.member })
+    expect(rowAsRead('availabilities', post)).not.toHaveProperty('personId')
+    expect(StoredAvailability.parse(post).playerId).toBe(people.member)
+    /* Any other row, and a post under the old name, is left as it is. */
+    const { personId, ...rest } = post
+    const old = { ...rest, playerId: personId }
+    expect(rowAsRead('availabilities', old)).toBe(old)
+    expect(rowAsRead('players', post)).toBe(post)
+  })
+
+  it("is its Person's scope, as under the old name", () => {
+    function lookup(): undefined {
+      return undefined
+    }
+    expect(scopeOfRow('availabilities', post, lookup)).toBe(`p:${people.member}`)
+    const { personId, ...rest } = post
+    expect(scopeOfRow('availabilities', { ...rest, playerId: personId }, lookup)).toBe(
+      `p:${people.member}`,
+    )
+  })
 })
 
 describe('repointing a group', () => {
