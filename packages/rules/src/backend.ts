@@ -12,16 +12,10 @@ import {
   AttachmentId,
   Player,
   competitionPlaces,
-  matchPlaceAt,
   placeOfMatch,
   samePlace,
   sameUses,
   sessionPlaces,
-  sessionTimesOf,
-  sessionTimingOf,
-  timingOfTimes,
-  minutesBetween,
-  type SessionTiming,
   storedUses,
   MediaFileId as MediaFileIdSchema,
   MediaFileUpload,
@@ -54,7 +48,6 @@ import {
   settingsOf,
   MatchId,
   OpenCallId,
-  OverrideId,
   competitionTeamsProblem,
   emptyLineup,
   resizeTeam,
@@ -128,17 +121,6 @@ import {
   recordedGoalOf,
   matchTimesOf,
   reinforcementsOf,
-  sameNextPlan,
-  isEmptyNextPlan,
-  draftTeamsAfter,
-  namedDraft,
-  maxTeamDrafts,
-  sameDraftContext,
-  type TeamDraft,
-  type TeamDraftContext,
-  type TeamDraftId,
-  type TeamDraftName,
-  type BoardTeam,
   type Side,
   sideStart,
   outfieldCount,
@@ -195,7 +177,6 @@ import {
   mayEditVenue,
   type MediaFileOwner,
   freePaletteEntry,
-  maxBoardTeams,
   paletteColours,
   isMinorOn,
   deciderOf,
@@ -204,12 +185,11 @@ import {
   type ShootoutStyle,
   historyFilterOf,
   isHistoryResource,
-  pollClosesAtOnOpen,
   pollTakesVotes,
   idErased,
   toldResources,
 } from '@repo/domain'
-import { admittedProbes, type BookingTarget, type Probes } from './probes'
+import { admittedProbes, type Probes } from './probes'
 import { declaredFacts, type Facts } from './facts'
 import { guardStore, type ScopeGuardOptions } from './scope-guard'
 import { noteOrganizers, voicesNow } from './organizers'
@@ -267,7 +247,6 @@ import {
   championshipData,
   checkedSlug,
   checkInPlaces,
-  checkPlace,
   checkUses,
   competitionCourts,
   competitionMatches,
@@ -300,7 +279,6 @@ import {
   releaseCourts,
   signedIn,
   standingOf,
-  taken,
   teamAvatar,
   trustProfile,
   withAddresses,
@@ -308,6 +286,7 @@ import {
 import { mediaHandlers } from './handlers/media'
 import { venuesHandlers } from './handlers/venues'
 import { groupsHandlers } from './handlers/groups'
+import { sessionsHandlers } from './handlers/sessions'
 export { type OpenAreas } from './handlers/shared'
 
 /*
@@ -318,20 +297,6 @@ export { type OpenAreas } from './handlers/shared'
  * docs/architecture.md section 10, "What the mock fakes", lists what the real
  * API must do instead.
  */
-
-/**
- * A day with this start and duration. The previous release's four times go:
- * the pair is the only word on when it is (architecture.md 18).
- */
-function withTiming(session: Session, timing: SessionTiming): Session {
-  const next: Session = { ...session, startsAt: timing.startsAt }
-  delete next.endsAt
-  delete next.startedAt
-  delete next.endedAt
-  delete next.durationMinutes
-  if (timing.durationMinutes !== null) next.durationMinutes = timing.durationMinutes
-  return next
-}
 
 /** The group a match is played in: its pelada's, or its championship's (none for an open one). */
 function groupOfMatch(ctx: Context, match: Match): GroupId | undefined {
@@ -675,122 +640,6 @@ function putShootout(
       ...(kick.takerId === undefined ? {} : { takerId: kick.takerId }),
       ...(kick.keeperId === undefined ? {} : { keeperId: kick.keeperId }),
     })
-  })
-}
-
-/** A day's (or a championship's) drafts that were not taken away. */
-function draftsOf(ctx: Context, context: TeamDraftContext): TeamDraft[] {
-  return ctx.db
-    .rows('teamDrafts')
-    .filter(
-      (draft) =>
-        sameDraftContext(draft.context, context) && !ctx.db.deletion('teamDraft', draft.id),
-    )
-}
-
-/**
- * Whose drafts these are, checked for the actor: who may operate a day's
- * board, or who manages a championship. Answers with the actor and the group.
- */
-function draftsAllowed(
-  ctx: Context,
-  context: TeamDraftContext,
-): { actor: PlayerId; groupId: GroupId } {
-  if (context.kind === 'session') {
-    const session = found(ctx.db.get('sessions', context.sessionId), 'Session')
-    const actor = allow(ctx, session.groupId, 'board.operate')
-    return { actor, groupId: session.groupId }
-  }
-  const competition = found(ctx.db.get('competitions', context.competitionId), 'Competition')
-  if (competition.groupId === undefined) refuse('forbidden', 'This competition has no organizer')
-  const actor = allow(ctx, competition.groupId, 'competition.manage')
-  return { actor, groupId: competition.groupId }
-}
-
-/** Whether new drafts may be made, or changed, there now. */
-function draftable(ctx: Context, context: TeamDraftContext): void {
-  if (context.kind === 'session') {
-    const session = found(ctx.db.get('sessions', context.sessionId), 'Session')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
-    return
-  }
-  const competition = found(ctx.db.get('competitions', context.competitionId), 'Competition')
-  if (competition.status === 'finished') refuse('conflict', 'This competition is over')
-}
-
-/** A draft someone who may edit its teams is about to change. */
-function standingDraft(ctx: Context, draftId: string): { draft: TeamDraft; groupId: GroupId } {
-  const draft = found(ctx.db.get('teamDrafts', draftId), 'Draft')
-  if (ctx.db.deletion('teamDraft', draft.id)) refuse('notFound', 'Draft not found')
-  const { groupId } = draftsAllowed(ctx, draft.context)
-  draftable(ctx, draft.context)
-  return { draft, groupId }
-}
-
-/**
- * Who a draft may name: whoever may play the day (a championship: whoever is
- * in its group or on its rosters and list), and whoever one of the same drafts
- * already names (a copy of a draft keeps who has left since).
- */
-function mayBeDrafted(
-  ctx: Context,
-  context: TeamDraftContext,
-  groupId: GroupId,
-  playerIds: readonly PlayerId[],
-): void {
-  const drafted = new Set(
-    draftsOf(ctx, context).flatMap((draft) => draft.teams.flatMap((team) => squadOf(team.lineup))),
-  )
-  const named = playerIds.filter((id) => !drafted.has(id))
-  if (context.kind === 'session') {
-    mayPlay(ctx, found(ctx.db.get('sessions', context.sessionId), 'Session'), named)
-    return
-  }
-  /* A roster keeps whoever left the group since, and so may a copy of it. */
-  const competition = found(ctx.db.get('competitions', context.competitionId), 'Competition')
-  const known = new Set([
-    ...competitionPlayers(competition),
-    ...membershipsOf(ctx.db)
-      .filter((row) => row.groupId === groupId)
-      .map((row) => row.playerId),
-  ])
-  if (named.some((id) => !known.has(id))) refuse('invalid', 'Not a player of this group')
-}
-
-/** Store a new draft, or a copy of one, wherever it belongs. */
-function newDraft(
-  ctx: Context,
-  context: TeamDraftContext,
-  input: {
-    draftId: TeamDraftId
-    number: number
-    name?: TeamDraftName | undefined
-    teams: BoardTeam[]
-    at: Instant
-  },
-): void {
-  const { actor, groupId } = draftsAllowed(ctx, context)
-  draftable(ctx, context)
-  if (ctx.db.get('teamDrafts', input.draftId)) refuse('conflict', 'This draft id is taken')
-  if (draftsOf(ctx, context).length >= maxTeamDrafts) refuse('conflict', 'Too many drafts')
-  const ids = new Set(input.teams.map((team) => team.id))
-  if (ids.size !== input.teams.length) refuse('invalid', 'A team is in a draft once')
-  mayBeDrafted(
-    ctx,
-    context,
-    groupId,
-    input.teams.flatMap((team) => squadOf(team.lineup)),
-  )
-  const added = input.teams.map((team) => ({ teamId: team.id, before: null, after: team }))
-  for (const change of added) teamAvatar(ctx, groupId, change)
-  ctx.db.put('teamDrafts', {
-    id: input.draftId,
-    context,
-    number: input.number,
-    ...(input.name === undefined ? {} : { name: input.name }),
-    teams: draftTeamsAfter([], added) ?? [],
-    createdBy: actor,
-    createdAt: input.at,
   })
 }
 
@@ -1182,6 +1031,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   ...mediaHandlers,
   ...venuesHandlers,
   ...groupsHandlers,
+  ...sessionsHandlers,
 
   setGroupFees(ctx, input) {
     allow(ctx, input.groupId, 'ledger.edit')
@@ -1191,482 +1041,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...(input.monthlyFee === undefined ? {} : { monthlyFee: input.monthlyFee }),
       ...(input.dropInFee === undefined ? {} : { dropInFee: input.dropInFee }),
     })
-  },
-
-  createSession(ctx, input) {
-    allow(ctx, input.groupId, 'session.manage')
-    refuseTakenId(ctx, 'sessions', input.sessionId)
-    refuseIdThatIsAnAddress(ctx, input.sessionId)
-    const {
-      sessionId,
-      courtId,
-      places: asked,
-      endsAt,
-      durationMinutes: asDuration,
-      ...session
-    } = input
-    checkPlace(ctx, input.venueId, courtId)
-    /* The previous release says how long with an end: stored as the duration. */
-    const fromEnd = endsAt === undefined ? undefined : minutesBetween(input.startsAt, endsAt)
-    if (asDuration === undefined && endsAt !== undefined && fromEnd === undefined) {
-      refuse('invalid', 'A pelada ends after it starts, within a day')
-    }
-    const durationMinutes = asDuration ?? fromEnd
-    /* Checked as `setSessionPlaces` checks them, and stored the same way. */
-    const main = matchPlaceAt(input.venueId, courtId)
-    const places = { main, uses: asked ?? [] }
-    checkUses(ctx, places.uses)
-    checkInPlaces(ctx, places, main)
-    const uses = storedUses(places)
-    ctx.db.put('sessions', {
-      ...session,
-      ...(courtId === undefined ? {} : { courtId }),
-      ...(uses.length === 0 ? {} : { places: uses }),
-      ...(durationMinutes === undefined ? {} : { durationMinutes }),
-      id: sessionId,
-      status: 'scheduled',
-    })
-  },
-
-  updateSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status !== 'scheduled') refuse('conflict', 'Only a scheduled session can change')
-    const { venueId, courtId, capacity: was, ...rest } = session
-    const place = input.place ?? { venueId, courtId }
-    if (input.place) checkPlace(ctx, place.venueId, place.courtId)
-    /* `null` lifts the limit; absent keeps it. */
-    const capacity = input.capacity === undefined ? was : (input.capacity ?? undefined)
-    /* A new default court is in use where the places narrow its venue's courts. */
-    const places = rest.places?.map((use) =>
-      use.venueId === place.venueId &&
-      place.courtId !== undefined &&
-      use.courtIds.length > 0 &&
-      !use.courtIds.includes(place.courtId)
-        ? { ...use, courtIds: [...use.courtIds, place.courtId] }
-        : use,
-    )
-    ctx.db.put('sessions', {
-      ...rest,
-      ...(places === undefined ? {} : { places }),
-      venueId: place.venueId,
-      ...(place.courtId === undefined ? {} : { courtId: place.courtId }),
-      ...(input.startsAt === undefined ? {} : { startsAt: input.startsAt }),
-      ...(capacity === undefined ? {} : { capacity }),
-    })
-  },
-
-  setSessionTiming(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
-    const now = sessionTimingOf(session)
-    if (
-      now.startsAt !== input.before.startsAt ||
-      now.durationMinutes !== input.before.durationMinutes
-    ) {
-      refuse('conflict', 'Someone changed when this day is')
-    }
-    ctx.db.put('sessions', withTiming(session, input.after))
-  },
-
-  /* The previous release's four times: compared as that release saw the row, stored as the pair. */
-  setSessionTimes(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
-    const { before, after } = input
-    const now = sessionTimesOf(session)
-    if (
-      now.startsAt !== before.startsAt ||
-      now.endsAt !== before.endsAt ||
-      now.startedAt !== before.startedAt ||
-      now.endedAt !== before.endedAt
-    ) {
-      refuse('conflict', 'Someone changed these times')
-    }
-    const timing = timingOfTimes(after)
-    /* That release shows no duration: an end it still says nothing of keeps the one stored. */
-    const unsaid =
-      timing.durationMinutes === null &&
-      (after.startedAt === null ? after.endsAt === null : after.endedAt === null)
-    ctx.db.put(
-      'sessions',
-      withTiming(session, {
-        startsAt: timing.startsAt,
-        durationMinutes: unsaid ? (session.durationMinutes ?? null) : timing.durationMinutes,
-      }),
-    )
-  },
-
-  renameSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
-    const next: typeof session = { ...session }
-    if (input.name === null) delete next.name
-    else next.name = input.name
-    ctx.db.put('sessions', next)
-  },
-
-  setSessionAddress(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    /* A day called off may still lose its address, never gain one. */
-    if (session.status === 'cancelled' && input.slug !== null) {
-      refuse('conflict', 'A cancelled session cannot change')
-    }
-    const slug = input.slug === null ? null : checkedSlug(ctx, input.slug, session.id)
-    ctx.db.put('sessions', withAddresses(session, slug))
-  },
-
-  setSessionDescription(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
-    const next: typeof session = { ...session }
-    if (input.description === null) delete next.description
-    else next.description = input.description
-    ctx.db.put('sessions', next)
-  },
-
-  setSessionRules(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
-    const { capacity: was, rotation: rules, ...rest } = session
-    /* `null` lifts the limit; absent keeps it. */
-    const capacity = input.capacity === undefined ? was : (input.capacity ?? undefined)
-    /* `null` returns the day to its group's rules; absent keeps what it has. */
-    const rotation = input.rotation === undefined ? rules : (input.rotation ?? undefined)
-    ctx.db.put('sessions', {
-      ...rest,
-      ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: input.playersPerTeam }),
-      ...(input.matchMinutes === undefined ? {} : { matchMinutes: input.matchMinutes }),
-      ...(capacity === undefined ? {} : { capacity }),
-      ...(rotation === undefined ? {} : { rotation }),
-    })
-  },
-
-  setSessionPlaces(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
-    const now = sessionPlaces(session)
-    const { before, after } = input
-    if (
-      !samePlace(matchPlaceAt(session.venueId, session.courtId), before.main) ||
-      !sameUses(storedUses(now), storedUses({ main: before.main, uses: before.uses }))
-    ) {
-      refuse('conflict', 'Someone changed these places')
-    }
-    const moved = !samePlace(before.main, after.main)
-    if (moved && session.status !== 'scheduled') {
-      refuse('conflict', 'The default place changes only before the day')
-    }
-    checkUses(ctx, after.uses)
-    const places = { main: after.main, uses: after.uses }
-    /* The default court is one of the courts in use at the default venue. */
-    checkInPlaces(ctx, places, after.main)
-    const uses = storedUses(places)
-    const next: Session = { ...session, venueId: after.main.venueId }
-    if (after.main.courtId === undefined) delete next.courtId
-    else next.courtId = after.main.courtId
-    if (uses.length === 0) delete next.places
-    else next.places = uses
-    ctx.db.put('sessions', next)
-  },
-
-  saveTally(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    const recordedBy = allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no goals')
-    if (ctx.db.get('tallies', input.tallyId)) refuse('conflict', 'This tally id is taken')
-    mayPlay(
-      ctx,
-      session,
-      input.scorers.map((row) => row.playerId),
-    )
-    const { tallyId, ...tally } = input
-    ctx.db.put('tallies', { ...tally, id: tallyId, recordedBy })
-  },
-
-  cancelSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status !== 'scheduled')
-      refuse('conflict', 'Only a scheduled session can be cancelled')
-    ctx.db.put('sessions', { ...session, status: 'cancelled' })
-    releaseCourts(ctx, personActing(ctx), forSession(session.id))
-  },
-
-  /* Back on the schedule with its answers; the courts given back on cancelling are not taken again. */
-  reinstateSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'scheduled') return
-    if (session.status !== 'cancelled') refuse('conflict', 'Only a cancelled session is reinstated')
-    ctx.db.put('sessions', { ...session, status: 'scheduled' })
-  },
-
-  answerSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    const group = found(ctx.db.get('groups', session.groupId), 'Group')
-    const player = found(ctx.db.get('players', input.playerId), 'Player')
-    const manages = can(standingOf(ctx, group.id, ctx.actor), 'session.manage')
-    /*
-     * Answers close when the day starts. An organizer still corrects the list
-     * of a live or finished day (who really came), never a cancelled one.
-     */
-    if (session.status === 'cancelled' || (session.status !== 'scheduled' && !manages)) {
-      refuse('conflict', 'This session no longer takes answers')
-    }
-    const standing = standingOf(ctx, group.id, input.playerId)
-    if (standing === 'outsider') refuse('forbidden', 'Not a member of this group')
-
-    const actsForSelf = isActor(ctx.db, ctx.actor, input.playerId)
-    /*
-     * Mock only: a request with no actor may answer for any unclaimed guest. The
-     * real API binds a guest to the browser that joined (architecture.md 10).
-     */
-    const linkGuest = ctx.actor === undefined && !taken(player)
-    if (!actsForSelf && !linkGuest && !manages) refuse('forbidden', 'Not your answer to give')
-
-    const existing = ctx.db
-      .rows('attendances')
-      .find((row) => row.sessionId === session.id && row.playerId === input.playerId)
-    if (existing?.answer === input.answer) return
-    /* Their own row keeps its id; a first answer may not take another row's. */
-    if (existing === undefined) refuseTakenId(ctx, 'attendances', input.attendanceId)
-    /* "Out" from a booked place gives the booking up, and the call's spot opens again. */
-    const booking =
-      existing?.booked === undefined ? undefined : ctx.db.get('openCalls', existing.booked)
-    if (input.answer === 'out' && booking !== undefined && isPlayerCall(booking)) {
-      release(ctx, booking, input.playerId)
-      return
-    }
-
-    if (input.answer === 'in' && (actsForSelf || manages)) {
-      const decision = evaluateEntry(
-        ruleForStanding(group.entryPolicy, standing),
-        trustProfile(ctx, group.id, input.playerId),
-      )
-      if (!decision.allowed) {
-        if (actsForSelf) refuse('forbidden', 'The group entry policy is not met')
-        /* An admin answering for someone is the override: allowed, and logged. */
-        ctx.db.put('overrides', {
-          id: OverrideId.parse(ctx.newId()),
-          groupId: group.id,
-          sessionId: session.id,
-          playerId: input.playerId,
-          by: actingIn(ctx, group.id),
-          at: ctx.now,
-          unmet: decision.unmet.map((rule) => rule.kind),
-        })
-      }
-    }
-
-    ctx.db.put('attendances', {
-      id: existing?.id ?? input.attendanceId,
-      sessionId: session.id,
-      playerId: input.playerId,
-      answer: input.answer,
-      /* Re-stamped on every change: dropping out and returning goes to the end of the line. */
-      answeredAt: ctx.now,
-      present: existing?.present ?? null,
-    })
-  },
-
-  markPresence(ctx, input) {
-    const attendance = found(ctx.db.get('attendances', input.attendanceId), 'Attendance')
-    const session = found(ctx.db.get('sessions', attendance.sessionId), 'Session')
-    allow(ctx, session.groupId, 'board.operate')
-    ctx.db.put('attendances', { ...attendance, present: input.present })
-  },
-
-  startSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'live') return
-    if (session.status !== 'scheduled') refuse('conflict', 'This session cannot start')
-    /* When the day is stays the organizers' word: a tap may come late (architecture.md 18). */
-    ctx.db.put('sessions', { ...session, status: 'live' })
-  },
-
-  finishSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot finish')
-    const playing = ctx.db
-      .rows('matches')
-      .some(
-        (match) =>
-          match.status === 'live' &&
-          match.context.kind === 'session' &&
-          match.context.sessionId === session.id,
-      )
-    if (playing) refuse('conflict', 'End the match before the session')
-    /* Every id is checked before the first write: the court's in `recordCourt`, its only write. */
-    const hasPoll = ctx.db.rows('polls').some((poll) => poll.sessionId === session.id)
-    if (!hasPoll) refuseTakenId(ctx, 'polls', input.pollId)
-    /* The price set when the pelada was marked becomes its court expense, among those present. */
-    if (can(standingOf(ctx, session.groupId, signedIn(ctx)), 'ledger.edit')) {
-      recordCourt(ctx, session, actingIn(ctx, session.groupId), input.courtEntryId)
-    }
-    ctx.db.put('sessions', {
-      ...session,
-      status: 'finished',
-    })
-    if (!hasPoll) {
-      /* 48 hours from the later of the day's end and now: a day finished late still gets its vote. */
-      ctx.db.put('polls', {
-        id: input.pollId,
-        sessionId: session.id,
-        kind: 'bestPlayer',
-        status: 'open',
-        ballots: [],
-        closesAt: pollClosesAtOnOpen(session, ctx.now),
-      })
-    }
-    /* A poll already there without a stored deadline, past the one its day gives: it closes in this same write. */
-    closeDuePolls(ctx.db, ctx.now, { sessionId: session.id }, ctx.open.voiceCount)
-  },
-
-  /*
-   * Played again, to add a match or put one right. No money moves and the poll stays as it is:
-   * finishing again finds the court expense standing and the poll there, so writes neither twice.
-   */
-  reopenSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'live') return
-    if (session.status !== 'finished') refuse('conflict', 'Only a finished session reopens')
-    ctx.db.put('sessions', { ...session, status: 'live' })
-  },
-
-  changeTeams(ctx, input) {
-    /* Pictures are checked first: a team's picture is one of its group's files. */
-    const sessionRow = ctx.db.get('sessions', input.sessionId)
-    if (sessionRow) for (const change of input.changes) teamAvatar(ctx, sessionRow.groupId, change)
-
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
-
-    const after = new Map(
-      ctx.db
-        .rows('teams')
-        .filter((team) => team.sessionId === session.id)
-        .map((team) => [team.id, team]),
-    )
-    const joining: PlayerId[] = []
-    for (const change of input.changes) {
-      const row = ctx.db.get('teams', change.teamId)
-      if (row && row.sessionId !== session.id) refuse('conflict', 'A team of another session')
-      if (!sameBoardTeam(row ?? null, change.before)) {
-        refuse('conflict', 'Someone changed this team')
-      }
-      if (change.after === null) {
-        after.delete(change.teamId)
-        continue
-      }
-      after.set(change.teamId, { ...change.after, sessionId: session.id })
-      /* Only who joins is checked: a team emptied can be put back with whoever left the group. */
-      const before = new Set(change.before ? squadOf(change.before.lineup) : [])
-      joining.push(...squadOf(change.after.lineup).filter((id) => !before.has(id)))
-    }
-    /*
-     * What stops two organizers from both accepting a suggestion at the same
-     * time: each would add the same teams under new ids. A team added beside
-     * one of the same name and colour is taken for that one twice. Only a
-     * named team can be the same team twice: nameless ones are told apart by
-     * their place, and past the palette they share colours on purpose.
-     */
-    const added = input.changes.flatMap((change) =>
-      change.before === null && change.after !== null ? [change.after] : [],
-    )
-    const twice = added.some((team) =>
-      [...after.values()].some(
-        (other) =>
-          other.id !== team.id &&
-          team.name !== undefined &&
-          other.name === team.name &&
-          other.colours?.[0] === team.colours?.[0],
-      ),
-    )
-    if (twice) refuse('conflict', 'This team is already on the board')
-    if (after.size > maxBoardTeams) refuse('conflict', 'Too many teams')
-    mayPlay(ctx, session, joining)
-
-    /* Everything is checked: nothing above wrote. */
-    for (const change of input.changes) {
-      if (change.after === null) ctx.db.remove('teams', change.teamId)
-      else ctx.db.put('teams', { ...change.after, sessionId: session.id })
-    }
-  },
-
-  planNextMatch(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'finished' || session.status === 'cancelled') {
-      refuse('conflict', 'This session has no next match')
-    }
-    if (!sameNextPlan(ctx.db.get('nextMatches', session.id) ?? null, input.before)) {
-      refuse('conflict', 'Someone changed the next match')
-    }
-    const { after } = input
-    if (after !== null && after.sessionId !== session.id) {
-      refuse('invalid', 'A plan of another session')
-    }
-    /* Read tolerantly when resolved, so nothing in it is checked against the day here. */
-    if (after === null || isEmptyNextPlan(after)) ctx.db.remove('nextMatches', session.id)
-    else ctx.db.put('nextMatches', after)
-  },
-
-  /* Team drafts (architecture.md section 18, "Team drafts"): sketches, so only who is named is checked. */
-  createTeamDraft(ctx, input) {
-    newDraft(ctx, { kind: 'session', sessionId: input.sessionId }, input)
-  },
-
-  createCompetitionTeamDraft(ctx, input) {
-    newDraft(ctx, { kind: 'competition', competitionId: input.competitionId }, input)
-  },
-
-  changeTeamDraft(ctx, input) {
-    const { draft, groupId } = standingDraft(ctx, input.draftId)
-    for (const change of input.changes) teamAvatar(ctx, groupId, change)
-    const teams = draftTeamsAfter(draft.teams, input.changes)
-    if (teams === undefined) refuse('conflict', 'Someone changed this draft')
-    if (teams.length > maxBoardTeams) refuse('conflict', 'Too many teams')
-    /* Only who joins is checked, as on the board. */
-    const joining = input.changes.flatMap((change) => {
-      if (change.after === null) return []
-      const before = new Set(change.before ? squadOf(change.before.lineup) : [])
-      return squadOf(change.after.lineup).filter((id) => !before.has(id))
-    })
-    mayBeDrafted(ctx, draft.context, groupId, joining)
-    ctx.db.put('teamDrafts', { ...draft, teams })
-  },
-
-  renameTeamDraft(ctx, input) {
-    const { draft } = standingDraft(ctx, input.draftId)
-    ctx.db.put('teamDrafts', namedDraft(draft, input.name))
-  },
-
-  removeTeamDraft(ctx, input) {
-    const draft = found(ctx.db.get('teamDrafts', input.draftId), 'Draft')
-    const { actor } = draftsAllowed(ctx, draft.context)
-    /* Twice is once: a retry, or two organizers at the same time. */
-    if (ctx.db.deletion('teamDraft', draft.id)) return
-    ctx.db.markDeleted({ kind: 'teamDraft', id: draft.id, by: actor, at: ctx.now })
-  },
-
-  restoreTeamDraft(ctx, input) {
-    const draft = found(ctx.db.get('teamDrafts', input.draftId), 'Draft')
-    draftsAllowed(ctx, draft.context)
-    if (!ctx.db.deletion('teamDraft', draft.id)) return
-    if (draftsOf(ctx, draft.context).length >= maxTeamDrafts) refuse('conflict', 'Too many drafts')
-    ctx.db.unmarkDeleted('teamDraft', draft.id)
   },
 
   startSessionMatch(ctx, input) {
@@ -3786,24 +3160,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
   },
 
-  /* Deleting: tombstones the reads skip (deletions.ts). */
-  deleteSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    const actor = allow(ctx, session.groupId, 'session.manage')
-    refuseStandingMoney(ctx, session.groupId, { sessionId: session.id })
-    releaseCourts(ctx, actor, forSession(session.id))
-    ctx.db.markDeleted({ kind: 'session', id: session.id, by: actor, at: ctx.now })
-  },
-
-  restoreSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    if (!ctx.db.deletion('session', session.id)) return
-    allow(ctx, session.groupId, 'session.manage')
-    if (ctx.db.deletion('group', session.groupId)) refuse('notFound', 'Group not found')
-    if (ctx.db.deletion('venue', session.venueId)) refuse('conflict', 'Its venue was deleted')
-    ctx.db.unmarkDeleted('session', session.id)
-  },
-
   deleteCompetition(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
     const actor = actingInCompetition(ctx, competition.id)
@@ -3934,10 +3290,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 }
 
 /* --------------------------------- Deleting --------------------------------- */
-
-function forSession(sessionId: SessionId): BookingTarget {
-  return { sessions: [sessionId] }
-}
 
 /** Write a game's plan onto it: only the plan changes, never what happened in it. */
 function applyPlan(ctx: Context, match: Match, plan: MatchPlan): void {
