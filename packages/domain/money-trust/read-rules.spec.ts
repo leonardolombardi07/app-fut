@@ -23,6 +23,7 @@ import {
   hiredDayReads,
   resourceNames,
   OpenCall,
+  withApplications,
   Person,
   Player,
   Session,
@@ -432,19 +433,23 @@ describe('someone hired from outside: the day they play is theirs (rule 2, Keepe
     status: 'accepted' | 'pending',
     role: 'goalkeeper' | 'outfield' = 'goalkeeper',
   ): OpenCall {
-    return OpenCall.parse({
-      id: `call-${role}-${status}`,
-      groupId: quinta,
-      policy: { kind: 'open' },
-      status: 'filled',
-      openedAt: today,
-      spots: 1,
-      kind: 'session',
-      sessionId: day,
-      role,
-      pays: 5000,
-      applications: [{ playerId: 'carlos', status, at: today }],
-    })
+    /* Stored with its array, so held as it is. */
+    return withApplications(
+      OpenCall.parse({
+        id: `call-${role}-${status}`,
+        groupId: quinta,
+        policy: { kind: 'open' },
+        status: 'filled',
+        openedAt: today,
+        spots: 1,
+        kind: 'session',
+        sessionId: day,
+        role,
+        pays: 5000,
+        applications: [{ playerId: 'carlos', status, at: today }],
+      }),
+      [],
+    )
   }
   const carlosSelves = new Set(['carlos', 'carlos~quinta'])
   const opened = [{ id: quinta, keeperView: 'day' as const }]

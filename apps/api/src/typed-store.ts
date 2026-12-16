@@ -798,6 +798,17 @@ function subjectLookup(
       }
       return found
     },
+    /* A call's rows are its group's: that group whole, then its rows by call (C30.12). */
+    applicationsOfCall(callId) {
+      const groupId = field(get('openCalls', callId), 'groupId')
+      if (groupId !== undefined) base.whole?.({ kind: 'group', id: groupId })
+      const found: Row<'callApplications'>[] = []
+      for (const [key] of base.entries('callApplications')) {
+        const row = get('callApplications', key) as Row<'callApplications'> | undefined
+        if (row?.callId === callId) found.push(row)
+      }
+      return found
+    },
   }
 }
 
@@ -818,7 +829,8 @@ function subjectLookup(
  * as `day:<session>`, to a goalkeeper from outside it is opened to.
  */
 function audienceOf(resource: string, row: unknown, lookup: Lookup): string[] {
-  if (resource === 'groups' || resource === 'openCalls') return ['*']
+  if (resource === 'groups' || resource === 'openCalls' || resource === 'callApplications')
+    return ['*']
   if (resource === 'groupInvitations') {
     const person = field(row, 'playerId')
     return person === undefined ? [] : [`to:${person}`]

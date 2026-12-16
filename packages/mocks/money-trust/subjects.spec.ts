@@ -2879,7 +2879,11 @@ describe("a group's championships, counted by its cups head", () => {
       type: 'goal',
       teamId: match.homeTeamId,
     })
-    const lookup: SubjectLookup = { get: world.db.get, playersOfPerson: () => [] }
+    const lookup: SubjectLookup = {
+      get: world.db.get,
+      playersOfPerson: () => [],
+      applicationsOfCall: () => [],
+    }
     const placed = placementOf('matchEvents', goal, lookup)
     expect(placed.in).toEqual(['cup:cup-group'])
     expect(placed.moves).toEqual([cups])
@@ -3509,7 +3513,11 @@ describe('the public channel and the personal one (E1)', () => {
       role: 'outfield',
       applications: [{ playerId: there, status: 'invited', at: '2026-12-09T12:30:00.000Z' }],
     })
-    const lookup: SubjectLookup = { get: world.db.get, playersOfPerson: () => [] }
+    const lookup: SubjectLookup = {
+      get: world.db.get,
+      playersOfPerson: () => [],
+      applicationsOfCall: () => [],
+    }
     expect(placementOf('openCalls', call, lookup).moves).toEqual([callsHead(people.member)])
   })
 })

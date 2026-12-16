@@ -1,6 +1,7 @@
 import {
   Attachment,
   Ballot,
+  CallApplication,
   Attendance,
   AttributeChange,
   Booking,
@@ -99,6 +100,8 @@ export const Seed = z.object({
   playerLinks: z.array(PlayerLink).default([]),
   /* Every seeded poll keeps its ballots in its array (shape 15): no ballot row. */
   ballots: z.array(Ballot).default([]),
+  /* Every seeded call keeps its applications in its array (shape 16): no application row. */
+  callApplications: z.array(CallApplication).default([]),
 })
 export type Seed = z.infer<typeof Seed>
 export type SeedInput = z.input<typeof Seed>

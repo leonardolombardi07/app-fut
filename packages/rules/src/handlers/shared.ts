@@ -1,3 +1,4 @@
+import { storeCall } from '../call-applications'
 /* What the handlers of more than one area use (C22.8 step 8), moved from `backend.ts` as it was. */
 import {
   type Action,
@@ -613,7 +614,7 @@ export function release(ctx: Context, call: PlayerCall, playerId: PlayerId): voi
   )
   /* A filled call opens again only if this freed a spot: withdrawing a request frees none. */
   const reopens = call.status === 'filled' && spotsLeft({ spots: call.spots, applications }) > 0
-  ctx.db.put('openCalls', { ...call, applications, status: reopens ? 'open' : call.status })
+  storeCall(ctx.db, { ...call, applications, status: reopens ? 'open' : call.status })
   if (call.kind !== 'session') return
   /* The day names the applicant's Player in the group (a visitor), or, before P2, them. */
   const theirs = playersOf(ctx.db, playerId)

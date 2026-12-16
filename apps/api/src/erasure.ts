@@ -13,7 +13,14 @@ import {
   type ErasureRequest,
   type LinkOfferSummary,
 } from '@repo/domain'
-import { inCharge, linkOfferOf, visibleMembershipsOf, visibleRows, type Db } from '@repo/rules'
+import {
+  heldCalls,
+  inCharge,
+  linkOfferOf,
+  visibleMembershipsOf,
+  visibleRows,
+  type Db,
+} from '@repo/rules'
 import { currentRequest, note } from './context'
 import { recordEvent } from './events'
 import { markObjectErased, s3Place } from './s3'
@@ -405,7 +412,7 @@ async function erasureInput(
       const theirs = invitation.personId === personId || selves.has(invitation.playerId)
       if (theirs && invitation.status === 'pending') groups.add(invitation.groupId)
     }
-    for (const call of db.rows('openCalls')) {
+    for (const call of heldCalls(db, db.rows('openCalls'))) {
       const open = call.applications.some(
         (application) =>
           selves.has(application.playerId) &&
@@ -552,7 +559,7 @@ async function leftNothing(personId: string): Promise<void> {
 /**
  * The typed tables keep a removed row's body beside its `gone` mark (its keys
  * hold the foreign keys and the scope check), so the Person, their photos,
- * availabilities, vouches and uploads, removed by the command or by them long
+ * availabilities, vouches, applications kept as rows (C30.12) and uploads, removed by the command or by them long
  * before, still say what they said. Each keeps only its ids (`id`, every
  * `...Id`, a file's `owner`), which the generated columns read; a row anyone
  * reads is never touched.
@@ -579,6 +586,7 @@ async function emptyRemovedRows(personId: string): Promise<void> {
     ['attachments', `body->>'uploadedBy' = ANY($1::text[])`, selves],
     ['media_files', `body->>'uploadedBy' = ANY($1::text[])`, selves],
     ['availabilities', `body->>'playerId' = ANY($1::text[])`, selves],
+    ['call_applications', `body->>'personId' = ANY($1::text[])`, selves],
     [
       'vouches',
       `(body->>'voucherId' = ANY($1::text[]) OR body->>'playerId' = ANY($1::text[]))`,

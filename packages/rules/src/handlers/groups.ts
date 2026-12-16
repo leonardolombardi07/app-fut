@@ -1,3 +1,4 @@
+import { heldCalls, storeCall } from '../call-applications'
 /* The handlers of this area and what only they use (C22.8 step 8), moved from `backend.ts` as they were. */
 import {
   type Action,
@@ -913,14 +914,14 @@ export const groupsHandlers = {
       if (!theirs || invitation.status !== 'pending') continue
       ctx.db.put('groupInvitations', { ...invitation, status: 'withdrawn', closedAt: ctx.now })
     }
-    for (const call of ctx.db.rows('openCalls')) {
+    for (const call of heldCalls(ctx.db, ctx.db.rows('openCalls'))) {
       const open = call.applications.some(
         (application) =>
           selves.has(application.playerId) &&
           (application.status === 'pending' || application.status === 'invited'),
       )
       if (!open) continue
-      ctx.db.put('openCalls', withoutPendingOf(call, selves))
+      storeCall(ctx.db, withoutPendingOf(call, selves))
     }
     for (const item of ctx.db.rows('media')) {
       if (!item.players.some((id) => selves.has(id))) continue

@@ -460,6 +460,8 @@ const access: Record<ResourceName, Decide> = {
    * from outside reads it by query, with their own answer alone (rule 2).
    */
   openCalls: groupData,
+  /* Nobody: an application row reaches a reader only folded into its call (C30.12). */
+  callApplications: () => false,
   attributeChanges: groupData,
   /* Rule 1 for who hands the links out (C27.7). */
   invites: (reader, row, facts) =>

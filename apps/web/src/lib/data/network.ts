@@ -17,6 +17,8 @@ import {
   type Row,
   type SessionId,
   type TeamId,
+  withApplications,
+  type StoredCall,
 } from '@repo/domain'
 import { eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
@@ -98,13 +100,14 @@ export function useOpenCallsIn(groupIds: readonly GroupId[]): OpenCall[] {
   useReady(...distinctKeys(groupIds.map(coreSubject)))
   const rows = useSubjectRows('openCalls')
   const ids = useMemo(() => [...groupIds], [groupIds])
-  return (
+  const found =
     useLiveQuery((q) =>
       rows === undefined || ids.length === 0
         ? undefined
         : q.from({ row: rows }).where(({ row }) => inArray(row.groupId, ids)),
     ).data ?? noCalls
-  )
+  /* A call always arrives with its applications folded in (C30.12): this only says so to the types. */
+  return useMemo(() => found.map((call) => withApplications(call, [])), [found])
 }
 
 /** These groups' rows: the viewer's own, or named where they look. */
@@ -134,7 +137,7 @@ export function usePlayersIn(playerIds: readonly PlayerId[]): Map<PlayerId, Play
 }
 
 const noPlayers: Player[] = []
-const noCalls: OpenCall[] = []
+const noCalls: StoredCall[] = []
 const noAvailabilities: Row<'availabilities'>[] = []
 
 /** At most this many ids per question: the queries' own limit. */

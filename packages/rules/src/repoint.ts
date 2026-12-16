@@ -26,6 +26,8 @@ const outside = new Set<ResourceName>([
 const personKeys: Partial<Record<ResourceName, ReadonlySet<string>>> = {
   /* A call's applicant: `applications[].playerId`. */
   openCalls: new Set(['playerId']),
+  /* The same applicant, as a row of its own (C30.12): its key never moves. */
+  callApplications: new Set(['personId']),
   /* A group invitation's invitee. */
   groupInvitations: new Set(['playerId', 'personId']),
   /* The log of links: the person a line names. `merged` is gone and never named again. */

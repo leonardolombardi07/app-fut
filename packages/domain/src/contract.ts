@@ -6,6 +6,7 @@ import { AttributeChange } from './attribute-history'
 import { Attributes } from './attributes'
 import { Ranking } from './best-of'
 import { Ballot, ballotKey } from './ballot'
+import { applicationKey, CallApplication } from './call-application'
 import {
   PlayerAvailability,
   CallRole,
@@ -290,6 +291,12 @@ export const resources = {
    * never read by anyone as rows, only folded into their poll.
    */
   ballots: Ballot,
+  /**
+   * The applications of an open call that keeps them as rows
+   * (`call-application.ts`, row shape 17): never read by anyone as rows, only
+   * folded into their call.
+   */
+  callApplications: CallApplication,
 } as const
 
 export type ResourceName = keyof typeof resources
@@ -306,6 +313,7 @@ export function rowKey<Name extends ResourceName>(name: Name, row: Row<Name>): s
   }
   if (name === 'nextMatches') return (row as Row<'nextMatches'>).sessionId
   if (name === 'ballots') return ballotKey(row as Row<'ballots'>)
+  if (name === 'callApplications') return applicationKey(row as Row<'callApplications'>)
   return (row as { id: string }).id
 }
 

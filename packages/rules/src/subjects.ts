@@ -1,3 +1,4 @@
+import { heldCalls } from './call-applications'
 import {
   HistoryCursor,
   historyRowMatches,
@@ -50,9 +51,13 @@ import {
   GroupTimeZone,
   defaultTimeZone,
   foldPollRows,
+  callOfApplicationKey,
+  foldCallRows,
+  keepsApplicationRows,
   keepsBallotRows,
   pollOfBallotKey,
   type Ballot,
+  type CallApplication,
 } from '@repo/domain'
 import { type Db } from './db'
 import { hiddenOf, isHidden, visibleRows, type Hidden } from './deletions'
@@ -253,8 +258,8 @@ function cut(
   resource: ResourceName,
   rows: readonly unknown[],
 ): unknown[] {
-  /* A ballot row never travels: its poll does, folded and cut (`foldingBallots`). */
-  if (resource === 'ballots') return []
+  /* A ballot or application row never travels: its parent does, folded and cut (`foldingRows`). */
+  if (resource === 'ballots' || resource === 'callApplications') return []
   if (!readsAny(reader, opening, kind, context, resource)) return []
   const group = context.group
   const role = group === undefined ? undefined : roleIn(reader, group.id)
@@ -363,7 +368,7 @@ function goneFor(
 ): Record<string, string[]> {
   const out: Record<string, string[]> = {}
   for (const resource of subjectContent[kind]) {
-    if (resource === 'ballots') continue
+    if (resource === 'ballots' || resource === 'callApplications') continue
     const keys = gone[resource]
     if (
       keys !== undefined &&
@@ -581,6 +586,8 @@ export type SubjectSource = {
   byKeys: (wanted: ReadonlyMap<ResourceName, readonly string[]>) => Promise<RowsBy>
   /** The ballot rows of these polls (C30.11), deleted ones left out: folded into them, never sent. */
   ballotsOf: (pollIds: readonly string[]) => Promise<Row<'ballots'>[]>
+  /** The application rows of these calls (C30.12), deleted ones left out: folded into them, never sent. */
+  applicationsOf: (callIds: readonly string[]) => Promise<Row<'callApplications'>[]>
   /** The Players these People are, in every group. */
   playersOf: (persons: readonly string[]) => Promise<Row<'players'>[]>
   /** The directory's rows changed after `since` (venues, clubs, their media). */
@@ -1304,6 +1311,8 @@ export function lookupIn(db: Db): SubjectLookup {
   return {
     get: (name, key) => db.get(name, key),
     playersOfPerson: (personId) => db.rows('players').filter((row) => row.personId === personId),
+    applicationsOfCall: (callId) =>
+      db.rows('callApplications').filter((row) => row.callId === callId),
   }
 }
 
@@ -1355,7 +1364,7 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
     const group = visible('groups', competition.groupId)
     return group === undefined ? undefined : { group, competition }
   }
-  return foldingBallots({
+  return foldingRows({
     epoch: log.epoch,
     heads: (keys) => Promise.resolve(new Map(keys.map((key) => [key, log.head(key)]))),
     contexts: (refs) => Promise.resolve(refs.map((ref) => contextOf(ref.kind, ref.id))),
@@ -1482,63 +1491,118 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
           .filter((row) => wanted.has(row.pollId) && !isHidden('ballots', row, hidden)),
       )
     },
+    applicationsOf(callIds) {
+      const wanted = new Set(callIds)
+      return Promise.resolve(
+        db
+          .rows('callApplications')
+          .filter((row) => wanted.has(row.callId) && !isHidden('callApplications', row, hidden)),
+      )
+    },
   })
 }
 
 /*
- * Ballot rows never travel (C30.11): every answer built from a source sends
- * a poll with its ballots in its array, as before shape 16, and the reader's
- * cut (`pollAsRead`) keeps only their own. `foldingBallots` is the one place
- * that does it, for the mock's source and the API's alike: rows read whole
- * fold the subject's own ballot rows in; rows read by key, a history's days
- * and a command's `wrote` ask `ballotsOf`; and a ballot written or withdrawn
- * since a device's version is told as a change of its poll.
+ * Ballot rows (C30.11) and application rows (C30.12) never travel: every
+ * answer built from a source sends a poll with its ballots in its array, as
+ * before shape 16, and a call with its applications in its array, as before
+ * shape 17; the reader's cut (`pollAsRead`, the queries' own) keeps what they
+ * may see. `foldingRows` is the one place that does it, for the mock's source
+ * and the API's alike: rows read whole fold the subject's own child rows in;
+ * rows read by key, a history's days and a command's `wrote` ask the source
+ * for them; and a child row written or removed since a device's version is
+ * told as a change of its parent.
  */
 
-const pollResources = ['polls', 'competitionPolls'] as const
+/** A kind of row kept apart from its parent and folded back into it for every reader. */
+type ChildKind = {
+  child: 'ballots' | 'callApplications'
+  parents: readonly ResourceName[]
+  /** The parent a child row's key names. */
+  parentOfKey: (key: string) => string
+  parentOfRow: (row: unknown) => string
+  /** Whether a stored parent keeps its children as rows. */
+  keepsRows: (parent: unknown) => boolean
+  fold: (resource: string, rows: readonly unknown[], children: readonly unknown[]) => unknown[]
+  /** The child rows of these parents, deleted ones left out. */
+  of: (source: SubjectSource, parents: readonly string[]) => Promise<unknown[]>
+}
 
-function rowPollIds(rows: RowsBy): string[] {
+const childKinds: readonly ChildKind[] = [
+  {
+    child: 'ballots',
+    parents: ['polls', 'competitionPolls'],
+    parentOfKey: pollOfBallotKey,
+    parentOfRow: (row) => (row as Ballot).pollId,
+    keepsRows: (poll) => keepsBallotRows(poll as Row<'polls'> | Row<'competitionPolls'>),
+    fold: (resource, rows, children) => foldPollRows(resource, rows, children as Ballot[]),
+    of: (source, ids) => source.ballotsOf(ids),
+  },
+  {
+    child: 'callApplications',
+    parents: ['openCalls'],
+    parentOfKey: callOfApplicationKey,
+    parentOfRow: (row) => (row as CallApplication).callId,
+    keepsRows: (call) => keepsApplicationRows(call as Row<'openCalls'>),
+    fold: (resource, rows, children) => foldCallRows(resource, rows, children as CallApplication[]),
+    of: (source, ids) => source.applicationsOf(ids),
+  },
+]
+
+/** The ids of the parents in `rows` that keep their children of `kind` as rows. */
+function rowParentIds(kind: ChildKind, rows: RowsBy): string[] {
   const ids: string[] = []
-  for (const resource of pollResources) {
-    for (const poll of (rows.get(resource) ?? []) as (Row<'polls'> | Row<'competitionPolls'>)[]) {
-      if (keepsBallotRows(poll)) ids.push(poll.id)
+  for (const resource of kind.parents) {
+    for (const parent of (rows.get(resource) ?? []) as { id: string }[]) {
+      if (kind.keepsRows(parent)) ids.push(parent.id)
     }
   }
   return ids.sort()
 }
 
-/** `rows` with its polls' ballots folded in and no ballot row left. */
-async function foldRows(source: SubjectSource, rows: RowsBy, held?: Ballot[]): Promise<RowsBy> {
+/**
+ * `rows` with each parent's child rows folded in and no child row left: the
+ * ones read with them where the subject holds them, else asked for.
+ */
+async function foldRows(source: SubjectSource, rows: RowsBy): Promise<RowsBy> {
   const out: RowsBy = new Map(rows)
-  out.delete('ballots')
-  const ids = rowPollIds(out)
-  if (ids.length === 0) return out
-  const ballots = held ?? (await source.ballotsOf(ids))
-  for (const resource of pollResources) {
-    const list = out.get(resource)
-    if (list !== undefined) out.set(resource, foldPollRows(resource, list, ballots))
+  for (const kind of childKinds) {
+    const held = out.get(kind.child)
+    out.delete(kind.child)
+    const ids = rowParentIds(kind, out)
+    if (ids.length === 0) continue
+    const children = held ?? (await kind.of(source, ids))
+    for (const resource of kind.parents) {
+      const list = out.get(resource)
+      if (list !== undefined) out.set(resource, kind.fold(resource, list, children))
+    }
   }
   return out
 }
 
-/** A list of changes with each ballot's change told as its poll's, and no ballot change left. */
-async function pollChanges(
+/** A list of changes with each child row's change told as its parent's, and no child change left. */
+async function parentChanges(
   source: SubjectSource,
   lists: readonly (SubjectChange[] | undefined)[],
 ): Promise<(SubjectChange[] | undefined)[]> {
-  const polls = new Set<string>()
-  for (const list of lists) {
-    for (const change of list ?? []) {
-      if (change.resource === 'ballots') polls.add(pollOfBallotKey(change.key))
+  const asked = new Map<ResourceName, string[]>()
+  for (const kind of childKinds) {
+    const parents = new Set<string>()
+    for (const list of lists) {
+      for (const change of list ?? []) {
+        if (change.resource === kind.child) parents.add(kind.parentOfKey(change.key))
+      }
     }
+    if (parents.size === 0) continue
+    for (const resource of kind.parents) asked.set(resource, [...parents].sort())
   }
-  if (polls.size === 0) return [...lists]
-  const ids = [...polls].sort()
-  const found = await source.byKeys(new Map(pollResources.map((resource) => [resource, ids])))
+  if (asked.size === 0) return [...lists]
+  const found = await source.byKeys(asked)
+  /* By child kind and parent key: the resource the parent is, where it is still there. */
   const resourceOf = new Map<string, ResourceName>()
-  for (const resource of pollResources) {
-    for (const row of found.get(resource) ?? [])
-      resourceOf.set(rowKey(resource, row as never), resource)
+  for (const [resource, list] of found) {
+    for (const row of list)
+      resourceOf.set(`${resource}\u0000${rowKey(resource, row as never)}`, resource)
   }
   return lists.map((list) => {
     if (list === undefined) return undefined
@@ -1551,68 +1615,72 @@ async function pollChanges(
       out.push(change)
     }
     for (const change of list) {
-      if (change.resource !== 'ballots') {
+      const kind = childKinds.find((each) => each.child === change.resource)
+      if (kind === undefined) {
         add(change)
         continue
       }
-      const poll = pollOfBallotKey(change.key)
-      const resource = resourceOf.get(poll)
-      /* A poll gone with its day or championship is told by that deletion. */
-      if (resource !== undefined) add({ resource, key: poll, gone: false })
+      const parent = kind.parentOfKey(change.key)
+      /* A parent gone with its day, championship or group is told by that deletion. */
+      for (const resource of kind.parents) {
+        if (resourceOf.has(`${resource}\u0000${parent}`))
+          add({ resource, key: parent, gone: false })
+      }
     }
     return out
   })
 }
 
-/** A command's `wrote` with ballots told through their polls, folded as a read would send them. */
+/** A command's `wrote` with child rows told through their parents, folded as a read would send them. */
 export async function foldWrote(source: SubjectSource, entry: WroteUncut): Promise<WroteUncut> {
-  const ballots = (entry.changed.ballots ?? []) as Ballot[]
-  const withdrawn = entry.gone.ballots ?? []
-  const touched = new Set<string>([
-    ...ballots.map((ballot) => ballot.pollId),
-    ...withdrawn.map(pollOfBallotKey),
-  ])
-  const changed: Record<string, unknown[]> = { ...entry.changed }
-  const gone: Record<string, string[]> = { ...entry.gone }
-  delete changed.ballots
-  delete gone.ballots
-  for (const resource of pollResources) {
-    for (const row of (changed[resource] ?? []) as { id: string }[]) touched.delete(row.id)
-  }
-  if (touched.size > 0) {
-    const ids = [...touched].sort()
-    const found = await source.byKeys(new Map(pollResources.map((resource) => [resource, ids])))
-    for (const resource of pollResources) {
-      const list = found.get(resource) ?? []
-      if (list.length > 0) changed[resource] = [...(changed[resource] ?? []), ...list]
-    }
-  }
+  const children = new Set<string>(childKinds.map((kind) => kind.child))
+  const changed: Record<string, unknown[]> = Object.fromEntries(
+    Object.entries(entry.changed).filter(([resource]) => !children.has(resource)),
+  )
+  const gone: Record<string, string[]> = Object.fromEntries(
+    Object.entries(entry.gone).filter(([resource]) => !children.has(resource)),
+  )
   const asRows: RowsBy = new Map()
-  for (const resource of pollResources) {
-    const list = changed[resource]
-    if (list !== undefined) asRows.set(resource, list)
+  for (const kind of childKinds) {
+    const touched = new Set<string>([
+      ...(entry.changed[kind.child] ?? []).map(kind.parentOfRow),
+      ...(entry.gone[kind.child] ?? []).map(kind.parentOfKey),
+    ])
+    for (const resource of kind.parents) {
+      for (const row of (changed[resource] ?? []) as { id: string }[]) touched.delete(row.id)
+    }
+    if (touched.size > 0) {
+      const ids = [...touched].sort()
+      const found = await source.byKeys(new Map(kind.parents.map((resource) => [resource, ids])))
+      for (const resource of kind.parents) {
+        const list = found.get(resource) ?? []
+        if (list.length > 0) changed[resource] = [...(changed[resource] ?? []), ...list]
+      }
+    }
+    for (const resource of kind.parents) {
+      const list = changed[resource]
+      if (list !== undefined) asRows.set(resource, list)
+    }
   }
   const folded = await foldRows(source, asRows)
   for (const [resource, list] of folded) changed[resource] = list
   return { ...entry, changed, gone }
 }
 
-/** `source` with ballot rows folded into their polls wherever it hands rows out. */
-export function foldingBallots(source: SubjectSource): SubjectSource {
+/** `source` with child rows folded into their parents wherever it hands rows out. */
+export function foldingRows(source: SubjectSource): SubjectSource {
   const folding: SubjectSource = {
     ...source,
     async rows(refs) {
       const read = await source.rows(refs)
-      return Promise.all(
-        read.map((rows) => foldRows(folding, rows, (rows.get('ballots') ?? []) as Ballot[])),
-      )
+      return Promise.all(read.map((rows) => foldRows(folding, rows)))
     },
     async changes(asks) {
-      return pollChanges(folding, await source.changes(asks))
+      return parentChanges(folding, await source.changes(asks))
     },
     async byKeys(wanted) {
       const asked = new Map(wanted)
-      asked.delete('ballots')
+      for (const kind of childKinds) asked.delete(kind.child)
       return foldRows(folding, await source.byKeys(asked))
     },
     async historyDays(group) {
@@ -1634,7 +1702,7 @@ export function mockSubjectReader(db: Db, person: string, at: Instant): SubjectR
       links: db.rows('players'),
       days: hiredDays({
         selves,
-        calls: visibleRows(db, 'openCalls'),
+        calls: heldCalls(db, visibleRows(db, 'openCalls')),
         groups: visibleRows(db, 'groups'),
       }),
     },

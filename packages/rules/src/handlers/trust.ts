@@ -1,3 +1,4 @@
+import { heldCalls } from '../call-applications'
 /* The handlers of this area and what only they use (C22.8 step 8), moved from `backend.ts` as they were. */
 import {
   aboutFacts,
@@ -59,14 +60,17 @@ function votesOnDay(ctx: Context, session: Session): boolean {
    * only a call for this day can hire for it, and it sits in the day's group.
    */
   const hidden = keyedHidden(ctx.db)
-  const calls = ctx.db
-    .rows('openCalls')
-    .filter(
-      (call) =>
-        call.kind === 'session' &&
-        call.sessionId === session.id &&
-        !isHidden('openCalls', call, hidden),
-    )
+  const calls = heldCalls(
+    ctx.db,
+    ctx.db
+      .rows('openCalls')
+      .filter(
+        (call) =>
+          call.kind === 'session' &&
+          call.sessionId === session.id &&
+          !isHidden('openCalls', call, hidden),
+      ),
+  )
   const groups = [...new Set(calls.map((call) => call.groupId))].flatMap((id) => {
     const group = ctx.db.get('groups', id)
     return group === undefined || isHidden('groups', group, hidden) ? [] : [group]
