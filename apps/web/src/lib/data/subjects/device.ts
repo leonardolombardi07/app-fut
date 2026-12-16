@@ -8,7 +8,7 @@ import { tabGeneration } from './leader'
 
 /*
  * Where the subject rows are kept on the device (docs/design/data-loading.md
- * section 9, D2 piece 6): one SQLite file in the origin's private file system
+ * section 17, "Device storage"): one SQLite file in the origin's private file system
  * (OPFS) per account, shared by its tabs through the library's coordinator.
  * The package and its worker load on demand, never with the first script.
  * Where the browser has no such storage the rows live in memory as before,
