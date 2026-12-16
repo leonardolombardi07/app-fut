@@ -88,6 +88,24 @@ describe('a visitor booked onto a day through a call', () => {
     expect(world.db.get('attendances', 'a-booked')).toMatchObject({ answer: 'out' })
   })
 
+  it('keeps the place once the day has started, as cancelling on the call does', () => {
+    for (const as of ['outsider', 'admin'] as const) {
+      const world = booked()
+      const ahead = world.db.get('sessions', ids.ahead)
+      if (ahead === undefined) throw new Error('The fixture has a day ahead')
+      world.db.put('sessions', { ...ahead, status: 'live' })
+      world.db.commit()
+      world.refused('answerSession', { ...answer, answer: 'out' }, as, 'conflict')
+      expect(world.db.get('attendances', 'a-booked')).toMatchObject({
+        answer: 'in',
+        booked: 'call-booked',
+      })
+      expect(world.db.get('openCalls', 'call-booked')?.applications).toEqual([
+        expect.objectContaining({ status: 'accepted' }),
+      ])
+    }
+  })
+
   it('opens no other day of the group to them', () => {
     const world = booked()
     const ahead = world.db.get('sessions', ids.ahead)

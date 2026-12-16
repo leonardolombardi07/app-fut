@@ -509,6 +509,9 @@ export const sessionsHandlers = {
     const booking =
       existing?.booked === undefined ? undefined : heldCallById(ctx.db, existing.booked)
     if (input.answer === 'out' && booking !== undefined && isPlayerCall(booking)) {
+      /* As cancelling the booking on the call: a started day no longer gives a place back. */
+      if (session.status !== 'scheduled')
+        refuse('conflict', 'This session already started', { id: 'started', subject: 'session' })
       release(ctx, booking, input.playerId)
       return
     }

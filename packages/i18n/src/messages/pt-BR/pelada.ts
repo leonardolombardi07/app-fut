@@ -506,6 +506,8 @@ export const pelada = {
     'Ninguém do grupo com esse nome. "Adicionar jogador ao grupo" busca quem já usa o app ou cadastra com o nome digitado.',
   'participants.remove': 'Tirar {name} da lista',
   'participants.put': 'Pôr {name} na lista',
+  'participants.booked.sure': '{name} veio por uma oferta: a vaga reabre nela. Avise antes de liberar.',
+  'participants.booked.release': 'Liberar a vaga',
   'participants.full': 'Lista cheia: quem entrar agora fica na espera.',
   'participants.spots.limit': 'Limite de {capacity} vagas',
   'participants.spots.one': '1 vaga',
