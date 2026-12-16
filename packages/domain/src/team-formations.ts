@@ -44,6 +44,18 @@ function entryOf(team: Pick<BoardTeam, 'lineup' | 'formations'>): SizeEntry | un
   return key === undefined ? undefined : formations.bySize[key]
 }
 
+type BySize = Partial<Record<TeamSizeKey, SizeEntry>>
+
+/** Every size's entry but `key`'s. */
+function withoutSize(bySize: BySize, key: TeamSizeKey | undefined): BySize {
+  const rest: BySize = {}
+  for (const size of TeamSizeKey.options) {
+    const entry = bySize[size]
+    if (size !== key && entry !== undefined) rest[size] = entry
+  }
+  return rest
+}
+
 /** The team with the entry of its lineup's size replaced, the others kept, in the shape it had. */
 function withEntry<Team extends Pick<BoardTeam, 'lineup' | 'formations'>>(
   team: Team,
@@ -52,12 +64,9 @@ function withEntry<Team extends Pick<BoardTeam, 'lineup' | 'formations'>>(
   const next: Team = { ...team }
   const formations = team.formations
   if (formations !== undefined && 'bySize' in formations) {
-    const bySize = { ...formations.bySize }
     const key = keyOf(team.lineup.slots.length)
-    if (key !== undefined) {
-      if (entry === undefined) delete bySize[key]
-      else bySize[key] = entry
-    }
+    const bySize = withoutSize(formations.bySize, key)
+    if (key !== undefined && entry !== undefined) bySize[key] = entry
     if (Object.keys(bySize).length === 0) delete next.formations
     else next.formations = { bySize }
     return next
@@ -250,15 +259,14 @@ export function resizeTeam<Team extends BoardTeam>(team: Team, size: TeamSize): 
     delete resized.formations
     return resized
   }
-  const bySize = { ...formations.bySize }
+  const key = keyOf(size)
+  const kept = key === undefined ? undefined : formations.bySize[key]
+  const bySize = withoutSize(formations.bySize, key)
   const left = keyOf(team.lineup.slots.length)
   const { list, active, hasDefault } = formationsOf(team)
   if (left !== undefined) {
     bySize[left] = { saved: list, at: active, ...(hasDefault ? {} : { noDefault: true as const }) }
   }
-  const key = keyOf(size)
-  const kept = key === undefined ? undefined : bySize[key]
-  if (key !== undefined) delete bySize[key]
   const shapes = (kept?.saved ?? [])
     .filter((shape) => outfieldCount(shape.formation) === size - 1)
     .slice(0, maxShapes)
