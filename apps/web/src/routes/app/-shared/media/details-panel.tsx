@@ -6,7 +6,7 @@ import {
   type Media,
   type MediaLine,
   type MediaMatch,
-  PlayerId,
+  type PlayerId,
 } from '@repo/domain'
 import { Link, type LinkProps } from '@tanstack/react-router'
 import { ChevronRight, Crosshair, Download, Play, Trash2 } from 'lucide-react'
@@ -166,7 +166,7 @@ export function DetailsPanel({
           <FormattedMessage
             id="media.details.added"
             values={{
-              name: scope.nameOf(PlayerId.parse(media.addedBy)),
+              name: scope.nameOf(media.addedBy),
               date: format.date(media.addedAt),
             }}
           />

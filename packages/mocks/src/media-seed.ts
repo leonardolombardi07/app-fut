@@ -14,7 +14,6 @@ import {
   PlayerId,
   type Session,
   type Competition,
-  PersonId,
 } from '@repo/domain'
 
 /*
@@ -128,7 +127,7 @@ export function createMediaSeed(input: {
             lines: goal === undefined ? [] : [{ eventId: goal.id }],
           },
           players: scorer === undefined ? [] : [scorer],
-          addedBy: PersonId.parse(index === 1 ? player : organizer),
+          addedBy: PlayerId.parse(index === 1 ? player : organizer),
         },
         index === 0
           ? [
@@ -149,7 +148,7 @@ export function createMediaSeed(input: {
           'Todo mundo junto no fim da noite. **Quinta que vem tem mais.**',
         ),
         players: [organizer, player],
-        addedBy: PersonId.parse(organizer),
+        addedBy: PlayerId.parse(organizer),
       },
       [{ x: 0.5, y: 0.25, text: 'Time da vitória', author: organizer }],
     )
@@ -174,7 +173,7 @@ export function createMediaSeed(input: {
         title: (['Lance da rodada', 'Pênalti decisivo'] as const)[index],
         match: { matchId: match.id, lines: goal === undefined ? [] : [{ eventId: goal.id }] },
         players: [],
-        addedBy: PersonId.parse(organizer),
+        addedBy: PlayerId.parse(organizer),
       })
     })
   }
