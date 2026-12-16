@@ -8,5 +8,3 @@ export * from './ids'
 export { seedPhotoPath } from './macacos/seed'
 export { seedMediaPath } from './media-seed'
 export * from './seed'
-/* The rules live in `@repo/rules` (C22.8 step 8); the mock runs them and re-exports them for the web. */
-export * from '@repo/rules'

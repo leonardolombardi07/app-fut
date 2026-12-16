@@ -1,5 +1,5 @@
 import { createApiClient, type ApiClientOptions } from '@repo/api-client'
-import { type FileStore } from '@repo/mocks'
+import { type FileStore } from '@repo/rules'
 import { z } from 'zod'
 import { bookingsShown, erasuresShown } from '@/lib/unfinished'
 import { newCommandId, newId } from './clock'
@@ -86,12 +86,13 @@ function withSeedPhotos(
 
 async function startMockServer(): Promise<void> {
   /* Loaded on demand; a build with the prototype off drops it (`ensureBackend`). */
-  const [{ setupWorker }, mocks, { resizePhoto }] = await Promise.all([
+  const [{ setupWorker }, mocks, rules, { resizePhoto }] = await Promise.all([
     import('msw/browser'),
     import('@repo/mocks'),
+    import('@repo/rules'),
     import('./resize-photo'),
   ])
-  const db = mocks.createDb({
+  const db = rules.createDb({
     seed: () => mocks.createSeed(new Date()),
     storage: {
       load: () => window.localStorage.getItem(storageKey),
@@ -100,7 +101,7 @@ async function startMockServer(): Promise<void> {
       },
     },
   })
-  const backend = mocks.createMockBackend({
+  const backend = rules.createMockBackend({
     db,
     now: () => new Date(),
     newId,
@@ -115,7 +116,7 @@ async function startMockServer(): Promise<void> {
       (id) => mocks.seedPhotoPath(id) ?? mocks.seedMediaPath(id),
     ),
     /* Subjects and versions as the API keeps them; each tab is its own epoch, so a reload reads whole. */
-    subjectLog: mocks.createSubjectLog(newId()),
+    subjectLog: rules.createSubjectLog(newId()),
     /*
      * Each command's reads against what it declares (`commandScopes`, C22.8),
      * as the API watches them: observing, told in the console.

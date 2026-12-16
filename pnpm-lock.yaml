@@ -309,6 +309,9 @@ importers:
       '@repo/mocks':
         specifier: workspace:*
         version: link:../../packages/mocks
+      '@repo/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       '@resvg/resvg-wasm':
         specifier: ^2.6.2
         version: 2.6.2

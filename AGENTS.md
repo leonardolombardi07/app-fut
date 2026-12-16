@@ -100,7 +100,7 @@ In flat config a later block that sets the same rule replaces the earlier option
 ## Performance
 
 - **The first script is what every page pays for.** `routes/__root.tsx` never imports the `@/lib/data` barrel. A route file's `validateSearch`, `params`, `loader` and `beforeLoad` stay in the first script with all they import: take their schemas from a small `.ts` file, never from a screen's module, and reach the data layer there only through a dynamic import.
-- **`@repo/mocks` is imported by value only as `@repo/mocks/ids`**; anything else is a type import or goes through `@/lib/data/backend`.
+- **`@repo/mocks` is imported by value only as `@repo/mocks/ids`**, and `@repo/rules` not at all; anything else of either is a type import or goes through `@/lib/data/backend`.
 - **The workspace packages are `sideEffects: false`.**
 - **`@/lib/intl` is the app's `intl`**: never mount react-intl's `IntlProvider`.
 - **Messages load with the code that names them**: name a message id as a literal or the fixed start of one (`` `position.${p}` ``), and never import `@repo/i18n` message areas by value. A route's `head` title lives in `meta.ts`; keep the shell's ids in `common.ts`, `meta.ts` or `nav-cards.ts`.

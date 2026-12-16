@@ -162,7 +162,7 @@ Rejected: an own Server-Sent Events endpoint; a sync engine for all data; Electr
 
 The prototype (`pnpm dev`, the default build) runs the whole app on a mock backend: Mock Service Worker handlers in `@repo/mocks` answer the contract through the command handlers of `@repo/rules`, with delays, errors and permission denials. The contract and domain logic are exact (the API runs the same handlers over its store); mock storage, auth and sync internals are deliberately crude and not a reference.
 
-- **One switch**, `VITE_PROTOTYPE` (on by default). Off: no mock starts, `/dev` answers 404, the app reads the real API with real sign-in. The app imports `@repo/mocks` by value only as `@repo/mocks/ids`; the rest loads through one dynamic import in `@/lib/data/backend`.
+- **One switch**, `VITE_PROTOTYPE` (on by default). Off: no mock starts, `/dev` answers 404, the app reads the real API with real sign-in. The app imports `@repo/mocks` by value only as `@repo/mocks/ids`, and `@repo/rules` not at all; the rest of both loads on demand in `@/lib/data/backend`.
 - **A served answer is as fresh as the last time it was asked**; no screen works out a server change on the device. Signals shorten the wait.
 - **A count says the whole, not what is drawn**: a paged list shows the true total, never the number of cards loaded.
 - **Reads wait for their data**: every read hook in `@/lib/data` waits for the subjects it reads (`useReady(...subjects)`), or for its named answer or history page, so a screen suspends instead of reading "still loading" as "does not exist". A failed read shows a retry where it is read (`DataBoundary`).
