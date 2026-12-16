@@ -81,9 +81,10 @@ const MatchContext = z.discriminatedUnion('kind', [
      */
     goalLimit: GoalTarget.optional(),
     /**
-     * How many players a side it was played with, its court's, stamped when it
-     * starts (C30.1). Learned in release A, so no build strips it; written
-     * from release B. Absent: as many as its sides lined up.
+     * How many players a side it was played with, stamped when it starts or
+     * is entered (`matchTeamSize`, C30.1): the day's size on the day's own
+     * court, else its court's. Learned in release A, so no build strips it;
+     * written since release B. Absent: as many as its sides lined up.
      */
     playersPerTeam: TeamSize.optional(),
     /** A snapshot: re-mixing the session's teams never changes who played a match. */

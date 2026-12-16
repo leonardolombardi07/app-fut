@@ -9,6 +9,7 @@ import {
   type Competition,
   competitionTeamOrdinal,
   datedAtStart,
+  dayVenueIds,
   type DayToStart,
   deciderOf,
   extraTimeOf,
@@ -33,6 +34,7 @@ import {
   reinforcementsOf,
   resetTargets,
   samePlace,
+  type Row,
   type Session,
   sessionMatchOf,
   sessionMatchStarted,
@@ -212,12 +214,19 @@ function newSessionMatch(
   return sessionMatchOf(input, {
     session,
     teams: ctx.db.rows('teams').filter((row) => row.sessionId === session.id),
+    venues: dayVenues(ctx, session),
   })
+}
+
+/** The venues of a day's places, those still there (`dayVenueIds`). */
+function dayVenues(ctx: Context, session: Session): Row<'venues'>[] {
+  return dayVenueIds(session).flatMap((id) => ctx.db.get('venues', id) ?? [])
 }
 
 /** The rows of a day that a start reads (`sessionMatchStarted`). */
 function dayToStart(ctx: Context, session: Session): DayToStart {
   return {
+    venues: dayVenues(ctx, session),
     session,
     group: ctx.db.get('groups', session.groupId),
     teams: ctx.db.rows('teams').filter((team) => team.sessionId === session.id),

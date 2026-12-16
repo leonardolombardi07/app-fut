@@ -82,6 +82,7 @@ import {
   commands,
   nextGoalTarget,
   sessionMatchStarted,
+  dayVenueIds,
   type DayToStart,
 } from '@repo/domain'
 import { newId, now } from './clock'
@@ -761,6 +762,7 @@ export async function startSessionMatch(
     matches: rowsNow('matches').filter(
       (match) => match.context.kind === 'session' && match.context.sessionId === session.id,
     ),
+    venues: dayVenueIds(session).flatMap((id) => rowNow('venues', id) ?? []),
   }
   const matchId = MatchId.parse(newId())
   const command = commands.startSessionMatch.input.parse({

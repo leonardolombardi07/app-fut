@@ -24,8 +24,9 @@ import { type TeamSize } from './team-size'
  *
  * A team may keep them per size (`bySize`, C30.1): every function here reads
  * and writes the entry of the lineup's size and leaves the others as they are;
- * `resizeTeam` moves between entries. A team stored in the one-size shape is
- * written in it again: nothing here starts the per-size shape (release A).
+ * `resizeTeam` moves between entries. The per-size shape starts when a team
+ * changes size (release B): until then a team in the one-size shape is
+ * written in it again, which is the same thing said for one size.
  */
 
 /** One size's formations as stored. */
@@ -245,23 +246,22 @@ export function formationsAtDefault(
 }
 
 /**
- * The team at another size. Kept per size, it leaves the formations of the
- * size it was at in that size's entry and takes up the ones it kept for the
- * new size, lined up in the one it was in there; with none kept there, the
- * size's usual formation. Kept in one shape, another size plays none of them,
- * so they go.
+ * The team at another size. It leaves the formations of the size it was at
+ * in that size's entry and takes up the ones it kept for the new size, lined
+ * up in the one it was in there; with none kept there, the size's usual
+ * formation. A team in the one-size shape starts the per-size shape here, so
+ * coming back to a size finds what it had.
  */
 export function resizeTeam<Team extends BoardTeam>(team: Team, size: TeamSize): Team {
   if (size === team.lineup.slots.length) return team
   const formations = team.formations
-  if (formations === undefined || !('bySize' in formations)) {
-    const resized: Team = { ...team, lineup: reshapeLineup(team.lineup, defaultFormation(size)) }
-    delete resized.formations
-    return resized
-  }
   const key = keyOf(size)
-  const kept = key === undefined ? undefined : formations.bySize[key]
-  const bySize = withoutSize(formations.bySize, key)
+  const kept =
+    key === undefined || formations === undefined || !('bySize' in formations)
+      ? undefined
+      : formations.bySize[key]
+  const bySize =
+    formations === undefined || !('bySize' in formations) ? {} : withoutSize(formations.bySize, key)
   const left = keyOf(team.lineup.slots.length)
   const { list, active, hasDefault } = formationsOf(team)
   if (left !== undefined) {

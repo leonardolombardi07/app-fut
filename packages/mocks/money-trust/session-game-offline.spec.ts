@@ -4,6 +4,7 @@ import {
   commands,
   emptyLineup,
   sessionMatchStarted,
+  dayVenueIds,
   type CommandInput,
   type DayToStart,
   type TeamSheet,
@@ -56,6 +57,7 @@ function dayOf(world: Harness): DayToStart {
     matches: world.db
       .rows('matches')
       .filter((row) => row.context.kind === 'session' && row.context.sessionId === session.id),
+    venues: dayVenueIds(session).flatMap((id) => world.db.get('venues', id) ?? []),
   }
 }
 

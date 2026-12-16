@@ -465,8 +465,8 @@ export const BoardTeam = TeamSheet.extend({
    * - **Per size** (`{ bySize }`, C30.1): an entry for each size the team has
    *   played at. The entry of the lineup's size is the one-size shape; the
    *   entry of another size holds all its formations, `at` the one in use when
-   *   the team left that size. Read since release A, which carries it through
-   *   every edit of a team that has it and never starts it; release B starts it.
+   *   the team left that size. Read since release A; started since release B,
+   *   when a team changes size (`resizeTeam`).
    */
   formations: z.union([z.strictObject({ bySize: FormationsBySize }), TeamFormations]).optional(),
 })
