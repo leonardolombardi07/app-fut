@@ -1,24 +1,24 @@
 # Roadmap
 
-What is still open, and ideas for later. Work ready to be built is a row of [backlog.csv](backlog.csv), kept by the coordinating session; this file holds what waits for a decision, a date or a row. Finished work leaves both; git keeps it. Rules live in [architecture.md](architecture.md); update this file in the same commit as the work.
+What waits for a decision, a date or a backlog row, and ideas for later. Work ready to be built is a row of [backlog.csv](backlog.csv); finished work leaves both. Rules live in [architecture.md](architecture.md); update this file in the same commit as the work.
 
 ## Next
 
-- **Notifications outside the app**: in-app notices per person first, then push, then paid channels (WhatsApp, SMS) with a budget. Needs the worker (below). First: a hiring offer answered, payment claims, booking requests and answers.
+- **Notifications outside the app**: in-app notices per person, then push, then paid channels (WhatsApp, SMS) with a budget; needs the worker (below).
 - **The model changes** (C30.1 to C30.10), those that touch every handler after C22.8.
-- **The group's fixed pelada link, what it leaves open** (C29.4 built `/app/grupo/{id}/pelada`): its preview names neither the group nor the date, since the group has no public address (a group's own address would be a stored shape, and a date would freeze in WhatsApp's copy); one link per usual day needs a day to record the usual day it came from (a stored shape). Owner to decide whether either is wanted. The signed-out round trip (sign in, back to the link) is proved only on `pnpm local` or production.
-- **Security review** ([reviews/2026-12-12-security.md](reviews/2026-12-12-security.md)): what is open is there. Next in code: refuse new invite codes under 32 characters once no build mints 8 (C29.3).
+- **The fixed pelada link** (`/app/grupo/{id}/pelada`): owner to decide whether its preview should name the group or date, and whether there is one link per usual day (each needs a stored shape).
+- **Security review**: what is open, including the invite codes' second step, is in [reviews/2026-12-12-security.md](reviews/2026-12-12-security.md).
 
 ## Before leaving beta
 
-Production is a beta: one invited group, Google sign-in only, invite only.
+Production is a beta: Google sign-in only, invite only.
 
-- **Publish the Google client** (it is in "Testing", so each person is added by hand), together with invite links and accounts (C21.15): the privacy policy's links on the consent screen, and whether Google accepts a `*.vercel.app` domain.
-- **Its own domain**, once, at the launch, with a sending domain for email: it changes `AUTH_URL` (also the agents' OAuth issuer) and the cookies' host, so everyone is signed out, connectors break and shared links need redirects. `VITE_SITE_URL` changes in the same release.
+- **Publish the Google client**, with invite links and accounts (C21.15); whether Google accepts a `*.vercel.app` domain.
+- **Its own domain**, once, at the launch, with a sending domain for email: it changes `AUTH_URL`, `VITE_SITE_URL` and the cookies' host, so everyone is signed out, connectors break and shared links need redirects.
 - **Neon's paid plan** (history beyond 6 hours): Free is enough while in beta.
 - **The legal consultation**: minors (ECA Digital, Lei 15.211/2025; LGPD art. 14, while age is ignored), a group keeping a deleted account's Player and debts under LGPD, whether a person's own data (C29.5) should hold the reviews others wrote of them (left out for now, the reviewers' privacy first), the no-custody question if money ever moves, and the terms.
 - **Account erasure switched on** (C27.14), after the S3 test file is gone (from 2026-12-20).
-- **The tests come back** (architecture.md section 12): the Playwright suite from git history up to `1ef24ab` and branch `parked/e2e-browser-test-edits`, the parked Vitest unit and contract tests brought up to date, Linux visual baselines in CI.
+- **The tests come back** (architecture.md section 12): the Playwright suite (git history up to `1ef24ab`), the parked unit tests, Linux visual baselines in CI.
 - The owner's settings still to do are in [owner-setup.md](owner-setup.md).
 
 ## Person and Player, left open
@@ -29,10 +29,10 @@ Production is a beta: one invited group, Google sign-in only, invite only.
 
 ## Backend, no date
 
-- **A worker** (a Postgres queue, scheduled jobs, the OAuth sweep, an outbox publisher), and with it the move from Vercel functions to containers (architecture.md section 14). Which server-side effects stay in the command's transaction and which move to it.
+- **A worker** (a Postgres queue, scheduled jobs, the OAuth sweep, an outbox publisher), and with it containers instead of Vercel functions (architecture.md section 14).
 - `recordMatch` still takes the goal shape from before C30.4 (`GoalBeforeC304`: an own goal on the team it counts for) from an older web build: remove it once no such build can be served.
 - **The typed store's last two steps**: stop writing `store_rows`, then drop it (`docs/backend.md`, "What later releases remove").
-- **Files** (C23.4): later, multipart uploads, a CDN, a copy of the bucket; static keys or a role is the owner's call. Uploads no row names are pruned (the replaced photo first) only once that has a clear value.
+- **Files**: multipart uploads, a CDN, a copy of the bucket; pruning uploads no row names.
 - **Agents**: a yes per sensitive agent action (elicitation); the OAuth decisions in `docs/backend.md`, "Status".
 - `search` cuts its list before sorting it; `groupTies`, `groupOverview` and `playerProfile` are unsorted too.
 - Rotate the AppSync publishing key before 2027-12-01 (`docs/owner-setup.md`, item 13).
@@ -48,7 +48,7 @@ Production is a beta: one invited group, Google sign-in only, invite only.
 
 The rules are in `AGENTS.md`, "Performance". Open:
 
-- A first visit is slower than before the subjects (WebAssembly and making the device file); the home still waits for the last day played; the display fonts are not preloaded.
+- A first visit pays for WebAssembly and the device file; the home waits for the last day played; display fonts are not preloaded.
 - The pelada day's and board's main thread; the roster's rows (windowing needs a way to keep a focused input mounted).
 - The named queries' cold load at scale (C22.8).
 
