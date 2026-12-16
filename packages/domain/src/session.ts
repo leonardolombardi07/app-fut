@@ -67,9 +67,12 @@ export const Session = z.object({
    * release's `setSessionTimes` still compares: nothing writes them and the row upgrade
    * `20261211_session_duration` folds them into the pair. Removed once no release before it is
    * served (docs/backend.md, rule 2: stop writing, then stop knowing).
+   * @deprecated Remove after 2027-01-13: builds before the release of 2026-12-14 send them.
    */
   endsAt: Instant.optional(),
+  /** @deprecated Remove after 2027-01-13: as `endsAt`. */
   startedAt: Instant.optional(),
+  /** @deprecated Remove after 2027-01-13: as `endsAt`. */
   endedAt: Instant.optional(),
   /**
    * A default for this day's teams and matches: copied from the court when the day is scheduled,

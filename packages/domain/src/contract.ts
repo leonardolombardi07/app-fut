@@ -312,6 +312,7 @@ const amount = EntryCentavos.refine((value) => value > 0, 'Amount must be positi
  * shape (`recordedGoalOf`); removed once no build that sends it can be served.
  * Strict like `RecordedGoal`: a goal of the new shape that the new one refuses
  * must not be taken here as a plain goal with its other keys dropped.
+ * @deprecated Remove after 2027-01-14: builds before the release of 2026-12-15 send it.
  */
 const GoalBeforeC304 = z.strictObject({
   eventId: MatchEventId,
@@ -953,6 +954,7 @@ export const commands = {
    * The previous release's form of `setSessionTiming`, kept for its web app (version skew): its
    * four times, compared against what the row still holds of them, become the one pair as the
    * row upgrade reads them (`timingOfTimes`). Refused once the day is called off.
+   * @deprecated Remove after 2027-01-13: builds before the release of 2026-12-14 send it.
    */
   setSessionTimes: command({
     input: z.object({ sessionId: SessionId, before: SessionTimes, after: SessionTimes }),
