@@ -3,6 +3,7 @@ import {
   queryOutput,
   requestIdHeader,
   type QueryInput,
+  type PageQueryName,
   type QueryName,
   type QueryResult,
 } from '@repo/domain'
@@ -79,7 +80,7 @@ export type Asked<Name extends QueryName> =
 const unreadable = 502
 
 /** A named query as the visitor whose page is being rendered, or as no one. Throws `ApiUnreachable`. */
-export async function askQuery<Name extends QueryName>(
+export async function askQuery<Name extends PageQueryName>(
   name: Name,
   input: QueryInput<Name>,
   as: AskAs = 'visitor',

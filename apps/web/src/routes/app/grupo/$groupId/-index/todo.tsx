@@ -76,7 +76,7 @@ export function useTodos({
   unrecorded: Session | undefined
   memberships: readonly Membership[]
   /** The whole caixa as the server counted it for this reader; none while asked or when it failed. */
-  money: QueryResult<'groupMoney'> | undefined
+  money: QueryResult<'groupMoneyOnPage'> | undefined
   /** The best-player poll of the last finished pelada, if still open. */
   lastPoll: Poll | undefined
   lastSession: Session | undefined

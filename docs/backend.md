@@ -88,7 +88,10 @@ header that the web app before it uses, and a new input is optional. What the we
 using goes once no build that uses it can reach the API: 30 days after the release that stopped
 using it, since a device's outbox sends what an older build queued. Until then it is marked
 `@deprecated Remove after <that day>: <why it stays>`; lint holds the form, bans the web app from
-using a marked thing and warns once the day has passed (`scripts/eslint-deprecated.mjs`). The API
+using a marked thing and warns once the day has passed (`scripts/eslint-deprecated.mjs`). A query
+offered to agents only adds, never renamed or removed, since an agent has no build that updates: the
+pages ask their own copy (`OnPage` in `queries.ts`, typed so the web app reaches page queries only),
+which changes with them. The API
 is promoted first and rolled back last (`docs/operations.md`, "Deploying"). Stored rows follow
 rule 2 of "Migrations and rollback".
 

@@ -23,6 +23,7 @@ import {
   type ResourceName,
   type Row,
   type SignalChannel,
+  sourceQuery,
 } from '@repo/domain'
 import {
   contentTagged,
@@ -610,6 +611,8 @@ async function rest(
 ): Promise<Response> {
   const { method } = request
   if (first === 'queries' && second !== undefined && (method === 'GET' || method === 'POST')) {
+    /* A page copy is answered as its source, under every rule keyed by that name (`sourceQuery`). */
+    const name = sourceQuery(second)
     note({ query: second })
     const wait = await limited(request, actor, 'queries')
     if (wait !== undefined) return wait
@@ -626,10 +629,10 @@ async function rest(
     } catch {
       return refusal(400, 'invalid', 'The input is not JSON')
     }
-    if (actor !== null && isTaggedQuery(second, input)) {
+    if (actor !== null && isTaggedQuery(name, input)) {
       const { NotTyped, readQuery } = await import('./subjects')
       try {
-        const answered = await readQuery(second, input, actor, request.headers.get('if-none-match'))
+        const answered = await readQuery(name, input, actor, request.headers.get('if-none-match'))
         note({ queryRead: answered.status === 304 ? 'notModified' : 'answered' })
         const tagged = {
           /* How far the store had got: a page that reads only queries still gets a change cursor. */
@@ -653,9 +656,9 @@ async function rest(
       }
     }
     const { runQueryAt } = await import('./agent')
-    const ran = await runQueryAt(second, input, actor)
+    const ran = await runQueryAt(name, input, actor)
     /* A public page's answer, the same for every reader: tagged by its content (`follows`). */
-    const answered = await contentTagged(second, ran.result, request.headers.get('if-none-match'))
+    const answered = await contentTagged(name, ran.result, request.headers.get('if-none-match'))
     const tagged = {
       [changeSeqHeader]: String(ran.seq),
       ...(answered.etag === undefined

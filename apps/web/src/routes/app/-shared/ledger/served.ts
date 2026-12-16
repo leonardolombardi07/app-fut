@@ -17,7 +17,7 @@ import {
 import { type Filters } from './filters'
 import { type Fee } from './model'
 
-type Answer = QueryResult<'groupMoney'>
+type Answer = QueryResult<'groupMoneyOnPage'>
 
 /** The month whose fee the caixa offers to charge: this one, or the next once this one is. */
 type MonthlyFee = { period: string; state: 'due' | 'done' }

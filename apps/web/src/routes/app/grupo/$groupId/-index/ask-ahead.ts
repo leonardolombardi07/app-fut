@@ -21,7 +21,7 @@ export function useAskHomeAhead(groupId: GroupId, viewerId: PlayerId): void {
   const inGroup = useInGroup(groupId)
   useAskAhead('groupForm', inGroup ? { groupId } : undefined)
   useAskAhead('myCalls', {})
-  useAskAhead('groupMoney', useWholeMoneyInput(groupId))
+  useAskAhead('groupMoneyOnPage', useWholeMoneyInput(groupId))
   useAskFactsAhead(groupId)
   useAskStats(groupId, useMyNumbersPeriod(), allSources, 'players', viewerId)
   /* The answer panel is in the lead pelada's card, the first open one not yet past. */

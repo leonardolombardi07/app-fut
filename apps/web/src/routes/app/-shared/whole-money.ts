@@ -24,7 +24,7 @@ export function useMoneyZone(groupId: GroupId): string {
 }
 
 /** The whole caixa, with the reader's month for its spending and its monthly fee. */
-export function useWholeMoneyInput(groupId: GroupId): QueryInput<'groupMoney'> {
+export function useWholeMoneyInput(groupId: GroupId): QueryInput<'groupMoneyOnPage'> {
   const zone = useMoneyZone(groupId)
   const month = calendarDay(Date.parse(useNow()), zone).slice(0, 7)
   return { groupId, view: {}, zone, month }
@@ -35,7 +35,7 @@ export function viewMoneyInput(
   groupId: GroupId,
   view: LedgerView,
   zone: string,
-): QueryInput<'groupMoney'> {
+): QueryInput<'groupMoneyOnPage'> {
   return { groupId, view, zone }
 }
 

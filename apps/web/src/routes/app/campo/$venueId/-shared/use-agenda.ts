@@ -12,7 +12,7 @@ import {
 import { useMemo } from 'react'
 import { useBookings, useVenueAgenda } from '@/lib/data'
 
-type Answer = QueryResult<'venueAgenda'>
+type Answer = QueryResult<'venueAgendaOnPage'>
 
 /** A pelada here (or named by a booking here), as anyone may know it; `name` only to its people and the venue. */
 type AgendaSession = Omit<Answer['sessions'][number], 'sessionId'> & { id: SessionId }

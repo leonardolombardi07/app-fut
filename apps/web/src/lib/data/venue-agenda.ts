@@ -7,9 +7,9 @@ import { useNamedQueries } from './named-queries'
  * answered by the API (`venueAgenda`), since a list gives a reader only their
  * own groups' peladas and championships. Waits for its answer.
  */
-export function useVenueAgenda(venueId: VenueId): QueryResult<'venueAgenda'> {
+export function useVenueAgenda(venueId: VenueId): QueryResult<'venueAgendaOnPage'> {
   const inputs = useMemo(() => [{ venueId }], [venueId])
-  const [answer] = useNamedQueries('venueAgenda', inputs)
+  const [answer] = useNamedQueries('venueAgendaOnPage', inputs)
   return (
     answer ?? {
       sessions: [],

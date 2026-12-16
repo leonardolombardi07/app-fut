@@ -23,7 +23,7 @@ export function useContacts(playerIds: readonly PlayerId[]): ReadonlyMap<PlayerI
     }
     return asked
   }, [viewerId, playerIds])
-  const answers = useNamedQueries('contacts', inputs)
+  const answers = useNamedQueries('contactsOnPage', inputs)
   return useMemo(
     () =>
       new Map(

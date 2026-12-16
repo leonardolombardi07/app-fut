@@ -92,9 +92,9 @@ export function attachmentUrl(id: AttachmentId): string {
 function receiptInputs(
   groupId: GroupId,
   ids: readonly AttachmentId[],
-): QueryInput<'receipts'>[] {
+): QueryInput<'receiptsOnPage'>[] {
   const sorted = [...new Set(ids)].sort()
-  const inputs: QueryInput<'receipts'>[] = []
+  const inputs: QueryInput<'receiptsOnPage'>[] = []
   for (let start = 0; start < sorted.length; start += receiptsMax) {
     inputs.push({ groupId, ids: sorted.slice(start, start + receiptsMax) })
   }
@@ -103,7 +103,7 @@ function receiptInputs(
 
 /** An answer the device can give already: every file it asks was brought by an earlier one. */
 function knownReceipts(groupId: GroupId) {
-  return function known(input: QueryInput<'receipts'>): QueryResult<'receipts'> | undefined {
+  return function known(input: QueryInput<'receiptsOnPage'>): QueryResult<'receiptsOnPage'> | undefined {
     const seen = seenReceipts(groupId)
     const receipts = input.ids.flatMap((id) => seen.get(id) ?? [])
     return receipts.length === input.ids.length ? { groupId, receipts } : undefined
@@ -118,7 +118,7 @@ function knownReceipts(groupId: GroupId) {
  */
 export function useAttachments(groupId: GroupId, ids: readonly AttachmentId[]): Attachment[] {
   const inputs = useMemo(() => receiptInputs(groupId, ids), [groupId, ids])
-  const answers = useNamedQueries('receipts', inputs, knownReceipts(groupId))
+  const answers = useNamedQueries('receiptsOnPage', inputs, knownReceipts(groupId))
   return useMemo(() => {
     const byId = new Map<string, Attachment>()
     for (const answer of answers) for (const file of answer.receipts) byId.set(file.id, file)

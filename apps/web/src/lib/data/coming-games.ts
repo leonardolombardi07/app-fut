@@ -1,7 +1,7 @@
 import { type QueryResult } from '@repo/domain'
 import { useNamedQueryKept } from './named-queries'
 
-export type ComingGame = QueryResult<'comingGames'>['games'][number]
+export type ComingGame = QueryResult<'comingGamesOnPage'>['games'][number]
 
 /**
  * The viewer's championship games still on the schedule, in every group
@@ -10,5 +10,5 @@ export type ComingGame = QueryResult<'comingGames'>['games'][number]
  * failed, or an API that does not know it): the caller shows the rest.
  */
 export function useComingGames(): readonly ComingGame[] | undefined {
-  return useNamedQueryKept('comingGames', {})?.games
+  return useNamedQueryKept('comingGamesOnPage', {})?.games
 }
