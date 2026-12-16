@@ -354,8 +354,12 @@ the candidate's commit, before asking the owner for the release, under the heavy
 It runs on PGlite: production's build (the commit the API reports, or `-Production <sha>`) on the
 fixture `scripts/rehearse/production-shape.ndjson`, then the candidate with the release's checks,
 plus accounts that sign in and write, every game page of a real championship, and production's
-build rolled back onto the migrated data. "Every check passed" goes with the request for the
-release. After it ships, `.\scripts\rehearse.ps1 -To prod -Refresh` rewrites the fixture; commit
+build rolled back onto the migrated data. Production's build first writes, through its own
+commands, a row of each shape a row upgrade retires (`scripts/rehearse/old-shapes.mjs`), and each
+upgrade the candidate runs must leave none (the report's `oldShapes`); an upgrade that found no
+row of its kind is printed NOT PROVEN. A release that adds such an upgrade adds its count to
+`oldShapes`, to `$shapeUpgrades` in the script and, while production's build can still write that
+shape, to `old-shapes.mjs`. "Every check passed" goes with the request for the release. After it ships, `.\scripts\rehearse.ps1 -To prod -Refresh` rewrites the fixture; commit
 it. Modes and guards: the header of `scripts/rehearse.ps1`. Rejected: a rehearsal job on every
 pull request (Actions minutes; the release's own rehearsal covers it).
 
