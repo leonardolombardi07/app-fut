@@ -1227,7 +1227,7 @@ export const groupsHandlers = {
         .filter((row) => row.groupId === input.groupId)
         .map((row) => row.id),
     )
-    releaseCourts(ctx, actor, {
+    releaseCourts(ctx, {
       group: input.groupId,
       sessions: [...sessions],
       competitions: [...competitions],

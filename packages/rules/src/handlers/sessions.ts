@@ -53,7 +53,6 @@ import {
   found,
   type Handlers,
   mayPlay,
-  personActing,
   recordCourt,
   refuse,
   refuseIdThatIsAnAddress,
@@ -452,7 +451,7 @@ export const sessionsHandlers = {
         subject: 'session',
       })
     ctx.db.put('sessions', { ...session, status: 'cancelled' })
-    releaseCourts(ctx, personActing(ctx), forSession(session.id))
+    releaseCourts(ctx, forSession(session.id))
   },
   /* Back on the schedule with its answers; the courts given back on cancelling are not taken again. */
   reinstateSession(ctx, input) {
@@ -737,7 +736,7 @@ export const sessionsHandlers = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const actor = allow(ctx, session.groupId, 'session.manage')
     refuseStandingMoney(ctx, session.groupId, { sessionId: session.id })
-    releaseCourts(ctx, actor, forSession(session.id))
+    releaseCourts(ctx, forSession(session.id))
     ctx.db.markDeleted({ kind: 'session', id: session.id, by: actor, at: ctx.now })
   },
   restoreSession(ctx, input) {
