@@ -4,6 +4,7 @@ import {
   defaultFormation,
   defaultFormationOf,
   formationsAtDefault,
+  resizeTeam,
   balanceTeams,
   bondOf,
   closenessOf,
@@ -62,9 +63,11 @@ export function suggestTeams(input: {
   const { squad, setup, current, intl } = input
   if (squad.pool.length < 4) return []
   const count = Math.min(setup.teamCount, maxBoardTeams)
+  /* A team that exists is taken to the size first: kept per size, it brings that size's formations. */
+  const atSize = current.map((team) => resizeTeam(team, setup.size))
   /* Each team is fitted to the formation it will line up in. */
   const lineupShapes = Array.from({ length: count }, (_, index) => {
-    const before = current[index]
+    const before = atSize[index]
     return before ? defaultFormationOf(before) : defaultFormation(setup.size)
   })
   const result = balanceTeams({
@@ -91,8 +94,9 @@ export function suggestTeams(input: {
       lineupShapes[index],
     )
     /* A fresh arrangement lines up in the team's default formation; the others are kept. */
+    const sized = atSize[index]
     const formations =
-      before?.lineup.slots.length === lineup.slots.length ? formationsAtDefault(before) : undefined
+      sized?.lineup.slots.length === lineup.slots.length ? formationsAtDefault(sized) : undefined
     teams.push({
       id,
       ...(name === undefined ? {} : { name }),

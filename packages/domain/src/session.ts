@@ -399,6 +399,47 @@ export const TeamSheet = z.object({
 export type TeamSheet = z.infer<typeof TeamSheet>
 
 /**
+ * The formations a team keeps at one size beside the one in use, and where
+ * the lineup's own sits among them (`at`). The lineup is the one in use, so it
+ * is never stored twice. Strict, like the per-size shape beside it, so an
+ * object half in each is refused rather than read as this one with the rest
+ * dropped.
+ */
+const TeamFormations = z.strictObject({
+  /* Empty only to say that the lineup's own, the only one, is not the default. */
+  saved: z.array(Shape).max(maxShapes - 1),
+  at: z
+    .number()
+    .int()
+    .min(0)
+    .max(maxShapes - 1),
+  /** No formation is the default: a fresh arrangement keeps the one in use. Absent: the first is. */
+  noDefault: z.literal(true).optional(),
+})
+
+/** A team size as a key of stored JSON, where keys are text. */
+export const TeamSizeKey = z.enum(['2', '3', '4', '5', '6', '7', '8', '9', '10', '11'])
+export type TeamSizeKey = z.infer<typeof TeamSizeKey>
+
+/**
+ * A team's formations for each size it has played at (C30.1). The entry of a
+ * size the lineup is not at keeps every formation, so `saved` may hold all
+ * `maxShapes` of them there.
+ */
+const FormationsBySize = z.partialRecord(
+  TeamSizeKey,
+  z.object({
+    saved: z.array(Shape).max(maxShapes),
+    at: z
+      .number()
+      .int()
+      .min(0)
+      .max(maxShapes - 1),
+    noDefault: z.literal(true).optional(),
+  }),
+)
+
+/**
  * A team on a board as it is right now (a session's, a championship's, a draft's): its name,
  * colours and whoever is in it. It changes all evening. Matches never read it: each keeps its own
  * lineups.
@@ -413,24 +454,18 @@ export const BoardTeam = TeamSheet.extend({
    */
   cardOrder: z.array(PlayerId).max(99),
   /**
-   * The team's other formations (`team-formations.ts`): those not in use, and
-   * where the lineup's own sits among them (`at`). The lineup is the one in
-   * use, so it is never stored twice. Absent: the lineup's is the only one,
-   * and it is the default.
+   * The team's other formations (`team-formations.ts`), in one of two shapes.
+   * Absent: the lineup's is the only one, and it is the default.
+   *
+   * - **One size** (`TeamFormations`): those of the lineup's size, written by
+   *   every build so far.
+   * - **Per size** (`{ bySize }`, C30.1): an entry for each size the team has
+   *   played at. The entry of the lineup's size is the one-size shape; the
+   *   entry of another size holds all its formations, `at` the one in use when
+   *   the team left that size. Read since release A, which carries it through
+   *   every edit of a team that has it and never starts it; release B starts it.
    */
-  formations: z
-    .object({
-      /* Empty only to say that the lineup's own, the only one, is not the default. */
-      saved: z.array(Shape).max(maxShapes - 1),
-      at: z
-        .number()
-        .int()
-        .min(0)
-        .max(maxShapes - 1),
-      /** No formation is the default: a fresh arrangement keeps the one in use. Absent: the first is. */
-      noDefault: z.literal(true).optional(),
-    })
-    .optional(),
+  formations: z.union([z.strictObject({ bySize: FormationsBySize }), TeamFormations]).optional(),
 })
 export type BoardTeam = z.infer<typeof BoardTeam>
 
@@ -442,6 +477,20 @@ function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
 }
 
 function sameFormations(a: BoardTeam['formations'], b: BoardTeam['formations']): boolean {
+  if (a === undefined || b === undefined) return a === b
+  if ('bySize' in a || 'bySize' in b) {
+    if (!('bySize' in a) || !('bySize' in b)) return false
+    const sizes = TeamSizeKey.options
+    return sizes.every((size) => sameEntry(a.bySize[size], b.bySize[size]))
+  }
+  return sameEntry(a, b)
+}
+
+/** One size's formations, compared shape by shape. */
+function sameEntry(
+  a: { saved: readonly Shape[]; at: number; noDefault?: true | undefined } | undefined,
+  b: { saved: readonly Shape[]; at: number; noDefault?: true | undefined } | undefined,
+): boolean {
   if (a === undefined || b === undefined) return a === b
   return (
     a.at === b.at &&

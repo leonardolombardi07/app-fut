@@ -759,7 +759,7 @@ export const commandDocs = {
   },
   updateCompetition: {
     description:
-      "Renames a championship, or changes its game format or players per team; only fields sent change, and a format sent alone keeps the size. Organizers only. The format and the size are refused once any of its games has a date or has been played. A new size reshapes every team's lineup to the size's usual formation and drops the formations a team kept.",
+      "Renames a championship, or changes its game format or players per team; only fields sent change, and a format sent alone keeps the size. Organizers only. The format and the size are refused once any of its games has a date or has been played. A new size reshapes every team's lineup to the size's usual formation and drops the formations a team kept; a team that keeps them per size keeps every size's and lines up in the one it kept for the new size.",
     destructive: true,
   },
   setCompetitionDescription: {

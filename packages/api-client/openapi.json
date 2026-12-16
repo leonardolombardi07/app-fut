@@ -20802,66 +20802,161 @@
                                       }
                                     },
                                     "formations": {
-                                      "type": "object",
-                                      "properties": {
-                                        "saved": {
-                                          "maxItems": 5,
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "formation": {
-                                                "minItems": 1,
-                                                "maxItems": 5,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "integer",
-                                                  "minimum": 1,
-                                                  "maximum": 5
-                                                }
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "bySize": {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "2",
+                                                  "3",
+                                                  "4",
+                                                  "5",
+                                                  "6",
+                                                  "7",
+                                                  "8",
+                                                  "9",
+                                                  "10",
+                                                  "11"
+                                                ]
                                               },
-                                              "spots": {
-                                                "maxItems": 11,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "x": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
-                                                    },
-                                                    "y": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
+                                              "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "saved": {
+                                                    "maxItems": 6,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "formation": {
+                                                          "minItems": 1,
+                                                          "maxItems": 5,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 5
+                                                          }
+                                                        },
+                                                        "spots": {
+                                                          "maxItems": 11,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "x": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              },
+                                                              "y": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "x",
+                                                              "y"
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "formation"
+                                                      ]
                                                     }
                                                   },
-                                                  "required": [
-                                                    "x",
-                                                    "y"
-                                                  ]
-                                                }
+                                                  "at": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 5
+                                                  },
+                                                  "noDefault": {
+                                                    "type": "boolean",
+                                                    "const": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "saved",
+                                                  "at"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "bySize"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "saved": {
+                                              "maxItems": 5,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "formation": {
+                                                    "minItems": 1,
+                                                    "maxItems": 5,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 5
+                                                    }
+                                                  },
+                                                  "spots": {
+                                                    "maxItems": 11,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "x": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        },
+                                                        "y": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "x",
+                                                        "y"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "formation"
+                                                ]
                                               }
                                             },
-                                            "required": [
-                                              "formation"
-                                            ]
-                                          }
-                                        },
-                                        "at": {
-                                          "type": "integer",
-                                          "minimum": 0,
-                                          "maximum": 5
-                                        },
-                                        "noDefault": {
-                                          "type": "boolean",
-                                          "const": true
+                                            "at": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 5
+                                            },
+                                            "noDefault": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "saved",
+                                            "at"
+                                          ],
+                                          "additionalProperties": false
                                         }
-                                      },
-                                      "required": [
-                                        "saved",
-                                        "at"
                                       ]
                                     }
                                   },
@@ -20991,66 +21086,161 @@
                                       }
                                     },
                                     "formations": {
-                                      "type": "object",
-                                      "properties": {
-                                        "saved": {
-                                          "maxItems": 5,
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "formation": {
-                                                "minItems": 1,
-                                                "maxItems": 5,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "integer",
-                                                  "minimum": 1,
-                                                  "maximum": 5
-                                                }
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "bySize": {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "2",
+                                                  "3",
+                                                  "4",
+                                                  "5",
+                                                  "6",
+                                                  "7",
+                                                  "8",
+                                                  "9",
+                                                  "10",
+                                                  "11"
+                                                ]
                                               },
-                                              "spots": {
-                                                "maxItems": 11,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "x": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
-                                                    },
-                                                    "y": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
+                                              "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "saved": {
+                                                    "maxItems": 6,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "formation": {
+                                                          "minItems": 1,
+                                                          "maxItems": 5,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 5
+                                                          }
+                                                        },
+                                                        "spots": {
+                                                          "maxItems": 11,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "x": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              },
+                                                              "y": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "x",
+                                                              "y"
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "formation"
+                                                      ]
                                                     }
                                                   },
-                                                  "required": [
-                                                    "x",
-                                                    "y"
-                                                  ]
-                                                }
+                                                  "at": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 5
+                                                  },
+                                                  "noDefault": {
+                                                    "type": "boolean",
+                                                    "const": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "saved",
+                                                  "at"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "bySize"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "saved": {
+                                              "maxItems": 5,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "formation": {
+                                                    "minItems": 1,
+                                                    "maxItems": 5,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 5
+                                                    }
+                                                  },
+                                                  "spots": {
+                                                    "maxItems": 11,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "x": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        },
+                                                        "y": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "x",
+                                                        "y"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "formation"
+                                                ]
                                               }
                                             },
-                                            "required": [
-                                              "formation"
-                                            ]
-                                          }
-                                        },
-                                        "at": {
-                                          "type": "integer",
-                                          "minimum": 0,
-                                          "maximum": 5
-                                        },
-                                        "noDefault": {
-                                          "type": "boolean",
-                                          "const": true
+                                            "at": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 5
+                                            },
+                                            "noDefault": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "saved",
+                                            "at"
+                                          ],
+                                          "additionalProperties": false
                                         }
-                                      },
-                                      "required": [
-                                        "saved",
-                                        "at"
                                       ]
                                     }
                                   },
@@ -22581,66 +22771,161 @@
                               }
                             },
                             "formations": {
-                              "type": "object",
-                              "properties": {
-                                "saved": {
-                                  "maxItems": 5,
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "formation": {
-                                        "minItems": 1,
-                                        "maxItems": 5,
-                                        "type": "array",
-                                        "items": {
-                                          "type": "integer",
-                                          "minimum": 1,
-                                          "maximum": 5
-                                        }
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "bySize": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string",
+                                        "enum": [
+                                          "2",
+                                          "3",
+                                          "4",
+                                          "5",
+                                          "6",
+                                          "7",
+                                          "8",
+                                          "9",
+                                          "10",
+                                          "11"
+                                        ]
                                       },
-                                      "spots": {
-                                        "maxItems": 11,
-                                        "type": "array",
-                                        "items": {
-                                          "type": "object",
-                                          "properties": {
-                                            "x": {
-                                              "type": "integer",
-                                              "minimum": 0,
-                                              "maximum": 100
-                                            },
-                                            "y": {
-                                              "type": "integer",
-                                              "minimum": 0,
-                                              "maximum": 100
+                                      "additionalProperties": {
+                                        "type": "object",
+                                        "properties": {
+                                          "saved": {
+                                            "maxItems": 6,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "formation": {
+                                                  "minItems": 1,
+                                                  "maxItems": 5,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "maximum": 5
+                                                  }
+                                                },
+                                                "spots": {
+                                                  "maxItems": 11,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "x": {
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 100
+                                                      },
+                                                      "y": {
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 100
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "x",
+                                                      "y"
+                                                    ]
+                                                  }
+                                                }
+                                              },
+                                              "required": [
+                                                "formation"
+                                              ]
                                             }
                                           },
-                                          "required": [
-                                            "x",
-                                            "y"
-                                          ]
-                                        }
+                                          "at": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 5
+                                          },
+                                          "noDefault": {
+                                            "type": "boolean",
+                                            "const": true
+                                          }
+                                        },
+                                        "required": [
+                                          "saved",
+                                          "at"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "bySize"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "saved": {
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "formation": {
+                                            "minItems": 1,
+                                            "maxItems": 5,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 5
+                                            }
+                                          },
+                                          "spots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "x": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                },
+                                                "y": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "formation"
+                                        ]
                                       }
                                     },
-                                    "required": [
-                                      "formation"
-                                    ]
-                                  }
-                                },
-                                "at": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 5
-                                },
-                                "noDefault": {
-                                  "type": "boolean",
-                                  "const": true
+                                    "at": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5
+                                    },
+                                    "noDefault": {
+                                      "type": "boolean",
+                                      "const": true
+                                    }
+                                  },
+                                  "required": [
+                                    "saved",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
                                 }
-                              },
-                              "required": [
-                                "saved",
-                                "at"
                               ]
                             }
                           },
@@ -23074,66 +23359,161 @@
                               }
                             },
                             "formations": {
-                              "type": "object",
-                              "properties": {
-                                "saved": {
-                                  "maxItems": 5,
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "formation": {
-                                        "minItems": 1,
-                                        "maxItems": 5,
-                                        "type": "array",
-                                        "items": {
-                                          "type": "integer",
-                                          "minimum": 1,
-                                          "maximum": 5
-                                        }
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "bySize": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string",
+                                        "enum": [
+                                          "2",
+                                          "3",
+                                          "4",
+                                          "5",
+                                          "6",
+                                          "7",
+                                          "8",
+                                          "9",
+                                          "10",
+                                          "11"
+                                        ]
                                       },
-                                      "spots": {
-                                        "maxItems": 11,
-                                        "type": "array",
-                                        "items": {
-                                          "type": "object",
-                                          "properties": {
-                                            "x": {
-                                              "type": "integer",
-                                              "minimum": 0,
-                                              "maximum": 100
-                                            },
-                                            "y": {
-                                              "type": "integer",
-                                              "minimum": 0,
-                                              "maximum": 100
+                                      "additionalProperties": {
+                                        "type": "object",
+                                        "properties": {
+                                          "saved": {
+                                            "maxItems": 6,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "formation": {
+                                                  "minItems": 1,
+                                                  "maxItems": 5,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "integer",
+                                                    "minimum": 1,
+                                                    "maximum": 5
+                                                  }
+                                                },
+                                                "spots": {
+                                                  "maxItems": 11,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "x": {
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 100
+                                                      },
+                                                      "y": {
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 100
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "x",
+                                                      "y"
+                                                    ]
+                                                  }
+                                                }
+                                              },
+                                              "required": [
+                                                "formation"
+                                              ]
                                             }
                                           },
-                                          "required": [
-                                            "x",
-                                            "y"
-                                          ]
-                                        }
+                                          "at": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 5
+                                          },
+                                          "noDefault": {
+                                            "type": "boolean",
+                                            "const": true
+                                          }
+                                        },
+                                        "required": [
+                                          "saved",
+                                          "at"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "bySize"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "saved": {
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "formation": {
+                                            "minItems": 1,
+                                            "maxItems": 5,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 5
+                                            }
+                                          },
+                                          "spots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "x": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                },
+                                                "y": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "formation"
+                                        ]
                                       }
                                     },
-                                    "required": [
-                                      "formation"
-                                    ]
-                                  }
-                                },
-                                "at": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 5
-                                },
-                                "noDefault": {
-                                  "type": "boolean",
-                                  "const": true
+                                    "at": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5
+                                    },
+                                    "noDefault": {
+                                      "type": "boolean",
+                                      "const": true
+                                    }
+                                  },
+                                  "required": [
+                                    "saved",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
                                 }
-                              },
-                              "required": [
-                                "saved",
-                                "at"
                               ]
                             }
                           },
@@ -23562,66 +23942,161 @@
                                       }
                                     },
                                     "formations": {
-                                      "type": "object",
-                                      "properties": {
-                                        "saved": {
-                                          "maxItems": 5,
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "formation": {
-                                                "minItems": 1,
-                                                "maxItems": 5,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "integer",
-                                                  "minimum": 1,
-                                                  "maximum": 5
-                                                }
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "bySize": {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "2",
+                                                  "3",
+                                                  "4",
+                                                  "5",
+                                                  "6",
+                                                  "7",
+                                                  "8",
+                                                  "9",
+                                                  "10",
+                                                  "11"
+                                                ]
                                               },
-                                              "spots": {
-                                                "maxItems": 11,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "x": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
-                                                    },
-                                                    "y": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
+                                              "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "saved": {
+                                                    "maxItems": 6,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "formation": {
+                                                          "minItems": 1,
+                                                          "maxItems": 5,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 5
+                                                          }
+                                                        },
+                                                        "spots": {
+                                                          "maxItems": 11,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "x": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              },
+                                                              "y": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "x",
+                                                              "y"
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "formation"
+                                                      ]
                                                     }
                                                   },
-                                                  "required": [
-                                                    "x",
-                                                    "y"
-                                                  ]
-                                                }
+                                                  "at": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 5
+                                                  },
+                                                  "noDefault": {
+                                                    "type": "boolean",
+                                                    "const": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "saved",
+                                                  "at"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "bySize"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "saved": {
+                                              "maxItems": 5,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "formation": {
+                                                    "minItems": 1,
+                                                    "maxItems": 5,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 5
+                                                    }
+                                                  },
+                                                  "spots": {
+                                                    "maxItems": 11,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "x": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        },
+                                                        "y": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "x",
+                                                        "y"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "formation"
+                                                ]
                                               }
                                             },
-                                            "required": [
-                                              "formation"
-                                            ]
-                                          }
-                                        },
-                                        "at": {
-                                          "type": "integer",
-                                          "minimum": 0,
-                                          "maximum": 5
-                                        },
-                                        "noDefault": {
-                                          "type": "boolean",
-                                          "const": true
+                                            "at": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 5
+                                            },
+                                            "noDefault": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "saved",
+                                            "at"
+                                          ],
+                                          "additionalProperties": false
                                         }
-                                      },
-                                      "required": [
-                                        "saved",
-                                        "at"
                                       ]
                                     }
                                   },
@@ -23751,66 +24226,161 @@
                                       }
                                     },
                                     "formations": {
-                                      "type": "object",
-                                      "properties": {
-                                        "saved": {
-                                          "maxItems": 5,
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "formation": {
-                                                "minItems": 1,
-                                                "maxItems": 5,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "integer",
-                                                  "minimum": 1,
-                                                  "maximum": 5
-                                                }
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "bySize": {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "2",
+                                                  "3",
+                                                  "4",
+                                                  "5",
+                                                  "6",
+                                                  "7",
+                                                  "8",
+                                                  "9",
+                                                  "10",
+                                                  "11"
+                                                ]
                                               },
-                                              "spots": {
-                                                "maxItems": 11,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "x": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
-                                                    },
-                                                    "y": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
+                                              "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "saved": {
+                                                    "maxItems": 6,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "formation": {
+                                                          "minItems": 1,
+                                                          "maxItems": 5,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 5
+                                                          }
+                                                        },
+                                                        "spots": {
+                                                          "maxItems": 11,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "x": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              },
+                                                              "y": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "x",
+                                                              "y"
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "formation"
+                                                      ]
                                                     }
                                                   },
-                                                  "required": [
-                                                    "x",
-                                                    "y"
-                                                  ]
-                                                }
+                                                  "at": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 5
+                                                  },
+                                                  "noDefault": {
+                                                    "type": "boolean",
+                                                    "const": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "saved",
+                                                  "at"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "bySize"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "saved": {
+                                              "maxItems": 5,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "formation": {
+                                                    "minItems": 1,
+                                                    "maxItems": 5,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 5
+                                                    }
+                                                  },
+                                                  "spots": {
+                                                    "maxItems": 11,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "x": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        },
+                                                        "y": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "x",
+                                                        "y"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "formation"
+                                                ]
                                               }
                                             },
-                                            "required": [
-                                              "formation"
-                                            ]
-                                          }
-                                        },
-                                        "at": {
-                                          "type": "integer",
-                                          "minimum": 0,
-                                          "maximum": 5
-                                        },
-                                        "noDefault": {
-                                          "type": "boolean",
-                                          "const": true
+                                            "at": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 5
+                                            },
+                                            "noDefault": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "saved",
+                                            "at"
+                                          ],
+                                          "additionalProperties": false
                                         }
-                                      },
-                                      "required": [
-                                        "saved",
-                                        "at"
                                       ]
                                     }
                                   },
@@ -47194,66 +47764,161 @@
                                       }
                                     },
                                     "formations": {
-                                      "type": "object",
-                                      "properties": {
-                                        "saved": {
-                                          "maxItems": 5,
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "formation": {
-                                                "minItems": 1,
-                                                "maxItems": 5,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "integer",
-                                                  "minimum": 1,
-                                                  "maximum": 5
-                                                }
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "bySize": {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "2",
+                                                  "3",
+                                                  "4",
+                                                  "5",
+                                                  "6",
+                                                  "7",
+                                                  "8",
+                                                  "9",
+                                                  "10",
+                                                  "11"
+                                                ]
                                               },
-                                              "spots": {
-                                                "maxItems": 11,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "x": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
-                                                    },
-                                                    "y": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
+                                              "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "saved": {
+                                                    "maxItems": 6,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "formation": {
+                                                          "minItems": 1,
+                                                          "maxItems": 5,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 5
+                                                          }
+                                                        },
+                                                        "spots": {
+                                                          "maxItems": 11,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "x": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              },
+                                                              "y": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "x",
+                                                              "y"
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "formation"
+                                                      ]
                                                     }
                                                   },
-                                                  "required": [
-                                                    "x",
-                                                    "y"
-                                                  ]
-                                                }
+                                                  "at": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 5
+                                                  },
+                                                  "noDefault": {
+                                                    "type": "boolean",
+                                                    "const": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "saved",
+                                                  "at"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "bySize"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "saved": {
+                                              "maxItems": 5,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "formation": {
+                                                    "minItems": 1,
+                                                    "maxItems": 5,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 5
+                                                    }
+                                                  },
+                                                  "spots": {
+                                                    "maxItems": 11,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "x": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        },
+                                                        "y": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "x",
+                                                        "y"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "formation"
+                                                ]
                                               }
                                             },
-                                            "required": [
-                                              "formation"
-                                            ]
-                                          }
-                                        },
-                                        "at": {
-                                          "type": "integer",
-                                          "minimum": 0,
-                                          "maximum": 5
-                                        },
-                                        "noDefault": {
-                                          "type": "boolean",
-                                          "const": true
+                                            "at": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 5
+                                            },
+                                            "noDefault": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "saved",
+                                            "at"
+                                          ],
+                                          "additionalProperties": false
                                         }
-                                      },
-                                      "required": [
-                                        "saved",
-                                        "at"
                                       ]
                                     }
                                   },
@@ -47383,66 +48048,161 @@
                                       }
                                     },
                                     "formations": {
-                                      "type": "object",
-                                      "properties": {
-                                        "saved": {
-                                          "maxItems": 5,
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "formation": {
-                                                "minItems": 1,
-                                                "maxItems": 5,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "integer",
-                                                  "minimum": 1,
-                                                  "maximum": 5
-                                                }
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "bySize": {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "2",
+                                                  "3",
+                                                  "4",
+                                                  "5",
+                                                  "6",
+                                                  "7",
+                                                  "8",
+                                                  "9",
+                                                  "10",
+                                                  "11"
+                                                ]
                                               },
-                                              "spots": {
-                                                "maxItems": 11,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "x": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
-                                                    },
-                                                    "y": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
+                                              "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "saved": {
+                                                    "maxItems": 6,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "formation": {
+                                                          "minItems": 1,
+                                                          "maxItems": 5,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 5
+                                                          }
+                                                        },
+                                                        "spots": {
+                                                          "maxItems": 11,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "x": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              },
+                                                              "y": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "x",
+                                                              "y"
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "formation"
+                                                      ]
                                                     }
                                                   },
-                                                  "required": [
-                                                    "x",
-                                                    "y"
-                                                  ]
-                                                }
+                                                  "at": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 5
+                                                  },
+                                                  "noDefault": {
+                                                    "type": "boolean",
+                                                    "const": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "saved",
+                                                  "at"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "bySize"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "saved": {
+                                              "maxItems": 5,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "formation": {
+                                                    "minItems": 1,
+                                                    "maxItems": 5,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 5
+                                                    }
+                                                  },
+                                                  "spots": {
+                                                    "maxItems": 11,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "x": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        },
+                                                        "y": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "x",
+                                                        "y"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "formation"
+                                                ]
                                               }
                                             },
-                                            "required": [
-                                              "formation"
-                                            ]
-                                          }
-                                        },
-                                        "at": {
-                                          "type": "integer",
-                                          "minimum": 0,
-                                          "maximum": 5
-                                        },
-                                        "noDefault": {
-                                          "type": "boolean",
-                                          "const": true
+                                            "at": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 5
+                                            },
+                                            "noDefault": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "saved",
+                                            "at"
+                                          ],
+                                          "additionalProperties": false
                                         }
-                                      },
-                                      "required": [
-                                        "saved",
-                                        "at"
                                       ]
                                     }
                                   },
@@ -54232,7 +54992,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Renames a championship, or changes its game format or players per team; only fields sent change, and a format sent alone keeps the size. Organizers only. The format and the size are refused once any of its games has a date or has been played. A new size reshapes every team's lineup to the size's usual formation and drops the formations a team kept.",
+        "description": "Renames a championship, or changes its game format or players per team; only fields sent change, and a format sent alone keeps the size. Organizers only. The format and the size are refused once any of its games has a date or has been played. A new size reshapes every team's lineup to the size's usual formation and drops the formations a team kept; a team that keeps them per size keeps every size's and lines up in the one it kept for the new size.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
@@ -68119,70 +68879,167 @@
                                           }
                                         },
                                         "formations": {
-                                          "type": "object",
-                                          "properties": {
-                                            "saved": {
-                                              "maxItems": 5,
-                                              "type": "array",
-                                              "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                  "formation": {
-                                                    "minItems": 1,
-                                                    "maxItems": 5,
-                                                    "type": "array",
-                                                    "items": {
-                                                      "type": "integer",
-                                                      "minimum": 1,
-                                                      "maximum": 5
-                                                    }
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "bySize": {
+                                                  "type": "object",
+                                                  "propertyNames": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "2",
+                                                      "3",
+                                                      "4",
+                                                      "5",
+                                                      "6",
+                                                      "7",
+                                                      "8",
+                                                      "9",
+                                                      "10",
+                                                      "11"
+                                                    ]
                                                   },
-                                                  "spots": {
-                                                    "maxItems": 11,
-                                                    "type": "array",
-                                                    "items": {
-                                                      "type": "object",
-                                                      "properties": {
-                                                        "x": {
-                                                          "type": "integer",
-                                                          "minimum": 0,
-                                                          "maximum": 100
-                                                        },
-                                                        "y": {
-                                                          "type": "integer",
-                                                          "minimum": 0,
-                                                          "maximum": 100
+                                                  "additionalProperties": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "saved": {
+                                                        "maxItems": 6,
+                                                        "type": "array",
+                                                        "items": {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "formation": {
+                                                              "minItems": 1,
+                                                              "maxItems": 5,
+                                                              "type": "array",
+                                                              "items": {
+                                                                "type": "integer",
+                                                                "minimum": 1,
+                                                                "maximum": 5
+                                                              }
+                                                            },
+                                                            "spots": {
+                                                              "maxItems": 11,
+                                                              "type": "array",
+                                                              "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                  "x": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0,
+                                                                    "maximum": 100
+                                                                  },
+                                                                  "y": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0,
+                                                                    "maximum": 100
+                                                                  }
+                                                                },
+                                                                "required": [
+                                                                  "x",
+                                                                  "y"
+                                                                ],
+                                                                "additionalProperties": false
+                                                              }
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "formation"
+                                                          ],
+                                                          "additionalProperties": false
                                                         }
                                                       },
-                                                      "required": [
-                                                        "x",
-                                                        "y"
-                                                      ],
-                                                      "additionalProperties": false
-                                                    }
+                                                      "at": {
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 5
+                                                      },
+                                                      "noDefault": {
+                                                        "type": "boolean",
+                                                        "const": true
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "saved",
+                                                      "at"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  }
+                                                }
+                                              },
+                                              "required": [
+                                                "bySize"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "saved": {
+                                                  "maxItems": 5,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "formation": {
+                                                        "minItems": 1,
+                                                        "maxItems": 5,
+                                                        "type": "array",
+                                                        "items": {
+                                                          "type": "integer",
+                                                          "minimum": 1,
+                                                          "maximum": 5
+                                                        }
+                                                      },
+                                                      "spots": {
+                                                        "maxItems": 11,
+                                                        "type": "array",
+                                                        "items": {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "x": {
+                                                              "type": "integer",
+                                                              "minimum": 0,
+                                                              "maximum": 100
+                                                            },
+                                                            "y": {
+                                                              "type": "integer",
+                                                              "minimum": 0,
+                                                              "maximum": 100
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "x",
+                                                            "y"
+                                                          ],
+                                                          "additionalProperties": false
+                                                        }
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "formation"
+                                                    ],
+                                                    "additionalProperties": false
                                                   }
                                                 },
-                                                "required": [
-                                                  "formation"
-                                                ],
-                                                "additionalProperties": false
-                                              }
-                                            },
-                                            "at": {
-                                              "type": "integer",
-                                              "minimum": 0,
-                                              "maximum": 5
-                                            },
-                                            "noDefault": {
-                                              "type": "boolean",
-                                              "const": true
+                                                "at": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 5
+                                                },
+                                                "noDefault": {
+                                                  "type": "boolean",
+                                                  "const": true
+                                                }
+                                              },
+                                              "required": [
+                                                "saved",
+                                                "at"
+                                              ],
+                                              "additionalProperties": false
                                             }
-                                          },
-                                          "required": [
-                                            "saved",
-                                            "at"
-                                          ],
-                                          "additionalProperties": false
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -68606,6 +69463,11 @@
                                             "type": "integer",
                                             "minimum": 1,
                                             "maximum": 20
+                                          },
+                                          "playersPerTeam": {
+                                            "type": "integer",
+                                            "minimum": 2,
+                                            "maximum": 11
                                           },
                                           "sides": {
                                             "type": "object",
@@ -74089,6 +74951,11 @@
                                                   "minimum": 1,
                                                   "maximum": 20
                                                 },
+                                                "playersPerTeam": {
+                                                  "type": "integer",
+                                                  "minimum": 2,
+                                                  "maximum": 11
+                                                },
                                                 "sides": {
                                                   "type": "object",
                                                   "properties": {
@@ -74821,6 +75688,11 @@
                                                   "type": "integer",
                                                   "minimum": 1,
                                                   "maximum": 20
+                                                },
+                                                "playersPerTeam": {
+                                                  "type": "integer",
+                                                  "minimum": 2,
+                                                  "maximum": 11
                                                 },
                                                 "sides": {
                                                   "type": "object",
@@ -75684,6 +76556,11 @@
                                                   "minimum": 1,
                                                   "maximum": 20
                                                 },
+                                                "playersPerTeam": {
+                                                  "type": "integer",
+                                                  "minimum": 2,
+                                                  "maximum": 11
+                                                },
                                                 "sides": {
                                                   "type": "object",
                                                   "properties": {
@@ -76427,6 +77304,11 @@
                                                   "type": "integer",
                                                   "minimum": 1,
                                                   "maximum": 20
+                                                },
+                                                "playersPerTeam": {
+                                                  "type": "integer",
+                                                  "minimum": 2,
+                                                  "maximum": 11
                                                 },
                                                 "sides": {
                                                   "type": "object",
@@ -77332,6 +78214,11 @@
                                                   "type": "integer",
                                                   "minimum": 1,
                                                   "maximum": 20
+                                                },
+                                                "playersPerTeam": {
+                                                  "type": "integer",
+                                                  "minimum": 2,
+                                                  "maximum": 11
                                                 },
                                                 "sides": {
                                                   "type": "object",
@@ -78787,70 +79674,167 @@
                                           }
                                         },
                                         "formations": {
-                                          "type": "object",
-                                          "properties": {
-                                            "saved": {
-                                              "maxItems": 5,
-                                              "type": "array",
-                                              "items": {
-                                                "type": "object",
-                                                "properties": {
-                                                  "formation": {
-                                                    "minItems": 1,
-                                                    "maxItems": 5,
-                                                    "type": "array",
-                                                    "items": {
-                                                      "type": "integer",
-                                                      "minimum": 1,
-                                                      "maximum": 5
-                                                    }
+                                          "anyOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "bySize": {
+                                                  "type": "object",
+                                                  "propertyNames": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "2",
+                                                      "3",
+                                                      "4",
+                                                      "5",
+                                                      "6",
+                                                      "7",
+                                                      "8",
+                                                      "9",
+                                                      "10",
+                                                      "11"
+                                                    ]
                                                   },
-                                                  "spots": {
-                                                    "maxItems": 11,
-                                                    "type": "array",
-                                                    "items": {
-                                                      "type": "object",
-                                                      "properties": {
-                                                        "x": {
-                                                          "type": "integer",
-                                                          "minimum": 0,
-                                                          "maximum": 100
-                                                        },
-                                                        "y": {
-                                                          "type": "integer",
-                                                          "minimum": 0,
-                                                          "maximum": 100
+                                                  "additionalProperties": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "saved": {
+                                                        "maxItems": 6,
+                                                        "type": "array",
+                                                        "items": {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "formation": {
+                                                              "minItems": 1,
+                                                              "maxItems": 5,
+                                                              "type": "array",
+                                                              "items": {
+                                                                "type": "integer",
+                                                                "minimum": 1,
+                                                                "maximum": 5
+                                                              }
+                                                            },
+                                                            "spots": {
+                                                              "maxItems": 11,
+                                                              "type": "array",
+                                                              "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                  "x": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0,
+                                                                    "maximum": 100
+                                                                  },
+                                                                  "y": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0,
+                                                                    "maximum": 100
+                                                                  }
+                                                                },
+                                                                "required": [
+                                                                  "x",
+                                                                  "y"
+                                                                ],
+                                                                "additionalProperties": false
+                                                              }
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "formation"
+                                                          ],
+                                                          "additionalProperties": false
                                                         }
                                                       },
-                                                      "required": [
-                                                        "x",
-                                                        "y"
-                                                      ],
-                                                      "additionalProperties": false
-                                                    }
+                                                      "at": {
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "maximum": 5
+                                                      },
+                                                      "noDefault": {
+                                                        "type": "boolean",
+                                                        "const": true
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "saved",
+                                                      "at"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  }
+                                                }
+                                              },
+                                              "required": [
+                                                "bySize"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "saved": {
+                                                  "maxItems": 5,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "formation": {
+                                                        "minItems": 1,
+                                                        "maxItems": 5,
+                                                        "type": "array",
+                                                        "items": {
+                                                          "type": "integer",
+                                                          "minimum": 1,
+                                                          "maximum": 5
+                                                        }
+                                                      },
+                                                      "spots": {
+                                                        "maxItems": 11,
+                                                        "type": "array",
+                                                        "items": {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "x": {
+                                                              "type": "integer",
+                                                              "minimum": 0,
+                                                              "maximum": 100
+                                                            },
+                                                            "y": {
+                                                              "type": "integer",
+                                                              "minimum": 0,
+                                                              "maximum": 100
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "x",
+                                                            "y"
+                                                          ],
+                                                          "additionalProperties": false
+                                                        }
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "formation"
+                                                    ],
+                                                    "additionalProperties": false
                                                   }
                                                 },
-                                                "required": [
-                                                  "formation"
-                                                ],
-                                                "additionalProperties": false
-                                              }
-                                            },
-                                            "at": {
-                                              "type": "integer",
-                                              "minimum": 0,
-                                              "maximum": 5
-                                            },
-                                            "noDefault": {
-                                              "type": "boolean",
-                                              "const": true
+                                                "at": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 5
+                                                },
+                                                "noDefault": {
+                                                  "type": "boolean",
+                                                  "const": true
+                                                }
+                                              },
+                                              "required": [
+                                                "saved",
+                                                "at"
+                                              ],
+                                              "additionalProperties": false
                                             }
-                                          },
-                                          "required": [
-                                            "saved",
-                                            "at"
-                                          ],
-                                          "additionalProperties": false
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -78977,6 +79961,11 @@
                                                   "type": "integer",
                                                   "minimum": 1,
                                                   "maximum": 20
+                                                },
+                                                "playersPerTeam": {
+                                                  "type": "integer",
+                                                  "minimum": 2,
+                                                  "maximum": 11
                                                 },
                                                 "sides": {
                                                   "type": "object",
@@ -98624,70 +99613,167 @@
                                       }
                                     },
                                     "formations": {
-                                      "type": "object",
-                                      "properties": {
-                                        "saved": {
-                                          "maxItems": 5,
-                                          "type": "array",
-                                          "items": {
-                                            "type": "object",
-                                            "properties": {
-                                              "formation": {
-                                                "minItems": 1,
-                                                "maxItems": 5,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "integer",
-                                                  "minimum": 1,
-                                                  "maximum": 5
-                                                }
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "bySize": {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "2",
+                                                  "3",
+                                                  "4",
+                                                  "5",
+                                                  "6",
+                                                  "7",
+                                                  "8",
+                                                  "9",
+                                                  "10",
+                                                  "11"
+                                                ]
                                               },
-                                              "spots": {
-                                                "maxItems": 11,
-                                                "type": "array",
-                                                "items": {
-                                                  "type": "object",
-                                                  "properties": {
-                                                    "x": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
-                                                    },
-                                                    "y": {
-                                                      "type": "integer",
-                                                      "minimum": 0,
-                                                      "maximum": 100
+                                              "additionalProperties": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "saved": {
+                                                    "maxItems": 6,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "formation": {
+                                                          "minItems": 1,
+                                                          "maxItems": 5,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 5
+                                                          }
+                                                        },
+                                                        "spots": {
+                                                          "maxItems": 11,
+                                                          "type": "array",
+                                                          "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "x": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              },
+                                                              "y": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 100
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "x",
+                                                              "y"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          }
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "formation"
+                                                      ],
+                                                      "additionalProperties": false
                                                     }
                                                   },
-                                                  "required": [
-                                                    "x",
-                                                    "y"
-                                                  ],
-                                                  "additionalProperties": false
-                                                }
+                                                  "at": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 5
+                                                  },
+                                                  "noDefault": {
+                                                    "type": "boolean",
+                                                    "const": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "saved",
+                                                  "at"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "bySize"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "saved": {
+                                              "maxItems": 5,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "formation": {
+                                                    "minItems": 1,
+                                                    "maxItems": 5,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 5
+                                                    }
+                                                  },
+                                                  "spots": {
+                                                    "maxItems": 11,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "x": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        },
+                                                        "y": {
+                                                          "type": "integer",
+                                                          "minimum": 0,
+                                                          "maximum": 100
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "x",
+                                                        "y"
+                                                      ],
+                                                      "additionalProperties": false
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "formation"
+                                                ],
+                                                "additionalProperties": false
                                               }
                                             },
-                                            "required": [
-                                              "formation"
-                                            ],
-                                            "additionalProperties": false
-                                          }
-                                        },
-                                        "at": {
-                                          "type": "integer",
-                                          "minimum": 0,
-                                          "maximum": 5
-                                        },
-                                        "noDefault": {
-                                          "type": "boolean",
-                                          "const": true
+                                            "at": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 5
+                                            },
+                                            "noDefault": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "saved",
+                                            "at"
+                                          ],
+                                          "additionalProperties": false
                                         }
-                                      },
-                                      "required": [
-                                        "saved",
-                                        "at"
-                                      ],
-                                      "additionalProperties": false
+                                      ]
                                     }
                                   },
                                   "required": [
