@@ -320,6 +320,7 @@ export function bestShown(ballots: readonly RankedBallot[], voices: Voices): Bes
  * tab opened before this release still shows the order and nothing to work a
  * ballot back from. Goes the release after the one that brings
  * `result.shown` (docs/roadmap.md).
+ * @deprecated Remove after 2027-01-14: tabs of builds before the release of 2026-12-15 read it.
  */
 export function bestOfBefore(shown: BestShown): BestOf {
   function empty(voice: BallotVoice): BestPart {

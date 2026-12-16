@@ -3,6 +3,7 @@ import js from '@eslint/js'
 import { includeIgnoreFile } from 'eslint/config'
 import formatjs from 'eslint-plugin-formatjs'
 import tseslint from 'typescript-eslint'
+import { deprecatedPlugin } from './scripts/eslint-deprecated.mjs'
 
 /*
  * A later block that sets the same rule REPLACES the earlier options for the
@@ -160,6 +161,25 @@ export default tseslint.config(
       '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
+    },
+  },
+  {
+    /*
+     * The deprecated mark (scripts/eslint-deprecated.mjs): kept for older
+     * builds, named with the day it goes.
+     */
+    files: ['**/*.{ts,tsx}'],
+    plugins: { deprecated: deprecatedPlugin },
+    rules: {
+      'deprecated/mark': 'error',
+      'deprecated/overdue': 'warn',
+    },
+  },
+  {
+    /* The server accepts what older builds send until the mark's day; the web app never uses it. */
+    files: ['packages/**/*.{ts,tsx}', 'apps/api/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-deprecated': 'off',
     },
   },
   { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },

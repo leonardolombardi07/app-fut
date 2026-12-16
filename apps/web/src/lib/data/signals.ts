@@ -10,8 +10,9 @@ import { changesPath, feedVersion, feedVersionParam } from '@repo/domain/wire'
 /*
  * Realtime (architecture.md 9): a signal names the resources that changed and
  * carries no data. The prototype uses a BroadcastChannel (this browser's other
- * tabs); the real API polls the change feed, an interim step (docs/backend.md
- * "Shape"). Only `subscribe` knows which.
+ * tabs); with the real API a live socket (AppSync Events in production,
+ * docs/backend.md "Signals") says when to ask the change feed, and polling
+ * the feed is the fallback. Only `subscribe` knows which.
  */
 
 const channelName = 'mock:signals'

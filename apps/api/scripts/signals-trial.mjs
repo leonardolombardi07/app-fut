@@ -1,7 +1,7 @@
 /*
- * The one-day trial of AWS AppSync Events against the checklist of
- * docs/design/data-loading.md section 7, on an Event API made from
- * signals/appsync-events.yaml. Run by the owner (it uses the publishing key);
+ * The one-day trial of AWS AppSync Events, done before production chose it
+ * (docs/design/data-loading.md section 7), on an Event API made from
+ * signals/appsync-events.yaml; kept to check a new Event API the same way. Run by the owner (it uses the publishing key);
  * it prints what it saw and never prints a key; only `phone` prints a link
  * holding a token for one throwaway trial channel.
  *
