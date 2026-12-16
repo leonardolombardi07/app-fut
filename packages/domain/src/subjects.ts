@@ -4,6 +4,7 @@ import { type ResourceName, type Row } from './contract'
 import { isPublished } from './public-view'
 import { RefusalReason } from './refusal-reason'
 import { calendarDay } from './schedule'
+import { rowAsRead } from './community'
 
 /*
  * Subjects (docs/design/data-loading.md sections 3, 4 and 14;
@@ -352,7 +353,8 @@ export function placementOf<Name extends ResourceName>(
       return only(...keys)
     }
     case 'availabilities': {
-      const availability = row as Row<'availabilities'>
+      /* A post of shape 18 names its owner `personId` and may come here unparsed (C30.15). */
+      const availability = rowAsRead('availabilities', row) as Row<'availabilities'>
       return only(subjectKey('me', availability.playerId))
     }
     case 'invites':

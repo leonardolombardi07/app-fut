@@ -25,7 +25,7 @@ import {
   Person as PersonRow,
   Photo,
   Player,
-  PlayerAvailability,
+  StoredAvailability,
   PlayerLink,
   PolicyOverride,
   Poll,
@@ -91,7 +91,7 @@ export const Seed = z.object({
   competitionPolls: z.array(CompetitionPoll),
   vouches: z.array(Vouch),
   openCalls: z.array(OpenCall),
-  availabilities: z.array(PlayerAvailability),
+  availabilities: z.array(StoredAvailability),
   reviews: z.array(Review),
   overrides: z.array(PolicyOverride),
   /* Nobody is seeded as invited: one tap in the add-player form makes one. */

@@ -1,0 +1,11 @@
+-- C30.15 learn release: a post that someone is free names a Person, stored as
+-- `playerId` until the write release names it `personId`. Only changes (rule 1)
+-- the scope check, to read either name from the body: it accepts every row the
+-- old one did and also a row of the write release's shape. No column is added,
+-- so the table is not rewritten. Added NOT VALID and validated in the next file,
+-- under a lock that lets reads and writes go on, dropped and added in one
+-- statement as in 20261211043333_person_player (hence the ignore comment below).
+-- Undone by: nothing to undo for the release before (it writes only `playerId`,
+-- which the new check accepts); else restore.
+-- squawk-ignore ban-drop-constraint
+ALTER TABLE "availabilities" DROP CONSTRAINT "availabilities_scope_check", ADD CONSTRAINT "availabilities_scope_check" CHECK (scope IS NOT DISTINCT FROM ('p:' || COALESCE(body #>> '{personId}', body #>> '{playerId}'))) NOT VALID;

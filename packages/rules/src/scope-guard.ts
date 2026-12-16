@@ -219,7 +219,8 @@ function placeOf(raw: Raw, resource: ResourceName, row: object): Place {
     return { ...inner, group: field(row, 'groupId') ?? inner.group }
   }
   if (resource === 'availabilities') {
-    return { person: field(row, 'playerId') }
+    /* Named `personId` from shape 18, `playerId` before (C30.15). */
+    return { person: field(row, 'personId') ?? field(row, 'playerId') }
   }
   if (resource === 'photos') {
     return { person: field(row, 'personId') ?? field(row, 'playerId') }

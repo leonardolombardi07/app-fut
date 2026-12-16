@@ -58,6 +58,7 @@ import {
   historyFilterOf,
   isHistoryResource,
   toldResources,
+  PersonId,
 } from '@repo/domain'
 import { admittedProbes, type Probes } from './probes'
 import { declaredFacts, type Facts } from './facts'
@@ -560,7 +561,7 @@ function mayUpload(db: Db, owner: MediaFileOwner, actor: Actor): ApiResponse | u
   const adminOf = membershipsOf(db)
     .filter((row) => mine.has(row.playerId) && row.role === 'admin')
     .flatMap((row) => db.get('groups', row.groupId) ?? [])
-  const person = namedOutside(actor)
+  const person = PersonId.parse(namedOutside(actor))
   const managerOf = db.rows('clubs').filter((club) => club.managers.includes(person))
   return mayEditVenue(venue, person, adminOf, managerOf)
     ? undefined

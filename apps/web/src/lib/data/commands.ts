@@ -86,6 +86,7 @@ import {
   sessionMatchSize,
   dayVenueIds,
   type DayToStart,
+  ApplicantId,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { stamp } from './match-log'
@@ -232,7 +233,10 @@ function reportGone(): Promise<boolean> {
 
 /** Asked about on screen before it is sent. */
 export function removeMember(input: { membershipId: string }): Promise<boolean> {
-  return send('removeMember', { membershipId: MembershipId.parse(input.membershipId) })
+  /* The command names the member by their Player (C30.15). */
+  const player = memberRow(input.membershipId)
+  if (player === undefined) return reportGone()
+  return send('removeMember', { playerId: player.id })
 }
 
 /**
@@ -321,7 +325,7 @@ export function setAttributes(input: {
   if (player === undefined || member === undefined) return Promise.resolve(reportStale())
   if (sameValue(member.attributes, attributes)) return Promise.resolve(true)
   const changeId = AttributeChangeId.parse(newId())
-  return sendWaiting('setAttributes', { membershipId, changeId, attributes }, [
+  return sendWaiting('setAttributes', { playerId: player.id, changeId, attributes }, [
     ...puts('attributeChanges', {
       id: changeId,
       groupId: member.groupId,
@@ -348,10 +352,12 @@ export function saveAttributes(input: {
   entries: readonly { membershipId: string; attributes: Attributes }[]
 }): Promise<boolean> {
   const groupId = GroupId.parse(input.groupId)
-  const next = input.entries.map((entry) => ({
-    membershipId: MembershipId.parse(entry.membershipId),
-    attributes: entry.attributes,
-  }))
+  const next = input.entries.flatMap((entry) => {
+    const player = memberRow(entry.membershipId)
+    return player === undefined ? [] : [{ playerId: player.id, attributes: entry.attributes }]
+  })
+  /* Someone who left meanwhile: all or none, as the save itself. */
+  if (next.length < input.entries.length) return reportGone()
   if (next.length === 0) return Promise.resolve(true)
   return send('saveAttributes', {
     groupId,
@@ -365,12 +371,11 @@ export function setPlaystyles(input: {
   membershipId: string
   playstyles: readonly AnyPlaystyle[]
 }): Promise<boolean> {
-  const membershipId = MembershipId.parse(input.membershipId)
   const next = [...input.playstyles]
-  const player = memberRow(membershipId)
+  const player = memberRow(input.membershipId)
   if (player === undefined) return Promise.resolve(reportStale())
   if (sameValue(player.playstyles ?? [], next)) return Promise.resolve(true)
-  return sendWaiting('setPlaystyles', { membershipId, playstyles: next }, [
+  return sendWaiting('setPlaystyles', { playerId: player.id, playstyles: next }, [
     ...puts('players', { ...player, playstyles: next }),
   ]).saved
 }
@@ -1420,8 +1425,10 @@ export function decideApplication(input: {
   /** For a call that pays: the price on screen, refused by the server if it changed. */
   price?: Centavos
 }): Promise<boolean> {
+  const { playerId, ...rest } = input
   return send('decideApplication', {
-    ...input,
+    ...rest,
+    applicantId: ApplicantId.parse(playerId),
     attendanceId: AttendanceId.parse(newId()),
     membershipId: MembershipId.parse(newId()),
     teamId: TeamId.parse(newId()),
@@ -1430,7 +1437,11 @@ export function decideApplication(input: {
 
 /** Only someone who posted that they are free can be invited. */
 export function inviteToCall(input: { callId: string; playerId: string }): Promise<boolean> {
-  return send('inviteToCall', input)
+  /* Who posted that they are free: a Person (an availability's `playerId`). */
+  return send('inviteToCall', {
+    callId: OpenCallId.parse(input.callId),
+    personId: PersonId.parse(input.playerId),
+  })
 }
 
 /** Yes at another price (`asks`) books nothing: the group answers the counter-offer. */
@@ -1506,7 +1517,7 @@ export async function addExistingPerson(input: {
 }): Promise<'invited' | undefined> {
   const invited = await send('inviteToGroup', {
     groupId: GroupId.parse(input.groupId),
-    playerId: PlayerId.parse(input.playerId),
+    personId: PersonId.parse(input.playerId),
     membershipId: MembershipId.parse(newId()),
     role: input.role,
     ...(input.code === undefined ? {} : { code: input.code }),
@@ -1533,7 +1544,7 @@ export async function offerPlayer(input: {
   return send('inviteToGroup', {
     invitationId: GroupInvitationId.parse(newId()),
     groupId: GroupId.parse(input.groupId),
-    playerId: PlayerId.parse(input.personId),
+    personId: PersonId.parse(input.personId),
     membershipId: MembershipId.parse(newId()),
     linkPlayerId: PlayerId.parse(input.linkPlayerId),
     role: input.role,

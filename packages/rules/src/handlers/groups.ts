@@ -50,11 +50,12 @@ import {
   uploadUsers,
   UsualSlots,
   whoSomeoneIs,
+  renamedValue,
 } from '@repo/domain'
 import {
   departureOf,
   endMembership,
-  membershipById,
+  memberNamed,
   newMemberPlayer,
   ownPlayerIn,
   personAsPlayer,
@@ -601,7 +602,7 @@ export const groupsHandlers = {
     }
   },
   removeMember(ctx, input) {
-    const membership = found(membershipById(ctx.db, input.membershipId), 'Member')
+    const membership = found(memberNamed(ctx.db, input), 'Member')
     allow(ctx, membership.groupId, 'roster.edit')
     if (inCharge(ctx.db, membership) && adminCount(ctx, membership.groupId) === 1) {
       refuse('conflict', 'A group needs at least one organizer', {
@@ -616,7 +617,10 @@ export const groupsHandlers = {
     endMembership(ctx.db, membership, ctx.now)
   },
   restoreMember(ctx, input) {
-    const departure = found(departureOf(ctx.db, input.membershipId), 'Removed member')
+    const departure = found(
+      departureOf(ctx.db, renamedValue(input.playerId, input.membershipId)),
+      'Removed member',
+    )
     allow(ctx, departure.groupId, 'roster.edit')
     const back = membershipsOf(ctx.db).some(
       (row) => row.groupId === departure.groupId && row.playerId === departure.playerId,
@@ -961,7 +965,7 @@ export const groupsHandlers = {
     }
   },
   setAttributes(ctx, input) {
-    const membership = found(membershipById(ctx.db, input.membershipId), 'Member')
+    const membership = found(memberNamed(ctx.db, input), 'Member')
     const actor = allow(ctx, membership.groupId, 'ratings.edit')
     refuseTakenId(ctx, 'attributeChanges', input.changeId)
     const attributes = writtenAttributes(
@@ -986,7 +990,7 @@ export const groupsHandlers = {
     const actor = allow(ctx, input.groupId, 'ratings.edit')
     /* All or none: every entry is checked before anything is written. */
     const memberships = input.entries.map((entry) => {
-      const membership = found(membershipById(ctx.db, entry.membershipId), 'Member')
+      const membership = found(memberNamed(ctx.db, entry), 'Member')
       if (membership.groupId !== input.groupId) {
         refuse('invalid', 'Every member must be of the group')
       }
@@ -1020,7 +1024,7 @@ export const groupsHandlers = {
     })
   },
   setPlaystyles(ctx, input) {
-    const membership = found(membershipById(ctx.db, input.membershipId), 'Member')
+    const membership = found(memberNamed(ctx.db, input), 'Member')
     allow(ctx, membership.groupId, 'ratings.edit')
     putMembership(ctx.db, { ...membership, playstyles: input.playstyles })
   },
@@ -1254,7 +1258,12 @@ export const groupsHandlers = {
         refuse('conflict', 'Someone is linked to this player', { id: 'linked', subject: 'player' })
     }
     /* Offering a Player to someone already in the group is how the person confirms a join (section 3.9). */
-    const player = reachedPerson(ctx, input, offered !== undefined)
+    const asked = {
+      groupId: input.groupId,
+      playerId: PlayerId.parse(renamedValue(input.personId, input.playerId)),
+      ...(input.code === undefined ? {} : { code: input.code }),
+    }
+    const player = reachedPerson(ctx, asked, offered !== undefined)
     if (joinWayOf(player) !== 'invitation') refuse('invalid', 'Nobody to ask: add them')
     if (ctx.db.get('groupInvitations', input.invitationId)) {
       refuse('conflict', 'This invitation id is taken', { id: 'alreadySaved' })

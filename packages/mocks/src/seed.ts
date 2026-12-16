@@ -47,6 +47,7 @@ import {
   defaultRotationRules,
   resourceNames,
   pollClosesAt,
+  type PlayerAvailability,
 } from '@repo/domain'
 import { type z } from 'zod'
 import { Seed, type SeedInput } from '@repo/rules/store-shape'
@@ -64,7 +65,6 @@ import { spreadOverall, storeOveralls } from '@repo/rules/stored-overall'
  * championship and network activity. Ids are fixed and all dates derive from
  * `now`, so the same `now` always produces the same data.
  */
-
 
 const minute = 60_000
 const hour = 60 * minute
@@ -2190,10 +2190,10 @@ export function createSeed(now: Date): Seed {
   function freeToPlay(
     key: string,
     hoursAgo: number,
-    post: Pick<SeedInput['availabilities'][number], 'role' | 'weekdays' | 'periods' | 'area'> & {
+    post: Pick<z.input<typeof PlayerAvailability>, 'role' | 'weekdays' | 'periods' | 'area'> & {
       note?: string
     },
-  ): SeedInput['availabilities'][number] {
+  ): z.input<typeof PlayerAvailability> {
     const posted = nowMs - hoursAgo * hour
     return {
       id: `available-${key}`,

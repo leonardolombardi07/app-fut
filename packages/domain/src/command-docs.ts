@@ -47,13 +47,13 @@ export const commandDocs = {
   },
   removeMember: {
     description:
-      "Removes a member from a group: their player there is marked as having left, with its history. Organizers only. Refused for the group's last organizer. Only the operator puts it back, on request.",
+      "Removes a member from a group: their player there is marked as having left, with its history. Organizers only. Refused for the group's last organizer. Only the operator puts it back, on request. Name the member by playerId (membershipId is its old name, accepted until 2027-01-17).",
     trust: true,
     destructive: true,
   },
   restoreMember: {
     description:
-      'Operator only, on request (backend.mjs restore): refused to assistants and to POST /commands. Puts back a member removed with removeMember, exactly as it was (role, billing, ratings), as an organizer of the group. Refused if the person is already in the group again.',
+      'Operator only, on request (backend.mjs restore): refused to assistants and to POST /commands. Puts back a member removed with removeMember, exactly as it was (role, billing, ratings), as an organizer of the group. Refused if the person is already in the group again. Name the member by playerId (membershipId is its old name, accepted until 2027-01-17).',
     trust: true,
     undoneBy: 'removeMember',
   },
@@ -115,15 +115,15 @@ export const commandDocs = {
   },
   setAttributes: {
     description:
-      "Replaces one member's rating attributes in a group and appends a change record (before and after). Use saveAttributes to save many members at once. Organizers only. New ids: changeId.",
+      "Replaces one member's rating attributes in a group and appends a change record (before and after). Use saveAttributes to save many members at once. Organizers only. Name the member by playerId (membershipId is its old name, accepted until 2027-01-17). New ids: changeId.",
   },
   saveAttributes: {
     description:
-      "Saves many members' rating attributes in one group at once, all or none, each logged as a change in one batch. Use setAttributes for a single member. Organizers only. Every member must belong to the group. New ids: batchId, entries[].changeId.",
+      "Saves many members' rating attributes in one group at once, all or none, each logged as a change in one batch. Use setAttributes for a single member. Organizers only. Every member must belong to the group; name each by playerId (membershipId is its old name, accepted until 2027-01-17). New ids: batchId, entries[].changeId.",
   },
   setPlaystyles: {
     description:
-      'Replaces the list of playstyles a member is known for in the group. Organizers only.',
+      'Replaces the list of playstyles a member is known for in the group. Organizers only. Name the member by playerId (membershipId is its old name, accepted until 2027-01-17).',
   },
   setTie: {
     description:
@@ -205,13 +205,13 @@ export const commandDocs = {
   },
   addClubManager: {
     description:
-      'Makes another player a manager of a club, letting them edit its claimed venues and answer bookings. Only an existing manager of that club. No effect if they already are one.',
+      'Makes another person a manager of a club, letting them edit its claimed venues and answer bookings. Only an existing manager of that club. No effect if they already are one. Name them by personId (playerId is its old name, accepted until 2027-01-17; a Player there stands for its Person).',
     trust: true,
     undoneBy: 'removeClubManager',
   },
   removeClubManager: {
     description:
-      "Takes away a player's manager role at a club; a manager may also step down themself. Only a manager of that club. Refused when it would leave the club with no manager.",
+      "Takes away a player's manager role at a club; a manager may also step down themself. Only a manager of that club. Refused when it would leave the club with no manager. Name them by personId (playerId is its old name, accepted until 2027-01-17; a Player there stands for its Person).",
     trust: true,
     destructive: true,
     undoneBy: 'addClubManager',
@@ -680,14 +680,14 @@ export const commandDocs = {
   },
   decideApplication: {
     description:
-      "Accepts or declines a pending application to a call. Accepting books a session place, puts the player on the team's bench, or enters their team, making them a group guest if needed. Organizers only. Refused if full, already answered, or the price changed. New ids: attendanceId, membershipId, teamId.",
+      "Accepts or declines a pending application to a call. Accepting books a session place, puts the player on the team's bench, or enters their team, making them a group guest if needed. Organizers only. Refused if full, already answered, or the price changed. Name the applicant by applicantId, as the call lists them (playerId is its old name, accepted until 2027-01-17). New ids: attendanceId, membershipId, teamId.",
     money: true,
     trust: true,
     undoneBy: 'withdrawApplication',
   },
   inviteToCall: {
     description:
-      'Invites a player to a call for players, adding an invitation they answer with answerInvitation. Organizers only. Only players with an open availability post; never minors; refused on a closed call or a call for teams. Does nothing if the player already applied or was invited.',
+      'Invites a player to a call for players, adding an invitation they answer with answerInvitation. Organizers only. Only players with an open availability post; never minors; refused on a closed call or a call for teams. Does nothing if the player already applied or was invited. Name the person by personId, as their post does (playerId is its old name, accepted until 2027-01-17; a Player there stands for its Person).',
     trust: true,
     undoneBy: 'withdrawApplication',
   },
@@ -700,7 +700,7 @@ export const commandDocs = {
   },
   withdrawApplication: {
     description:
-      'Takes back a pending request (the player themself), an invitation (organizers), or an accepted session place before the session starts (either); the spot reopens and a booked attendance becomes out. Money already recorded stays. Not for team entries or championship rosters.',
+      'Takes back a pending request (the player themself), an invitation (organizers), or an accepted session place before the session starts (either); the spot reopens and a booked attendance becomes out. Money already recorded stays. Not for team entries or championship rosters. Name the applicant by applicantId, as the call lists them (playerId is its old name, accepted until 2027-01-17).',
     trust: true,
     destructive: true,
     undoneBy: 'applyToCall',
@@ -905,7 +905,7 @@ export const commandDocs = {
   },
   inviteToGroup: {
     description:
-      'Asks someone who has an account to join a group, as a member unless a role is given; they join only by accepting. Organizers only. Refused for someone without an account (added with addPlayers), anyone unreachable, while an invitation waits, or soon after they declined. New ids: invitationId, membershipId.',
+      'Asks someone who has an account to join a group, as a member unless a role is given; they join only by accepting. Organizers only. Refused for someone without an account (added with addPlayers), anyone unreachable, while an invitation waits, or soon after they declined. Name them by personId (playerId is its old name, accepted until 2027-01-17). New ids: invitationId, membershipId.',
     trust: true,
     undoneBy: 'withdrawGroupInvitation',
   },

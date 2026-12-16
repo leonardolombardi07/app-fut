@@ -13,6 +13,7 @@ import {
   SessionId,
   VenueId,
   VenueMediaId,
+  PersonId,
 } from './ids'
 import { Markdown } from './markdown'
 import { MatchMinute, effectiveEvents, type Match, type MatchEvent, type PlayEvent } from './match'
@@ -193,7 +194,8 @@ export const Media = z.object({
   match: MediaMatch.optional(),
   /** Who is in it. Never a minor (`mayBeTagged`). */
   players: MediaPlayers,
-  addedBy: PlayerId,
+  /** The Person who put it up (never re-pointed with the group's Players). */
+  addedBy: PersonId,
   addedAt: Instant,
   /** Taken down: kept so it can be put back, and shown nowhere. */
   removedAt: Instant.optional(),
@@ -212,7 +214,7 @@ export function mayBeTagged(player: Pick<Player, 'ageBand' | 'adultFrom'>, at: I
 /** Whether someone may change or take down a media item: who added it, and the organizers. */
 export function mayEditMedia(
   standing: Standing,
-  actor: PlayerId,
+  actor: PersonId,
   media: Pick<Media, 'addedBy'>,
 ): boolean {
   return can(standing, 'media.manage') || (can(standing, 'media.add') && media.addedBy === actor)
@@ -369,7 +371,8 @@ export const VenueMedia = z.object({
   courtId: CourtId.optional(),
   source: MediaSource,
   caption: VenueMediaCaption.optional(),
-  addedBy: PlayerId,
+  /** The Person who put it up. */
+  addedBy: PersonId,
   addedAt: Instant,
   /** Taken down: kept so it can be put back, and shown nowhere. */
   removedAt: Instant.optional(),

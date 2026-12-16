@@ -1,4 +1,4 @@
-import { CourtId, PlayerId, VenueId, type ResourceName, type Row } from '@repo/domain'
+import { CourtId, PersonId, PlayerId, VenueId, type ResourceName, type Row } from '@repo/domain'
 import { type Probes } from './probes'
 import { type Db } from './db'
 import { hiddenOf, isHidden } from './deletions'
@@ -92,7 +92,9 @@ export function memoryProbes(db: Db): Probes {
         adminOf: membershipsOf(db)
           .filter((membership) => mine.has(membership.playerId) && membership.role === 'admin')
           .flatMap((membership) => db.get('groups', membership.groupId) ?? []),
-        managerOf: db.rows('clubs').filter((club) => club.managers.includes(namedOutside(actor))),
+        managerOf: db
+          .rows('clubs')
+          .filter((club) => club.managers.includes(PersonId.parse(namedOutside(actor)))),
       }
     },
   }

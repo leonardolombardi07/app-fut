@@ -4,6 +4,7 @@ import {
   idsNamedBy,
   rowKey,
   scopeOf,
+  StoredAvailability,
   type CommandName,
   type GroupId,
   type Instant,
@@ -240,7 +241,12 @@ export class ScopedCopy {
     const before = this.answered.size + this.keysKnown.size + this.processed.size
     if (answer.kind === 'rows') {
       for (const found of answer.rows) {
-        this.table(found.resource).set(rowKey(found.resource, found.row), { row: found.row })
+        /* Rows come unparsed: a post of shape 18 is read under the old name (C30.15). */
+        const row =
+          found.resource === 'availabilities'
+            ? (StoredAvailability.safeParse(found.row).data ?? found.row)
+            : found.row
+        this.table(found.resource).set(rowKey(found.resource, row), { row })
       }
       for (const deletion of answer.deletions) {
         this.deletions.set(`${deletion.kind}\u0000${deletion.id}`, deletion)

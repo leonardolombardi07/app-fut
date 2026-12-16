@@ -157,6 +157,7 @@ import {
   sourceQuery,
   foldCallRows,
   foldPollRows,
+  PersonId,
 } from '@repo/domain'
 import { type Db } from './db'
 import { dayBothWereThere } from './repoint'
@@ -1955,7 +1956,7 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
         bookings: [],
       }
     }
-    const person = namedOutside(actor)
+    const person = PersonId.parse(namedOutside(actor))
     const { claim } = venue
     const club =
       claim.kind === 'claimed'
@@ -1972,7 +1973,7 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
       venue,
       club,
       manages: managesVenue(venue, managerOf),
-      editable: mayEditVenue(venue, PlayerId.parse(actor), adminOf, managerOf),
+      editable: mayEditVenue(venue, PersonId.parse(actor), adminOf, managerOf),
       changes: ctx
         .rows('venueChanges')
         .filter((row) => row.venueId === venue.id)
@@ -1987,7 +1988,7 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
     const venue = ctx.rows('venues').find((row) => row.id === input.venueId)
     if (!venue) refuse('notFound', 'No such venue')
     const reader = ctx.reader()
-    const person = namedOutside(actor)
+    const person = PersonId.parse(namedOutside(actor))
     const manages = managesVenue(
       venue,
       ctx.rows('clubs').filter((club) => club.managers.includes(person)),

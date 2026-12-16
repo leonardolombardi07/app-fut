@@ -198,7 +198,9 @@ export function erasedRecently(lines: readonly PlayerLink[], at: Instant): boole
  * button all ask this.
  */
 export function idErased(lines: readonly PlayerLink[], id: string): boolean {
-  return lines.some((line) => line.kind === 'unlinked' && line.erased === true && line.personId === id)
+  return lines.some(
+    (line) => line.kind === 'unlinked' && line.erased === true && line.personId === id,
+  )
 }
 
 /*

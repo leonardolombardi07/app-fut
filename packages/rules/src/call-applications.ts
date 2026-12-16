@@ -1,5 +1,7 @@
 import {
   applicationKey,
+  idErased,
+  PlayerId,
   applicationRowsOf,
   keepsApplicationRows,
   withApplications,
@@ -121,6 +123,125 @@ export function applicationsToRows(db: Db): ('openCalls' | 'callApplications')[]
     }
     db.put('openCalls', withoutApplications(call))
     touched.add('openCalls')
+  }
+  return [...touched]
+}
+
+/**
+ * Who an applicant id stands for (C30.15): a Player with someone behind it is
+ * that Person, since a call is answered by a person; a Person, or a guest's
+ * Player with nobody behind it, is itself. Older builds and invitations name
+ * a Player where the call now names its Person.
+ */
+export function applicantOf(db: Db, id: string): string {
+  return db.get('players', id)?.personId ?? id
+}
+
+/** Whether two applicant ids are one applicant, whichever of a person's ids each is. */
+export function sameApplicant(db: Db, a: string, b: string): boolean {
+  return a === b || applicantOf(db, a) === applicantOf(db, b)
+}
+
+/** `call` with each applicant id passed through `to`. */
+function renamedApplicants(call: OpenCall, to: (id: PlayerId) => PlayerId): OpenCall {
+  if (call.kind === 'competitionEntry') {
+    return {
+      ...call,
+      applications: call.applications.map((held) => ({ ...held, playerId: to(held.playerId) })),
+    }
+  }
+  return {
+    ...call,
+    applications: call.applications.map((held) => ({ ...held, playerId: to(held.playerId) })),
+  }
+}
+
+/** What the mapping does with one applicant id (C30.15). */
+type Mapped = { kind: 'keep' } | { kind: 'map'; to: string } | { kind: 'unknown' }
+
+/**
+ * A Person stays; a Player with someone behind it becomes that Person; a
+ * guest's Player with nobody behind it stays, as does an erased person's id
+ * (their row is gone and their open applications were withdrawn with it):
+ * one in `erased`, or named by a line of the log of links that ended for
+ * good. Any other id names nobody.
+ */
+function mapped(db: Db, erased: ReadonlySet<string>, id: string): Mapped {
+  if (db.get('people', id) !== undefined) return { kind: 'keep' }
+  const player = db.get('players', id)
+  if (player?.personId !== undefined) {
+    return player.personId === id ? { kind: 'keep' } : { kind: 'map', to: player.personId }
+  }
+  if (erased.has(id) || idErased(db.rows('playerLinks'), id)) return { kind: 'keep' }
+  if (player !== undefined) return { kind: 'keep' }
+  return { kind: 'unknown' }
+}
+
+/**
+ * The row upgrade that makes every applicant a Person where there is one
+ * (C30.15): a Player invited by an older build, or named by its Player id,
+ * is stored as the Person behind it, so a call names whoever answers it. It
+ * runs just before `applicationsToRows`, in the release that raises
+ * `rowShape.writes` to 17, so no row ever keys a Player id that stands for a
+ * Person. Written with C30.15's learn release and listed by none yet.
+ *
+ * `erased` is every Person erased so far, as the API's log of `erasePerson`
+ * commands names them: someone erased with no Player in any group leaves no
+ * line of links, and the store keeps no row of theirs.
+ *
+ * It stops before it writes, naming the call and the id, on an applicant
+ * that is neither a Person, a Player nor an erased person, and on two
+ * applicants of one call who would become one Person. Run twice, the second
+ * finds nothing to map. Reads calls of either mode.
+ */
+export function applicantsToPeople(
+  db: Db,
+  erased: ReadonlySet<string>,
+): ('openCalls' | 'callApplications')[] {
+  const calls = heldCalls(db, db.rows('openCalls'))
+  const unknown: string[] = []
+  const twice: string[] = []
+  for (const call of calls) {
+    const seen = new Map<string, string>()
+    for (const held of call.applications) {
+      const next = mapped(db, erased, held.playerId)
+      if (next.kind === 'unknown') unknown.push(`${call.id} ${held.playerId}`)
+      const person = next.kind === 'map' ? next.to : held.playerId
+      const other = seen.get(person)
+      if (other === undefined) seen.set(person, held.playerId)
+      else twice.push(`${call.id} ${other} ${held.playerId} -> ${person}`)
+    }
+  }
+  if (unknown.length > 0) {
+    throw new Error(
+      `Applicants to people: applicants who are neither a Person nor a Player, writing nothing: ${unknown.join('; ')}`,
+    )
+  }
+  if (twice.length > 0) {
+    throw new Error(
+      `Applicants to people: two applicants of one call are one Person, writing nothing: ${twice.join('; ')}`,
+    )
+  }
+  const touched = new Set<'openCalls' | 'callApplications'>()
+  function to(id: PlayerId): PlayerId {
+    const next = mapped(db, erased, id)
+    return next.kind === 'map' ? PlayerId.parse(next.to) : id
+  }
+  for (const call of calls) {
+    const changed = call.applications.some((held) => to(held.playerId) !== held.playerId)
+    if (!changed) continue
+    const stored = db.get('openCalls', call.id)
+    if (stored !== undefined && keepsApplicationRows(stored)) {
+      /* A row's key ends with its applicant: the old row goes, the new one is written. */
+      for (const row of rowsOf(db, call.id)) {
+        if (mapped(db, erased, row.applicantId).kind === 'map')
+          db.remove('callApplications', applicationKey(row))
+      }
+      touched.add('callApplications')
+    } else {
+      touched.add('openCalls')
+    }
+    storeCall(db, renamedApplicants(call, to))
   }
   return [...touched]
 }

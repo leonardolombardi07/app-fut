@@ -154,7 +154,11 @@ export function socketTold(subject: string, version: number): void {
  * a restored store, an API from before subjects): versions may have started
  * over, so what the socket told is forgotten and coverage starts again.
  */
-export function pollAnswered(askedAt: number, seq: number, moved: readonly Moved[] | undefined): void {
+export function pollAnswered(
+  askedAt: number,
+  seq: number,
+  moved: readonly Moved[] | undefined,
+): void {
   if (!socketOpen) return
   if (moved === undefined) {
     toldBySocket.clear()

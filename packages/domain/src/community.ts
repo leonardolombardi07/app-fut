@@ -280,6 +280,33 @@ export const PlayerAvailability = z.object({
 })
 export type PlayerAvailability = z.infer<typeof PlayerAvailability>
 
+/**
+ * A post as the store holds it (C30.15, shape 18): whose it is is a Person,
+ * named `personId` by the release that writes shape 18 and `playerId` before.
+ * Until that release it is read under the old name, so every reader keeps the
+ * one shape.
+ */
+export const StoredAvailability = z.preprocess(
+  (row: unknown) =>
+    typeof row === 'object' && row !== null && 'personId' in row
+      ? Object.fromEntries(
+          Object.entries(row).map(([key, value]) => [key === 'personId' ? 'playerId' : key, value]),
+        )
+      : row,
+  PlayerAvailability,
+)
+
+/**
+ * A stored row as code that takes rows unparsed reads it (the API's caches,
+ * C30.15): a post of shape 18 under the old name; any other row as it is.
+ */
+export function rowAsRead(resource: string, row: unknown): unknown {
+  if (resource !== 'availabilities' || typeof row !== 'object' || row === null) return row
+  if (!('personId' in row)) return row
+  const parsed = StoredAvailability.safeParse(row)
+  return parsed.success ? parsed.data : row
+}
+
 /** How long a post stays up unless withdrawn. */
 export const availabilityDays = 14
 

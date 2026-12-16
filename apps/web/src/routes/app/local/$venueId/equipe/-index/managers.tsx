@@ -1,4 +1,11 @@
-import { displayName, membershipOfPlayer, type Club, type PlayerId, type Venue } from '@repo/domain'
+import {
+  displayName,
+  membershipOfPlayer,
+  type Club,
+  PlayerId,
+  type Venue,
+  PersonId,
+} from '@repo/domain'
 import { UserMinus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -70,7 +77,7 @@ export function Managers({
     })
   }
   const candidates = [...players.values()]
-    .filter((player) => known.has(player.id) && !club.managers.includes(player.id))
+    .filter((player) => known.has(player.id) && !club.managers.includes(PersonId.parse(player.id)))
     .sort((a, b) => displayName(a).localeCompare(displayName(b)))
 
   return (
@@ -84,7 +91,8 @@ export function Managers({
       <Card className="py-1">
         <ul className="divide-y divide-border" data-testid="venue-managers">
           {club.managers.map((id) => {
-            const player = players.get(id)
+            /* A manager is a Person, listed as the Player of today's shape that shares their id. */
+            const player = players.get(PlayerId.parse(id))
             if (!player) return null
             const name = displayName(player)
             return (
@@ -92,7 +100,7 @@ export function Managers({
                 <PlayerAvatar player={player} size="sm" />
                 <p className="min-w-0 flex-1 truncate font-semibold">
                   {name}
-                  {id === viewer.playerId ? (
+                  {id === PersonId.parse(viewer.playerId) ? (
                     <span className="font-normal text-text-muted">
                       {space}
                       <FormattedMessage id="venue.managers.you" />
@@ -105,7 +113,7 @@ export function Managers({
                     disabled={sending}
                     data-testid="manager-remove"
                     onClick={() => {
-                      run(removeClubManager({ clubId: club.id, playerId: id }))
+                      run(removeClubManager({ clubId: club.id, personId: id }))
                     }}
                   >
                     <UserMinus aria-hidden="true" className="size-5" />
@@ -125,7 +133,7 @@ export function Managers({
           data-testid="manager-add"
           options={candidates.map((player) => ({ value: player.id, label: displayName(player) }))}
           onValueChange={(playerId) => {
-            run(addClubManager({ clubId: club.id, playerId }))
+            run(addClubManager({ clubId: club.id, personId: PersonId.parse(playerId) }))
           }}
         />
       ) : null}
