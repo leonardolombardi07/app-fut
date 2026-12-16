@@ -413,7 +413,9 @@ function copiedFrom(
  * Join two Players of one group (design section 3.9): every row of the
  * group naming `merge` names `keep`, and `merge` goes. Refused when they met
  * on one day. `keep` keeps the better standing of the two (a member over one
- * who left over a visitor) and its own view.
+ * who left over a visitor) and its own view. Both members, it keeps the
+ * higher role of the two: an organizer who takes a record of themself stays
+ * one, and no one gets a role neither Player held.
  */
 function joinPlayers(
   ctx: Context,
@@ -441,7 +443,7 @@ function joinPlayers(
             ? { attributes: merge.attributes }
             : {}),
         }
-      : kept
+      : withRoleOf(kept, merge)
   ctx.db.put('players', next)
   ctx.db.remove('players', merge.id)
   /* After the repoint, which would otherwise rename the line's `merged` too. */
@@ -455,6 +457,17 @@ function joinPlayers(
     ...who,
   })
   return next
+}
+
+const roleRank = { admin: 0, member: 1, guest: 2 } as const
+
+/** `keep` with the role of `merge` when both are members and that role is higher. */
+function withRoleOf(keep: Player, merge: Player): Player {
+  const standing = keep.standing
+  const other = merge.standing
+  if (standing?.kind !== 'member' || other?.kind !== 'member') return keep
+  if (roleRank[other.role] >= roleRank[standing.role]) return keep
+  return { ...keep, standing: { ...standing, role: other.role } }
 }
 
 /**
