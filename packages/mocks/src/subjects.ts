@@ -49,6 +49,10 @@ import {
   type Wrote,
   GroupTimeZone,
   defaultTimeZone,
+  foldPollRows,
+  keepsBallotRows,
+  pollOfBallotKey,
+  type Ballot,
 } from '@repo/domain'
 import { type Db } from './db'
 import { hiddenOf, isHidden, visibleRows, type Hidden } from './deletions'
@@ -249,6 +253,8 @@ function cut(
   resource: ResourceName,
   rows: readonly unknown[],
 ): unknown[] {
+  /* A ballot row never travels: its poll does, folded and cut (`foldingBallots`). */
+  if (resource === 'ballots') return []
   if (!readsAny(reader, opening, kind, context, resource)) return []
   const group = context.group
   const role = group === undefined ? undefined : roleIn(reader, group.id)
@@ -357,6 +363,7 @@ function goneFor(
 ): Record<string, string[]> {
   const out: Record<string, string[]> = {}
   for (const resource of subjectContent[kind]) {
+    if (resource === 'ballots') continue
     const keys = gone[resource]
     if (
       keys !== undefined &&
@@ -572,6 +579,8 @@ export type SubjectSource = {
   ) => Promise<(SubjectChange[] | undefined)[]>
   /** The rows with these keys, by resource, as they are now, deleted ones left out. */
   byKeys: (wanted: ReadonlyMap<ResourceName, readonly string[]>) => Promise<RowsBy>
+  /** The ballot rows of these polls (C30.11), deleted ones left out: folded into them, never sent. */
+  ballotsOf: (pollIds: readonly string[]) => Promise<Row<'ballots'>[]>
   /** The Players these People are, in every group. */
   playersOf: (persons: readonly string[]) => Promise<Row<'players'>[]>
   /** The directory's rows changed after `since` (venues, clubs, their media). */
@@ -929,8 +938,12 @@ export async function wroteFor(
 export async function wroteForEach(
   source: SubjectSource,
   reader: SubjectReader,
-  batch: readonly (readonly WroteUncut[])[],
+  written: readonly (readonly WroteUncut[])[],
 ): Promise<Wrote[][]> {
+  /* Ballots told through their polls first: what follows reads only what a reader may get. */
+  const batch = await Promise.all(
+    written.map((entries) => Promise.all(entries.map((entry) => foldWrote(source, entry)))),
+  )
   const flat = batch.flat()
   if (flat.length === 0) return batch.map(() => [])
   const opened = await openAll(
@@ -1342,7 +1355,7 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
     const group = visible('groups', competition.groupId)
     return group === undefined ? undefined : { group, competition }
   }
-  return {
+  return foldingBallots({
     epoch: log.epoch,
     heads: (keys) => Promise.resolve(new Map(keys.map((key) => [key, log.head(key)]))),
     contexts: (refs) => Promise.resolve(refs.map((ref) => contextOf(ref.kind, ref.id))),
@@ -1461,7 +1474,152 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
         )
       return Promise.resolve(keyed.slice(0, limit).map((entry) => entry.row))
     },
+    ballotsOf(pollIds) {
+      const wanted = new Set(pollIds)
+      return Promise.resolve(
+        db
+          .rows('ballots')
+          .filter((row) => wanted.has(row.pollId) && !isHidden('ballots', row, hidden)),
+      )
+    },
+  })
+}
+
+/*
+ * Ballot rows never travel (C30.11): every answer built from a source sends
+ * a poll with its ballots in its array, as before shape 16, and the reader's
+ * cut (`pollAsRead`) keeps only their own. `foldingBallots` is the one place
+ * that does it, for the mock's source and the API's alike: rows read whole
+ * fold the subject's own ballot rows in; rows read by key, a history's days
+ * and a command's `wrote` ask `ballotsOf`; and a ballot written or withdrawn
+ * since a device's version is told as a change of its poll.
+ */
+
+const pollResources = ['polls', 'competitionPolls'] as const
+
+function rowPollIds(rows: RowsBy): string[] {
+  const ids: string[] = []
+  for (const resource of pollResources) {
+    for (const poll of (rows.get(resource) ?? []) as (Row<'polls'> | Row<'competitionPolls'>)[]) {
+      if (keepsBallotRows(poll)) ids.push(poll.id)
+    }
   }
+  return ids.sort()
+}
+
+/** `rows` with its polls' ballots folded in and no ballot row left. */
+async function foldRows(source: SubjectSource, rows: RowsBy, held?: Ballot[]): Promise<RowsBy> {
+  const out: RowsBy = new Map(rows)
+  out.delete('ballots')
+  const ids = rowPollIds(out)
+  if (ids.length === 0) return out
+  const ballots = held ?? (await source.ballotsOf(ids))
+  for (const resource of pollResources) {
+    const list = out.get(resource)
+    if (list !== undefined) out.set(resource, foldPollRows(resource, list, ballots))
+  }
+  return out
+}
+
+/** A list of changes with each ballot's change told as its poll's, and no ballot change left. */
+async function pollChanges(
+  source: SubjectSource,
+  lists: readonly (SubjectChange[] | undefined)[],
+): Promise<(SubjectChange[] | undefined)[]> {
+  const polls = new Set<string>()
+  for (const list of lists) {
+    for (const change of list ?? []) {
+      if (change.resource === 'ballots') polls.add(pollOfBallotKey(change.key))
+    }
+  }
+  if (polls.size === 0) return [...lists]
+  const ids = [...polls].sort()
+  const found = await source.byKeys(new Map(pollResources.map((resource) => [resource, ids])))
+  const resourceOf = new Map<string, ResourceName>()
+  for (const resource of pollResources) {
+    for (const row of found.get(resource) ?? [])
+      resourceOf.set(rowKey(resource, row as never), resource)
+  }
+  return lists.map((list) => {
+    if (list === undefined) return undefined
+    const out: SubjectChange[] = []
+    const seen = new Set<string>()
+    function add(change: SubjectChange): void {
+      const at = `${change.resource}\u0000${change.key}`
+      if (seen.has(at)) return
+      seen.add(at)
+      out.push(change)
+    }
+    for (const change of list) {
+      if (change.resource !== 'ballots') {
+        add(change)
+        continue
+      }
+      const poll = pollOfBallotKey(change.key)
+      const resource = resourceOf.get(poll)
+      /* A poll gone with its day or championship is told by that deletion. */
+      if (resource !== undefined) add({ resource, key: poll, gone: false })
+    }
+    return out
+  })
+}
+
+/** A command's `wrote` with ballots told through their polls, folded as a read would send them. */
+export async function foldWrote(source: SubjectSource, entry: WroteUncut): Promise<WroteUncut> {
+  const ballots = (entry.changed.ballots ?? []) as Ballot[]
+  const withdrawn = entry.gone.ballots ?? []
+  const touched = new Set<string>([
+    ...ballots.map((ballot) => ballot.pollId),
+    ...withdrawn.map(pollOfBallotKey),
+  ])
+  const changed: Record<string, unknown[]> = { ...entry.changed }
+  const gone: Record<string, string[]> = { ...entry.gone }
+  delete changed.ballots
+  delete gone.ballots
+  for (const resource of pollResources) {
+    for (const row of (changed[resource] ?? []) as { id: string }[]) touched.delete(row.id)
+  }
+  if (touched.size > 0) {
+    const ids = [...touched].sort()
+    const found = await source.byKeys(new Map(pollResources.map((resource) => [resource, ids])))
+    for (const resource of pollResources) {
+      const list = found.get(resource) ?? []
+      if (list.length > 0) changed[resource] = [...(changed[resource] ?? []), ...list]
+    }
+  }
+  const asRows: RowsBy = new Map()
+  for (const resource of pollResources) {
+    const list = changed[resource]
+    if (list !== undefined) asRows.set(resource, list)
+  }
+  const folded = await foldRows(source, asRows)
+  for (const [resource, list] of folded) changed[resource] = list
+  return { ...entry, changed, gone }
+}
+
+/** `source` with ballot rows folded into their polls wherever it hands rows out. */
+export function foldingBallots(source: SubjectSource): SubjectSource {
+  const folding: SubjectSource = {
+    ...source,
+    async rows(refs) {
+      const read = await source.rows(refs)
+      return Promise.all(
+        read.map((rows) => foldRows(folding, rows, (rows.get('ballots') ?? []) as Ballot[])),
+      )
+    },
+    async changes(asks) {
+      return pollChanges(folding, await source.changes(asks))
+    },
+    async byKeys(wanted) {
+      const asked = new Map(wanted)
+      asked.delete('ballots')
+      return foldRows(folding, await source.byKeys(asked))
+    },
+    async historyDays(group) {
+      return foldRows(folding, await source.historyDays(group))
+    },
+  }
+  return folding
 }
 
 /** The mock's reader: the actor's Players. */

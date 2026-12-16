@@ -151,6 +151,18 @@ export const tables = {
     appendOnly: true,
     derived: [groupId, playerId, text('person_id', 'personId')],
   },
+  /*
+   * A poll's ballots as rows (C30.11): placed by their context as a match is,
+   * read by their poll. `group_id` is written through the day or championship.
+   */
+  ballots: {
+    table: 'ballots',
+    derived: [
+      text('session_id', 'context,sessionId'),
+      text('competition_id', 'context,competitionId'),
+      text('poll_id', 'pollId'),
+    ],
+  },
 } as const satisfies Record<ResourceName, TableSpec>
 
 /** Each subject's version: the sequence number of the last write that moved it. */

@@ -136,7 +136,7 @@ function PollCard({
     () => new Map(tallyPoll(poll).map((row) => [row.choiceId, row.votes])),
     [poll],
   )
-  const mine = poll.votes.find((vote) => vote.voterId === viewerId)?.choiceId
+  const mine = (poll.votes ?? []).find((vote) => vote.voterId === viewerId)?.choiceId
   const ordered = [...candidates].sort((a, b) => (tally.get(b) ?? 0) - (tally.get(a) ?? 0))
 
   return (

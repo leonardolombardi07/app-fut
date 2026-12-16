@@ -43,8 +43,12 @@ export const Poll = z.discriminatedUnion('kind', [
   z.object({
     ...pollBase,
     kind: z.literal('bestPlayer'),
-    /** Every ballot where it is stored; to a reader only their own (`pollAsRead`). */
-    ballots: z.array(RankedBallot),
+    /**
+     * Every ballot where it is stored; to a reader only their own (`pollAsRead`).
+     * Absent where stored on a poll that keeps its ballots as rows (`ballot.ts`,
+     * row shape 16): every reader is sent the array, folded from the rows.
+     */
+    ballots: z.array(RankedBallot).optional(),
     /**
      * What every ballot adds up to, computed by the server for the reader;
      * never stored. `shown` is what of it the reader may see (`bestShown`);
@@ -65,8 +69,11 @@ export const Poll = z.discriminatedUnion('kind', [
   z.object({
     ...pollBase,
     kind: z.literal('bestGoal'),
-    /** Every vote where it is stored; to a reader only their own (`pollAsRead`). */
-    votes: z.array(PollVote),
+    /**
+     * Every vote where it is stored; to a reader only their own (`pollAsRead`).
+     * Absent where stored on a poll that keeps them as rows, as `ballots`.
+     */
+    votes: z.array(PollVote).optional(),
     /** What every vote adds up to, computed by the server for the reader; never stored. */
     result: z.object({ tally: z.array(PollTally) }).optional(),
   }),
@@ -91,10 +98,10 @@ export function tallyVotes(votes: readonly PollVote[]): PollTally[] {
  * own), else counted from the votes, which are then all of them.
  */
 export function tallyPoll(poll: {
-  votes: readonly PollVote[]
+  votes?: readonly PollVote[] | undefined
   result?: { tally: readonly PollTally[] } | undefined
 }): PollTally[] {
-  return poll.result === undefined ? tallyVotes(poll.votes) : [...poll.result.tally]
+  return poll.result === undefined ? tallyVotes(poll.votes ?? []) : [...poll.result.tally]
 }
 
 /**
@@ -114,8 +121,8 @@ export function pollWinner(poll: Poll): PlayerId | null {
 /** Whether someone has answered a poll. */
 export function hasVoted(poll: Poll, voterId: PlayerId): boolean {
   return poll.kind === 'bestPlayer'
-    ? poll.ballots.some((ballot) => ballot.voterId === voterId)
-    : poll.votes.some((vote) => vote.voterId === voterId)
+    ? (poll.ballots ?? []).some((ballot) => ballot.voterId === voterId)
+    : (poll.votes ?? []).some((vote) => vote.voterId === voterId)
 }
 
 /** What a player call asks for. */

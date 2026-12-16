@@ -5,6 +5,7 @@ import { Attachment, AttachmentList } from './attachment'
 import { AttributeChange } from './attribute-history'
 import { Attributes } from './attributes'
 import { Ranking } from './best-of'
+import { Ballot, ballotKey } from './ballot'
 import {
   PlayerAvailability,
   CallRole,
@@ -283,6 +284,11 @@ export const resources = {
    * group's organizers and to the person a line names (`player-link.ts`).
    */
   playerLinks: PlayerLink,
+  /**
+   * The ballots of a poll that keeps them as rows (`ballot.ts`, row shape 16):
+   * never read by anyone as rows, only folded into their poll.
+   */
+  ballots: Ballot,
 } as const
 
 export type ResourceName = keyof typeof resources
@@ -298,6 +304,7 @@ export function rowKey<Name extends ResourceName>(name: Name, row: Row<Name>): s
     return noticesSeenKey(seen.competitionId, seen.playerId)
   }
   if (name === 'nextMatches') return (row as Row<'nextMatches'>).sessionId
+  if (name === 'ballots') return ballotKey(row as Row<'ballots'>)
   return (row as { id: string }).id
 }
 

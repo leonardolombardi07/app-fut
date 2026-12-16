@@ -182,7 +182,7 @@ function placeOf(raw: Raw, resource: ResourceName, row: object): Place {
       ? { person: field(row, 'id') }
       : { group: groupId, person: field(row, 'personId') }
   }
-  if (resource === 'matches' || resource === 'teamDrafts') {
+  if (resource === 'matches' || resource === 'teamDrafts' || resource === 'ballots') {
     return 'context' in row ? contextPlace(raw, row.context) : {}
   }
   if (resource === 'media') {

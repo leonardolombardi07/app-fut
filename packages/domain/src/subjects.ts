@@ -87,6 +87,7 @@ export const subjectContent = {
     'matchEvents',
     'tallies',
     'polls',
+    'ballots',
     'media',
     'mediaNotes',
   ],
@@ -98,6 +99,7 @@ export const subjectContent = {
     'competitionLog',
     'noticesSeen',
     'competitionPolls',
+    'ballots',
     'teamDrafts',
     'media',
     'mediaNotes',
@@ -399,6 +401,23 @@ export function placementOf<Name extends ResourceName>(
       const poll = row as Row<'polls'>
       const day = [subjectKey('day', poll.sessionId)]
       return countsInHistory('polls', poll) ? ofDay(lookup, poll.sessionId, day) : only(...day)
+    }
+    /*
+     * A ballot row moves what its poll moves (C30.11): the day, and the
+     * history once the poll counts there; a championship's award vote, the
+     * championship. It never travels itself: the answer sends its poll.
+     */
+    case 'ballots': {
+      const ballot = row as Row<'ballots'>
+      if (ballot.context.kind === 'competition') {
+        return only(subjectKey('cup', ballot.context.competitionId))
+      }
+      const { sessionId } = ballot.context
+      const day = [subjectKey('day', sessionId)]
+      const poll = lookup.get('polls', ballot.pollId)
+      return poll !== undefined && countsInHistory('polls', poll)
+        ? ofDay(lookup, sessionId, day)
+        : only(...day)
     }
     case 'teams':
     case 'nextMatches': {

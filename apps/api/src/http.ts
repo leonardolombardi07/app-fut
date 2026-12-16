@@ -14,6 +14,7 @@ import {
   isHistoryResource,
   heardBy,
   isPublicResource,
+  toldResources,
   knownToFeed,
   publicChannelAt,
   readerChannels,
@@ -395,7 +396,10 @@ export async function feed(
   const feed: ChangeFeed = {
     seq: changes.seq,
     epoch: changes.epoch,
-    changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
+    /* A ballot row is told as its polls: an older page refuses a name it does not know (C30.11). */
+    changed: toldResources(
+      visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
+    ),
     ...(await movedFor(since, changes.seq, channels, feedVersionOf(url), from, changes.moved)),
   }
   return json(200, feed)

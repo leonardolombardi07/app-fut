@@ -185,8 +185,18 @@ const cache = {
  * starts one; release B raises `writes` to 15, starts both and makes a
  * resized team keep every size's formations. No row upgrade: a team in the
  * one-size shape reads as the entry of its lineup's size.
+ *
+ * Shape 16: ballots as rows (C30.11). A poll (`polls`, `competitionPolls`)
+ * that stores no `ballots` or `votes` array keeps its ballots as rows of
+ * `ballots`, one per voter. A build that does not know it fails to parse such
+ * a poll (the array was required) and never reads the rows. Learned by the
+ * learn release, which reads both modes and writes each poll the way it is,
+ * so a poll is never split between an array and rows; it makes no row poll.
+ * The release that raises `writes` to 16 opens new polls as row polls and
+ * runs `ballotsToRows`, which moves every array to rows. It comes after C30.1
+ * B has raised `writes` to 15.
  */
-export const rowShape = { reads: 15, writes: 14 } as const
+export const rowShape = { reads: 16, writes: 14 } as const
 
 /** The shape erasures write (shape 14): they stay shut until this build writes it. */
 const erasureShape = 14

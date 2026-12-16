@@ -154,6 +154,7 @@ import {
   venueCursorOf,
   venueDirectoryPage,
   sourceQuery,
+  foldPollRows,
 } from '@repo/domain'
 import { type Db } from './db'
 import { dayBothWereThere } from './repoint'
@@ -3385,7 +3386,12 @@ function queryContext(db: Db, now: Date, actor: Actor | undefined): Context {
     rows<Resource extends ResourceName>(resource: Resource): Row<Resource>[] {
       let rows = read.get(resource)
       if (!rows) {
-        rows = visibleRows(db, resource)
+        /* A poll that keeps its ballots as rows is read with them, as every count expects (C30.11). */
+        const held = visibleRows(db, resource)
+        rows =
+          resource === 'polls' || resource === 'competitionPolls'
+            ? foldPollRows(resource, held, visibleRows(db, 'ballots'))
+            : held
         read.set(resource, rows)
       }
       return rows as Row<Resource>[]

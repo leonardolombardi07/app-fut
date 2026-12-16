@@ -32,6 +32,11 @@ import { startOrganizerLogs, storeOveralls, type Db } from '@repo/mocks'
  * that starts writing a field (the one that raises `rowShape.writes`), never
  * to the one that only learns it.
  *
+ * Written ahead, not listed (C30.11): `ballotsToRows` in @repo/mocks moves
+ * every poll's ballot array to ballot rows. The learn release ships it unrun;
+ * the release that raises `rowShape.writes` to 16 appends it here, named
+ * `<yyyymmdd>_ballot_rows`, with `run: ballotsToRows`.
+ *
  *   {
  *     name: '20270115_competition_slug',
  *     run(db) {

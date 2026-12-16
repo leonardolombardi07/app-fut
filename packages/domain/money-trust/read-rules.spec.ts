@@ -43,6 +43,11 @@ import {
   type RowFacts,
 } from '../src/index'
 
+/** A ranked poll with its ballots in its array. */
+type Kept = Extract<Poll, { kind: 'bestPlayer' }> & {
+  ballots: NonNullable<Extract<Poll, { kind: 'bestPlayer' }>['ballots']>
+}
+
 /*
  * Who reads what (architecture.md section 10, "Who reads what"): the four
  * read rules, deny by default, as the API applies them to every list, file
@@ -719,7 +724,8 @@ describe("the caixa's rows and receipts (C27.4, C27.5)", () => {
 describe('a ranked poll never shows a single ballot (C27.21, decision 60)', () => {
   const at = '2026-12-14T22:00:00.000Z'
   type Cast = readonly [voterId: string, voice: 'organizer' | 'player', ranking: readonly string[]]
-  function poll(ballots: readonly Cast[]): Extract<Poll, { kind: 'bestPlayer' }> {
+  /** A poll that keeps its ballots in its array, as every one did before C30.11. */
+  function poll(ballots: readonly Cast[]): Kept {
     const row = Poll.parse({
       id: 'poll-best',
       sessionId: 'session-1',
@@ -727,8 +733,8 @@ describe('a ranked poll never shows a single ballot (C27.21, decision 60)', () =
       status: 'closed',
       ballots: ballots.map(([voterId, voice, ranking]) => ({ voterId, voice, ranking, at })),
     })
-    if (row.kind !== 'bestPlayer') throw new Error('Not a ranked poll')
-    return row
+    if (row.kind !== 'bestPlayer' || row.ballots === undefined) throw new Error('Not kept')
+    return { ...row, ballots: row.ballots }
   }
   function award(ballots: readonly Cast[]): CompetitionPoll {
     return CompetitionPoll.parse({
@@ -872,7 +878,7 @@ describe('a ranked poll never shows a single ballot (C27.21, decision 60)', () =
 describe('a group of fewer than two organizers has one voice (C27.24, decision 68)', () => {
   const at = '2026-12-15T22:00:00.000Z'
   type Cast = readonly [voterId: string, voice: 'organizer' | 'player', ranking: readonly string[]]
-  function poll(ballots: readonly Cast[], voices?: 'one' | 'two') {
+  function poll(ballots: readonly Cast[], voices?: 'one' | 'two'): Kept {
     const row = Poll.parse({
       id: 'poll-best',
       sessionId: 'session-1',
@@ -881,8 +887,8 @@ describe('a group of fewer than two organizers has one voice (C27.24, decision 6
       ballots: ballots.map(([voterId, voice, ranking]) => ({ voterId, voice, ranking, at })),
       ...(voices === undefined ? {} : { voices }),
     })
-    if (row.kind !== 'bestPlayer') throw new Error('Not a ranked poll')
-    return row
+    if (row.kind !== 'bestPlayer' || row.ballots === undefined) throw new Error('Not kept')
+    return { ...row, ballots: row.ballots }
   }
   /** Ana organizes alone; she put Bruno fifth. Bruno and Caio ranked too. */
   const anaAlone: readonly Cast[] = [
@@ -937,7 +943,7 @@ describe('a group of fewer than two organizers has one voice (C27.24, decision 6
       /* Closed: its own stamp counts, not the voices the group has now. */
       expect(seen.result?.shown, reader).toEqual(bestShown(stored.ballots, 'one'))
       expect(
-        seen.ballots.every((ballot) => ballot.voterId === reader),
+        (seen.ballots ?? []).every((ballot) => ballot.voterId === reader),
         reader,
       ).toBe(true)
     }
@@ -1087,8 +1093,8 @@ describe('a poll as each reader gets it (C27.9)', () => {
   })
   function voters(poll: Poll): string[] {
     return poll.kind === 'bestGoal'
-      ? poll.votes.map((vote) => vote.voterId)
-      : poll.ballots.map((ballot) => ballot.voterId)
+      ? (poll.votes ?? []).map((vote) => vote.voterId)
+      : (poll.ballots ?? []).map((ballot) => ballot.voterId)
   }
 
   it("sends each reader their own vote and everyone's count, never who voted for whom", () => {
@@ -1104,18 +1110,18 @@ describe('a poll as each reader gets it (C27.9)', () => {
       expect(voters(bestSeen), reader).toEqual(own)
       const awardSeen = competitionPollAsRead(selves, award, 'two')
       expect(
-        awardSeen.ballots.map((ballot) => ballot.voterId),
+        (awardSeen.ballots ?? []).map((ballot) => ballot.voterId),
         reader,
       ).toEqual(own)
       /* The count is everyone's, whoever reads it. */
       if (goal.kind === 'bestGoal' && goalSeen.kind === 'bestGoal') {
-        expect(goalSeen.result?.tally, reader).toEqual(tallyVotes(goal.votes))
+        expect(goalSeen.result?.tally, reader).toEqual(tallyVotes(goal.votes ?? []))
       }
       if (best.kind === 'bestPlayer' && bestSeen.kind === 'bestPlayer') {
         /* One organizer ranked: the order alone (decision 60). */
-        expect(bestSeen.result?.shown, reader).toEqual(bestShown(best.ballots, 'two'))
+        expect(bestSeen.result?.shown, reader).toEqual(bestShown(best.ballots ?? [], 'two'))
         expect(bestSeen.result?.shown.detail, reader).toBe('order')
-        expect(awardSeen.result?.shown, reader).toEqual(bestShown(best.ballots, 'two'))
+        expect(awardSeen.result?.shown, reader).toEqual(bestShown(best.ballots ?? [], 'two'))
       }
     }
   })

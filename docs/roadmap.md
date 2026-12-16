@@ -30,6 +30,7 @@ Production is a beta: Google sign-in only, invite only.
 ## Backend, no date
 
 - **A worker** (a Postgres queue, scheduled jobs, the OAuth sweep, an outbox publisher), and with it containers instead of Vercel functions (architecture.md section 14).
+- **Ballots as rows, the write release** (C30.11): after the learn release and its migration are out, and after C30.1 B has raised `writes` to 15, raise `rowShape.writes` to 16, open new polls with no array, and list `ballotsToRows` in `upgrades.ts` (written and tried on a throwaway store, not listed).
 - `recordMatch` still takes the goal shape from before C30.4 (`GoalBeforeC304`: an own goal on the team it counts for) from an older web build: remove it once no such build can be served.
 - **The typed store's last two steps**: stop writing `store_rows`, then drop it (`docs/backend.md`, "What later releases remove").
 - **Files**: multipart uploads, a CDN, a copy of the bucket; pruning uploads no row names.
