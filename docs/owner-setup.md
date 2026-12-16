@@ -162,8 +162,7 @@ b. **Set:** the export bucket's rule `expire-exports` expires exports after **28
    Versioning stays off.
 
 c. **Neon:** history 6 hours, `pre-release/` branches expire after 7 days, `preview` holds sample
-   data only. **`dev` does not comply:** cut from `production` on 2026-12-07, no expiry. Delete it
-   (or confirm it holds no real person) before 2027-01-06. Never remove an expiry, and never keep a
+   data only. `dev`, cut from `production` on 2026-12-07 with no expiry, was deleted on 2026-12-16. Never remove an expiry, and never keep a
    branch of production past 30 days.
 
 Before d., look at the screenshots of the flow (with the coordinator: a person erased on day 8,
