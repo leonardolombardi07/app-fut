@@ -11,6 +11,8 @@ import {
   type SubjectsAnswer,
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
+import { erasureCommandId, ErasureId } from '@repo/domain'
+import { repointGroup } from '@repo/rules/repoint'
 import { applicationsToRows, heldCallById } from '@repo/rules/call-applications'
 import { lookupIn } from '@repo/rules/subjects'
 import { harness, ids, people, subjectEpoch, type Harness, type Person } from './fixture'
@@ -347,5 +349,64 @@ describe('applications as rows (C30.12)', () => {
     expect(toldResources(['callApplications', 'openCalls', 'ballots']).sort()).toEqual(
       ['competitionPolls', 'openCalls', 'polls'].sort(),
     )
+  })
+
+  it('gives up a booked place on a row call as on an array call: the spot opens, the day says out', () => {
+    /* The accepted invitee withdraws (the sixth step), releasing the place they booked. */
+    const array = lived('array', 6)
+    const rows = lived('rows', 6)
+    const held = heldCallById(rows.db, callId)
+    expect(held?.applications.find((row) => row.playerId === people.otherAdmin)?.status).toBe(
+      'withdrawn',
+    )
+    expect(byPerson(held)).toEqual(byPerson(array.db.get('openCalls', callId)))
+    expect(Object.keys(rows.db.get('openCalls', callId) ?? {})).not.toContain('applications')
+    expect(rows.db.get('attendances', 'a-other')).toMatchObject({ answer: 'out' })
+    expect(rows.db.get('attendances', 'a-other')).toEqual(array.db.get('attendances', 'a-other'))
+  })
+
+  it("withdraws an erased person's open application on a row call, keeping the row, as on an array call", () => {
+    const [array, rows] = (['array', 'rows'] as const).map((mode) => {
+      const world = lived(mode, 1)
+      world.ok('requestErasure', { erasureId: 'erasure-o', groupIds: [ids.group] }, 'outsider')
+      world.ok(
+        'erasePerson',
+        { erasureId: 'erasure-o', groupIds: [ids.group], photoIds: [], early: true },
+        'outsider',
+        erasureCommandId(ErasureId.parse('erasure-o')),
+      )
+      return world
+    })
+    if (array === undefined || rows === undefined) throw new Error('Both worlds')
+    const held = heldCallById(rows.db, callId)
+    expect(held?.applications.map((row) => [row.playerId, row.status])).toEqual([
+      [people.outsider, 'withdrawn'],
+    ])
+    expect(byPerson(held)).toEqual(byPerson(array.db.get('openCalls', callId)))
+    expect(Object.keys(rows.db.get('openCalls', callId) ?? {})).not.toContain('applications')
+  })
+
+  it("re-points who invited on a row call, never the applicant or the row's key", () => {
+    const moves = new Map([
+      [people.admin, people.member],
+      [people.otherAdmin, 'p-elsewhere'],
+    ])
+    const [array, rows] = (['array', 'rows'] as const).map((mode) => {
+      const world = lived(mode, 3)
+      repointGroup(world.db, ids.group, moves)
+      world.db.commit()
+      return world
+    })
+    if (array === undefined || rows === undefined) throw new Error('Both worlds')
+    const held = heldCallById(rows.db, callId)
+    expect(held?.applications.find((row) => row.playerId === people.otherAdmin)).toMatchObject({
+      invitedBy: people.member,
+    })
+    expect(byPerson(held)).toEqual(byPerson(array.db.get('openCalls', callId)))
+    expect(
+      rowsOf(rows)
+        .map((row) => `${row.callId}:${row.personId}`)
+        .sort(),
+    ).toEqual([`${callId}:${people.otherAdmin}`, `${callId}:${people.outsider}`].sort())
   })
 })

@@ -559,8 +559,8 @@ async function leftNothing(personId: string): Promise<void> {
 /**
  * The typed tables keep a removed row's body beside its `gone` mark (its keys
  * hold the foreign keys and the scope check), so the Person, their photos,
- * availabilities, vouches, applications kept as rows (C30.12) and uploads, removed by the command or by them long
- * before, still say what they said. Each keeps only its ids (`id`, every
+ * availabilities, vouches, applications kept as rows (C30.12) and uploads,
+ * removed by the command or by them long before, still say what they said. Each keeps only its ids (`id`, every
  * `...Id`, a file's `owner`), which the generated columns read; a row anyone
  * reads is never touched.
  */
