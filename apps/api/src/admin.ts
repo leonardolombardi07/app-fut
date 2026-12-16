@@ -360,11 +360,18 @@ async function answer(request: Request): Promise<Response> {
   }
 
   if (action === 'store/verify' && method === 'GET') {
-    /* Both digests, read in one snapshot: equal means the typed tables hold what `store_rows` holds. */
+    /*
+     * Both digests, read in one snapshot: equal means the typed tables hold what `store_rows` holds.
+     * Typed tables behind `store_rows` (an import not yet synced) are not compared at all: every
+     * resource would differ, and a list of differences read in part looks like a lost table.
+     */
     const typed = await import('./typed-store')
     const answer = await database().transaction(async (tx) => {
       await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
       const state = await typed.storeState(tx)
+      if (state.typedSeq < state.seq) {
+        return { ...state, compared: false, same: false, unsynced: state.seq - state.typedSeq }
+      }
       const rows = await typed.rowsDigest(tx)
       const tables = await typed.typedDigest(tx)
       const scopes = await typed.scopeProblems(tx)
@@ -373,6 +380,7 @@ async function answer(request: Request): Promise<Response> {
         .sort()
       return {
         ...state,
+        compared: true,
         same: rows.digest === tables.digest && scopes.count === 0,
         rows,
         typed: tables,
@@ -556,7 +564,8 @@ async function answer(request: Request): Promise<Response> {
     const { known, erased } = looked
     if (!known) return json(404, { error: 'No such player' })
     /* An erased person's id is never anyone's again (`idErased`): the group offers the Player instead. */
-    if (erased) return json(409, { error: "This id was an erased person's: offer the Player instead" })
+    if (erased)
+      return json(409, { error: "This id was an erased person's: offer the Player instead" })
     /* Nobody signs in as a minor, the operator's links included: checked again when used. */
     if (isMinorOn(known, Instant.parse(new Date().toISOString()))) {
       return json(403, { error: "A minor's profile cannot be claimed" })

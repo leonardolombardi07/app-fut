@@ -89,7 +89,9 @@
  *   node scripts/backend.mjs store                    which store serves (rows or typed) and how far
  *                                                     the typed tables have got
  *   node scripts/backend.mjs verify                   compare what store_rows and the typed tables
- *                                                     hold, by digest, in one snapshot
+ *                                                     hold, by digest, in one snapshot; typed tables
+ *                                                     behind (an import not yet synced) are not
+ *                                                     compared: it says so first and last, exit 1
  *   node scripts/backend.mjs move                     serve from the typed tables (copy, verify, switch:
  *                                                     one transaction; a mismatch changes nothing)
  *   node scripts/backend.mjs move --back              serve from store_rows again (only while it is
@@ -1061,7 +1063,9 @@ if (action === 'health') {
   if (key === undefined || id === undefined || typeof as !== 'string') {
     stop(`restore <${Object.keys(idOf).join('|')}> <id> --as <personId>`)
   }
-  console.log(JSON.stringify(await call('POST', 'restore', { command, input: { [key]: id }, as }), null, 2))
+  console.log(
+    JSON.stringify(await call('POST', 'restore', { command, input: { [key]: id }, as }), null, 2),
+  )
 } else if (action === 'erasures' && rest[0] === 'reapply') {
   if (rest[1] === undefined) stop('erasures reapply <an export, or the list beside one>')
   await reapplyFrom(rest[1])
@@ -1129,7 +1133,17 @@ if (action === 'health') {
 } else if (action === 'verify') {
   const answer = await call('GET', 'store/verify')
   if (asJson) console.log(JSON.stringify(answer, null, 2))
-  else {
+  else if (answer.compared === false) {
+    /* First and last, so no part of the output read alone looks like a comparison. */
+    const behind = `NOT COMPARED: the typed tables are ${String(answer.unsynced)} changes behind store_rows (seq ${String(answer.seq)}, typed seq ${String(answer.typedSeq)}).`
+    console.log(behind)
+    console.log(
+      answer.engine === 'typed'
+        ? 'They catch up at the next sync: run `backend.mjs health`, then verify again.'
+        : 'store_rows serves: `move` fills the typed tables and compares them itself.',
+    )
+    console.log(behind)
+  } else {
     console.log(
       `engine ${answer.engine} at seq ${String(answer.seq)}, typed seq ${String(answer.typedSeq)}`,
     )
