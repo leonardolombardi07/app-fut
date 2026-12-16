@@ -1267,7 +1267,8 @@ run (`docs/owner-setup.md`, item 14).
   `AUTH_SECRET`, `AUTH_URL`, `SIGN_UP`, `FOUNDERS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
   `SENTRY_DSN`, the four `FILES_S3_*` ("Files in S3") and the five signals variables (`SIGNALS`,
   `SIGNALS_KEY`, `SIGNALS_APPSYNC_HTTP`, `SIGNALS_APPSYNC_REALTIME`, `SIGNALS_APPSYNC_API_KEY`);
-  `SCOPED_SHADOW=1` is added when the shadow starts (`docs/release-plan.md`, "Shadow"), and
+  `SCOPED_SHADOW=1` is added when the shadow starts (`docs/release-plan.md`, "Shadow"), replaced by
+  `SCOPED_WRITES=1` at the switch after its week ("Switch"), and
   `ERASURES=on` at item 15 of `docs/owner-setup.md`. Its Preview has `FORWARD_SECRET`,
   `AUTH_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM`.
   The web's, `app-fut`: Production has `VITE_PROTOTYPE=0`, `VITE_SITE_URL` (the production

@@ -2,7 +2,7 @@ import { Instant, SessionMinutes, pollOverdue } from '@repo/domain'
 import { describeError, writeLine } from './context'
 import { database, textOrNull, type Row } from './sql'
 import { type Loaded } from './scoped-load'
-import { openAreas, operate, read, tellCommitted, type Written } from './store'
+import { openAreas, operate, read, scopedWrites, tellCommitted, type Written } from './store'
 
 /*
  * A day's polls close by themselves 48 hours after the day ends (C25.15,
@@ -50,7 +50,7 @@ export async function closeDuePollsSoon(actor: string | null): Promise<void> {
   const at = Instant.parse(new Date(now).toISOString())
   try {
     if (!(await anyDue(actor, at))) return
-    await closeDue(actor, at)
+    await closeDue(actor, at, scopedWrites() ? 'scoped' : 'operate')
   } catch (error) {
     /* A store that cannot be written now (read-only, importing, behind): the next minute tries again, and the request goes on. */
     writeLine({
