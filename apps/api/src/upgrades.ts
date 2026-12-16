@@ -9,7 +9,7 @@ import {
   type ResourceName,
   type Session,
 } from '@repo/domain'
-import { startOrganizerLogs, storeOveralls, type Db } from '@repo/rules'
+import { ballotsToRows, startOrganizerLogs, storeOveralls, type Db } from '@repo/rules'
 
 /*
  * Row upgrades (docs/backend.md, "Migrations and rollback", rule 3): filling a
@@ -31,11 +31,6 @@ import { startOrganizerLogs, storeOveralls, type Db } from '@repo/rules'
  * any write) and returns the resources it touched. It belongs to the release
  * that starts writing a field (the one that raises `rowShape.writes`), never
  * to the one that only learns it.
- *
- * Written ahead, not listed (C30.11): `ballotsToRows` in @repo/rules moves
- * every poll's ballot array to ballot rows. The learn release ships it unrun;
- * the release that raises `rowShape.writes` to 16 appends it here, named
- * `<yyyymmdd>_ballot_rows`, with `run: ballotsToRows`.
  *
  *   {
  *     name: '20270115_competition_slug',
@@ -233,6 +228,18 @@ export const upgrades: readonly Upgrade[] = [
       startOrganizerLogs(db, () => at)
       return ['groups']
     },
+  },
+  {
+    /*
+     * C30.11: the release that writes row shape 16 opens every new poll with
+     * its ballots as rows; this moves each poll that still stores an array
+     * (`ballots`, or a best goal's `votes`) to one `ballots` row per voter and
+     * stores the poll without it. Readers get the same ballots either way.
+     * A voter id with a colon stops it before it writes (count them first,
+     * the rehearsal's pre-check). A second run finds no array.
+     */
+    name: '20261217_ballot_rows',
+    run: ballotsToRows,
   },
 ]
 

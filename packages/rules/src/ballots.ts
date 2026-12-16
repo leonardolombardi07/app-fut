@@ -137,6 +137,29 @@ export function castAwardBallot(
  * Returns the resources it touched, as an upgrade does.
  */
 export function ballotsToRows(db: Db): ('polls' | 'competitionPolls' | 'ballots')[] {
+  /*
+   * A ballot row's key ends with its voter (`ballotKey`), so a voter id with a
+   * colon cannot be one. Found before anything is written, the upgrade stops
+   * and, being one transaction, leaves the store as it was.
+   */
+  const colons = [
+    ...db.rows('polls').flatMap((poll) =>
+      (poll.kind === 'bestPlayer' ? (poll.ballots ?? []) : (poll.votes ?? [])).map((held) => ({
+        poll: poll.id,
+        voter: held.voterId,
+      })),
+    ),
+    ...db
+      .rows('competitionPolls')
+      .flatMap((poll) =>
+        (poll.ballots ?? []).map((held) => ({ poll: poll.id, voter: held.voterId })),
+      ),
+  ].filter((held) => held.voter.includes(':'))
+  if (colons.length > 0) {
+    throw new Error(
+      `Ballots to rows: voter ids with a colon cannot key a ballot row, writing nothing: ${colons.map((held) => `${held.poll} ${held.voter}`).join('; ')}`,
+    )
+  }
   const touched = new Set<'polls' | 'competitionPolls' | 'ballots'>()
   for (const poll of db.rows('polls')) {
     const context: BallotContext = { kind: 'session', sessionId: poll.sessionId }

@@ -725,8 +725,9 @@ export const championshipsHandlers = {
       id: input.pollId,
       competitionId: competition.id,
       award: input.award,
-      ballots: [],
     }
+    /* A vote opened by its first ballot stores no array: its ballots are rows (row shape 16, C30.11). */
+    if (existing === undefined) ctx.db.put('competitionPolls', poll)
     castAwardBallot(
       ctx.db,
       poll,
