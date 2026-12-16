@@ -203,7 +203,9 @@ describe('inviting someone found by their code', () => {
     const code = declined.newCode('outsider')
     declined.ok('inviteToGroup', invite('inv-1', people.outsider, code), 'admin')
     declined.ok('answerGroupInvitation', { invitationId: 'inv-1', accept: false }, 'outsider')
-    declined.refused('inviteToGroup', invite('inv-2', people.outsider, code), 'admin', 'conflict')
+    declined.refused('inviteToGroup', invite('inv-2', people.outsider, code), 'admin', 'conflict', {
+      id: 'declinedRecently',
+    })
     declined.at('2027-01-10T23:31:00.000Z')
     declined.ok('inviteToGroup', invite('inv-3', people.outsider, code), 'admin')
   })

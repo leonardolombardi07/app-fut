@@ -980,14 +980,14 @@ export function createMockBackend(options: {
     }
     const uploader = playerIn(db, group.id, actor)
     if (takenAsOtherKind('attachments', id.data)) {
-      return { refused: refusal('conflict', 'This file id is taken') }
+      return { refused: refusal('conflict', 'This file id is taken', { id: 'alreadySaved' }) }
     }
     /* Idempotent on the id, like a command: the same upload twice is one file. */
     const existing = db.get('attachments', id.data)
     if (existing) {
       return existing.uploadedBy === uploader
         ? { repeated: true }
-        : { refused: refusal('conflict', 'This file id is taken') }
+        : { refused: refusal('conflict', 'This file id is taken', { id: 'alreadySaved' }) }
     }
     return { row: { ...declared.data, id: id.data, size, uploadedBy: uploader, at: at() } }
   }
@@ -1028,14 +1028,14 @@ export function createMockBackend(options: {
     const uploader =
       player?.groupId === undefined ? namedOutside(actor) : playerIn(db, player.groupId, actor)
     if (takenAsOtherKind('photos', id.data)) {
-      return { refused: refusal('conflict', 'This photo id is taken') }
+      return { refused: refusal('conflict', 'This photo id is taken', { id: 'alreadySaved' }) }
     }
     /* Idempotent on the id, like a command: the same upload twice is one photo. */
     const existing = db.get('photos', id.data)
     if (existing) {
       return existing.uploadedBy === uploader
         ? { repeated: true }
-        : { refused: refusal('conflict', 'This photo id is taken') }
+        : { refused: refusal('conflict', 'This photo id is taken', { id: 'alreadySaved' }) }
     }
     return { row: { ...declared.data, id: id.data, size, uploadedBy: uploader, at: at() } }
   }
@@ -1082,14 +1082,14 @@ export function createMockBackend(options: {
     if (original === undefined) return { refused: refusal('notFound', 'No photo to copy') }
     const uploader = namedOutside(actor)
     if (takenAsOtherKind('photos', id.data)) {
-      return { refused: refusal('conflict', 'This photo id is taken') }
+      return { refused: refusal('conflict', 'This photo id is taken', { id: 'alreadySaved' }) }
     }
     /* Idempotent on the id, like an upload: the same copy twice is one photo. */
     const existing = db.get('photos', id.data)
     if (existing) {
       return existing.uploadedBy === uploader && existing.playerId === playerId.data
         ? { repeated: true }
-        : { refused: refusal('conflict', 'This photo id is taken') }
+        : { refused: refusal('conflict', 'This photo id is taken', { id: 'alreadySaved' }) }
     }
     if (db.get('players', playerId.data) !== undefined) {
       return { refused: refusal('invalid', 'A copy is for a player about to be added') }
@@ -1142,14 +1142,14 @@ export function createMockBackend(options: {
     const uploader =
       whose.kind === 'group' ? playerIn(db, whose.groupId, actor) : namedOutside(actor)
     if (takenAsOtherKind('mediaFiles', id.data)) {
-      return { refused: refusal('conflict', 'This file id is taken') }
+      return { refused: refusal('conflict', 'This file id is taken', { id: 'alreadySaved' }) }
     }
     /* Idempotent on the id, like a command: the same upload twice is one file. */
     const existing = db.get('mediaFiles', id.data)
     if (existing) {
       return existing.uploadedBy === uploader
         ? { repeated: true }
-        : { refused: refusal('conflict', 'This file id is taken') }
+        : { refused: refusal('conflict', 'This file id is taken', { id: 'alreadySaved' }) }
     }
     return { row: { ...declared.data, id: id.data, size, uploadedBy: uploader, at: at() } }
   }

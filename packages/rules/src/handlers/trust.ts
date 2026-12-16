@@ -151,7 +151,7 @@ function refuseReview(refusal: ReviewRefusal): never {
     case 'notThere':
       return refuse('forbidden', 'Both must have taken part in what the review is about')
     case 'notFinished':
-      return refuse('conflict', 'What the review is about has not finished')
+      return refuse('conflict', 'What the review is about has not finished', { id: 'notYet' })
     case 'otherGroup':
       return refuse('invalid', 'What the review is about is not of this group')
   }
@@ -163,7 +163,8 @@ export const trustHandlers = {
     const poll = found(ctx.db.get('polls', input.pollId), 'Poll')
     if (poll.kind !== 'bestGoal') refuse('invalid', 'This poll takes a ranking')
     const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
-    if (!pollTakesVotes(poll, session, ctx.now)) refuse('conflict', 'This poll is closed')
+    if (!pollTakesVotes(poll, session, ctx.now))
+      refuse('conflict', 'This poll is closed', { id: 'closed', subject: 'poll' })
     /* Who may vote before who they are there: someone of another group has no Player in it. */
     if (!votesOnDay(ctx, session))
       refuse('forbidden', 'Only the group and who was hired for the day vote')
@@ -181,12 +182,13 @@ export const trustHandlers = {
     if (!votesOnDay(ctx, session))
       refuse('forbidden', 'Only the group and who was hired for the day vote')
     const voter = actingIn(ctx, session.groupId)
-    if (session.status !== 'finished') refuse('conflict', 'The session has not finished')
+    if (session.status !== 'finished')
+      refuse('conflict', 'The session has not finished', { id: 'notYet', subject: 'session' })
     const existing = ctx.db
       .rows('polls')
       .find((poll) => poll.sessionId === session.id && poll.kind === 'bestPlayer')
     if (existing !== undefined && existing.id !== input.pollId) {
-      refuse('conflict', 'The session already has a poll')
+      refuse('conflict', 'The session already has a poll', { id: 'already', subject: 'poll' })
     }
     if (existing === undefined) refuseTakenId(ctx, 'polls', input.pollId)
     const poll =
@@ -200,7 +202,8 @@ export const trustHandlers = {
             ballots: [],
           }
     /* Past its deadline it is closed, whether or not the close is written yet. */
-    if (!pollTakesVotes(poll, session, ctx.now)) refuse('conflict', 'This poll is closed')
+    if (!pollTakesVotes(poll, session, ctx.now))
+      refuse('conflict', 'This poll is closed', { id: 'closed', subject: 'poll' })
 
     const there = whoWasThere(ctx, session.id)
 
@@ -228,7 +231,8 @@ export const trustHandlers = {
     const poll = found(ctx.db.get('polls', input.pollId), 'Poll')
     const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
-    if (session.status !== 'finished') refuse('conflict', 'The session has not finished')
+    if (session.status !== 'finished')
+      refuse('conflict', 'The session has not finished', { id: 'notYet', subject: 'session' })
     if (poll.status === 'closed') return
     /* Counted from now on with the organizers the group has now (decision 68). */
     const voices =
@@ -239,7 +243,8 @@ export const trustHandlers = {
   },
   reviewPlayer(ctx, input) {
     const reviewer = actingIn(ctx, input.groupId)
-    if (ctx.db.get('reviews', input.reviewId)) refuse('conflict', 'This review already exists')
+    if (ctx.db.get('reviews', input.reviewId))
+      refuse('conflict', 'This review already exists', { id: 'alreadySaved' })
     const player = found(ctx.db.get('players', input.playerId), 'Player')
     const standing = standingOf(ctx, input.groupId, signedIn(ctx))
     const about =
@@ -310,14 +315,17 @@ export const trustHandlers = {
     }
     /* A Person's Player is theirs by its link (P2): its account is the Person's (P3c). */
     if (player.personId !== undefined) return
-    if (player.erasureHold !== undefined) refuse('conflict', 'Someone is linked to this player')
-    if (ctx.db.get('people', player.id) !== undefined) refuse('conflict', 'This id is taken')
+    if (player.erasureHold !== undefined)
+      refuse('conflict', 'Someone is linked to this player', { id: 'linked', subject: 'player' })
+    if (ctx.db.get('people', player.id) !== undefined)
+      refuse('conflict', 'This id is taken', { id: 'linked', subject: 'player' })
     /*
      * A profile from before Person and Player shares its id with the person
      * who had it. Once they are erased, starting a Person here would bring
      * that id back for someone else: the group offers the Player instead.
      */
-    if (idErased(ctx.db.rows('playerLinks'), player.id)) refuse('conflict', 'This id is taken')
+    if (idErased(ctx.db.rows('playerLinks'), player.id))
+      refuse('conflict', 'This id is taken', { id: 'notNow' })
     const person = personFrom(player)
     ctx.db.put('people', person)
     if (player.groupId === undefined) {
