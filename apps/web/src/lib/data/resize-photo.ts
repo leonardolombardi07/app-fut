@@ -1,5 +1,5 @@
 import { PhotoType, type PhotoWidth } from '@repo/domain'
-import { type StoredFile } from '@repo/mocks'
+import { type StoredFile } from '@repo/rules'
 
 /*
  * The mock API's stand-in for an image service: the smaller square of a
