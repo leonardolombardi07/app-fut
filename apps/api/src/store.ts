@@ -217,9 +217,12 @@ const cache = {
  * since its migration. The release that raises `writes` to 18 writes
  * `personId` and stores every post again under it; it comes after the one
  * that raises `writes` to 17, whose upgrades first run `applicantsToPeople`
- * and then `applicationsToRows`.
+ * and then `applicationsToRows`. Written since the write release, whose
+ * upgrade `20261219_availability_people` stores every post again under
+ * `personId`: a rollback past it is to the learn release or later, which
+ * reads either name.
  */
-export const rowShape = { reads: 18, writes: 17 } as const
+export const rowShape = { reads: 18, writes: 18 } as const
 
 /** The shape erasures write (shape 14): they stay shut until this build writes it. */
 const erasureShape = 14
@@ -367,28 +370,18 @@ async function catchUp(db: Queryable): Promise<Head> {
     if (record.resource === null) continue
     const resource = text(record, 'resource')
     const key = text(record, 'key')
-    const data = asRead(resource, textOrNull(record, 'data'))
+    const data = textOrNull(record, 'data')
     if (data === null) {
       tableOf(cache.rows, resource).delete(key)
       tableOf(cache.json, resource).delete(key)
     } else {
-      tableOf(cache.rows, resource).set(key, JSON.parse(data))
+      tableOf(cache.rows, resource).set(key, rowAsRead(resource, JSON.parse(data)))
+      /* As stored: a row read under another shape than it is stored in is a change once written. */
       tableOf(cache.json, resource).set(key, data)
     }
     cache.seq = Math.max(cache.seq, whole(record, 'seq'))
   }
   return head
-}
-
-/**
- * A stored row as this build's handlers read it: they take rows unparsed, so
- * a post of shape 18, which names its Person as `personId`, is read under the
- * old name until the release that writes shape 18 (C30.15). Any other row is
- * left as it is.
- */
-function asRead(resource: string, data: string | null): string | null {
-  if (data === null || resource !== 'availabilities' || !data.includes('"personId"')) return data
-  return JSON.stringify(rowAsRead(resource, JSON.parse(data)))
 }
 
 /**
@@ -438,7 +431,8 @@ function privateCopy(): Tables {
   const copy: Tables = new Map()
   for (const [resource, table] of cache.json) {
     const rows = tableOf(copy, resource)
-    for (const [key, data] of table) rows.set(key, JSON.parse(data))
+    /* Handlers take rows unparsed: a post stored before shape 18 comes under its new name (C30.15). */
+    for (const [key, data] of table) rows.set(key, rowAsRead(resource, JSON.parse(data)))
   }
   return copy
 }

@@ -155,8 +155,8 @@ function renamedApplicants(call: OpenCall, to: (id: PlayerId) => PlayerId): Open
   }
 }
 
-/** What the mapping does with one applicant id (C30.15). */
-type Mapped = { kind: 'keep' } | { kind: 'map'; to: string } | { kind: 'unknown' }
+/** What the mapping does with one id that stands for a person (C30.15): an applicant's, a post's. */
+export type Mapped = { kind: 'keep' } | { kind: 'map'; to: string } | { kind: 'unknown' }
 
 /**
  * A Person stays; a Player with someone behind it becomes that Person; a
@@ -165,7 +165,7 @@ type Mapped = { kind: 'keep' } | { kind: 'map'; to: string } | { kind: 'unknown'
  * one in `erased`, or named by a line of the log of links that ended for
  * good. Any other id names nobody.
  */
-function mapped(db: Db, erased: ReadonlySet<string>, id: string): Mapped {
+export function mapped(db: Db, erased: ReadonlySet<string>, id: string): Mapped {
   if (db.get('people', id) !== undefined) return { kind: 'keep' }
   const player = db.get('players', id)
   if (player?.personId !== undefined) {

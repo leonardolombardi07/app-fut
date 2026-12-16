@@ -920,7 +920,7 @@ export const groupsHandlers = {
     for (const photo of photos) ctx.db.remove('photos', photo.id)
     for (const upload of unused) ctx.db.remove(upload.table, upload.id)
     for (const post of ctx.db.rows('availabilities')) {
-      if (selves.has(post.playerId)) ctx.db.remove('availabilities', post.id)
+      if (selves.has(post.personId)) ctx.db.remove('availabilities', post.id)
     }
     /* What they vouched is their word: it goes with them. Vouches for their Players are the group's. */
     for (const vouch of ctx.db.rows('vouches')) {

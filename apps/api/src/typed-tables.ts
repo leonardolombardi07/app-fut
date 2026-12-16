@@ -137,10 +137,11 @@ export const tables = {
   vouches: { table: 'vouches', derived: [groupId, playerId] },
   openCalls: { table: 'open_calls', derived: [groupId] },
   /*
-   * Whose post it is: a Person, stored as `playerId` until C30.15's write
-   * release names it `personId`; its scope check reads either name from the
-   * body. `player_id` is empty on a row of the new name and goes once no row
-   * says `playerId`.
+   * Whose post it is: a Person, `personId` since C30.15's write release
+   * (`playerId` before); its scope check reads either name from the body, and
+   * `availabilities_by_person` indexes the new one. `player_id` is empty on a
+   * row of the new name and goes, with its index, once no build reads a post
+   * stored as `playerId`.
    */
   availabilities: { table: 'availabilities', derived: [playerId] },
   reviews: { table: 'reviews', derived: [groupId, playerId] },

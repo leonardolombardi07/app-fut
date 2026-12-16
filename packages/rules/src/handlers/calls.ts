@@ -25,6 +25,7 @@ import {
   outsiderProfile,
   paletteColours,
   Person,
+  PersonId,
   Player,
   type PlayerCall,
   PlayerId,
@@ -407,7 +408,7 @@ export const callsHandlers = {
     /* Being found is opt-in: only someone who said they are free can be asked. */
     const posted = ctx.db
       .rows('availabilities')
-      .some((row) => sameApplicant(ctx.db, row.playerId, asked) && availabilityOpen(row, ctx.now))
+      .some((row) => sameApplicant(ctx.db, row.personId, asked) && availabilityOpen(row, ctx.now))
     if (!posted) refuse('forbidden', 'Only players who said they are free can be invited')
     if (call.applications.some((row) => sameApplicant(ctx.db, row.playerId, asked))) return
     storeCall(ctx.db, {
@@ -493,7 +494,7 @@ export const callsHandlers = {
     else ctx.db.put('players', Player.parse(next))
   },
   postAvailability(ctx, input) {
-    const actor = personActing(ctx)
+    const actor = PersonId.parse(personActing(ctx))
     const player = personOf(ctx.db, actor) ?? found(ctx.db.get('players', actor), 'Player')
     if (isMinorOn(player, ctx.now)) refuse('forbidden', 'Minors are never shown to the network')
     if (ctx.db.get('availabilities', input.availabilityId)) {
@@ -501,13 +502,13 @@ export const callsHandlers = {
     }
     /* One post per person: a new one replaces the last. */
     for (const row of ctx.db.rows('availabilities')) {
-      if (row.playerId === actor && row.status === 'open') {
+      if (row.personId === actor && row.status === 'open') {
         ctx.db.put('availabilities', { ...row, status: 'withdrawn' })
       }
     }
     ctx.db.put('availabilities', {
       id: input.availabilityId,
-      playerId: actor,
+      personId: actor,
       role: input.role,
       weekdays: [...new Set(input.weekdays)].sort((a, b) => a - b),
       periods: DayPeriod.options.filter((period) => input.periods.includes(period)),
@@ -521,9 +522,9 @@ export const callsHandlers = {
     })
   },
   withdrawAvailability(ctx, input) {
-    const actor = personActing(ctx)
+    const actor = PersonId.parse(personActing(ctx))
     const row = found(ctx.db.get('availabilities', input.availabilityId), 'Post')
-    if (row.playerId !== actor) refuse('forbidden', 'Not your post')
+    if (row.personId !== actor) refuse('forbidden', 'Not your post')
     ctx.db.put('availabilities', { ...row, status: 'withdrawn' })
   },
 } satisfies Handlers
