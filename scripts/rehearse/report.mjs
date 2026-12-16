@@ -215,6 +215,37 @@ SELECT count(*)::int AS loose_players,
   scopeHeads: `SELECT to_regclass('public.scope_heads') IS NOT NULL AS table,
       (SELECT count(*)::int FROM scope_heads) AS heads,
       (SELECT scopes_seq = seq FROM store_meta WHERE id = 1) AS whole`,
+  /*
+   * What each row upgrade has still to rewrite, read from the store the engine
+   * writes (production's is `rows`): rehearse.ps1 runs it on every step.
+   * `old-shapes.mjs` writes one of each through production's build first, so
+   * the candidate's upgrade has rows of its kind; after it, every count is 0.
+   * A count that a build before the change can no longer make stays 0 before
+   * too: the step says so instead of claiming a proof.
+   */
+  oldShapes: `WITH engine AS (SELECT engine = 'rows' AS rows FROM store_meta WHERE id = 1),
+  live AS (
+    SELECT resource, data::jsonb AS body FROM store_rows
+     WHERE NOT gone AND data IS NOT NULL AND (SELECT rows FROM engine)
+    UNION ALL SELECT 'availabilities', body::jsonb FROM availabilities WHERE NOT gone AND NOT (SELECT rows FROM engine)
+    UNION ALL SELECT 'photos', body::jsonb FROM photos WHERE NOT gone AND NOT (SELECT rows FROM engine)
+    UNION ALL SELECT 'openCalls', body::jsonb FROM open_calls WHERE NOT gone AND NOT (SELECT rows FROM engine)
+    UNION ALL SELECT 'players', body::jsonb FROM players WHERE NOT gone AND NOT (SELECT rows FROM engine)
+    UNION ALL SELECT 'people', body::jsonb FROM people WHERE NOT gone AND NOT (SELECT rows FROM engine)
+  ),
+  people AS (SELECT body->>'id' AS id FROM live WHERE resource = 'people'),
+  players AS (SELECT body->>'id' AS id FROM live WHERE resource = 'players')
+SELECT
+  /* C30.15: a post that names its owner by the old name. */
+  (SELECT count(*)::int FROM live WHERE resource = 'availabilities'
+      AND body ? 'playerId' AND NOT body ? 'personId') AS availabilities_by_player,
+  /* C30.17: a photo whose uploader is a Player that is not a Person. */
+  (SELECT count(*)::int FROM live WHERE resource = 'photos'
+      AND body->>'uploadedBy' IN (SELECT id FROM players)
+      AND body->>'uploadedBy' NOT IN (SELECT id FROM people)) AS photos_by_player,
+  /* C30.12: a call that holds its applications in an array. */
+  (SELECT count(*)::int FROM live WHERE resource = 'openCalls'
+      AND body ? 'applications') AS calls_with_array`,
   p3eAfter: `SELECT
       (to_regclass('public.memberships') IS NOT NULL)::int AS memberships_table,
       (to_regclass('public.removed_memberships') IS NOT NULL)::int AS removed_memberships_table`,

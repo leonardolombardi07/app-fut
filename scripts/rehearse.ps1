@@ -3,8 +3,9 @@
   candidate, on one local PGlite folder, with release.yml's own steps (db:check against
   production, the migrations on a copy first, the row upgrades, health) and what release.yml cannot
   do: accounts that sign in and write (rehearse\probe.mjs), a championship game's page read as an
-  organizer and as a member (rehearse\game-pages.mjs), and production's build rolled back onto the
-  migrated data. No real database is ever named: the script clears every database, Vercel, Sentry,
+  organizer and as a member (rehearse\game-pages.mjs), rows in older shapes written by production's
+  own commands that the candidate's row upgrades must rewrite (rehearse\old-shapes.mjs, counted by
+  the report's oldShapes), and production's build rolled back onto the migrated data. No real database is ever named: the script clears every database, Vercel, Sentry,
   storage and email variable it runs with, and refuses anything but pglite://.
   Run it for every release that changes the database (docs/operations.md, "Deploying").
 
@@ -98,6 +99,17 @@ $root = Split-Path -Parent $PSScriptRoot
 $report = Join-Path $PSScriptRoot 'rehearse\report.mjs'
 $probe = Join-Path $PSScriptRoot 'rehearse\probe.mjs'
 $gamePages = Join-Path $PSScriptRoot 'rehearse\game-pages.mjs'
+$oldShapes = Join-Path $PSScriptRoot 'rehearse\old-shapes.mjs'
+<#
+  Each count of the report's oldShapes and the row upgrade that leaves it at 0. A release that adds
+  such an upgrade adds its count here, in report.mjs and, when production's build can still write
+  that shape, in old-shapes.mjs.
+#>
+$shapeUpgrades = [ordered]@{
+  calls_with_array         = '20261218_application_rows'
+  photos_by_player         = '20261218_photo_uploaders'
+  availabilities_by_player = '20261219_availability_people'
+}
 <#
   What production's shape looks like, as a production build exported it (`backend.mjs export`; no
   token is in it): the sample data, an organizer who signed in and claimed their profile
@@ -486,7 +498,7 @@ function Show-Report([string]$when, [string[]]$checks, [string]$expected = '') {
   # The copy is named by its variable, so its address is never on a command line.
   $source = if ($Copy) { 'env:DATABASE_URL_UNPOOLED' } else { $pglite }
   $compare = if ($expected) { "--expect `"$expected`"" } else { '' }
-  $lines = Invoke-Quiet "node `"$report`" `"$source`" `"$api`" $compare $($checks -join ' ')"
+  $lines = Invoke-Quiet "node `"$report`" `"$source`" `"$api`" $compare $((@($checks) + 'oldShapes') -join ' ')"
   Write-Lines $lines
   return $lines
 }
@@ -562,6 +574,42 @@ function Invoke-Probe([string]$name) {
   $code = $LASTEXITCODE
   Write-Lines $said
   return $code
+}
+
+<# Rows in older shapes through the build now running (rehearse\old-shapes.mjs): PGlite runs only. #>
+function Invoke-OldShapes([string]$name) {
+  $said = Invoke-Quiet "node `"$oldShapes`" `"$apiUrl`" `"$webUrl`" `"$(Join-Path $logs "$name.api.log")`" `"$probeSessions`" `"$fixture`""
+  $code = $LASTEXITCODE
+  Write-Lines $said
+  return $code
+}
+
+<#
+  Each row upgrade this step ran left no row of its kind; one production had already run left none
+  either. An upgrade that found no row of its kind is named NOT PROVEN: nothing showed it rewrites.
+#>
+function Test-OldShapes($before, $after) {
+  $was = Get-Row $before 'oldShapes'
+  $now = Get-Row $after 'oldShapes'
+  if (-not $was -or -not $now -or -not $was.rows -or -not $now.rows) {
+    Test-That $false 'the old-shape counts were read before and after'
+    return
+  }
+  $ran = @((Get-Row $before 'upgrades').rows | ForEach-Object { $_.name })
+  $done = @((Get-Row $after 'upgrades').rows | ForEach-Object { $_.name })
+  foreach ($count in $shapeUpgrades.Keys) {
+    $upgrade = $shapeUpgrades[$count]
+    $left = $now.rows[0].$count
+    $found = $was.rows[0].$count
+    if ($done -notcontains $upgrade) {
+      Write-Step "  $count`: $left (its upgrade, $upgrade, is not in this release)"
+    } elseif ($ran -contains $upgrade) {
+      Test-That ($left -eq 0) "$count is 0: $upgrade ran in an earlier release and nothing wrote the old shape since"
+    } else {
+      if ($found -eq 0) { Write-Step "  NOT PROVEN $upgrade`: there was no row of its kind for it to rewrite" }
+      Test-That ($left -eq 0) "$upgrade rewrote every row of its kind ($found before, $left after)"
+    }
+  }
 }
 
 <# The previous release's API on the data: a rollback, or production before the release. #>
@@ -648,8 +696,8 @@ for ($index = $first; $index -le $last; $index++) {
     Write-Step "  db:check against $base"
     Write-Lines ($said | Select-Object -Last 4)
     Test-That ($script:code -eq 0) "db:check with SHAPE_BASE=$base"
-    $null = Show-Report 'before' $checks
-  }
+    $shapesBefore = Show-Report 'before' $checks
+  } else { $shapesBefore = $null }
 
   # The workflow's "Rehearse on it": migrations production lacks run on a copy first.
   $status = Invoke-InApi 'node scripts/migrate.mjs status'
@@ -706,6 +754,11 @@ for ($index = $first; $index -le $last; $index++) {
     Write-Step "  the fixture written again by $sha's export"
     Test-That ((Invoke-Backend "export --out `"$fixture`"") -eq 0) 'export into the fixture'
   }
+  if ($release.Seed -and -not $Copy -and -not $Seed) {
+    # After the fixture is exported: it holds no row of a rehearsal's own.
+    Write-Step '  rows in older shapes, through this build''s own commands'
+    Test-That ((Invoke-OldShapes $release.Id) -eq 0) 'the old-shape rows are written'
+  }
   if ($release.Probe -and -not $Copy) {
     Write-Step '  an account signs in, writes, and someone new signs up'
     Test-That ((Invoke-Probe $release.Id) -eq 0) 'accounts work on the release'
@@ -727,6 +780,7 @@ for ($index = $first; $index -le $last; $index++) {
 
   $after = Show-Report 'after' $checks
   Test-That (@((Get-Row $after 'invalid').rows).Count -eq 0) 'no invalid index'
+  if ($shapesBefore) { Test-OldShapes $shapesBefore $after }
 
   # Rolling back: production's API on what the release left, as a Vercel rollback would leave it:
   # it must serve (`ahead` when the release migrated) and take writes.
