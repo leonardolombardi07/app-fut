@@ -530,7 +530,9 @@ describe('ballots as rows (C30.11)', () => {
     for (const as of readers) {
       async function sent(world: Harness) {
         const answer = await whole(world, as, day)
-        return answer?.rows.polls?.find((row) => row.id === 'poll-best')
+        return (answer?.rows.polls ?? [])
+          .map((row) => Poll.parse(row))
+          .find((poll) => poll.id === 'poll-best')
       }
       if (as === 'admin') expect(await sent(ended), as).toBeDefined()
       expect(await sent(ended), as).toEqual(await sent(endedArray))
@@ -542,19 +544,21 @@ describe('ballots as rows (C30.11)', () => {
     const world = voting('array')
     const poll = world.db.get('polls', 'poll-best')
     if (poll?.kind !== 'bestPlayer') throw new Error('The ranked poll is there')
-    const odd = PlayerId.parse('p:odd')
-    world.db.put('polls', {
-      ...poll,
-      ballots: [
-        ...(poll.ballots ?? []),
-        {
-          voterId: odd,
-          voice: 'player',
-          ranking: [people.member],
-          at: Instant.parse('2026-12-09T21:00:00.000Z'),
-        },
-      ],
-    })
+    world.db.put(
+      'polls',
+      Poll.parse({
+        ...poll,
+        ballots: [
+          ...(poll.ballots ?? []),
+          {
+            voterId: 'p:odd',
+            voice: 'player',
+            ranking: [people.member],
+            at: '2026-12-09T21:00:00.000Z',
+          },
+        ],
+      }),
+    )
     world.db.commit()
     const before = JSON.stringify([world.db.rows('polls'), world.db.rows('ballots')])
     expect(() => ballotsToRows(world.db)).toThrow(/colon.*poll-best p:odd/)
