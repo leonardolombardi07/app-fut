@@ -32,12 +32,12 @@ export const refusal = {
   'refusal.already':
     '{subject, select, group {Já faz parte do grupo} organizer {Já é organizador do grupo} match {Já há um jogo em andamento} invitation {Já há um convite esperando resposta} poll {Já há uma votação para isso} claim {Já há um pedido esperando resposta} erasure {Já há um pedido para apagar esta conta} balance {O caixa já tem um saldo inicial} courtSplit {O campo desta pelada já foi dividido} other {Isso já está feito}}.',
   'refusal.lastOne':
-    '{subject, select, group {O grupo precisa de pelo menos um organizador} venue {O local precisa de pelo menos um campo} manager {O local precisa de pelo menos um gestor} usualDay {O grupo precisa de pelo menos um dia fixo} account {Você é o único organizador de um grupo: passe a organização ou exclua o grupo antes} other {Precisa ficar pelo menos um}}.',
+    '{subject, select, group {O grupo precisa de pelo menos um organizador} venue {O local precisa de pelo menos um campo} manager {O local precisa de pelo menos um gestor} usualDay {O grupo precisa de pelo menos um dia de pelada} account {Você é o único organizador de um grupo: passe a organização ou exclua o grupo antes} other {Precisa ficar pelo menos um}}.',
   'refusal.played':
     '{subject, select, team {Este time já jogou: em vez de tirá-lo, registre a desistência} other {Já há jogos disputados: o que eles contaram fica como está}}.',
   'refusal.moneyFirst': 'Ainda há lançamentos no caixa ligados a isso. Estorne-os no caixa antes.',
   'refusal.linked':
-    '{subject, select, player {Este perfil é de uma pessoa com conta no app} account {Este é o seu próprio perfil} other {Isso está ligado ao perfil de uma pessoa}}.',
+    '{subject, select, player {Este perfil é de uma pessoa com conta no app} account {Este é o perfil da própria pessoa, ligado à conta dela} other {Isso está ligado ao perfil de uma pessoa}}.',
   'refusal.sameDay':
     'Os dois perfis estiveram na mesma pelada. Corrija a presença desse dia antes de juntá-los.',
   'refusal.declinedRecently':

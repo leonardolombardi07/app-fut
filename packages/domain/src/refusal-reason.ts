@@ -8,7 +8,11 @@ import { z } from 'zod'
  * The kind answers one question: would reloading what is on screen help?
  * `stale`: what the person saw is out of date (someone changed it, decided it,
  * removed it, closed it or it was already sent); the client reloads.
- * `refused`: a rule says no and what is on screen is right; nothing reloads.
+ * `refused`: a rule says no and what is on screen is right, so the named
+ * answers and history pages are not asked again (the held subjects are read
+ * again after any failure). A reason is `refused` only where no named
+ * answer or history page on the screen that sent it can be out of date (a
+ * table, the caixa's pages): the subjects it holds are read again anyway.
  * When unsure, a reason is `stale`: a needless reload is what every conflict
  * did before, while a wrong `refused` would leave an out-of-date screen.
  */
@@ -41,17 +45,17 @@ export const conflictReasons = {
   /** It is so already (already in the group, already invited, already has a poll). */
   already: 'stale',
   /** Not yet: something must happen first. */
-  notYet: 'refused',
+  notYet: 'stale',
   /** Taken by something else (a court at that time, an address, a code). */
-  inUse: 'refused',
+  inUse: 'stale',
   /** Other things still point at it (days, games, bookings, prices), so it stays. */
   stillUsed: 'refused',
   /** At least one must stay (an organizer, a court, a usual day). */
   lastOne: 'refused',
   /** Games were played: what they counted stays. */
-  played: 'refused',
+  played: 'stale',
   /** Money still counts for it: it is reversed in the caixa first. */
-  moneyFirst: 'refused',
+  moneyFirst: 'stale',
   /** A person's profile is linked to it, or is not. */
   linked: 'refused',
   /** Both players were there on one day: that day is corrected before they are merged. */
@@ -65,7 +69,7 @@ export const conflictReasons = {
   /** A side has nobody yet: a game starts with people on both. */
   needsPlayers: 'refused',
   /** Not in the state it is in now. */
-  notNow: 'refused',
+  notNow: 'stale',
   /** Nothing was done this time: trying again may work. */
   retry: 'refused',
 } as const satisfies Record<string, RefusalKind>
