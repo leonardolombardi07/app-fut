@@ -7,13 +7,18 @@ import { z } from 'zod'
  *
  * The kind answers one question: would reloading what is on screen help?
  * `stale`: what the person saw is out of date (someone changed it, decided it,
- * removed it, or it was already saved); the client reloads, then says so.
+ * removed it, closed it or it was already sent); the client reloads.
  * `refused`: a rule says no and what is on screen is right; nothing reloads.
  * When unsure, a reason is `stale`: a needless reload is what every conflict
  * did before, while a wrong `refused` would leave an out-of-date screen.
  */
 
-/** Each conflict reason and its kind. Add-only: a reason is never renamed or removed. */
+/**
+ * Each conflict reason and its kind. Add-only once released: a reason is never
+ * renamed or removed, and its kind never changes. A state reached by someone
+ * else's act (closed, full, over, started) is `stale`: the screen showed it
+ * open, so the reload is what lets it show the truth.
+ */
 export const conflictReasons = {
   /** Someone changed it since this screen showed it. */
   changed: 'stale',
@@ -21,22 +26,26 @@ export const conflictReasons = {
   alreadyDone: 'stale',
   /** It was removed meanwhile (discarded, deleted, taken down, left). */
   gone: 'stale',
-  /** It was already saved: a command sent again after an answer that never came. */
+  /** It was already sent: a command sent again after an answer that never came. */
   alreadySaved: 'stale',
   /** It no longer takes this (a call, a poll, an invitation, registration). */
-  closed: 'refused',
+  closed: 'stale',
   /** No room left: a full call, or a limit reached. */
-  full: 'refused',
+  full: 'stale',
   /** It has finished. */
-  over: 'refused',
+  over: 'stale',
+  /** It has begun: what is only done before it starts no longer is. */
+  started: 'stale',
+  /** The day was cancelled. */
+  cancelled: 'stale',
+  /** It is so already (already in the group, already invited, already has a poll). */
+  already: 'stale',
   /** Not yet: something must happen first. */
   notYet: 'refused',
-  /** The day was cancelled. */
-  cancelled: 'refused',
-  /** Taken or in use by something else (a court at that time, an address, a code). */
+  /** Taken by something else (a court at that time, an address, a code). */
   inUse: 'refused',
-  /** It is so already (already in the group, already invited, already has a poll). */
-  already: 'refused',
+  /** Other things still point at it (days, games, bookings, prices), so it stays. */
+  stillUsed: 'refused',
   /** At least one must stay (an organizer, a court, a usual day). */
   lastOne: 'refused',
   /** Games were played: what they counted stays. */
@@ -45,6 +54,10 @@ export const conflictReasons = {
   moneyFirst: 'refused',
   /** A person's profile is linked to it, or is not. */
   linked: 'refused',
+  /** Both players were there on one day: that day is corrected before they are merged. */
+  sameDay: 'refused',
+  /** They declined an invitation not long ago: asking again waits. */
+  declinedRecently: 'refused',
   /** Not in the state it is in now. */
   notNow: 'refused',
   /** Nothing was done this time: trying again may work. */
@@ -69,6 +82,17 @@ export const refusalSubjects = [
   'group',
   'team',
   'player',
+  'organizer',
+  'manager',
+  'usualDay',
+  'erasure',
+  'account',
+  'booking',
+  'lineup',
+  'event',
+  'stage',
+  'draft',
+  'review',
 ] as const
 export type RefusalSubject = (typeof refusalSubjects)[number]
 

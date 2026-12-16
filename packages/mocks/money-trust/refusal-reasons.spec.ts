@@ -33,6 +33,27 @@ describe('refusal reasons', () => {
     expect(added.map((row) => row.id)).toEqual(['pay-1'])
   })
 
+  it('says a rule refused it, not that something changed: the last organizer stays', () => {
+    const world = harness()
+    const before = world.snapshot()
+    const answer = world.send(
+      'removeMember',
+      { membershipId: `m-${people.admin}-${ids.group}` },
+      'admin',
+    )
+    expect(answer).toEqual({
+      status: 409,
+      body: {
+        error: {
+          code: 'conflict',
+          message: 'A group needs at least one organizer',
+          reason: { id: 'lastOne', kind: 'refused', subject: 'group' },
+        },
+      },
+    })
+    expect(world.snapshot()).toBe(before)
+  })
+
   it('carries the reason inside a batch, as a single refusal does', async () => {
     const world = harness({ subjects: true })
     world.ok('registerPayment', payment('pay-1', 2400), 'admin')

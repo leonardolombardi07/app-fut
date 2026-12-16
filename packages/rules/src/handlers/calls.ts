@@ -56,7 +56,8 @@ import {
 function groupCompetition(ctx: Context, competitionId: CompetitionId, groupId: GroupId) {
   const competition = found(ctx.db.get('competitions', competitionId), 'Competition')
   if (competition.groupId !== groupId) refuse('invalid', 'Not a championship of this group')
-  if (competition.status === 'finished') refuse('conflict', 'This competition is over')
+  if (competition.status === 'finished')
+    refuse('conflict', 'This competition is over', { id: 'over', subject: 'competition' })
   return competition
 }
 
@@ -131,7 +132,8 @@ function checkedTeams(
     rulings: ctx.db.rows('rulings').filter((row) => row.competitionId === competition.id),
     now: ctx.now,
   })
-  if (problem === 'closed') refuse('conflict', 'Registration is closed')
+  if (problem === 'closed')
+    refuse('conflict', 'Registration is closed', { id: 'closed', subject: 'competition' })
   if (problem !== undefined) refuse('invalid', problem)
   return teams
 }
@@ -169,7 +171,8 @@ function admitPlayer(
     case 'competitionTeam': {
       const competition = groupCompetition(ctx, call.competitionId, call.groupId)
       const team = competition.teams.find((row) => row.id === call.teamId)
-      if (!team) refuse('conflict', 'This team left the championship')
+      if (!team)
+        refuse('conflict', 'This team left the championship', { id: 'gone', subject: 'team' })
       const playerId = guestIdFor(ctx, call.groupId, personId, ids.membershipId)
       if (teamRoster(team).includes(playerId)) return
       const teams = competition.teams.map((row) =>
@@ -195,7 +198,10 @@ function admitTeam(
 ): void {
   const competition = groupCompetition(ctx, call.competitionId, call.groupId)
   if (!mayAddTeams(competition, joinState(ctx, competition))) {
-    refuse('conflict', 'No team can join this competition now')
+    refuse('conflict', 'No team can join this competition now', {
+      id: 'closed',
+      subject: 'competition',
+    })
   }
   const lineup = emptyLineup(competition.playersPerTeam)
   /* The captain plays for the group: their Player there goes on the bench. */
@@ -241,7 +247,8 @@ function askedPrice(call: OpenCall, asks: Centavos | undefined): Centavos | unde
 export const callsHandlers = {
   openCall(ctx, input) {
     allow(ctx, input.groupId, 'call.manage')
-    if (ctx.db.get('openCalls', input.callId)) refuse('conflict', 'This call id is taken')
+    if (ctx.db.get('openCalls', input.callId))
+      refuse('conflict', 'This call id is taken', { id: 'alreadySaved' })
     const base = {
       id: input.callId,
       groupId: input.groupId,
@@ -255,7 +262,8 @@ export const callsHandlers = {
       case 'session': {
         const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
         if (session.groupId !== input.groupId) refuse('invalid', 'Not a session of this group')
-        if (session.status !== 'scheduled') refuse('conflict', 'This session is not ahead')
+        if (session.status !== 'scheduled')
+          refuse('conflict', 'This session is not ahead', { id: 'started', subject: 'session' })
         ctx.db.put('openCalls', {
           ...base,
           kind: 'session',
@@ -284,7 +292,10 @@ export const callsHandlers = {
       case 'competitionEntry': {
         const competition = groupCompetition(ctx, input.competitionId, input.groupId)
         if (!mayAddTeams(competition, joinState(ctx, competition))) {
-          refuse('conflict', 'No team can join this competition now')
+          refuse('conflict', 'No team can join this competition now', {
+            id: 'closed',
+            subject: 'competition',
+          })
         }
         ctx.db.put('openCalls', {
           ...base,
@@ -304,7 +315,8 @@ export const callsHandlers = {
   applyToCall(ctx, input) {
     const applicant = personActing(ctx)
     const call = found(ctx.db.get('openCalls', input.callId), 'Call')
-    if (call.status !== 'open') refuse('conflict', 'This call is closed')
+    if (call.status !== 'open')
+      refuse('conflict', 'This call is closed', { id: 'closed', subject: 'call' })
     const earlier = call.applications.find((application) => application.playerId === applicant)
     /* Someone who took their request back may ask again; any other answer stands. */
     if (earlier !== undefined && earlier.status !== 'withdrawn') return
@@ -344,16 +356,18 @@ export const callsHandlers = {
       'Application',
     )
     if (application.status === input.decision) return
-    if (application.status !== 'pending') refuse('conflict', 'This application was answered')
+    if (application.status !== 'pending')
+      refuse('conflict', 'This application was answered', { id: 'alreadyDone' })
     /* The organizer approves the price they saw: a request made again at another price is refused. */
     if (input.decision === 'accepted' && input.price !== undefined && call.kind === 'session') {
       const asked = call.applications.find((row) => row.playerId === input.playerId)
       if (asked && agreedPrice(call, asked) !== input.price) {
-        refuse('conflict', 'The price changed since you saw it')
+        refuse('conflict', 'The price changed since you saw it', { id: 'changed', subject: 'call' })
       }
     }
     if (input.decision === 'accepted') {
-      if (spotsLeft(call) === 0) refuse('conflict', 'This call is full')
+      if (spotsLeft(call) === 0)
+        refuse('conflict', 'This call is full', { id: 'full', subject: 'call' })
       /* Accepting is the admin's override: no policy check and no override logged. */
       if (call.kind === 'competitionEntry') {
         const team = call.applications.find((row) => row.playerId === input.playerId)
@@ -368,7 +382,8 @@ export const callsHandlers = {
     const call = found(ctx.db.get('openCalls', input.callId), 'Call')
     const actor = allow(ctx, call.groupId, 'call.manage')
     if (!isPlayerCall(call)) refuse('invalid', 'A call for teams takes no invitations')
-    if (call.status !== 'open') refuse('conflict', 'This call is closed')
+    if (call.status !== 'open')
+      refuse('conflict', 'This call is closed', { id: 'closed', subject: 'call' })
     const player = found(ctx.db.get('players', input.playerId), 'Player')
     if (isMinorOn(player, ctx.now)) refuse('forbidden', 'Minors are never matched across groups')
     /* Being found is opt-in: only someone who said they are free can be asked. */
@@ -390,7 +405,8 @@ export const callsHandlers = {
     const call = found(ctx.db.get('openCalls', input.callId), 'Call')
     if (!isPlayerCall(call)) refuse('invalid', 'A call for teams takes no invitations')
     const application = call.applications.find((row) => row.playerId === actor)
-    if (application?.status !== 'invited') refuse('conflict', 'No invitation to answer')
+    if (application?.status !== 'invited')
+      refuse('conflict', 'No invitation to answer', { id: 'gone', subject: 'invitation' })
     const asks = input.accept ? askedPrice(call, input.asks) : undefined
     if (asks !== undefined) {
       /* Yes at another price: nothing is booked, and the group answers the counter-offer. */
@@ -403,7 +419,8 @@ export const callsHandlers = {
       return
     }
     if (input.accept) {
-      if (call.status !== 'open' || spotsLeft(call) === 0) refuse('conflict', 'This call is full')
+      if (call.status !== 'open' || spotsLeft(call) === 0)
+        refuse('conflict', 'This call is full', { id: 'full', subject: 'call' })
       admitPlayer(ctx, call, actor, input, application.invitedBy ?? actor)
     }
     ctx.db.put('openCalls', answered(call, actor, input.accept ? 'accepted' : 'declined'))
@@ -428,13 +445,14 @@ export const callsHandlers = {
         if (!manages) refuse('forbidden', 'Not yours to take back')
         break
       case 'declined':
-        refuse('conflict', 'This answer was declined')
+        refuse('conflict', 'This answer was declined', { id: 'alreadyDone' })
         break
       case 'accepted': {
         if (call.kind !== 'session') refuse('invalid', 'A roster changes on its own screen')
         if (!self && !manages) refuse('forbidden', 'Not yours to cancel')
         const session = found(ctx.db.get('sessions', call.sessionId), 'Session')
-        if (session.status !== 'scheduled') refuse('conflict', 'This session already started')
+        if (session.status !== 'scheduled')
+          refuse('conflict', 'This session already started', { id: 'started', subject: 'session' })
         break
       }
     }
@@ -458,7 +476,7 @@ export const callsHandlers = {
     const player = personOf(ctx.db, actor) ?? found(ctx.db.get('players', actor), 'Player')
     if (isMinorOn(player, ctx.now)) refuse('forbidden', 'Minors are never shown to the network')
     if (ctx.db.get('availabilities', input.availabilityId)) {
-      refuse('conflict', 'This post id is taken')
+      refuse('conflict', 'This post id is taken', { id: 'alreadySaved' })
     }
     /* One post per person: a new one replaces the last. */
     for (const row of ctx.db.rows('availabilities')) {

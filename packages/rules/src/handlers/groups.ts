@@ -146,7 +146,8 @@ function reachedPerson(
   })
   /* The same answer whether they do not exist or may not be reached: nothing is learnt by asking. */
   if (reach === undefined) refuse('notFound', 'Player not found')
-  if (playerGroups.has(input.groupId) && !offering) refuse('conflict', 'Already in this group')
+  if (playerGroups.has(input.groupId) && !offering)
+    refuse('conflict', 'Already in this group', { id: 'already', subject: 'group' })
   return player
 }
 
@@ -231,7 +232,7 @@ function unusedUpload(
   if (!where) refuse('invalid', 'An upload named is kept elsewhere')
   for (const resource of uploadUsers[upload.kind]) {
     if (ctx.db.rows(resource).some((user) => namesUpload(user, upload.id))) {
-      refuse('conflict', 'An upload named is in use')
+      refuse('conflict', 'An upload named is in use', { id: 'inUse' })
     }
   }
   const table =
@@ -358,7 +359,8 @@ function changeStanding(
     input.role !== undefined &&
     input.role !== 'admin' &&
     adminCount(ctx, membership.groupId) === 1
-  if (demotesLastAdmin) refuse('conflict', 'A group needs at least one organizer')
+  if (demotesLastAdmin)
+    refuse('conflict', 'A group needs at least one organizer', { id: 'lastOne', subject: 'group' })
   if (input.role === undefined && input.billing === undefined) return
   putMembership(ctx.db, {
     ...membership,
@@ -419,7 +421,7 @@ function joinPlayers(
   who: { by: PlayerId } | { personId: PersonId },
 ): Player {
   if (meetOnADay(ctx.db, groupId, keep.id, merge.id)) {
-    refuse('conflict', 'Both were there on one day: correct that day first')
+    refuse('conflict', 'Both were there on one day: correct that day first', { id: 'sameDay' })
   }
   const rank = { member: 0, left: 1, visitor: 2 } as const
   const better =
@@ -468,7 +470,8 @@ function linkTo(
   via: 'invitation' | 'claim',
 ): void {
   const groupId = player.groupId ?? refuse('notFound', 'Player not found')
-  if (taken(player)) refuse('conflict', 'Someone is linked to this player')
+  if (taken(player))
+    refuse('conflict', 'Someone is linked to this player', { id: 'linked', subject: 'player' })
   const mine = ownPlayerIn(ctx.db, groupId, person.id)
   let linked: Player = { ...player, personId: person.id, linkedAt: ctx.now }
   if (mine !== undefined && mine.id !== player.id) {
@@ -491,7 +494,7 @@ function linkTo(
 function personWithCode(ctx: Context, person: Person, code: PlayerCode | null): Person {
   const rest = without(person, ['code'])
   if (code === null) return rest
-  if (codeTaken(ctx, person, code)) refuse('conflict', 'This code is taken')
+  if (codeTaken(ctx, person, code)) refuse('conflict', 'This code is taken', { id: 'inUse' })
   return { ...rest, code }
 }
 
@@ -517,7 +520,7 @@ function mintedCode(ctx: Context, person: Person): PlayerCode {
     const code = playerCodeOfId(ctx.newId())
     if (code !== person.code && !codeTaken(ctx, person, code)) return code
   }
-  return refuse('conflict', 'No free code was found: ask again')
+  return refuse('conflict', 'No free code was found: ask again', { id: 'retry' })
 }
 
 /** The membership an accepted invitation starts. */
@@ -600,7 +603,10 @@ export const groupsHandlers = {
     const membership = found(membershipById(ctx.db, input.membershipId), 'Member')
     allow(ctx, membership.groupId, 'roster.edit')
     if (inCharge(ctx.db, membership) && adminCount(ctx, membership.groupId) === 1) {
-      refuse('conflict', 'A group needs at least one organizer')
+      refuse('conflict', 'A group needs at least one organizer', {
+        id: 'lastOne',
+        subject: 'group',
+      })
     }
     /*
      * The Player and their history stay: only the membership ends, on this
@@ -614,7 +620,7 @@ export const groupsHandlers = {
     const back = membershipsOf(ctx.db).some(
       (row) => row.groupId === departure.groupId && row.playerId === departure.playerId,
     )
-    if (back) refuse('conflict', 'Already in this group')
+    if (back) refuse('conflict', 'Already in this group', { id: 'already', subject: 'group' })
     /* Back as it was before it ended. */
     restoreDeparture(ctx.db, departure)
   },
@@ -655,21 +661,27 @@ export const groupsHandlers = {
     const actor = signedIn(ctx)
     const player = found(ctx.db.get('players', input.playerId), 'Player')
     const groupId = player.groupId ?? refuse('notFound', 'Player not found')
-    if (player.personId === undefined) refuse('conflict', 'Nobody is linked to this player')
+    if (player.personId === undefined)
+      refuse('conflict', 'Nobody is linked to this player', { id: 'alreadyDone' })
     /*
      * The account's own profile from before Person and Player shares its id
      * with the Person: it is theirs by the account itself, not by a link
      * anyone made, so it is not unlinked (docs/design/person-player.md,
      * section 2.5). Leaving the group is how that ends.
      */
-    if (sameId(player.id, player.personId)) refuse('conflict', 'This is their own profile')
+    if (sameId(player.id, player.personId))
+      refuse('conflict', 'This is their own profile', { id: 'linked', subject: 'account' })
     const personId = player.personId
     const by = personId === actor ? undefined : allow(ctx, groupId, 'roster.edit')
     if (by !== undefined && !organizerMayUnlink(player.linkedAt, ctx.now)) {
       refuse('forbidden', 'Only the person may end a link after 30 days')
     }
     if (player.standing?.kind === 'member' && player.standing.role === 'admin') {
-      if (adminCount(ctx, groupId) === 1) refuse('conflict', 'A group needs at least one organizer')
+      if (adminCount(ctx, groupId) === 1)
+        refuse('conflict', 'A group needs at least one organizer', {
+          id: 'lastOne',
+          subject: 'group',
+        })
     }
     ctx.db.put('players', without(player, ['personId', 'linkedAt']))
     logLink(ctx, {
@@ -688,7 +700,11 @@ export const groupsHandlers = {
       (row) => row.groupId === input.groupId && row.playerId === player,
     )
     if (membership === undefined) refuse('forbidden', 'Only a member is made an organizer')
-    if (membership.role === 'admin') refuse('conflict', 'Already an organizer of this group')
+    if (membership.role === 'admin')
+      refuse('conflict', 'Already an organizer of this group', {
+        id: 'already',
+        subject: 'organizer',
+      })
     putMembership(ctx.db, { ...membership, role: 'admin' })
   },
   forgetPlayer(ctx, input) {
@@ -699,9 +715,10 @@ export const groupsHandlers = {
     if (!ctx.open.erasures) refuse('unavailable', 'Forgetting a player is not open yet')
     /* An account holder erases their own account; an organizer never does it for them. */
     if (player.personId !== undefined || player.erasureHold !== undefined) {
-      refuse('conflict', 'A person holds this player')
+      refuse('conflict', 'A person holds this player', { id: 'linked', subject: 'player' })
     }
-    if (player.forgotten !== undefined) refuse('conflict', 'Already forgotten')
+    if (player.forgotten !== undefined)
+      refuse('conflict', 'Already forgotten', { id: 'alreadyDone' })
     const number = nextForgottenNumber(
       ctx.db.rows('players').filter((row) => row.groupId === groupId),
       ctx.db.rows('playerLinks').filter((line) => line.groupId === groupId),
@@ -739,7 +756,10 @@ export const groupsHandlers = {
     if (isMinorOn(person, ctx.now)) refuse('forbidden', 'A minor is never found by a code')
     /* Someone on their way out is found by no one: a code now would undo that (C27.14). */
     if (person.erasure !== undefined)
-      refuse('conflict', 'A request to erase this account is waiting')
+      refuse('conflict', 'A request to erase this account is waiting', {
+        id: 'already',
+        subject: 'erasure',
+      })
     /* The API mints the code: one a device chose could be chosen by anyone (C27.16). */
     const code =
       input.code === null || ctx.mintsCodes !== true ? input.code : mintedCode(ctx, person)
@@ -750,7 +770,10 @@ export const groupsHandlers = {
     if (person.erasure !== undefined) {
       /* The same request again (a retry of the page) changes nothing; another waits on the first. */
       if (person.erasure.id === input.erasureId) return
-      refuse('conflict', 'A request to erase this account is already waiting')
+      refuse('conflict', 'A request to erase this account is already waiting', {
+        id: 'already',
+        subject: 'erasure',
+      })
     }
     const theirs = ctx.db.rows('players').filter((row) => row.personId === person.id)
     everyGroupNamed(theirs, input.groupIds)
@@ -774,7 +797,10 @@ export const groupsHandlers = {
     const left = new Set<string>(input.orphaning ?? [])
     const alone = soleOrganizerGroups(selves, organizers).filter((group) => !left.has(group))
     if (alone.length > 0) {
-      refuse('conflict', `Only organizer of ${alone.join(', ')}: hand it over or delete it first`)
+      refuse('conflict', `Only organizer of ${alone.join(', ')}: hand it over or delete it first`, {
+        id: 'lastOne',
+        subject: 'account',
+      })
     }
     /* Held aside, not ended: the groups see each Player unlinked, and a cancel links it back. */
     for (const player of theirs)
@@ -795,7 +821,8 @@ export const groupsHandlers = {
     const person = actingPerson(ctx)
     const request = person.erasure
     if (request === undefined) return
-    if (request.id !== input.erasureId) refuse('conflict', 'Another request is waiting')
+    if (request.id !== input.erasureId)
+      refuse('conflict', 'Another request is waiting', { id: 'changed', subject: 'erasure' })
     const held = ctx.db.rows('players').filter((row) => row.erasureHold === person.id)
     everyGroupNamed(held, input.groupIds)
     for (const player of held) ctx.db.put('players', renamedKey(player, 'erasureHold', 'personId'))
@@ -821,10 +848,13 @@ export const groupsHandlers = {
   },
   erasePerson(ctx, input) {
     const person = actingPerson(ctx)
-    const request = person.erasure ?? refuse('conflict', 'No request to erase this person')
-    if (request.id !== input.erasureId) refuse('conflict', 'Another request is waiting')
+    const request =
+      person.erasure ??
+      refuse('conflict', 'No request to erase this person', { id: 'gone', subject: 'erasure' })
+    if (request.id !== input.erasureId)
+      refuse('conflict', 'Another request is waiting', { id: 'changed', subject: 'erasure' })
     if (input.early !== true && Date.parse(ctx.now) < Date.parse(request.dueAt)) {
-      refuse('conflict', 'The grace has not ended')
+      refuse('conflict', 'The grace has not ended', { id: 'notYet', subject: 'erasure' })
     }
     const held = ctx.db.rows('players').filter((row) => row.erasureHold === person.id)
     everyGroupNamed(held, input.groupIds)
@@ -963,7 +993,7 @@ export const groupsHandlers = {
       return membership
     })
     if (new Set(input.entries.map((entry) => entry.changeId)).size !== input.entries.length) {
-      refuse('conflict', 'This id is taken')
+      refuse('conflict', 'This id is taken', { id: 'alreadySaved' })
     }
     input.entries.forEach((entry, index) => {
       const membership = memberships[index]
@@ -1053,7 +1083,11 @@ export const groupsHandlers = {
       'Slot',
     )
     const slots = UsualSlots.safeParse(usual.filter((slot) => slot.id !== input.slotId))
-    if (!slots.success) refuse('conflict', 'A group keeps at least one usual day')
+    if (!slots.success)
+      refuse('conflict', 'A group keeps at least one usual day', {
+        id: 'lastOne',
+        subject: 'usualDay',
+      })
     ctx.db.put('groups', { ...group, slots: slots.data })
   },
   setMainSlot(ctx, input) {
@@ -1080,7 +1114,7 @@ export const groupsHandlers = {
     const code = [input.inviteId, ...(input.spares ?? [])].find(
       (candidate) => ctx.db.get('invites', candidate) === undefined,
     )
-    if (code === undefined) refuse('conflict', 'This id is taken')
+    if (code === undefined) refuse('conflict', 'This id is taken', { id: 'alreadySaved' })
     ctx.db.put('invites', {
       id: code,
       groupId: input.groupId,
@@ -1094,7 +1128,8 @@ export const groupsHandlers = {
   },
   joinByInvite(ctx, input) {
     const invite = found(ctx.db.get('invites', input.inviteId), 'Invite')
-    if (inviteState(invite, ctx.now) !== 'open') refuse('conflict', 'This invite is closed')
+    if (inviteState(invite, ctx.now) !== 'open')
+      refuse('conflict', 'This invite is closed', { id: 'closed', subject: 'invitation' })
     /*
      * The prototype's phone step takes any four digits, so only it trusts
      * `phoneConfirmed`. Elsewhere no code is ever sent: a signed-in account
@@ -1214,13 +1249,14 @@ export const groupsHandlers = {
         : found(ctx.db.get('players', input.linkPlayerId), 'Player')
     if (offered !== undefined) {
       if (offered.groupId !== input.groupId) refuse('notFound', 'Player is not in this group')
-      if (taken(offered)) refuse('conflict', 'Someone is linked to this player')
+      if (taken(offered))
+        refuse('conflict', 'Someone is linked to this player', { id: 'linked', subject: 'player' })
     }
     /* Offering a Player to someone already in the group is how the person confirms a join (section 3.9). */
     const player = reachedPerson(ctx, input, offered !== undefined)
     if (joinWayOf(player) !== 'invitation') refuse('invalid', 'Nobody to ask: add them')
     if (ctx.db.get('groupInvitations', input.invitationId)) {
-      refuse('conflict', 'This invitation id is taken')
+      refuse('conflict', 'This invitation id is taken', { id: 'alreadySaved' })
     }
     refuseTakenIds(ctx, { membershipId: input.membershipId })
     /* The invitee is a Person, whose id fills `playerId` too so the release before reads it. */
@@ -1232,8 +1268,10 @@ export const groupsHandlers = {
       { groupId: input.groupId, playerId: invitee },
       ctx.now,
     )
-    if (block === 'pending') refuse('conflict', 'Already invited')
-    if (block === 'declined') refuse('conflict', 'They said no not long ago')
+    if (block === 'pending')
+      refuse('conflict', 'Already invited', { id: 'already', subject: 'invitation' })
+    if (block === 'declined')
+      refuse('conflict', 'They said no not long ago', { id: 'declinedRecently' })
     ctx.db.put('groupInvitations', {
       id: input.invitationId,
       groupId: input.groupId,
@@ -1251,7 +1289,8 @@ export const groupsHandlers = {
     const invitation = found(ctx.db.get('groupInvitations', input.invitationId), 'Invitation')
     const actor = signedIn(ctx)
     if (!asksActor(ctx.db, invitation, actor)) refuse('forbidden', 'Not your invitation')
-    if (invitation.status !== 'pending') refuse('conflict', 'This invitation is closed')
+    if (invitation.status !== 'pending')
+      refuse('conflict', 'This invitation is closed', { id: 'closed', subject: 'invitation' })
     const person = personOf(ctx.db, actor)
     /* Offered a Player of the group: accepting links it, joining any Player they have there. */
     if (input.accept && invitation.linkPlayerId !== undefined) {
@@ -1286,7 +1325,8 @@ export const groupsHandlers = {
   withdrawGroupInvitation(ctx, input) {
     const invitation = found(ctx.db.get('groupInvitations', input.invitationId), 'Invitation')
     allow(ctx, invitation.groupId, 'roster.edit')
-    if (invitation.status !== 'pending') refuse('conflict', 'This invitation is closed')
+    if (invitation.status !== 'pending')
+      refuse('conflict', 'This invitation is closed', { id: 'closed', subject: 'invitation' })
     ctx.db.put('groupInvitations', { ...invitation, status: 'withdrawn', closedAt: ctx.now })
   },
 } satisfies Handlers
