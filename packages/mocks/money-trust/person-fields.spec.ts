@@ -4,13 +4,17 @@ import {
   ErasureId,
   Media,
   OpenCall,
+  placementOf,
   resourceNames,
   rowAsRead,
+  type Row,
+  type SubjectLookup,
   StoredAvailability,
   withApplications,
   withoutApplications,
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { repointGroup } from '@repo/rules/repoint'
 import { scopeOfRow } from '@repo/rules/row-scope'
 import { applicantsToPeople, heldCallById } from '@repo/rules/call-applications'
@@ -293,6 +297,29 @@ describe('a post stored under personId (row shape 18)', () => {
     expect(scopeOfRow('availabilities', { ...rest, playerId: personId }, lookup)).toBe(
       `p:${people.member}`,
     )
+  })
+})
+
+describe('a post stored under personId, by subject', () => {
+  it("is placed in its Person's own subject when it comes unparsed", () => {
+    const lookup: SubjectLookup = {
+      get: () => undefined,
+      playersOfPerson: () => [],
+      applicationsOfCall: () => [],
+    }
+    /* As a store row arrives, without its parse: the type names the old field only. */
+    const stored = z.custom<Row<'availabilities'>>().parse({
+      id: 'free',
+      personId: people.member,
+      role: 'outfield',
+      weekdays: [4],
+      periods: ['evening'],
+      area: 'Tijuca',
+      postedAt: '2026-12-09T12:00:00.000Z',
+      until: '2026-12-23T12:00:00.000Z',
+      status: 'open',
+    })
+    expect(placementOf('availabilities', stored, lookup).in).toEqual([`me:${people.member}`])
   })
 })
 
