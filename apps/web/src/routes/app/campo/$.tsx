@@ -17,7 +17,11 @@ export const Route = createFileRoute('/app/campo/$')({
     handlers: {
       GET({ request }) {
         const url = new URL(request.url)
-        return Response.redirect(new URL(moved(url.pathname, url.search), url), 301)
+        /* Relative: behind the host's proxy, request.url may not carry the public origin. */
+        return new Response(null, {
+          status: 301,
+          headers: { Location: moved(url.pathname, url.search) },
+        })
       },
     },
   },

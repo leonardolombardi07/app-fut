@@ -11,7 +11,8 @@ export const Route = createFileRoute('/app/pelada/$sessionId/campo/')({
       GET({ request }) {
         const url = new URL(request.url)
         const to = url.pathname.replace(/\/campo\/?$/, '/ao-vivo')
-        return Response.redirect(new URL(`${to}${url.search}`, url), 301)
+        /* Relative: behind the host's proxy, request.url may not carry the public origin. */
+        return new Response(null, { status: 301, headers: { Location: `${to}${url.search}` } })
       },
     },
   },
