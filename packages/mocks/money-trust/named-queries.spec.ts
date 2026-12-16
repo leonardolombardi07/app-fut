@@ -1,7 +1,10 @@
 import {
   CompetitionId,
   GroupId,
+  Instant,
   VenueId,
+  awardVote,
+  competitionVoices,
   groupTimeZone,
   inviteCodeBytes,
   inviteCodeFrom,
@@ -503,5 +506,72 @@ describe('contacts', () => {
     )
     expect(channels(world, 'admin', 'outsider')).toBeNull()
     expect(channels(world, 'outsider', 'admin')).toBeNull()
+  })
+})
+
+describe("a championship's awards' vote closes by its days, written (C30.6)", () => {
+  const finishedAt = '2026-12-10T20:00:00.000Z'
+  const deadline = '2026-12-17T20:00:00.000Z'
+
+  /** `groupChampionship` with its champion known at `finishedAt`; `ofNoGroup`, an open one. */
+  function finished(world: Harness, ofNoGroup = false): Competition {
+    const competition: Competition = {
+      ...groupChampionship(world),
+      status: 'finished',
+      finishedAt: Instant.parse(finishedAt),
+    }
+    if (ofNoGroup) delete competition.groupId
+    world.db.put('competitions', competition)
+    world.db.commit()
+    return competition
+  }
+
+  function voicesNow(world: Harness): ReturnType<typeof competitionVoices> {
+    const competition = world.db.get('competitions', 'copa-g')
+    if (competition === undefined) throw new Error('The championship is there')
+    return competitionVoices(
+      competition,
+      world.db.get('groups', group),
+      Instant.parse(world.now().toISOString()),
+    )
+  }
+
+  it('is stamped at its deadline by a request of its group, once, counted with the same voices', () => {
+    const world = harness()
+    finished(world)
+    world.at('2026-12-17T19:59:00.000Z')
+    expect(world.backend.closeDuePolls(people.member)).toBe(0)
+    expect(world.db.get('competitions', 'copa-g')?.voteClosedAt).toBeUndefined()
+    world.at(deadline)
+    const read = voicesNow(world)
+    /* Nobody signed in, someone in no group of ours, another group's organizer: no write. */
+    const untouched = world.snapshot()
+    expect(world.backend.closeDuePolls(null)).toBe(0)
+    for (const as of ['outsider', 'otherAdmin'] as const) {
+      expect(world.backend.closeDuePolls(people[as]), as).toBe(0)
+    }
+    expect(world.snapshot()).toBe(untouched)
+    expect(world.backend.closeDuePolls(people.member)).toBe(1)
+    expect(world.db.get('competitions', 'copa-g')?.voteClosedAt).toBe(deadline)
+    expect(voicesNow(world)).toEqual(read)
+    /* Closed once: the next request writes nothing, and an organizer's close is refused. */
+    const closed = world.snapshot()
+    expect(world.backend.closeDuePolls(people.admin)).toBe(0)
+    expect(world.snapshot()).toBe(closed)
+    world.refused('closeCompetitionVote', { competitionId: 'copa-g' }, 'admin', 'conflict')
+  })
+
+  it('leaves a championship of no group read from its deadline, written by nobody', () => {
+    const world = harness()
+    finished(world, true)
+    world.at(deadline)
+    const untouched = world.snapshot()
+    for (const as of Object.keys(people) as Person[]) {
+      expect(world.backend.closeDuePolls(people[as]), as).toBe(0)
+    }
+    expect(world.snapshot()).toBe(untouched)
+    const competition = world.db.get('competitions', 'copa-g')
+    if (competition === undefined) throw new Error('The championship is there')
+    expect(awardVote(competition, Instant.parse(deadline))).toEqual({ kind: 'closed' })
   })
 })

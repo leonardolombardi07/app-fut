@@ -7097,7 +7097,8 @@ function run(name: CommandName, given: Context, data: unknown): ResourceName[] {
 
 export type MockBackend = {
   /**
-   * Close the polls past their deadline (`closeDuePolls`) in the groups the
+   * Close the polls past their deadline, and the awards' votes of their
+   * championships past their days (`closeDuePolls`), in the groups the
    * reader belongs to, as the server does before answering: the mock's HTTP
    * layer calls it on each request. Nobody signed in, or a reader in no group,
    * closes nothing. Returns how many it closed.
@@ -7713,7 +7714,8 @@ export function createMockBackend(options: {
       if (!hasDuePolls(db, at(), scope)) return 0
       const closed = closeDuePolls(db, at(), scope, open.voiceCount)
       db.commit()
-      options.signals?.publish(['polls'])
+      /* A championship's awards' vote closes with the polls (C30.6). */
+      options.signals?.publish(['polls', 'competitions'])
       return closed
     },
 

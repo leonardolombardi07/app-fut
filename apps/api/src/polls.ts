@@ -1,4 +1,4 @@
-import { Instant, SessionMinutes, pollOverdue } from '@repo/domain'
+import { Instant, SessionMinutes, awardVoteClosesAt, pollOverdue } from '@repo/domain'
 import { describeError, writeLine } from './context'
 import { database, textOrNull, type Row } from './sql'
 import { type Loaded } from './scoped-load'
@@ -20,6 +20,9 @@ import { openAreas, operate, read, scopedWrites, tellCommitted, type Written } f
  * see. A poll no reader of its group reaches stays open in the store; votes on
  * it are refused all the same (`pollTakesVotes`), and the next request of one
  * of its group closes it.
+ *
+ * A group championship's awards' vote past its days is closed the same way
+ * and in the same write (C30.6): `voteClosedAt` stamped at its deadline.
  *
  * The look is one statement on the typed tables, never the instance's whole
  * cache: a request that reads by subject alone would otherwise wait for the
@@ -74,7 +77,11 @@ async function anyDue(actor: string, at: Instant): Promise<boolean> {
        SELECT key, body FROM players WHERE NOT gone AND ((body #>> '{personId}') = $1 OR key = $1)),
      theirs AS (SELECT body #>> '{groupId}' AS g FROM mine)
      SELECT m.engine, s.body #>> '{startsAt}' AS starts_at, s.body #>> '{durationMinutes}' AS minutes,
-       p.body #>> '{closesAt}' AS closes_at
+       p.body #>> '{closesAt}' AS closes_at,
+       ARRAY(SELECT c.body #>> '{finishedAt}' FROM competitions c
+         WHERE NOT c.gone AND (c.body #>> '{status}') = 'finished'
+           AND (c.body #>> '{voteClosedAt}') IS NULL AND (c.body #>> '{finishedAt}') IS NOT NULL
+           AND c.group_id IN (SELECT g FROM theirs WHERE g IS NOT NULL)) AS vote_ends
      FROM store_meta m
      LEFT JOIN (polls p JOIN sessions s ON s.key = p.session_id
        AND NOT s.gone AND (s.body #>> '{status}') = 'finished'
@@ -89,6 +96,15 @@ async function anyDue(actor: string, at: Instant): Promise<boolean> {
       await read((_backend, db) => hasDuePolls(db, at, { groups: readerOf(db, actor).groups }))
     ).result
   }
+  /* A championship's awards' vote past its days (C30.6): the same rule, `awardVoteClosesAt`. */
+  const ends: unknown = found[0]?.vote_ends
+  const voteDue = (Array.isArray(ends) ? ends : []).some((value) => {
+    const finishedAt = Instant.safeParse(value)
+    if (!finishedAt.success) return false
+    const closesAt = awardVoteClosesAt({ status: 'finished', finishedAt: finishedAt.data })
+    return closesAt !== undefined && Date.parse(closesAt) <= Date.parse(at)
+  })
+  if (voteDue) return true
   return found.some((row) => {
     const startsAt = Instant.safeParse(row.starts_at)
     if (!startsAt.success) return false
@@ -132,7 +148,7 @@ export async function closeDue(
   let closed = 0
   await operate((db) => {
     closed = closeDuePolls(db, at, { groups: readerOf(db, actor).groups }, openAreas().voiceCount)
-    return closed > 0 ? ['polls'] : []
+    return closed > 0 ? ['polls', 'competitions'] : []
   })
   return closed
 }
@@ -149,6 +165,9 @@ const theirDays = `group_id = ANY($1::text[])
   AND key IN (SELECT session_id FROM polls WHERE NOT gone AND (body #>> '{status}') = 'open')`
 /* The groups themselves: their log of organizers counts a ranked vote (decision 68). */
 const theirGroups = `key = ANY($1::text[])`
+/* Their finished championships with no close written: an awards' vote may be past its days (C30.6). */
+const theirVotes = `group_id = ANY($1::text[]) AND (body #>> '{status}') = 'finished'
+  AND (body #>> '{voteClosedAt}') IS NULL`
 
 async function closeScoped(actor: string, at: Instant): Promise<number> {
   const { closeDuePolls } = await import('@repo/mocks')
@@ -192,7 +211,9 @@ async function closeScoped(actor: string, at: Instant): Promise<number> {
                 ? theirDays
                 : resource === 'groups'
                   ? theirGroups
-                  : null,
+                  : resource === 'competitions'
+                    ? theirVotes
+                    : null,
           [typed.pgArray(groups)],
         )
         const overlay = new typed.Overlay({
@@ -214,7 +235,7 @@ async function closeScoped(actor: string, at: Instant): Promise<number> {
           tx,
           null,
           {},
-          { plan, changed: new Set(['polls']), minted: [], at: new Date(at) },
+          { plan, changed: new Set(['polls', 'competitions']), minted: [], at: new Date(at) },
           written,
           () => undefined,
         )

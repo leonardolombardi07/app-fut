@@ -62,7 +62,7 @@ import { mockSubjectReader, mockSubjectSource, type SubjectLog } from '../src/su
 import { createSeed } from '../src/seed'
 import { seedIds } from '../src/ids'
 import { visibleRows } from '../src/deletions'
-import { closeReads, duePollIds } from '../src/poll-close'
+import { closeReads, duePollIds, dueVoteIds } from '../src/poll-close'
 import { startOrganizerLogs, voicesOfGroupAt } from '../src/organizers'
 import { rowsDb } from '../src/rows-db'
 import { readerOf } from '../src/standing'
@@ -3947,11 +3947,15 @@ describe('a day poll closes by itself (C25.15)', () => {
           [
             ...read.polls.map((row) => ({ resource: 'polls' as const, row })),
             ...read.sessions.map((row) => ({ resource: 'sessions' as const, row })),
+            ...read.competitions.map((row) => ({ resource: 'competitions' as const, row })),
           ],
           [],
         )
         expect(duePollIds(part, instant, scope), `${as} at ${at}`).toEqual(
           duePollIds(world.db, instant, scope),
+        )
+        expect(dueVoteIds(part, instant, scope), `${as} at ${at}`).toEqual(
+          dueVoteIds(world.db, instant, scope),
         )
       }
     }

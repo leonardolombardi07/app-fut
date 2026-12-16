@@ -1,5 +1,7 @@
 import {
+  awardVoteClosesAt,
   pollClosesAt,
+  type Competition,
   pollOverdue,
   type Group,
   type Instant,
@@ -29,6 +31,22 @@ function duePolls(db: Db, at: Instant, scope: PollScope): Poll[] {
 }
 
 /**
+ * The group championships in `scope` whose awards' vote ran out of days and
+ * has no close written yet (C30.6). A day's scope has none. A championship
+ * of no group is in nobody's groups: its close stays read from its deadline
+ * (`awardVote`).
+ */
+function dueVotes(db: Db, at: Instant, scope: PollScope): Competition[] {
+  if (!('groups' in scope)) return []
+  return db.rows('competitions').filter((competition) => {
+    if (competition.groupId === undefined || !scope.groups.has(competition.groupId)) return false
+    if (competition.voteClosedAt !== undefined) return false
+    const closesAt = awardVoteClosesAt(competition)
+    return closesAt !== undefined && Date.parse(closesAt) <= Date.parse(at)
+  })
+}
+
+/**
  * Close the open polls whose day finished past its deadline (`pollOverdue`:
  * the poll's `closesAt`, else 48 hours after the day ends), within `scope`: the close is a written fact,
  * so the day's history moves and the answers counted from it (the best of the
@@ -39,11 +57,21 @@ function duePolls(db: Db, at: Instant, scope: PollScope): Poll[] {
  * for a day finished late. Idempotent: a poll already closed is left as it
  * is, so a second run, or a second request racing the first under the write
  * lock, writes nothing. Returns how many it closed.
+ *
+ * A group championship's awards' vote past its days is closed with them
+ * (C30.6): `voteClosedAt` written at the deadline itself, not at `at`, so it
+ * is counted with the organizers its group had then, as it was read before
+ * the close was written (`competitionVoices`).
  */
 export function closeDuePolls(db: Db, at: Instant, scope: PollScope, voiceCount: boolean): number {
   const due = duePolls(db, at, scope)
   for (const poll of due) db.put('polls', closedAtDeadline(db, poll, voiceCount))
-  return due.length
+  const votes = dueVotes(db, at, scope)
+  for (const competition of votes) {
+    const closesAt = awardVoteClosesAt(competition)
+    if (closesAt !== undefined) db.put('competitions', { ...competition, voteClosedAt: closesAt })
+  }
+  return due.length + votes.length
 }
 
 /**
@@ -63,9 +91,14 @@ function closedAtDeadline(db: Db, poll: Poll, voiceCount: boolean): Poll {
   }
 }
 
-/** Whether any poll in `scope` is due to close: the check that costs no write. */
+/** Whether any poll or championship vote in `scope` is due to close: the check that costs no write. */
 export function hasDuePolls(db: Db, at: Instant, scope: PollScope): boolean {
-  return duePolls(db, at, scope).length > 0
+  return duePolls(db, at, scope).length > 0 || dueVotes(db, at, scope).length > 0
+}
+
+/** The championships whose vote `closeDuePolls` would close, by id, written nowhere. */
+export function dueVoteIds(db: Db, at: Instant, scope: PollScope): string[] {
+  return dueVotes(db, at, scope).map((competition) => competition.id)
 }
 
 /** The polls due to close in `scope`, by id: what `closeDuePolls` would close, written nowhere. */
@@ -78,12 +111,14 @@ export function duePollIds(db: Db, at: Instant, scope: PollScope): string[] {
  * open polls of those groups' days, those days, and those groups (their log
  * of organizers counts a ranked vote, decision 68). `closeDuePolls` over
  * these alone closes what it closes over the whole store, and writes the
- * same rows, which the money and trust suite checks for every persona.
+ * same rows, which the money and trust suite checks for every persona. With
+ * them, those groups' finished championships with no close written: their
+ * awards' vote may be past its days (C30.6).
  */
 export function closeReads(
   db: Db,
   groups: ReadonlySet<string>,
-): { polls: Poll[]; sessions: Session[]; groups: Group[] } {
+): { polls: Poll[]; sessions: Session[]; groups: Group[]; competitions: Competition[] } {
   const days = new Map(
     db
       .rows('sessions')
@@ -101,5 +136,14 @@ export function closeReads(
     const group = db.get('groups', id)
     return group === undefined ? [] : [group]
   })
-  return { polls, sessions, groups: theirs }
+  const competitions = db
+    .rows('competitions')
+    .filter(
+      (competition) =>
+        competition.groupId !== undefined &&
+        groups.has(competition.groupId) &&
+        competition.status === 'finished' &&
+        competition.voteClosedAt === undefined,
+    )
+  return { polls, sessions, groups: theirs, competitions }
 }

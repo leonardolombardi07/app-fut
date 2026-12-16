@@ -589,6 +589,7 @@ Rejected: a stored completeness flag; a per-group logging mode to judge against.
 - **Two voices** (`bestOf`): points by place; organizers' ballots averaged into one voice, the players' share growing with their ballots, never past 80%. A shared first crowns nobody. Ballots are never shown (section 10, "What the mock fakes").
 - **A day's polls close 48 hours after the later of the day's end and its finish**; an organizer may close earlier, and nothing reopens a poll.
 - **The close is written, not derived**, so every device learns it. A late vote is refused before the close is written. The server writes due closes in the request path, only for the reader's groups, idempotently (`apps/api/src/polls.ts`), since Vercel runs no worker.
+- **A championship's awards' vote closes 7 days after its champion is known** (`awardVote`), or earlier by an organizer (`voteClosedAt`). For a group's championship the close by its days is written too, in the same request-path close, at the deadline itself, so it counts the organizers the group had then. A championship of no group has no reader's group to close it: its close stays read from the deadline.
 
 Rejected: Borda over the whole roster; the organizer's ranking as decisive or as display only.
 

@@ -54,9 +54,24 @@ export type AwardVote =
   | { kind: 'closed' }
 
 /**
+ * When the awards' vote closes by itself: `awardVoteDays` after its champion
+ * became known. Absent on one that ended before the stamp existed (no
+ * deadline) and on one still played.
+ */
+export function awardVoteClosesAt(
+  competition: Pick<Competition, 'status' | 'finishedAt'>,
+): Instant | undefined {
+  if (competition.status !== 'finished' || competition.finishedAt === undefined) return undefined
+  const closes = Date.parse(competition.finishedAt) + awardVoteDays * 24 * 60 * 60 * 1000
+  return Instant.parse(new Date(closes).toISOString())
+}
+
+/**
  * Where the awards' vote stands at `now`: the one answer for the server and
- * the screen. Nothing is written when the days run out; an organizer's close
- * is `voteClosedAt`.
+ * the screen. An organizer's close is `voteClosedAt`, and so is the close by
+ * its days running out once written (C30.6: `closeDuePolls` stamps a group
+ * championship's at its deadline). Until then, and for a championship of no
+ * group, the deadline is read here.
  */
 export function awardVote(
   competition: Pick<Competition, 'status' | 'finishedAt' | 'voteClosedAt'>,
@@ -64,11 +79,9 @@ export function awardVote(
 ): AwardVote {
   if (competition.status !== 'finished') return { kind: 'waiting' }
   if (competition.voteClosedAt !== undefined) return { kind: 'closed' }
-  if (competition.finishedAt === undefined) return { kind: 'open', closesAt: undefined }
-  const closes = Date.parse(competition.finishedAt) + awardVoteDays * 24 * 60 * 60 * 1000
-  return Date.parse(now) >= closes
-    ? { kind: 'closed' }
-    : { kind: 'open', closesAt: Instant.parse(new Date(closes).toISOString()) }
+  const closesAt = awardVoteClosesAt(competition)
+  if (closesAt === undefined) return { kind: 'open', closesAt: undefined }
+  return Date.parse(now) >= Date.parse(closesAt) ? { kind: 'closed' } : { kind: 'open', closesAt }
 }
 
 /**
@@ -85,15 +98,7 @@ export function competitionVoices(
   if (competition.groupId === undefined) return 'one'
   const vote = awardVote(competition, now)
   if (vote.kind !== 'closed') return voicesAt(group?.organizers, now)
-  const closedAt =
-    competition.voteClosedAt ??
-    (competition.finishedAt === undefined
-      ? now
-      : Instant.parse(
-          new Date(
-            Date.parse(competition.finishedAt) + awardVoteDays * 24 * 60 * 60 * 1000,
-          ).toISOString(),
-        ))
+  const closedAt = competition.voteClosedAt ?? awardVoteClosesAt(competition) ?? now
   return voicesAt(group?.organizers, closedAt)
 }
 
