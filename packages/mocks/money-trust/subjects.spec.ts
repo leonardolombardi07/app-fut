@@ -43,6 +43,8 @@ import {
   presetFor,
   rowKey,
   teamChanges,
+  trialCompetition,
+  type Competition,
   type StageNames,
   type SubjectLookup,
   queries,
@@ -3818,6 +3820,25 @@ describe('a day poll closes by itself (C25.15)', () => {
   const justBefore = '2026-12-12T21:59:00.000Z'
 
   /** Tonight finished as it ends, and two ballots naming the monthly member the best of the day. */
+  /**
+   * A championship of the group whose champion was known 7 days before the
+   * poll's deadline: its awards' vote runs out with the poll (C30.6).
+   */
+  function finishedCup(world: Harness): void {
+    const fit = presetFor('league', 4, stageNames)
+    if (!fit.fits) throw new Error('A league of four fits')
+    const cup: Competition = {
+      ...trialCompetition(fit.stages, 4),
+      id: CompetitionId.parse('cup-vote'),
+      name: 'Copa do voto',
+      groupId: GroupId.parse(ids.group),
+      status: 'finished',
+      finishedAt: Instant.parse('2026-12-05T22:00:00.000Z'),
+    }
+    world.db.put('competitions', cup)
+    world.db.commit()
+  }
+
   function voted() {
     const world = harness({ subjects: true, shared: true })
     world.at('2026-12-10T22:00:00.000Z')
@@ -3937,6 +3958,7 @@ describe('a day poll closes by itself (C25.15)', () => {
   it('closes over what a scoped close reads exactly what it closes over the whole store', () => {
     /* The API reads only the open polls of the reader's groups and their days (`closeReads`). */
     const world = voted()
+    finishedCup(world)
     for (const at of [justBefore, deadline]) {
       world.at(at)
       const instant = Instant.parse(at)
@@ -3962,6 +3984,34 @@ describe('a day poll closes by itself (C25.15)', () => {
     expect(duePollIds(world.db, Instant.parse(deadline), { groups: new Set([ids.group]) })).toEqual(
       ['poll-z'],
     )
+    expect(dueVoteIds(world.db, Instant.parse(deadline), { groups: new Set([ids.group]) })).toEqual(
+      ['cup-vote'],
+    )
+  })
+
+  it("closes a championship's awards' vote at its days' end, so a device holding the cup learns it", async () => {
+    const world = harness({ subjects: true, shared: true })
+    finishedCup(world)
+    world.at(justBefore)
+    const held = await whole(world, 'member', 'cup:cup-vote')
+    expect(world.backend.closeDuePolls(people.member)).toBe(0)
+    const quiet = (
+      await read(world, 'member', [
+        { key: 'cup:cup-vote', since: held.version, access: held.access },
+      ])
+    ).subjects[0]
+    expect(quiet?.kind === 'since' ? Object.keys(quiet.changed) : quiet?.kind).toEqual([])
+    world.at(deadline)
+    expect(world.backend.closeDuePolls(people.member)).toBe(1)
+    const moved = (
+      await read(world, 'member', [
+        { key: 'cup:cup-vote', since: held.version, access: held.access },
+      ])
+    ).subjects[0]
+    if (moved?.kind !== 'since') throw new Error(String(moved?.kind))
+    expect(
+      moved.changed.competitions?.map((row) => (row as { voteClosedAt?: string }).voteClosedAt),
+    ).toEqual([deadline])
   })
 
   it("closes a poll with a stored deadline at it, not at the day's", () => {

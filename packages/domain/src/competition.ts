@@ -480,7 +480,11 @@ export const Competition = z
      * existed: its vote has no deadline.
      */
     finishedAt: Instant.optional(),
-    /** When an organizer closed the awards' vote (`closeCompetitionVote`); gone with `finishedAt`. */
+    /**
+     * When the awards' vote closed: an organizer's close (`closeCompetitionVote`),
+     * or its days running out, written at that deadline by the request-path
+     * close for a group's championship (C30.6). Gone with `finishedAt`.
+     */
     voteClosedAt: Instant.optional(),
   })
   .refine(

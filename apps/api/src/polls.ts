@@ -78,7 +78,7 @@ async function anyDue(actor: string, at: Instant): Promise<boolean> {
      theirs AS (SELECT body #>> '{groupId}' AS g FROM mine)
      SELECT m.engine, s.body #>> '{startsAt}' AS starts_at, s.body #>> '{durationMinutes}' AS minutes,
        p.body #>> '{closesAt}' AS closes_at,
-       ARRAY(SELECT c.body #>> '{finishedAt}' FROM competitions c
+       (SELECT string_agg(c.body #>> '{finishedAt}', ' ') FROM competitions c
          WHERE NOT c.gone AND (c.body #>> '{status}') = 'finished'
            AND (c.body #>> '{voteClosedAt}') IS NULL AND (c.body #>> '{finishedAt}') IS NOT NULL
            AND c.group_id IN (SELECT g FROM theirs WHERE g IS NOT NULL)) AS vote_ends
@@ -96,9 +96,13 @@ async function anyDue(actor: string, at: Instant): Promise<boolean> {
       await read((_backend, db) => hasDuePolls(db, at, { groups: readerOf(db, actor).groups }))
     ).result
   }
-  /* A championship's awards' vote past its days (C30.6): the same rule, `awardVoteClosesAt`. */
-  const ends: unknown = found[0]?.vote_ends
-  const voteDue = (Array.isArray(ends) ? ends : []).some((value) => {
+  /*
+   * A championship's awards' vote past its days (C30.6): the same rule,
+   * `awardVoteClosesAt`. The ends come as one text, space-separated, so no
+   * driver's way of returning an array can turn them into "none".
+   */
+  const ends = textOrNull(found[0] ?? {}, 'vote_ends')
+  const voteDue = (ends === null ? [] : ends.split(' ')).some((value) => {
     const finishedAt = Instant.safeParse(value)
     if (!finishedAt.success) return false
     const closesAt = awardVoteClosesAt({ status: 'finished', finishedAt: finishedAt.data })
