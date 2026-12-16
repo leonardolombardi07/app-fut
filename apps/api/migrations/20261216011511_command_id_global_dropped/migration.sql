@@ -1,0 +1,11 @@
+-- migrate:no-transaction
+-- The index on the command id alone goes: it refused (a 500) another caller's
+-- same id, which the rules apply as a command of its own. The previous file
+-- keeps each caller's id once. No build needs the old index: every build
+-- keys an applied id by its caller (`processedKey`), and the log's uniqueness
+-- per caller is what keeps two instances from logging one command twice.
+-- Rule 6: CONCURRENTLY, in a file of its own, written to run again.
+-- Undone by: CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS
+-- "store_commands_command_id" ON "store_commands" ("command_id"), in a later
+-- file, only while no two callers share an id in the log.
+DROP INDEX CONCURRENTLY IF EXISTS "store_commands_command_id";
