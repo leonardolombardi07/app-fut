@@ -523,6 +523,15 @@ export function settingsOf(competition: Competition): CompetitionSettings {
   }
 }
 
+/**
+ * Equal stages. Both sides are parsed, so their keys come in the schema's
+ * order: a stored row comes back from Postgres `jsonb` with its keys sorted.
+ */
+export function sameStages(a: readonly Stage[], b: readonly Stage[]): boolean {
+  const Stages = z.array(Stage)
+  return JSON.stringify(Stages.parse(a)) === JSON.stringify(Stages.parse(b))
+}
+
 /** Equal settings. Both sides are parsed, so their keys come in the schema's order. */
 export function sameSettings(a: CompetitionSettings, b: CompetitionSettings): boolean {
   return (

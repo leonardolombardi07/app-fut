@@ -76,6 +76,7 @@ import {
   nextSeason,
   noticesSeenKey,
   sameSettings,
+  sameStages,
   settingsOf,
   MatchId,
   OpenCallId,
@@ -5693,7 +5694,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   changeStages(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
-    if (JSON.stringify(competition.stages) !== JSON.stringify(input.before)) {
+    if (!sameStages(competition.stages, input.before)) {
       refuse('conflict', 'Someone changed the format')
     }
     /* A stage with played games stays: they are facts. */
