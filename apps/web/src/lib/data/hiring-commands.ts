@@ -4,6 +4,8 @@ import {
   type Centavos,
   type CommandInput,
   type Session,
+  ApplicantId,
+  OpenCallId,
 } from '@repo/domain'
 import { newId } from './clock'
 import { send } from './send'
@@ -11,7 +13,10 @@ import { send } from './send'
 /* Others act on the answers to a call, so each is confirmed first. */
 
 export function withdrawApplication(input: { callId: string; playerId: string }): Promise<boolean> {
-  return send('withdrawApplication', input)
+  return send('withdrawApplication', {
+    callId: OpenCallId.parse(input.callId),
+    applicantId: ApplicantId.parse(input.playerId),
+  })
 }
 
 export type ContactChange = CommandInput<'setContact'>

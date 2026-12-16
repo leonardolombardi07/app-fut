@@ -15,7 +15,7 @@ export { storeOveralls } from './stored-overall'
 export { linkedPlayers, shownPlayer, shownView } from './person-player'
 export { closeDuePolls, closeReads, duePollIds, hasDuePolls, type PollScope } from './poll-close'
 export { ballotsToRows } from './ballots'
-export { applicationsToRows, heldCalls } from './call-applications'
+export { applicantsToPeople, applicationsToRows, heldCalls } from './call-applications'
 export { answerQuery, linkOfferOf, type QueryResponse } from './queries'
 export {
   actorFrom,

@@ -1,4 +1,4 @@
-import { storeCall } from '../call-applications'
+import { sameApplicant, storeCall } from '../call-applications'
 /* What the handlers of more than one area use (C22.8 step 8), moved from `backend.ts` as it was. */
 import {
   type Action,
@@ -610,7 +610,9 @@ export function groupPicture(ctx: Context, groupId: GroupId, avatar: MediaFileId
  */
 export function release(ctx: Context, call: PlayerCall, playerId: PlayerId): void {
   const applications = call.applications.map((row) =>
-    row.playerId === playerId ? { ...row, status: 'withdrawn' as const, at: ctx.now } : row,
+    sameApplicant(ctx.db, row.playerId, playerId)
+      ? { ...row, status: 'withdrawn' as const, at: ctx.now }
+      : row,
   )
   /* A filled call opens again only if this freed a spot: withdrawing a request frees none. */
   const reopens = call.status === 'filled' && spotsLeft({ spots: call.spots, applications }) > 0

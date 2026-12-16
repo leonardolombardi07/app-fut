@@ -114,7 +114,10 @@ function checkPayment(ctx: Context, groupId: GroupId, payment: PaymentFacts): vo
       charge.amount === payment.amount
     if (!matches) refuse('invalid', 'A payment settles its own charge, to the pot, in full')
     if (paidCharges(groupLedger(ctx, groupId)).has(charge.id)) {
-      refuse('conflict', 'This charge is already marked as paid', { id: 'alreadyDone', subject: 'payment' })
+      refuse('conflict', 'This charge is already marked as paid', {
+        id: 'alreadyDone',
+        subject: 'payment',
+      })
     }
     if (supersededIds(groupLedger(ctx, groupId)).has(charge.id)) {
       refuse('conflict', 'This charge was reversed', { id: 'gone', subject: 'payment' })
@@ -160,7 +163,8 @@ export const ledgerHandlers = {
   createPool(ctx, input) {
     const { actor, access } = ledgerActor(ctx, input.groupId)
     if (!access.manage && !access.recordOwn) refuse('forbidden', 'Not allowed to create a rateio')
-    if (ctx.db.get('pools', input.poolId)) refuse('conflict', 'This rateio id is taken', { id: 'alreadySaved' })
+    if (ctx.db.get('pools', input.poolId))
+      refuse('conflict', 'This rateio id is taken', { id: 'alreadySaved' })
     knownParties(ctx, input.groupId, input.members)
     ctx.db.put('pools', {
       id: input.poolId,
@@ -209,7 +213,10 @@ export const ledgerHandlers = {
       if (!mayAmend(access, actor, target)) refuse('forbidden', 'Not allowed to edit this payment')
       /* Compare-and-set: editing a version someone already replaced or reversed is refused. */
       if (supersededIds(groupLedger(ctx, input.groupId)).has(target.id)) {
-        refuse('conflict', 'This payment was changed in the meantime', { id: 'changed', subject: 'payment' })
+        refuse('conflict', 'This payment was changed in the meantime', {
+          id: 'changed',
+          subject: 'payment',
+        })
       }
     }
     const { entryId, attachments, ...payment } = input
@@ -230,7 +237,10 @@ export const ledgerHandlers = {
     checkPayment(ctx, input.groupId, { ...facts, from: actor, to: 'pot' })
     if (input.settles !== undefined) {
       if (claimedCharges(groupClaims(ctx, input.groupId)).has(input.settles)) {
-        refuse('conflict', 'This fee already has a claim waiting', { id: 'already', subject: 'claim' })
+        refuse('conflict', 'This fee already has a claim waiting', {
+          id: 'already',
+          subject: 'claim',
+        })
       }
     }
     /* A receipt is the payer's own: never a file someone else uploaded. */
@@ -252,7 +262,8 @@ export const ledgerHandlers = {
     const claim = found(ctx.db.get('paymentClaims', input.claimId), 'Claim')
     const { actor, access } = ledgerActor(ctx, claim.groupId)
     if (!mayDecideClaim(access)) refuse('forbidden', 'Only an organizer confirms a payment')
-    if (claim.state !== 'pending') refuse('conflict', 'This claim was already decided', { id: 'alreadyDone', subject: 'claim' })
+    if (claim.state !== 'pending')
+      refuse('conflict', 'This claim was already decided', { id: 'alreadyDone', subject: 'claim' })
     refuseTakenId(ctx, 'ledger', input.entryId)
     /* Run again: the fee may have been marked paid or reversed since the claim. */
     checkPayment(ctx, claim.groupId, { ...claim, from: claim.playerId, to: 'pot' })
@@ -285,7 +296,8 @@ export const ledgerHandlers = {
     const claim = found(ctx.db.get('paymentClaims', input.claimId), 'Claim')
     const { actor, access } = ledgerActor(ctx, claim.groupId)
     if (!mayDecideClaim(access)) refuse('forbidden', 'Only an organizer refuses a payment')
-    if (claim.state !== 'pending') refuse('conflict', 'This claim was already decided', { id: 'alreadyDone', subject: 'claim' })
+    if (claim.state !== 'pending')
+      refuse('conflict', 'This claim was already decided', { id: 'alreadyDone', subject: 'claim' })
     ctx.db.put('paymentClaims', {
       ...claim,
       state: 'refused',
@@ -299,7 +311,8 @@ export const ledgerHandlers = {
     if (!isActor(ctx.db, signedIn(ctx), claim.playerId)) {
       refuse('forbidden', 'Only who made the claim takes it back')
     }
-    if (claim.state !== 'pending') refuse('conflict', 'This claim was already decided', { id: 'alreadyDone', subject: 'claim' })
+    if (claim.state !== 'pending')
+      refuse('conflict', 'This claim was already decided', { id: 'alreadyDone', subject: 'claim' })
     ctx.db.put('paymentClaims', { ...claim, state: 'withdrawn', decidedAt: ctx.now })
   },
   addCharge(ctx, input) {
@@ -347,7 +360,10 @@ export const ledgerHandlers = {
       if (!mayAmend(access, actor, target)) refuse('forbidden', 'Not allowed to edit this expense')
       /* Compare-and-set: editing a version someone already replaced or reversed is refused. */
       if (supersededIds(groupLedger(ctx, input.groupId)).has(target.id)) {
-        refuse('conflict', 'This expense was changed in the meantime', { id: 'changed', subject: 'payment' })
+        refuse('conflict', 'This expense was changed in the meantime', {
+          id: 'changed',
+          subject: 'payment',
+        })
       }
     }
     const { entryId, split, attachments, ...expense } = input
@@ -372,7 +388,11 @@ export const ledgerHandlers = {
     const standing = standingOpening(ledger)
     if (input.replacesId === undefined) {
       /* One stands at a time: a second would count the same cash twice. */
-      if (standing !== undefined) refuse('conflict', 'The caixa already has an opening balance', { id: 'already', subject: 'balance' })
+      if (standing !== undefined)
+        refuse('conflict', 'The caixa already has an opening balance', {
+          id: 'already',
+          subject: 'balance',
+        })
     } else {
       const target = found(ctx.db.get('ledger', input.replacesId), 'Entry')
       if (target.groupId !== input.groupId || target.kind !== 'opening') {
@@ -380,7 +400,10 @@ export const ledgerHandlers = {
       }
       /* Compare-and-set: correcting a version someone already replaced or reversed is refused. */
       if (supersededIds(ledger).has(target.id)) {
-        refuse('conflict', 'The opening balance was changed in the meantime', { id: 'changed', subject: 'balance' })
+        refuse('conflict', 'The opening balance was changed in the meantime', {
+          id: 'changed',
+          subject: 'balance',
+        })
       }
     }
     const { entryId, attachments, ...opening } = input
@@ -398,9 +421,13 @@ export const ledgerHandlers = {
     const { actor, access } = ledgerActor(ctx, target.groupId)
     if (!mayAmend(access, actor, target)) refuse('forbidden', 'Not allowed to reverse this entry')
     refuseTakenId(ctx, 'ledger', input.entryId)
-    if (target.kind === 'reversal') refuse('conflict', 'A reversal cannot be reversed', { id: 'notNow', subject: 'reversal' })
+    if (target.kind === 'reversal')
+      refuse('conflict', 'A reversal cannot be reversed', { id: 'notNow', subject: 'reversal' })
     if (supersededIds(groupLedger(ctx, target.groupId)).has(target.id)) {
-      refuse('conflict', 'This entry was already reversed or replaced', { id: 'gone', subject: 'payment' })
+      refuse('conflict', 'This entry was already reversed or replaced', {
+        id: 'gone',
+        subject: 'payment',
+      })
     }
     ctx.db.put('ledger', {
       id: input.entryId,
@@ -476,18 +503,31 @@ export const ledgerHandlers = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const actor = allow(ctx, session.groupId, 'ledger.edit')
     const outcome = recordCourt(ctx, session, actor, input.entryId)
-    if (outcome === 'already') refuse('conflict', 'The court was already split for this session', { id: 'already', subject: 'courtSplit' })
-    if (outcome === 'nobody') refuse('conflict', 'Nobody was present to split the court', { id: 'notNow', subject: 'courtSplit' })
+    if (outcome === 'already')
+      refuse('conflict', 'The court was already split for this session', {
+        id: 'already',
+        subject: 'courtSplit',
+      })
+    if (outcome === 'nobody')
+      refuse('conflict', 'Nobody was present to split the court', {
+        id: 'notNow',
+        subject: 'courtSplit',
+      })
   },
   setSessionCourtCost(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
     const split = effectiveEntries(groupLedger(ctx, session.groupId)).some(
       (entry) =>
         entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
     )
-    if (split) refuse('conflict', 'The court was already split for this session', { id: 'already', subject: 'courtSplit' })
+    if (split)
+      refuse('conflict', 'The court was already split for this session', {
+        id: 'already',
+        subject: 'courtSplit',
+      })
     ctx.db.put('sessions', { ...session, courtCost: input.courtCost })
   },
 } satisfies Handlers

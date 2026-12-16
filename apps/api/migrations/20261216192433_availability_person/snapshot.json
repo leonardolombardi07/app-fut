@@ -1,0 +1,40 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e2a2f867-3fdd-4530-a259-b956cd8762da",
+  "prevIds": [
+    "cc66039b-8c11-4248-ab5e-a07913a341f4"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "availabilities"
+      ],
+      "writes": [
+        "s|ck|public.availabilities.availabilities_scope_check"
+      ],
+      "reads": [
+        "n|tbl|public.availabilities",
+        "n|sch|public",
+        "n|col|public.availabilities.scope",
+        "n|col|public.availabilities.body",
+        "e|col|public.availabilities.scope",
+        "e|col|public.availabilities.player_id"
+      ],
+      "sqlHash": "9c436a5439fead89"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"availabilities\",\"availabilities_scope_check\"]",
+      "set": {
+        "value": "scope IS NOT DISTINCT FROM ('p:' || COALESCE(body #>> '{personId}', body #>> '{playerId}'))"
+      }
+    }
+  ]
+}

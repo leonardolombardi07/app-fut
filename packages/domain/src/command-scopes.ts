@@ -1,4 +1,5 @@
 import { type CommandData, type CommandName, type ResourceName } from './contract'
+import { renamedValue } from './renamed-input'
 
 /*
  * What each command reads, from its input alone (C22.8 part 2,
@@ -112,6 +113,16 @@ function membership(id: string): ScopeRef {
   return { membership: id }
 }
 
+/** A member named by their Player (C30.15) or, by older builds, their membership. */
+function member(input: {
+  playerId?: string | undefined
+  membershipId?: string | undefined
+}): ScopeRef {
+  return input.playerId === undefined
+    ? membership(renamedValue(undefined, input.membershipId))
+    : row('players', input.playerId)
+}
+
 /** The refs given, without the absent ones (an optional id in the input). */
 function refs(...given: readonly (ScopeRef | undefined)[]): ScopeRef[] {
   return given.filter((ref): ref is ScopeRef => ref !== undefined)
@@ -202,11 +213,20 @@ export const commandScopes = {
   }),
   inviteToGroup: (input) => ({
     core: [group(input.groupId)],
-    people: ids(input.playerId, input.linkPlayerId),
+    people: ids(input.personId, input.playerId, input.linkPlayerId),
   }),
-  inviteToCall: (input) => ({ ...gameOf(call(input.callId)), people: [input.playerId] }),
-  withdrawApplication: (input) => ({ ...gameOf(call(input.callId)), people: [input.playerId] }),
-  decideApplication: (input) => ({ ...gameOf(call(input.callId)), people: [input.playerId] }),
+  inviteToCall: (input) => ({
+    ...gameOf(call(input.callId)),
+    people: ids(input.personId, input.playerId),
+  }),
+  withdrawApplication: (input) => ({
+    ...gameOf(call(input.callId)),
+    people: ids(input.applicantId, input.playerId),
+  }),
+  decideApplication: (input) => ({
+    ...gameOf(call(input.callId)),
+    people: ids(input.applicantId, input.playerId),
+  }),
   answerInvitation: (input) => gameOf(call(input.callId)),
   applyToCall: (input) => ({
     ...gameOf(call(input.callId)),
@@ -261,12 +281,12 @@ export const commandScopes = {
 
   /* A group's core */
   removeMember: (input) => ({
-    core: [membership(input.membershipId)],
-    people: [membership(input.membershipId)],
+    core: [member(input)],
+    people: [member(input)],
   }),
   restoreMember: (input) => ({
-    core: [membership(input.membershipId)],
-    people: [membership(input.membershipId)],
+    core: [member(input)],
+    people: [member(input)],
   }),
   unlinkPlayer: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
   /* The group whole: its Players and log of links give the next N; the Player's own scope for its photos. */
@@ -276,13 +296,13 @@ export const commandScopes = {
   setGroupTimeZone: (input) => coreOf(group(input.groupId)),
   setKeeperView: (input) => coreOf(group(input.groupId)),
   setAttributes: (input) => ({
-    core: [membership(input.membershipId)],
-    people: [membership(input.membershipId)],
+    core: [member(input)],
+    people: [member(input)],
   }),
   saveAttributes: (input) => coreOf(group(input.groupId)),
   setPlaystyles: (input) => ({
-    core: [membership(input.membershipId)],
-    people: [membership(input.membershipId)],
+    core: [member(input)],
+    people: [member(input)],
   }),
   setTie: (input) => coreOf(group(input.groupId)),
   setGroupIdentity: (input) => coreOf(group(input.groupId)),
@@ -503,10 +523,13 @@ export const commandScopes = {
   removeVenueStaff: (input) => venueOf(row('venues', input.venueId)),
   setCourtRate: (input) => venueOf(row('venues', input.venueId)),
   removeCourtRate: (input) => venueOf(row('venues', input.venueId)),
-  addClubManager: (input) => ({ ...venueOf(row('clubs', input.clubId)), people: [input.playerId] }),
+  addClubManager: (input) => ({
+    ...venueOf(row('clubs', input.clubId)),
+    people: ids(input.personId, input.playerId),
+  }),
   removeClubManager: (input) => ({
     ...venueOf(row('clubs', input.clubId)),
-    people: [input.playerId],
+    people: ids(input.personId, input.playerId),
   }),
   /* A booking a group asked for sits in that group too: answering it writes there. */
   decideBooking: (input) => ({

@@ -6,7 +6,7 @@ import {
   type Media,
   type MediaLine,
   type MediaMatch,
-  type PlayerId,
+  PlayerId,
 } from '@repo/domain'
 import { Link, type LinkProps } from '@tanstack/react-router'
 import { ChevronRight, Crosshair, Download, Play, Trash2 } from 'lucide-react'
@@ -165,7 +165,10 @@ export function DetailsPanel({
         <p>
           <FormattedMessage
             id="media.details.added"
-            values={{ name: scope.nameOf(media.addedBy), date: format.date(media.addedAt) }}
+            values={{
+              name: scope.nameOf(PlayerId.parse(media.addedBy)),
+              date: format.date(media.addedAt),
+            }}
           />
           {dot}
           {media.source.kind === 'video'

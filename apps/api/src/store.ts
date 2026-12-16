@@ -206,8 +206,17 @@ const cache = {
  * and writes each call the way it is (`storeCall`); it makes no row call.
  * The release that raises `writes` to 17 opens new calls as row calls and
  * runs `applicationsToRows`. It comes after C30.11's write release.
+ *
+ * Shape 18: a post that someone is free names its Person as `personId`
+ * (C30.15), where it said `playerId`. A build that does not know it fails to
+ * parse such a post. Learned by this release, which reads either name and
+ * still writes `playerId`; the scope check of `availabilities` reads either
+ * since its migration. The release that raises `writes` to 18 writes
+ * `personId` and stores every post again under it; it comes after the one
+ * that raises `writes` to 17, whose upgrades first run `applicantsToPeople`
+ * and then `applicationsToRows`.
  */
-export const rowShape = { reads: 17, writes: 16 } as const
+export const rowShape = { reads: 18, writes: 16 } as const
 
 /** The shape erasures write (shape 14): they stay shut until this build writes it. */
 const erasureShape = 14

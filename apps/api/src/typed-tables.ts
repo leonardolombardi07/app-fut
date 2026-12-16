@@ -136,6 +136,12 @@ export const tables = {
   competitionPolls: { table: 'competition_polls', derived: [competitionId] },
   vouches: { table: 'vouches', derived: [groupId, playerId] },
   openCalls: { table: 'open_calls', derived: [groupId] },
+  /*
+   * Whose post it is: a Person, stored as `playerId` until C30.15's write
+   * release names it `personId`; its scope check reads either name from the
+   * body. `player_id` is empty on a row of the new name and goes once no row
+   * says `playerId`.
+   */
   availabilities: { table: 'availabilities', derived: [playerId] },
   reviews: { table: 'reviews', derived: [groupId, playerId] },
   overrides: { table: 'overrides', appendOnly: true, derived: [groupId] },

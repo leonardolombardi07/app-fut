@@ -19,6 +19,7 @@ import {
   sameFileOwner,
   sameMediaContext,
   spanIsOrdered,
+  PersonId,
 } from '@repo/domain'
 import {
   actingIn,
@@ -80,7 +81,7 @@ function mediaPlayersOf(ctx: Context, players: readonly PlayerId[]): void {
 function editableMedia(ctx: Context, mediaId: MediaId): Media {
   const media = found(ctx.db.get('media', mediaId), 'Media')
   const actor = actingIn(ctx, media.groupId)
-  if (!mayEditMedia(standingOf(ctx, media.groupId, signedIn(ctx)), actor, media)) {
+  if (!mayEditMedia(standingOf(ctx, media.groupId, signedIn(ctx)), PersonId.parse(actor), media)) {
     refuse('forbidden', 'Not your media')
   }
   return media
@@ -126,7 +127,13 @@ export const mediaHandlers = {
     if (input.match !== undefined) mediaMatchOf(ctx, input.context, input.match)
     mediaPlayersOf(ctx, input.players)
     const { mediaId, ...rest } = input
-    ctx.db.put('media', { ...rest, id: mediaId, groupId, addedBy: actor, addedAt: ctx.now })
+    ctx.db.put('media', {
+      ...rest,
+      id: mediaId,
+      groupId,
+      addedBy: PersonId.parse(actor),
+      addedAt: ctx.now,
+    })
   },
   editMedia(ctx, input) {
     const media = editableMedia(ctx, input.mediaId)

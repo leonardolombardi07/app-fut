@@ -103,7 +103,9 @@ function receiptInputs(
 
 /** An answer the device can give already: every file it asks was brought by an earlier one. */
 function knownReceipts(groupId: GroupId) {
-  return function known(input: QueryInput<'receiptsOnPage'>): QueryResult<'receiptsOnPage'> | undefined {
+  return function known(
+    input: QueryInput<'receiptsOnPage'>,
+  ): QueryResult<'receiptsOnPage'> | undefined {
     const seen = seenReceipts(groupId)
     const receipts = input.ids.flatMap((id) => seen.get(id) ?? [])
     return receipts.length === input.ids.length ? { groupId, receipts } : undefined

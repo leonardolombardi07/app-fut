@@ -1,4 +1,4 @@
-import { heldCallById, storeCall } from '../call-applications'
+import { applicantOf, heldCallById, sameApplicant, storeCall } from '../call-applications'
 /* The handlers of this area and what only they use (C22.8 step 8), moved from `backend.ts` as they were. */
 import {
   agreedPrice,
@@ -27,7 +27,8 @@ import {
   Person,
   Player,
   type PlayerCall,
-  type PlayerId,
+  PlayerId,
+  renamedValue,
   ruleForStanding,
   spotsLeft,
   storedBilling,
@@ -318,7 +319,9 @@ export const callsHandlers = {
     const call = found(heldCallById(ctx.db, input.callId), 'Call')
     if (call.status !== 'open')
       refuse('conflict', 'This call is closed', { id: 'closed', subject: 'call' })
-    const earlier = call.applications.find((application) => application.playerId === applicant)
+    const earlier = call.applications.find((application) =>
+      sameApplicant(ctx.db, application.playerId, applicant),
+    )
     /* Someone who took their request back may ask again; any other answer stands. */
     if (earlier !== undefined && earlier.status !== 'withdrawn') return
     if (!callDecision(ctx, call, applicant).allowed) {
@@ -346,22 +349,28 @@ export const callsHandlers = {
     }
     storeCall(ctx.db, {
       ...call,
-      applications: [...call.applications.filter((row) => row.playerId !== applicant), application],
+      applications: [
+        ...call.applications.filter((row) => !sameApplicant(ctx.db, row.playerId, applicant)),
+        application,
+      ],
     })
   },
   decideApplication(ctx, input) {
     const call = found(heldCallById(ctx.db, input.callId), 'Call')
     const actor = allow(ctx, call.groupId, 'call.manage')
+    const asked = renamedValue(input.applicantId, input.playerId)
     const application = found(
-      call.applications.find((row) => row.playerId === input.playerId),
+      call.applications.find((row) => sameApplicant(ctx.db, row.playerId, asked)),
       'Application',
     )
+    /* From here on, the applicant as the call holds them. */
+    const applicant = application.playerId
     if (application.status === input.decision) return
     if (application.status !== 'pending')
       refuse('conflict', 'This application was answered', { id: 'alreadyDone' })
     /* The organizer approves the price they saw: a request made again at another price is refused. */
     if (input.decision === 'accepted' && input.price !== undefined && call.kind === 'session') {
-      const asked = call.applications.find((row) => row.playerId === input.playerId)
+      const asked = call.applications.find((row) => row.playerId === applicant)
       if (asked && agreedPrice(call, asked) !== input.price) {
         refuse('conflict', 'The price changed since you saw it', { id: 'changed', subject: 'call' })
       }
@@ -371,13 +380,13 @@ export const callsHandlers = {
         refuse('conflict', 'This call is full', { id: 'full', subject: 'call' })
       /* Accepting is the admin's override: no policy check and no override logged. */
       if (call.kind === 'competitionEntry') {
-        const team = call.applications.find((row) => row.playerId === input.playerId)
+        const team = call.applications.find((row) => row.playerId === applicant)
         if (team) admitTeam(ctx, call, team, input, actor)
       } else {
-        admitPlayer(ctx, call, input.playerId, input, actor)
+        admitPlayer(ctx, call, applicant, input, actor)
       }
     }
-    storeCall(ctx.db, answered(call, input.playerId, input.decision))
+    storeCall(ctx.db, answered(call, applicant, input.decision))
   },
   inviteToCall(ctx, input) {
     const call = found(heldCallById(ctx.db, input.callId), 'Call')
@@ -385,19 +394,27 @@ export const callsHandlers = {
     if (!isPlayerCall(call)) refuse('invalid', 'A call for teams takes no invitations')
     if (call.status !== 'open')
       refuse('conflict', 'This call is closed', { id: 'closed', subject: 'call' })
-    const player = found(ctx.db.get('players', input.playerId), 'Player')
-    if (isMinorOn(player, ctx.now)) refuse('forbidden', 'Minors are never matched across groups')
+    /*
+     * A call is answered by a person: the Person asked, or, as older builds
+     * name them, a Player's Person (the Player itself if nobody is behind it).
+     */
+    const invitee =
+      input.personId === undefined
+        ? found(ctx.db.get('players', renamedValue(undefined, input.playerId)), 'Player')
+        : found(personOf(ctx.db, input.personId), 'Person')
+    if (isMinorOn(invitee, ctx.now)) refuse('forbidden', 'Minors are never matched across groups')
+    const asked = applicantOf(ctx.db, invitee.id)
     /* Being found is opt-in: only someone who said they are free can be asked. */
     const posted = ctx.db
       .rows('availabilities')
-      .some((row) => row.playerId === player.id && availabilityOpen(row, ctx.now))
+      .some((row) => sameApplicant(ctx.db, row.playerId, asked) && availabilityOpen(row, ctx.now))
     if (!posted) refuse('forbidden', 'Only players who said they are free can be invited')
-    if (call.applications.some((row) => row.playerId === player.id)) return
+    if (call.applications.some((row) => sameApplicant(ctx.db, row.playerId, asked))) return
     storeCall(ctx.db, {
       ...call,
       applications: [
         ...call.applications,
-        { playerId: player.id, status: 'invited', at: ctx.now, invitedBy: actor },
+        { playerId: PlayerId.parse(asked), status: 'invited', at: ctx.now, invitedBy: actor },
       ],
     })
   },
@@ -405,7 +422,7 @@ export const callsHandlers = {
     const actor = personActing(ctx)
     const call = found(heldCallById(ctx.db, input.callId), 'Call')
     if (!isPlayerCall(call)) refuse('invalid', 'A call for teams takes no invitations')
-    const application = call.applications.find((row) => row.playerId === actor)
+    const application = call.applications.find((row) => sameApplicant(ctx.db, row.playerId, actor))
     if (application?.status !== 'invited')
       refuse('conflict', 'No invitation to answer', { id: 'gone', subject: 'invitation' })
     const asks = input.accept ? askedPrice(call, input.asks) : undefined
@@ -414,7 +431,9 @@ export const callsHandlers = {
       storeCall(ctx.db, {
         ...call,
         applications: call.applications.map((row) =>
-          row.playerId === actor ? { ...row, status: 'pending' as const, at: ctx.now, asks } : row,
+          row.playerId === application.playerId
+            ? { ...row, status: 'pending' as const, at: ctx.now, asks }
+            : row,
         ),
       })
       return
@@ -424,18 +443,19 @@ export const callsHandlers = {
         refuse('conflict', 'This call is full', { id: 'full', subject: 'call' })
       admitPlayer(ctx, call, actor, input, application.invitedBy ?? actor)
     }
-    storeCall(ctx.db, answered(call, actor, input.accept ? 'accepted' : 'declined'))
+    storeCall(ctx.db, answered(call, application.playerId, input.accept ? 'accepted' : 'declined'))
   },
   withdrawApplication(ctx, input) {
     const actor = personActing(ctx)
     const call = found(heldCallById(ctx.db, input.callId), 'Call')
     if (!isPlayerCall(call)) refuse('invalid', 'A team leaves on the championship screen')
+    const asked = renamedValue(input.applicantId, input.playerId)
     const application = found(
-      call.applications.find((row) => row.playerId === input.playerId),
+      call.applications.find((row) => sameApplicant(ctx.db, row.playerId, asked)),
       'Application',
     )
     if (application.status === 'withdrawn') return
-    const self = actor === input.playerId
+    const self = sameApplicant(ctx.db, actor, application.playerId)
     const manages = can(standingOf(ctx, call.groupId, actor), 'call.manage')
     switch (application.status) {
       /* A request is the player's to take back; an invitation the organizers'. */
@@ -457,7 +477,7 @@ export const callsHandlers = {
         break
       }
     }
-    release(ctx, call, input.playerId)
+    release(ctx, call, application.playerId)
   },
   setContact(ctx, input) {
     const actor = personActing(ctx)

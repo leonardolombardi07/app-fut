@@ -17,10 +17,10 @@ import {
   type GeoPoint,
   type GroupId,
   type OpeningHours,
-  type PlayerId,
   type UsualSlot,
   type VenueContact,
   type VenueStaff,
+  type PersonId,
 } from '@repo/domain'
 import { newId } from './clock'
 import { learnVenues } from './named-queries'
@@ -142,11 +142,11 @@ export function removeCourtRate(input: { venueId: VenueId; rateId: RateId }): Pr
 }
 
 /** Who manages a club is trust, a statement others act on: confirmed first. */
-export function addClubManager(input: { clubId: ClubId; playerId: PlayerId }): Promise<boolean> {
+export function addClubManager(input: { clubId: ClubId; personId: PersonId }): Promise<boolean> {
   return send('addClubManager', input)
 }
 
-export function removeClubManager(input: { clubId: ClubId; playerId: PlayerId }): Promise<boolean> {
+export function removeClubManager(input: { clubId: ClubId; personId: PersonId }): Promise<boolean> {
   return send('removeClubManager', input)
 }
 

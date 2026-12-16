@@ -28,6 +28,8 @@ const personKeys: Partial<Record<ResourceName, ReadonlySet<string>>> = {
   openCalls: new Set(['playerId']),
   /* The same applicant, as a row of its own (C30.12): its key never moves. */
   callApplications: new Set(['applicantId']),
+  /* Who put a picture up is a Person, never one of the group's Players (C30.15). */
+  media: new Set(['addedBy']),
   /* A group invitation's invitee. */
   groupInvitations: new Set(['playerId', 'personId']),
   /* The log of links: the person a line names. `merged` is gone and never named again. */

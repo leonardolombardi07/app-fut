@@ -11,6 +11,7 @@ import {
   StaffId,
   VenueChangeId,
   VenueId,
+  PersonId,
 } from './ids'
 import { TeamSize } from './lineup'
 import { Centavos } from './money'
@@ -164,7 +165,7 @@ export const Club = z.object({
   id: ClubId,
   name: z.string().trim().min(2).max(60),
   /** Never empty: a club nobody manages could not be given back. */
-  managers: z.tuple([PlayerId], PlayerId),
+  managers: z.tuple([PersonId], PersonId),
 })
 export type Club = z.infer<typeof Club>
 
@@ -197,7 +198,7 @@ export const Venue = z.object({
   contact: VenueContact.default({}),
   claim: VenueClaim.default({ kind: 'unclaimed' }),
   /** Who put it in the app. Absent: not recorded. */
-  addedBy: PlayerId.optional(),
+  addedBy: PersonId.optional(),
   /** Absent: nobody put the pin on the map yet. */
   location: GeoPoint.optional(),
   staff: z.array(VenueStaff).max(maxStaff).default([]),
@@ -262,7 +263,7 @@ export function managesVenue(
  */
 export function mayEditVenue(
   venue: Pick<Venue, 'id' | 'claim' | 'addedBy'>,
-  person: PlayerId,
+  person: PersonId,
   adminOf: readonly Pick<Group, 'slots'>[],
   managerOf: readonly Pick<Club, 'id'>[],
 ): boolean {

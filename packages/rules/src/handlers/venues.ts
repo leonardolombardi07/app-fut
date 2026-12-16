@@ -1,3 +1,4 @@
+import { personOf } from '../person-player'
 /* The handlers of this area and what only they use (C22.8 step 8), moved from `backend.ts` as they were. */
 import {
   type Booking,
@@ -24,6 +25,8 @@ import {
   type VenueId,
   type VenueMedia,
   type VenueMediaId,
+  renamedValue,
+  PersonId,
 } from '@repo/domain'
 import { type Actor } from '../standing'
 import {
@@ -52,7 +55,7 @@ function editableVenue(ctx: Context, venueId: VenueId): { actor: PlayerId; venue
   const actor = personActing(ctx)
   const venue = found(ctx.db.get('venues', venueId), 'Venue')
   const reach = reachOf(ctx, actor)
-  if (!mayEditVenue(venue, actor, reach.adminOf, reach.managerOf)) {
+  if (!mayEditVenue(venue, PersonId.parse(actor), reach.adminOf, reach.managerOf)) {
     refuse('forbidden', 'Not allowed: venue.edit')
   }
   return { actor, venue }
@@ -131,7 +134,7 @@ function mayDeleteVenue(ctx: Context, venue: Venue, actor: PlayerId): boolean {
     )
   if (added) return true
   const reach = reachOf(ctx, actor)
-  return mayEditVenue(venue, actor, reach.adminOf, reach.managerOf)
+  return mayEditVenue(venue, PersonId.parse(actor), reach.adminOf, reach.managerOf)
 }
 
 /** Whether anything still in sight points at the venue (`venue-use.ts`, the `venueAgenda` query's rule too). */
@@ -140,6 +143,19 @@ function venueInUse(ctx: Context, venueId: VenueId): boolean {
 }
 
 /** The handlers of this area, spread into `handlers` in `backend.ts`. */
+/**
+ * The manager a command names: a Person (C30.15), or, as older builds name
+ * them, a Player, which stands for the Person behind it.
+ */
+function managerNamed(
+  ctx: Context,
+  input: { personId?: PersonId | undefined; playerId?: string | undefined },
+): PersonId {
+  if (input.personId !== undefined) return found(personOf(ctx.db, input.personId), 'Person').id
+  const player = found(ctx.db.get('players', renamedValue(undefined, input.playerId)), 'Player')
+  return PersonId.parse(player.personId ?? player.id)
+}
+
 export const venuesHandlers = {
   createVenue(ctx, input) {
     const actor = personActing(ctx)
@@ -158,7 +174,7 @@ export const venuesHandlers = {
       amenities: [],
       contact: {},
       claim: { kind: 'unclaimed' },
-      addedBy: actor,
+      addedBy: PersonId.parse(actor),
       staff: [],
       rates: [],
       ...(input.location === undefined ? {} : { location: input.location }),
@@ -316,16 +332,23 @@ export const venuesHandlers = {
   addClubManager(ctx, input) {
     const actor = personActing(ctx)
     const club = found(ctx.db.get('clubs', input.clubId), 'Club')
-    if (!club.managers.includes(actor)) refuse('forbidden', 'Not a manager of this club')
-    found(ctx.db.get('players', input.playerId), 'Player')
-    if (club.managers.includes(input.playerId)) return
-    ctx.db.put('clubs', { ...club, managers: [...club.managers, input.playerId] })
+    if (!club.managers.includes(PersonId.parse(actor))) {
+      refuse('forbidden', 'Not a manager of this club')
+    }
+    const manager = managerNamed(ctx, input)
+    if (club.managers.includes(manager)) return
+    ctx.db.put('clubs', { ...club, managers: [...club.managers, manager] })
   },
   removeClubManager(ctx, input) {
     const actor = personActing(ctx)
     const club = found(ctx.db.get('clubs', input.clubId), 'Club')
-    if (!club.managers.includes(actor)) refuse('forbidden', 'Not a manager of this club')
-    const [first, ...others] = club.managers.filter((id) => id !== input.playerId)
+    if (!club.managers.includes(PersonId.parse(actor))) {
+      refuse('forbidden', 'Not a manager of this club')
+    }
+    const leaving = renamedValue(input.personId, input.playerId)
+    /* Named by older builds as a Player: the Person behind it is who manages. */
+    const manager = ctx.db.get('players', leaving)?.personId ?? PersonId.parse(leaving)
+    const [first, ...others] = club.managers.filter((id) => id !== manager)
     if (first === undefined)
       refuse('conflict', 'A club keeps at least one manager', { id: 'lastOne', subject: 'manager' })
     ctx.db.put('clubs', { ...club, managers: [first, ...others] })
@@ -430,7 +453,12 @@ export const venuesHandlers = {
       venueFileOf(ctx, input.venueId, input.source.posterId, 'image')
     }
     const { mediaId, ...rest } = input
-    ctx.db.put('venueMedia', { ...rest, id: mediaId, addedBy: actor, addedAt: ctx.now })
+    ctx.db.put('venueMedia', {
+      ...rest,
+      id: mediaId,
+      addedBy: PersonId.parse(actor),
+      addedAt: ctx.now,
+    })
   },
   editVenueMedia(ctx, input) {
     const media = editableVenueMedia(ctx, input.mediaId)

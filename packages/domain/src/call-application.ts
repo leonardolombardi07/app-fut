@@ -19,9 +19,14 @@ import { GroupId, OpenCallId, PersonId, PlayerId } from './ids'
  */
 
 /** An applicant of an application row: never a `:`, so its key splits back into its call and applicant. */
-const Applicant = z
-  .union([PersonId, PlayerId])
-  .refine((id) => !id.includes(':'), 'An applicant id has no colon')
+/**
+ * Who answers a call: a Person, or, for a guest with no account, the Player
+ * of the group they answer as (C30.15).
+ */
+export const ApplicantId = z.union([PersonId, PlayerId])
+export type ApplicantId = z.infer<typeof ApplicantId>
+
+const Applicant = ApplicantId.refine((id) => !id.includes(':'), 'An applicant id has no colon')
 
 /** The call's group rides on the row: its scope, its group's hiding and its subject, with no parent read. */
 const applicationBase = { callId: OpenCallId, groupId: GroupId, applicantId: Applicant }

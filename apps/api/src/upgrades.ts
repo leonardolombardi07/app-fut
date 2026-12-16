@@ -249,6 +249,15 @@ export const upgrades: readonly Upgrade[] = [
  * `rowShape.writes` to 17: listed by this one, a rollback to C30.11's write
  * release would meet row calls it cannot parse.
  */
+/*
+ * Also written ahead, not listed: `applicantsToPeople` (@repo/rules),
+ * C30.15's, which stores every applicant that is a Player with someone behind
+ * it as that Person. The same release lists it just before
+ * `applicationsToRows`, so no application row is ever keyed by such a Player.
+ * C30.15's own write release (`writes` 18) stores every post that someone is
+ * free under `personId`: written with that release, since this one's posts
+ * parse to the old name.
+ */
 
 /** A started championship game as `startMatch` now leaves it, or `undefined` when it already is. */
 function datedByStart(match: Match): Match | undefined {

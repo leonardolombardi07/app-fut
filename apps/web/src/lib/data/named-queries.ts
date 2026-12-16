@@ -893,7 +893,9 @@ export function useAddressFree(input: QueryInput<'addressFree'> | undefined): {
  * A group's money in one view (`groupMoney`). Another view of the same group
  * stands in while the new one is asked; another group's never does.
  */
-export function useGroupMoney(input: QueryInput<'groupMoneyOnPage'>): Kept<QueryResult<'groupMoneyOnPage'>> {
+export function useGroupMoney(
+  input: QueryInput<'groupMoneyOnPage'>,
+): Kept<QueryResult<'groupMoneyOnPage'>> {
   return useKept(
     'groupMoneyOnPage',
     input,

@@ -200,7 +200,10 @@ export const openCalls = pgTable('open_calls', frame(tables.openCalls), () => [
   scopeCheck('open_calls', byGroup),
 ])
 export const availabilities = pgTable('availabilities', frame(tables.availabilities), () => [
-  scopeCheck('availabilities', `'p:' || player_id`),
+  scopeCheck(
+    'availabilities',
+    `'p:' || COALESCE(body #>> '{personId}', body #>> '{playerId}')`,
+  ),
 ])
 export const reviews = pgTable('reviews', frame(tables.reviews), () => [
   scopeCheck('reviews', byGroup),

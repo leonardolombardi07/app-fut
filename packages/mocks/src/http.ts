@@ -8,7 +8,12 @@ import {
 } from '@repo/domain'
 import { publicChannelParam, readsHeader, readsValue } from '@repo/domain/wire'
 import { HttpResponse, delay, http, type HttpHandler } from 'msw'
-import { type ApiResponse, type BodyResponse, type MockBackend, type StoredFile } from '@repo/rules/backend'
+import {
+  type ApiResponse,
+  type BodyResponse,
+  type MockBackend,
+  type StoredFile,
+} from '@repo/rules/backend'
 
 function toResponse(response: ApiResponse): Response {
   if (response.status === 204) return new HttpResponse(null, { status: 204 })

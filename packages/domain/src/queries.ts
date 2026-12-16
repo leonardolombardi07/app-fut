@@ -145,7 +145,9 @@ function pageQuery<Input extends z.ZodType, Output extends z.ZodType>(
 }
 
 /** A page copy of a query agents are offered: the same spec, marked for pages. */
-function onPage<Spec extends QuerySpec<z.ZodType, z.ZodType>>(spec: Spec): Spec & { forPages: true } {
+function onPage<Spec extends QuerySpec<z.ZodType, z.ZodType>>(
+  spec: Spec,
+): Spec & { forPages: true } {
   return { ...spec, forPages: true }
 }
 
