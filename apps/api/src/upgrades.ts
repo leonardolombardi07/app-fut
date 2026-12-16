@@ -9,7 +9,14 @@ import {
   type ResourceName,
   type Session,
 } from '@repo/domain'
-import { ballotsToRows, startOrganizerLogs, storeOveralls, type Db } from '@repo/rules'
+import {
+  applicantsToPeople,
+  applicationsToRows,
+  ballotsToRows,
+  startOrganizerLogs,
+  storeOveralls,
+  type Db,
+} from '@repo/rules'
 
 /*
  * Row upgrades (docs/backend.md, "Migrations and rollback", rule 3): filling a
@@ -43,6 +50,16 @@ import { ballotsToRows, startOrganizerLogs, storeOveralls, type Db } from '@repo
  *   }
  */
 
+/** What an upgrade may need that the store's rows do not hold, read just before it runs. */
+export type UpgradeFacts = {
+  /**
+   * Every Person erased so far, as the API's log of `erasePerson` commands
+   * names them: someone erased with no Player in any group leaves no row and
+   * no line of links behind.
+   */
+  erased: ReadonlySet<string>
+}
+
 export type Upgrade = {
   /** Unique, and never changed once shipped: it is the record that the upgrade ran. */
   name: string
@@ -50,7 +67,7 @@ export type Upgrade = {
    * Change rows through `db`; return the resources touched, for the change
    * feed. `at` is when it runs, for an upgrade that records a moment.
    */
-  run: (db: Db, at: Instant) => readonly ResourceName[]
+  run: (db: Db, at: Instant, facts: UpgradeFacts) => readonly ResourceName[]
 }
 
 export const upgrades: readonly Upgrade[] = [
@@ -241,22 +258,36 @@ export const upgrades: readonly Upgrade[] = [
     name: '20261217_ballot_rows',
     run: ballotsToRows,
   },
+  {
+    /*
+     * C30.15, run by C30.12's write release just before its rows: every
+     * applicant that is a Player with someone behind it is stored as that
+     * Person, since a call is answered by a person, so no application row is
+     * ever keyed by such a Player. A Person, a guest's Player with nobody
+     * behind it and an erased person stay. It stops before it writes on an id
+     * that names nobody and on two applicants of one call who would become
+     * one Person (count both first, the rehearsal's pre-check). A second run
+     * finds nothing to map.
+     */
+    name: '20261218_applicants_to_people',
+    run: (db, _at, facts) => applicantsToPeople(db, facts.erased),
+  },
+  {
+    /*
+     * C30.12: the release that writes row shape 17 opens every new call with
+     * its applications as rows; this moves each call that still stores an
+     * array to one `callApplications` row per person and stores the call
+     * without it. Readers get the same applications either way. An applicant
+     * id with a colon, or one person twice on a call, stops it before it
+     * writes. A second run finds no array.
+     */
+    name: '20261218_application_rows',
+    run: applicationsToRows,
+  },
 ]
 /*
- * Written ahead, not listed: `applicationsToRows` (@repo/rules), C30.12's
- * upgrade, moves every call that stores its applications in an array to one
- * `callApplications` row per person. It belongs to the release that raises
- * `rowShape.writes` to 17: listed by this one, a rollback to C30.11's write
- * release would meet row calls it cannot parse.
- */
-/*
- * Also written ahead, not listed: `applicantsToPeople` (@repo/rules),
- * C30.15's, which stores every applicant that is a Player with someone behind
- * it as that Person. The same release lists it just before
- * `applicationsToRows`, so no application row is ever keyed by such a Player.
- * C30.15's own write release (`writes` 18) stores every post that someone is
- * free under `personId`: written with that release, since this one's posts
- * parse to the old name.
+ * Written ahead, not listed: C30.15's own write release (`writes` 18) stores
+ * every post that someone is free under `personId`, with its upgrade.
  */
 
 /** A started championship game as `startMatch` now leaves it, or `undefined` when it already is. */

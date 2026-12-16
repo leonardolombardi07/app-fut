@@ -53,14 +53,14 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Store `call` as its stored row keeps its applications: an array call (or a
- * new one) as it is; a row call as its own row without the array, and one
- * row per application, each written only when it changed and removed when
- * it left the array.
+ * Store `call` as its stored row keeps its applications: an array call as it
+ * is; a row call (and a new one, from row shape 17) as its own row without
+ * the array, and one row per application, each written only when it changed
+ * and removed when it left the array.
  */
 export function storeCall(db: Db, call: OpenCall): void {
   const stored = db.get('openCalls', call.id)
-  if (stored === undefined || !keepsApplicationRows(stored)) {
+  if (stored !== undefined && !keepsApplicationRows(stored)) {
     db.put('openCalls', call)
     return
   }
@@ -80,9 +80,8 @@ export function storeCall(db: Db, call: OpenCall): void {
  * The row upgrade of the release that raises `rowShape.writes` to 17
  * (C30.12): every call that stores its applications in its array moves them
  * to rows and stores no array, so it keeps them as rows from then on.
- * Written with the learn release and run by none (`upgrades.ts` in apps/api
- * says why): this release only reads rows. Run twice, the second finds no
- * array. Returns the resources it touched, as an upgrade does.
+ * Run by the write release (`20261218_application_rows`), just after
+ * `applicantsToPeople`. Run twice, the second finds no array. Returns the resources it touched, as an upgrade does.
  */
 export function applicationsToRows(db: Db): ('openCalls' | 'callApplications')[] {
   /*
@@ -183,7 +182,7 @@ function mapped(db: Db, erased: ReadonlySet<string>, id: string): Mapped {
  * is stored as the Person behind it, so a call names whoever answers it. It
  * runs just before `applicationsToRows`, in the release that raises
  * `rowShape.writes` to 17, so no row ever keys a Player id that stands for a
- * Person. Written with C30.15's learn release and listed by none yet.
+ * Person. Listed as `20261218_applicants_to_people`.
  *
  * `erased` is every Person erased so far, as the API's log of `erasePerson`
  * commands names them: someone erased with no Player in any group leaves no

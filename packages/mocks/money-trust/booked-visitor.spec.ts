@@ -1,5 +1,6 @@
 import { SessionId } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
+import { heldCallById } from '@repo/rules/call-applications'
 import { harness, ids, people } from './fixture'
 
 /**
@@ -51,7 +52,8 @@ describe('a visitor booked onto a day through a call', () => {
   function givenUp(world: ReturnType<typeof harness>): void {
     expect(world.db.get('attendances', 'a-booked')).toMatchObject({ answer: 'out' })
     expect(world.db.get('attendances', 'a-booked')).not.toHaveProperty('booked')
-    const call = world.db.get('openCalls', 'call-booked')
+    /* Its applications folded in, however it keeps them (a new call keeps rows). */
+    const call = heldCallById(world.db, 'call-booked')
     expect(call).toMatchObject({ status: 'open' })
     expect(call?.applications).toEqual([
       expect.objectContaining({ playerId: people.outsider, status: 'withdrawn' }),
@@ -100,7 +102,7 @@ describe('a visitor booked onto a day through a call', () => {
         answer: 'in',
         booked: 'call-booked',
       })
-      expect(world.db.get('openCalls', 'call-booked')?.applications).toEqual([
+      expect(heldCallById(world.db, 'call-booked')?.applications).toEqual([
         expect.objectContaining({ status: 'accepted' }),
       ])
     }
