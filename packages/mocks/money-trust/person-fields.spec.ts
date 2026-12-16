@@ -2,7 +2,7 @@ import {
   applicationRowsOf,
   erasureCommandId,
   ErasureId,
-  Media,
+  MediaFile,
   OpenCall,
   placementOf,
   resourceNames,
@@ -15,7 +15,6 @@ import {
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { repointGroup } from '@repo/rules/repoint'
 import { scopeOfRow } from '@repo/rules/row-scope'
 import { applicantsToPeople, heldCallById } from '@repo/rules/call-applications'
 import { harness, ids, people, type Harness } from './fixture'
@@ -324,33 +323,91 @@ describe('a post stored under personId, by subject', () => {
 })
 
 describe('repointing a group', () => {
-  it('never moves who put a picture up: a Person, not one of the Players moved', () => {
+  /*
+   * Who put a picture up is the group's Player that acted (`addMedia` stores
+   * `allow`'s answer), so a join moves it. Kept still, a person whose own
+   * Player is joined away by taking one offered could no longer edit or take
+   * down their own picture.
+   */
+  it('moves who put a picture up with a join, so they still edit it', () => {
     const world = harness()
-    world.db.put(
-      'media',
-      Media.parse({
-        id: 'media-1',
+    world.ok(
+      'inviteToGroup',
+      {
+        invitationId: 'inv-own',
         groupId: ids.group,
-        context: { kind: 'session', sessionId: ids.live },
-        source: { kind: 'image', fileId: 'file-1', width: 100, height: 100 },
-        players: [people.member],
-        addedBy: people.admin,
-        addedAt: '2026-12-09T12:00:00.000Z',
+        personId: people.otherAdmin,
+        membershipId: 'm-own',
+        code: world.newCode('otherAdmin'),
+      },
+      'admin',
+    )
+    world.ok('answerGroupInvitation', { invitationId: 'inv-own', accept: true }, 'otherAdmin')
+    const own = world.db
+      .rows('players')
+      .find((row) => row.groupId === ids.group && row.personId === people.otherAdmin)
+    if (own === undefined) throw new Error('The invitation gives them a Player of the group')
+    expect(own.id).not.toBe(people.otherAdmin)
+    world.db.put(
+      'mediaFiles',
+      MediaFile.parse({
+        id: 'file-1',
+        owner: { kind: 'group', groupId: ids.group },
+        contentType: 'image/jpeg',
+        size: 100,
+        uploadedBy: own.id,
+        at: '2026-12-09T12:00:00.000Z',
       }),
     )
     world.db.commit()
-    repointGroup(
-      world.db,
-      ids.group,
-      new Map([
-        [people.admin, people.monthly],
-        [people.member, people.dropIn],
-      ]),
+    world.ok(
+      'addMedia',
+      {
+        mediaId: 'media-1',
+        context: { kind: 'session', sessionId: ids.ahead },
+        source: { kind: 'image', fileId: 'file-1', width: 100, height: 100 },
+        players: [],
+      },
+      'otherAdmin',
     )
-    world.db.commit()
-    expect(world.db.get('media', 'media-1')).toMatchObject({
-      addedBy: people.admin,
-      players: [people.dropIn],
-    })
+    expect(world.db.get('media', 'media-1')).toMatchObject({ addedBy: own.id })
+
+    /* Offered the group's record of them: taking it joins their own Player away. */
+    world.ok(
+      'createInvite',
+      { inviteId: 'abcd1009', groupId: ids.group, requires: 'nothing' },
+      'admin',
+    )
+    world.ok(
+      'joinByInvite',
+      {
+        inviteId: 'abcd1009',
+        playerId: 'p-record',
+        membershipId: 'm-p-record',
+        attendanceId: 'a-p-record',
+        firstName: 'Novo',
+        goalkeeper: false,
+        answer: 'in',
+        sessionId: ids.ahead,
+        phoneConfirmed: false,
+      },
+      null,
+    )
+    world.ok(
+      'inviteToGroup',
+      {
+        invitationId: 'inv-record',
+        groupId: ids.group,
+        personId: people.otherAdmin,
+        membershipId: 'm-inv-record',
+        linkPlayerId: 'p-record',
+      },
+      'admin',
+    )
+    world.ok('answerGroupInvitation', { invitationId: 'inv-record', accept: true }, 'otherAdmin')
+    expect(world.db.get('players', own.id)).toBeUndefined()
+    expect(world.db.get('media', 'media-1')).toMatchObject({ addedBy: 'p-record' })
+    world.ok('editMedia', { mediaId: 'media-1', title: 'Golaço' }, 'otherAdmin')
+    expect(world.db.get('media', 'media-1')).toMatchObject({ title: 'Golaço' })
   })
 })

@@ -194,8 +194,8 @@ export const Media = z.object({
   match: MediaMatch.optional(),
   /** Who is in it. Never a minor (`mayBeTagged`). */
   players: MediaPlayers,
-  /** The Person who put it up (never re-pointed with the group's Players). */
-  addedBy: PersonId,
+  /** The group's Player who put it up: joined away, the Player kept takes it over. */
+  addedBy: PlayerId,
   addedAt: Instant,
   /** Taken down: kept so it can be put back, and shown nowhere. */
   removedAt: Instant.optional(),
@@ -214,7 +214,7 @@ export function mayBeTagged(player: Pick<Player, 'ageBand' | 'adultFrom'>, at: I
 /** Whether someone may change or take down a media item: who added it, and the organizers. */
 export function mayEditMedia(
   standing: Standing,
-  actor: PersonId,
+  actor: PlayerId,
   media: Pick<Media, 'addedBy'>,
 ): boolean {
   return can(standing, 'media.manage') || (can(standing, 'media.add') && media.addedBy === actor)

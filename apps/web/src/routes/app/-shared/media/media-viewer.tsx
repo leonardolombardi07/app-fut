@@ -8,7 +8,6 @@ import {
   shownNotes,
   type Media,
   type MediaNoteId,
-  PersonId,
 } from '@repo/domain'
 import { ChevronLeft, ChevronRight, Eye, EyeOff, MapPin, X } from 'lucide-react'
 import {
@@ -165,7 +164,7 @@ function Viewer({
   const { panel, showNotes, annotating, muted, rate } = preferences
   const durationMs = media.source.kind === 'video' ? media.source.durationMs : 0
   const canAdd = can(scope.standing, 'media.add')
-  const editable = mayEditMedia(scope.standing, PersonId.parse(scope.viewerId), media)
+  const editable = mayEditMedia(scope.standing, scope.viewerId, media)
 
   useEffect(() => {
     const element = video.current
