@@ -77,3 +77,78 @@ describe('who did this, through a join of two Players', () => {
     expect(world.db.get('players', 'p-held')).toMatchObject({ erasureHold: people.member })
   })
 })
+
+/*
+ * Taking a record of themself joins the person's own Player into it: the
+ * kept Player keeps the higher role of the two, never one neither held.
+ */
+describe('the role through a join', () => {
+  /** Ana offers otherAdmin the group's record of them; taking it joins their own Player away. */
+  function takeTheRecord(world: Harness): void {
+    world.ok(
+      'createInvite',
+      { inviteId: 'abcd1009', groupId: ids.group, requires: 'nothing' },
+      'admin',
+    )
+    world.ok(
+      'joinByInvite',
+      {
+        inviteId: 'abcd1009',
+        playerId: 'p-record',
+        membershipId: 'm-p-record',
+        attendanceId: 'a-p-record',
+        firstName: 'Bruno',
+        goalkeeper: false,
+        answer: 'in',
+        sessionId: ids.ahead,
+        phoneConfirmed: false,
+      },
+      null,
+    )
+    world.ok(
+      'inviteToGroup',
+      {
+        invitationId: 'inv-record',
+        groupId: ids.group,
+        personId: people.otherAdmin,
+        membershipId: 'm-inv-record',
+        linkPlayerId: 'p-record',
+      },
+      'admin',
+    )
+    world.ok('answerGroupInvitation', { invitationId: 'inv-record', accept: true }, 'otherAdmin')
+  }
+
+  it('keeps an organizer an organizer when they take a record of themself', () => {
+    const world = harness()
+    const own = ownPlayer(world, 'admin')
+    takeTheRecord(world)
+    expect(world.db.get('players', own)).toBeUndefined()
+    expect(world.db.get('players', 'p-record')?.standing).toMatchObject({
+      kind: 'member',
+      role: 'admin',
+    })
+    /* And acts as one: makes a link to the group. */
+    world.ok(
+      'createInvite',
+      { inviteId: 'abcd1010', groupId: ids.group, requires: 'nothing' },
+      'otherAdmin',
+    )
+  })
+
+  it('gives no role that neither Player held', () => {
+    const world = harness()
+    ownPlayer(world, 'member')
+    takeTheRecord(world)
+    expect(world.db.get('players', 'p-record')?.standing).toMatchObject({
+      kind: 'member',
+      role: 'member',
+    })
+    world.refused(
+      'createInvite',
+      { inviteId: 'abcd1010', groupId: ids.group, requires: 'nothing' },
+      'otherAdmin',
+      'forbidden',
+    )
+  })
+})
