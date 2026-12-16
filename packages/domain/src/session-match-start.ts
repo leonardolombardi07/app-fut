@@ -62,6 +62,16 @@ export type StartWritten = {
   teams: Row<'teams'>[]
 }
 
+/** The size a day's game is stamped with where it is played (`matchTeamSize`). */
+export function sessionMatchSize(
+  input: Pick<CommandData<'startSessionMatch'>, 'place'>,
+  day: Pick<DayToStart, 'session' | 'venues'>,
+): TeamSize {
+  const { session } = day
+  const place = input.place ?? matchPlaceAt(session.venueId, session.courtId)
+  return matchTeamSize(session, place, day.venues)
+}
+
 /**
  * A day's game as both a start and a game entered afterwards make it: who
  * played, where, at what size, and its sides.
@@ -88,7 +98,7 @@ export function sessionMatchOf(
       kind: 'session',
       sessionId: session.id,
       place,
-      playersPerTeam: matchTeamSize(session, place, day.venues),
+      playersPerTeam: sessionMatchSize(input, day),
       sides: {
         home: sideOf(home, sessionTeamOrdinal(placed, home.id)),
         away: sideOf(away, sessionTeamOrdinal(placed, away.id)),

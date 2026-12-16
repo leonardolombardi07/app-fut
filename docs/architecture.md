@@ -486,7 +486,7 @@ A group has no format, team size or match length (section 21, "How a group plays
 
 - Every match has a venue and a court. A session's are the day's default; a championship has a main venue. **More places are an optional list** (`place.ts`, the default first), set compare-and-set; a day's default moves only while it is scheduled.
 - **A session match is stamped with its place** when it starts or is recorded, so changing the default never moves a past match. A championship game keeps only its court.
-- **And with its size** (`MatchContext.session.playersPerTeam`, `matchTeamSize`, C30.1 B): on the day's own court the day's size, which may differ from the court's on purpose; on another court of the day, that court's. Moving a game to another place afterwards keeps the size it was played with. A game from before has none and is as its sides lined up.
+- **And with its size** (`MatchContext.session.playersPerTeam`, `matchTeamSize`, C30.1 B): on the day's own court the day's size, which may differ from the court's on purpose; on another court of the day, that court's. The device sends the size it stamped (`playersPerTeam` on `startSessionMatch` and `recordMatch`); the API refuses with a conflict when it stamps another (a device that had not seen a court of the day), so a device and the API never store two sizes for one game. Moving a game to another place afterwards keeps the size it was played with. A game from before has none and is as its sides lined up.
 - A match's place must be one in use, and a place in use cannot be removed.
 
 Rejected: a list replacing the session's venue (many readers and bookings would change for a rare case); copying the venue onto championship games.

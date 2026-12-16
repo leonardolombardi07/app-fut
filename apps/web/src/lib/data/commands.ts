@@ -82,6 +82,7 @@ import {
   commands,
   nextGoalTarget,
   sessionMatchStarted,
+  sessionMatchSize,
   dayVenueIds,
   type DayToStart,
 } from '@repo/domain'
@@ -770,6 +771,8 @@ export async function startSessionMatch(
     matchId,
     at: now(),
     goalLimit: input.goalLimit === undefined ? (nextGoalTarget(day) ?? null) : input.goalLimit,
+    /* The size shown is the size sent: the API refuses rather than store another. */
+    playersPerTeam: sessionMatchSize(input, day),
   })
   const written = sessionMatchStarted(command, day)
   const rows = [
@@ -805,8 +808,18 @@ export async function recordMatch(
   const matchId = MatchId.parse(newId())
   const { period, shootout, decider, ...rest } = input
   const goals = rest.goals.map((goal) => ({ ...goal, eventId: newId() }))
+  const session = rowNow('sessions', input.sessionId)
+  /* As a start: the size it is entered with is the one this device would show. */
+  const size =
+    session === undefined
+      ? undefined
+      : sessionMatchSize(input, {
+          session,
+          venues: dayVenueIds(session).flatMap((id) => rowNow('venues', id) ?? []),
+        })
   const recorded = await send('recordMatch', {
     ...rest,
+    ...(size === undefined ? {} : { playersPerTeam: size }),
     goals,
     matchId,
     at: now(),

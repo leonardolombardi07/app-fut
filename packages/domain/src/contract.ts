@@ -420,6 +420,13 @@ const matchUp = {
   keepAsTeams: z.boolean(),
   /** Where it is played, one of the session's places. Absent: the session's default. */
   place: MatchPlace.optional(),
+  /**
+   * How many a side the device stamped it with (`matchTeamSize`, C30.1).
+   * Refused with a conflict when the API stamps another, as when the device
+   * had not yet seen a court of the day: a device and the API never store two
+   * sizes for one game. Absent (a build from before): the API's own.
+   */
+  playersPerTeam: TeamSize.optional(),
 }
 
 type CommandSpec<Input extends z.ZodType> = {

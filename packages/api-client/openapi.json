@@ -26082,6 +26082,11 @@
                           "venueId"
                         ]
                       },
+                      "playersPerTeam": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 11
+                      },
                       "goalLimit": {
                         "anyOf": [
                           {
@@ -26618,6 +26623,11 @@
                         "required": [
                           "venueId"
                         ]
+                      },
+                      "playersPerTeam": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 11
                       },
                       "goals": {
                         "maxItems": 100,

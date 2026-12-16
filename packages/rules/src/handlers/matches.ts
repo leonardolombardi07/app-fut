@@ -211,11 +211,17 @@ function newSessionMatch(
     }
   }
   if (input.place !== undefined) checkInPlaces(ctx, sessionPlaces(session), input.place)
-  return sessionMatchOf(input, {
+  const game = sessionMatchOf(input, {
     session,
     teams: ctx.db.rows('teams').filter((row) => row.sessionId === session.id),
     venues: dayVenues(ctx, session),
   })
+  /* The device stamped another size (it had not seen a court of the day): never two sizes for one game. */
+  const size = game.context.kind === 'session' ? game.context.playersPerTeam : undefined
+  if (input.playersPerTeam !== undefined && input.playersPerTeam !== size) {
+    refuse('conflict', 'The courts of this day changed: reload')
+  }
+  return game
 }
 
 /** The venues of a day's places, those still there (`dayVenueIds`). */
