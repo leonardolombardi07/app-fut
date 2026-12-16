@@ -271,7 +271,7 @@ export const commandDocs = {
   },
   updateSession: {
     description:
-      "Deprecated: use setSessionTiming, setSessionPlaces and setSessionCapacity; removed after 2027-01-16. Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Organizers only. Refused once the session started, finished or was cancelled.",
+      "Deprecated: use setSessionTiming, setSessionPlaces and setSessionCapacity; removed after 2027-01-15. Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Organizers only. Refused once the session started, finished or was cancelled.",
     destructive: true,
   },
   setSessionTiming: {
@@ -296,7 +296,7 @@ export const commandDocs = {
   },
   setSessionRules: {
     description:
-      "Deprecated: use setSessionTeamSize, setSessionMatchLength, setSessionCapacity and setSessionRotation; removed after 2027-01-16. Changes how a session is played: players per team, match minutes, capacity (null lifts the limit) and rotation rules (null returns to the group's). Absent fields stay. Organizers only. Refused once cancelled.",
+      "Deprecated: use setSessionTeamSize, setSessionMatchLength, setSessionCapacity and setSessionRotation; removed after 2027-01-15. Changes how a session is played: players per team, match minutes, capacity (null lifts the limit) and rotation rules (null returns to the group's). Absent fields stay. Organizers only. Refused once cancelled.",
   },
   setSessionTeamSize: {
     description:

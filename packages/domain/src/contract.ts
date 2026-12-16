@@ -959,7 +959,7 @@ export const commands = {
   }),
   /**
    * The first form of a day's settings, before one command per setting.
-   * @deprecated Remove after 2027-01-16: agents may still send it (the web app stopped on 2026-12-04); use
+   * @deprecated Remove after 2027-01-15: agents may still send it (the web app stopped on 2026-12-04); use
    * `setSessionTiming`, `setSessionPlaces` and `setSessionCapacity`.
    */
   updateSession: command({
@@ -1016,7 +1016,7 @@ export const commands = {
    * too short is corrected afterwards. Money never reads places (expenses split by presence).
    */
   /**
-   * @deprecated Remove after 2027-01-16: builds before the release of 2026-12-17 and agents send it; use
+   * @deprecated Remove after 2027-01-15: builds before the release of 2026-12-16 and agents send it; use
    * `setSessionTeamSize`, `setSessionMatchLength`, `setSessionCapacity` and `setSessionRotation`.
    */
   setSessionRules: command({
