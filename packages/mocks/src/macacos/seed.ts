@@ -25,8 +25,8 @@ import {
 } from '@repo/domain'
 import { z } from 'zod'
 import { macacosIds } from '../ids'
-import { spreadOverall } from '../stored-overall'
-import { type SeedInput } from '../seed'
+import { spreadOverall } from '@repo/rules/stored-overall'
+import { type SeedInput } from '@repo/rules/store-shape'
 import { type SeedSomeone } from '../seed-people'
 import exported from './firestore-export.json' with { type: 'json' }
 

@@ -1,5 +1,5 @@
 import { type ResourceName } from '@repo/domain'
-import { memoryProbes, rowsDb, type ProbeAnswer, type ProbeAsk } from '@repo/mocks'
+import { memoryProbes, rowsDb, type ProbeAnswer, type ProbeAsk } from '@repo/rules'
 import { load, type Loaded, type Read } from './scoped-load'
 import { type Queryable } from './sql'
 import { pgArray } from './typed-store'

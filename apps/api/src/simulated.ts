@@ -6,7 +6,7 @@ import {
   type PaymentEntry,
   type Player,
 } from '@repo/domain'
-import { membershipsOf, type Db } from '@repo/mocks'
+import { membershipsOf, type Db } from '@repo/rules'
 import { z } from 'zod'
 import { newEntityId } from './entity-id'
 import { execute, read } from './store'

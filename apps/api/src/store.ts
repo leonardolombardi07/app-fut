@@ -12,7 +12,7 @@ import {
   type SignalChannel,
   type SubjectKey,
 } from '@repo/domain'
-import type * as Mocks from '@repo/mocks'
+import type * as Mocks from '@repo/rules'
 import {
   type ApiResponse,
   type Db,
@@ -21,7 +21,7 @@ import {
   type OpenAreas,
   type StoredFile,
   type WroteUncut,
-} from '@repo/mocks'
+} from '@repo/rules'
 import { type Channel } from './channel'
 import { newEntityId } from './entity-id'
 import { currentRequest, describeError, elapsed, note, noteLockWait, writeLine } from './context'
@@ -33,7 +33,7 @@ import type * as TypedStoreModule from './typed-store'
 
 /*
  * The first real store: the contract's rows in Postgres, and the rules of
- * `@repo/mocks` run against them, one command at a time.
+ * `@repo/rules` run against them, one command at a time.
  *
  * A command takes one lock for the whole database, reads what other instances
  * wrote, runs the same handler the prototype runs on a private copy of the
@@ -116,7 +116,7 @@ const cache = {
  * `attributes` and `playstyles`; a photo's `personId`; a group invitation's
  * `personId` and `linkPlayerId`; a Player's `linkedAt` (learned with P1's
  * readers, written by P2's links). Learned in P1, read everywhere through
- * `@repo/mocks` `standing.ts`; written from P2, which raises `writes` to 7 and
+ * `@repo/rules` `standing.ts`; written from P2, which raises `writes` to 7 and
  * ships the row upgrade that moves the memberships onto the Players.
  *
  * Shape 8: a session's `durationMinutes` (C25.4): a day is a start and a
@@ -174,7 +174,7 @@ const cache = {
  * row: a closed vote would be counted again with two voices. Learned with
  * erasure; written from C27.25, which raises `writes` to 14
  * (`voiceCountWritable`) and whose upgrade `20261215_organizer_logs` starts
- * every group's log (`startOrganizerLogs` in @repo/mocks) at that moment.
+ * every group's log (`startOrganizerLogs` in @repo/rules) at that moment.
  * Before it every vote counted with two voices, as decision 60 built it.
  *
  * Shape 15: a team's formations per size (`BoardTeam.formations.bySize`) and
@@ -615,12 +615,12 @@ export function filesIn(db: Queryable): FileStore {
 /**
  * Loaded on demand, like everywhere else the prototype's rules are used by
  * value. Named, never the whole module: a namespace keeps every export of
- * `@repo/mocks` in the function, the prototype's mock server and seed included.
+ * `@repo/rules` in the function.
  */
 export async function rules(): Promise<
   Pick<typeof Mocks, 'createMockBackend' | 'mintsCodesFor' | 'wasApplied'>
 > {
-  const { createMockBackend, mintsCodesFor, wasApplied } = await import('@repo/mocks')
+  const { createMockBackend, mintsCodesFor, wasApplied } = await import('@repo/rules')
   return { createMockBackend, mintsCodesFor, wasApplied }
 }
 
@@ -1056,7 +1056,7 @@ export async function upload(
 
 /**
  * Whether the checks the prototype only pretends to make pass here as they do
- * there (`simulatedChecks` in `@repo/mocks`): identity verification and a payer
+ * there (`simulatedChecks` in `@repo/rules`): identity verification and a payer
  * confirming their own Pix. Unset, they are refused with `simulated`; never set
  * where real people's rows are. Read per write.
  */

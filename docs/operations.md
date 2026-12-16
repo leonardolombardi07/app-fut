@@ -752,7 +752,8 @@ Scrubber", "Require Using Default Scrubbers" and "Prevent Storing of IP Addresse
   (`apps/web/.source-maps`, `apps/web/vite/source-maps.ts`); the output scan
   (`scripts/prototype-left-out.mjs`) fails a build that serves a map. The release sends them before
   the deploy ("Source maps to Sentry", `scripts/source-maps-upload.mjs`), after checking they hold
-  no module of `@repo/mocks` but `ids.ts` and none of the seed's markers. The sender is
+  no module of `@repo/mocks` but `ids.ts`, none of `@repo/rules` (the mock's handlers) and none of the
+  seed's markers. The sender is
   `@sentry/cli`'s native binary, refused unless it matches the sha512 pinned in the script; to move
   it, take a version at least a week old and its `dist.integrity` (`npm view
   @sentry/cli-linux-x64@<version> dist.integrity`). **It never fails a release**: without

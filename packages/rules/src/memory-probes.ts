@@ -1,5 +1,5 @@
 import { CourtId, PlayerId, VenueId, type ResourceName, type Row } from '@repo/domain'
-import { type Probes } from '@repo/rules'
+import { type Probes } from './probes'
 import { type Db } from './db'
 import { hiddenOf, isHidden } from './deletions'
 import { membershipsOf, namedOutside, playersOf } from './standing'

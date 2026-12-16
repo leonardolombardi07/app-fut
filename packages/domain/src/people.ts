@@ -350,7 +350,7 @@ export const GroupInvitation = z.object({
    * whose id fills `playerId` too, so the release before still reads it),
    * maybe offered an unlinked Player of the group to take (`linkPlayerId`;
    * docs/design/person-player.md, section 4). Read who is asked through
-   * `@repo/mocks` `standing.ts`.
+   * `@repo/rules` `standing.ts`.
    */
   playerId: PlayerId,
   personId: PersonId.optional(),

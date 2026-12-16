@@ -3,7 +3,7 @@ import { type Action } from './permissions'
 
 /*
  * Who may send each command: the command-to-permission map, beside the
- * contract (C22.8). The handlers in `@repo/mocks`, which the API runs, still
+ * contract (C22.8). The handlers in `@repo/rules`, which the API runs, still
  * name the group actions they check; this map bounds them: an `allow` for an
  * action the command's entry does not name fails loudly instead of refusing.
  *

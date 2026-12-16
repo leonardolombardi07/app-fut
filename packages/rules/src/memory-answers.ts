@@ -1,5 +1,5 @@
 import { resourceNames, rowKey, type ResourceName, type Row } from '@repo/domain'
-import { placeOfRow } from '@repo/rules'
+import { placeOfRow } from './scope-guard'
 import { type Db, type Deletion } from './db'
 import { memoryFacts } from './memory-facts'
 import { memoryProbes } from './memory-probes'

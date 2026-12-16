@@ -16,9 +16,9 @@ import {
   type SubjectsAnswer,
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
-import { ballotsToRows } from '../src/ballots'
-import { answerQueryBySubject } from '../src/query-subjects'
-import { mockSubjectReader, mockSubjectSource } from '../src/subjects'
+import { ballotsToRows } from '@repo/rules/ballots'
+import { answerQueryBySubject } from '@repo/rules/query-subjects'
+import { mockSubjectReader, mockSubjectSource } from '@repo/rules/subjects'
 import { harness, ids, people, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*

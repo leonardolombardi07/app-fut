@@ -6,7 +6,7 @@ import {
   type Found,
   type Question,
   type ScopedCopy,
-} from '@repo/mocks'
+} from '@repo/rules'
 import { text, whole, type Param, type Queryable, type Row as Record_ } from './sql'
 import { heldFact, sqlFact } from './sql-facts'
 import { sqlProbe } from './sql-probes'

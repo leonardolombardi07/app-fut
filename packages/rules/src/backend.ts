@@ -300,13 +300,11 @@ import {
 } from '@repo/domain'
 import {
   admittedProbes,
-  declaredFacts,
-  guardStore,
   type BookingTarget,
-  type Facts,
   type Probes,
-  type ScopeGuardOptions,
-} from '@repo/rules'
+} from './probes'
+import { declaredFacts, type Facts } from './facts'
+import { guardStore, type ScopeGuardOptions } from './scope-guard'
 import { noteOrganizers, voicesNow } from './organizers'
 import { closeDuePolls, hasDuePolls } from './poll-close'
 import { castAwardBallot, castDayBallot, castDayVote } from './ballots'

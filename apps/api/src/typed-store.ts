@@ -25,7 +25,7 @@ import {
   sessionOfRow,
   type MockBackend,
   type WrittenRow,
-} from '@repo/mocks'
+} from '@repo/rules'
 import { currentRequest, elapsed, note, noteCacheWait, noteLockWait, writeLine } from './context'
 import { newEntityId } from './entity-id'
 import { scopeWatch } from './scope-watch'
@@ -400,7 +400,7 @@ function parsedOrNull(body: string): unknown {
 /**
  * The one scope every address shares: a pelada's or a championship's address
  * and id must be free across every group, case aside, former addresses
- * included (`slugsInUse` in `@repo/mocks`), which no unique index can say.
+ * included (`slugsInUse` in `@repo/rules`), which no unique index can say.
  * A write that adds such a row or changes an address holds it, so two such
  * writes never run at once and the second sees the first.
  */

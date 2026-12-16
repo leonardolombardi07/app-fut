@@ -1,6 +1,6 @@
 # C22.8 part 2: the handlers leave `@repo/mocks`, and writes load per scope
 
-The plan for the rest of stage F of `docs/design/data-loading.md` (decision 11, section 11): where the command handlers live, what each declares that it reads, and how the API stops holding every row. Part 1 (`commandPermissions`, enforced by `allow`) is done. Steps 1 to 7 are built: the declarations, the guard (observing), the probes and facts, `scope_heads`, the scoped runner with its copies, its shadow (`SCOPED_SHADOW`) and its switch (`SCOPED_WRITES`), both off by default. Next is step 8.
+The plan for the rest of stage F of `docs/design/data-loading.md` (decision 11, section 11): where the command handlers live, what each declares that it reads, and how the API stops holding every row. Part 1 (`commandPermissions`, enforced by `allow`) is done. Steps 1 to 7 are built: the declarations, the guard (observing), the probes and facts, `scope_heads`, the scoped runner with its copies, its shadow (`SCOPED_SHADOW`) and its switch (`SCOPED_WRITES`), both off by default. Step 8's move is done (the handlers live in `@repo/rules`); its split by area is next.
 
 ## 1. Why
 
@@ -23,9 +23,9 @@ A command declares, from its input alone, what it reads; the API resolves that i
 |---|---|
 | Pure rules (`can`, the ledger, `placementOf`, `trustProfileOf`, ...) | `@repo/domain`, unchanged |
 | `commandPermissions` and `commandScopes`: one entry per command, `satisfies Record<CommandName, ...>` | `@repo/domain`, beside the contract (the browser may use them too) |
-| The handlers, their helpers, the runner and the scope guard | A package of the API's rules, `@repo/rules`, that the API and the mock both import (decision 13). Today it holds the guard and the probe and fact ports; the handlers and `scoped-run.ts` are still in `@repo/mocks` |
+| The handlers, their helpers, the runner and the scope guard | A package of the API's rules, `@repo/rules`, that the API and the mock both import (decision 13), with the store's shape (`store-shape.ts`) |
 | Resolve, load, per-group copies, locks, store | `apps/api` |
-| Seed, personas, the crude `Db`, the MSW handlers, provider simulators, the browser file store | `@repo/mocks` |
+| Seed, personas, the MSW handlers, provider simulators, the browser file store | `@repo/mocks` (the crude in-memory `Db` moved with the handlers, which run over it) |
 
 `@repo/mocks` keeps no rule code: `createMockBackend` runs the handlers, runner and guard from the one place they live over its in-memory `Db`, through the same guard with the same declarations. So mock and API cannot drift, and a declaration too narrow fails in `pnpm dev` before it reaches the API.
 
@@ -103,11 +103,18 @@ Each step keeps `pnpm check` green and changes no behaviour: the same input give
 | 5 | The scoped runner and its copies, beside the old one | Done |
 | 6 | The shadow (`SCOPED_SHADOW`) | Built; never on in production |
 | 7 | The switch (`SCOPED_WRITES`); the old path stays in the build for one release (version skew) | Built, off by default; release "Switch" in `docs/release-plan.md` |
-| 8 | **The handlers change home**, by rename, with no line edited, to `@repo/rules` (decision 13). `backend.ts` moves whole, in a quiet hour, the coordinator rebasing what is open the same day; split by area afterwards, one zero-edit pull request per area, the ledger last and alone (decision 16). One writer at a time on the file. Touches `packages/mocks`, `apps/api`, `eslint.config.js`, root `package.json`; the specs that drive handlers move with them, only their imports and the script's filter changing | **Next.** Done when the API runs no code from `@repo/mocks` and the prototype runs the same files |
+| 8 | **The handlers change home**, by rename, with no line edited, to `@repo/rules` (decision 13). `backend.ts` moves whole, in a quiet hour, the coordinator rebasing what is open the same day; split by area afterwards, one zero-edit pull request per area, the ledger last and alone (decision 16). One writer at a time on the file. Touches `packages/mocks`, `packages/rules`, `apps/api` and the release scan; the specs that drive handlers stay in `packages/mocks/money-trust/`, only their imports changing (they need the mock's seed, below) | The move is done (2026-12-16, `claude/c22-8-step8-handlers`): the API runs no code from `@repo/mocks` but the admin seed, and the prototype runs the same files. **Next:** the web takes the rules from `@repo/rules`, then the split by area |
 | 9 | **The cache goes**: `cache`, `loadAll`, `catchUp`, `guessScopes`, `scopeOf`, the whole-store `Overlay`; uploads use the loader | Done when 9a to 9g are on, stage E has removed the lists, and release N+2 the rows engine. Only then do memory and cold start fall |
 | 10 | Docs in the commit of each step: architecture.md sections 5 and 10, backend.md "Typed store" and "Reading", `AGENTS.md` ("Where code lives"), the roadmap and backlog | With each step |
 
-Money and trust are touched by file moves in step 8: the suite moves with the handlers and must otherwise pass unedited.
+Money and trust are touched by file moves in step 8: the suite must pass with only its imports edited.
+
+As built (the move):
+
+- **By `git mv`, only imports edited.** 22 files went from `packages/mocks/src` to `packages/rules/src`; inside them only import paths changed. The one edit that is not a rename: the store's shape (`Seed`) left `seed.ts` for `store-shape.ts`, since the in-memory `Db` needs it and the rules never import the mock.
+- **The suite stays in `packages/mocks/money-trust/`**, its imports pointing at `@repo/rules`: two specs drive the seed scenario (`createSeed`, `seedIds`), which is the mock's, and `@repo/rules` may not import `@repo/mocks`. `seed-people.ts` stays with the seed for the same reason.
+- **The admin seed is the accepted exception**: the API loads `@repo/mocks/seed` and `@repo/mocks/ids` by dynamic import, only with `SEED_ALLOWED`; nothing else of the API reaches `@repo/mocks`.
+- `@repo/mocks` re-exports `@repo/rules` for the web until the next piece; the release's scan (`scripts/prototype-left-out.mjs`) looks for `packages/rules/src/` as it does for `packages/mocks/src/`.
 
 ### What else reads the cache
 

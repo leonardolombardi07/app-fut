@@ -5,7 +5,7 @@ import { type Row } from '@repo/domain'
  * docs/design/notes/w25-handlers-move.md section 3, the hard cases): each is
  * answered by an index once the API loads per scope, never from a group's
  * rows. Today the mock and the API answer them from memory (`memoryProbes`
- * in `@repo/mocks`) with exactly the scan each helper did before, so moving a
+ * in `@repo/rules`) with exactly the scan each helper did before, so moving a
  * helper behind its probe changes no answer.
  *
  * A row a probe returns is read by key: the scope guard lets the command

@@ -1,8 +1,8 @@
 import { resourceNames, storedPlayerProblem } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
-import { createDb } from '../src/db'
+import { createDb } from '@repo/rules/db'
 import { createSeed } from '../src/seed'
-import { membershipsOf } from '../src/standing'
+import { membershipsOf } from '@repo/rules/standing'
 import { appendsOnly, harness, ids, people, type Harness } from './fixture'
 
 /*

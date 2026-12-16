@@ -20,9 +20,10 @@
  * - lint, then type-check and build together, for every package that changed
  *   and every package that depends on one (turbo replays a task whose inputs it
  *   has seen, as in the full check);
- * - the money and trust suite when `@repo/domain`, `@repo/mocks` or
- *   `@repo/api` is among them (the suite lives in the first two; the API runs
- *   their handlers and read rules, so a change there runs it too);
+ * - the money and trust suite when `@repo/domain`, `@repo/rules`, `@repo/mocks`
+ *   or `@repo/api` is among them (the suite lives in domain and mocks and runs
+ *   the handlers of rules; the API runs those handlers and read rules, so a
+ *   change there runs it too);
  * - the route-tree guard when `@repo/web` is among them (its build regenerates
  *   the tree);
  * - the share cards' check (`share-cards.ts --check`) when `@repo/web` is
@@ -191,7 +192,7 @@ function main() {
   const skipped = packages.map((pkg) => pkg.name).filter((name) => !affected.has(name))
   const web = affected.has('@repo/web')
   const api = affected.has('@repo/api')
-  const suite = ['@repo/domain', '@repo/mocks', '@repo/api'].some((name) => affected.has(name))
+  const suite = ['@repo/domain', '@repo/rules', '@repo/mocks', '@repo/api'].some((name) => affected.has(name))
   const peak = web ? peakMb.web : affected.size > 0 ? peakMb.api : scripts ? peakMb.scripts : 0
 
   console.log(`Changed packages: ${[...changed].sort().join(', ') || 'none'}`)
@@ -199,7 +200,7 @@ function main() {
   console.log(`NOT checked, unchanged with their dependencies: ${skipped.join(', ') || 'none'}`)
   console.log(`Root scripts lint: ${scripts ? 'yes' : 'NOT run, scripts/ unchanged'}`)
   console.log(
-    `Money and trust suite: ${suite ? 'yes' : 'NOT run, @repo/domain, @repo/mocks and @repo/api unaffected'}`,
+    `Money and trust suite: ${suite ? 'yes' : 'NOT run, @repo/domain, @repo/rules, @repo/mocks and @repo/api unaffected'}`,
   )
   console.log(`Route-tree guard: ${web ? 'yes' : 'NOT run, @repo/web unaffected'}`)
   console.log(`Lockfile check: ${changed.size > 0 ? 'yes' : 'NOT run, no package changed'}`)

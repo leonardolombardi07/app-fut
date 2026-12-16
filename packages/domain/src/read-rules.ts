@@ -39,7 +39,7 @@ import { type MemberRole } from './player-standing'
  * keeper reads his job alone on every path (the owner, 2026-12-11). Pure: the
  * API gathers the facts (`apps/api/src/scope.ts`) and asks here, on every
  * request; the named queries answer the same rules for what
- * they serve (`@repo/mocks` `queries.ts`).
+ * they serve (`@repo/rules` `queries.ts`).
  */
 
 /** The four rules, by number, for the decisions below and their tests. */
@@ -255,7 +255,7 @@ export type CaixaSeen = { entries: ReadonlySet<string>; receipts: ReadonlySet<st
 
 /**
  * What of the caixa a reader is sent in their groups, as a subject sends it
- * (`@repo/mocks` `subjects.ts` asks the same rules): the entries their
+ * (`@repo/rules` `subjects.ts` asks the same rules): the entries their
  * visibility lets them see (`ledgerRowsSeen`, C27.4), and the receipts those
  * entries and the payment claims they read name (C27.5). `ledger` and
  * `claims` are the stored rows, any group's.
@@ -342,7 +342,7 @@ function groupData(reader: Reader, _row: unknown, { scope }: RowFacts): boolean 
 /**
  * A day's own rows, the ones whoever was hired from outside to play it reads
  * (`Reader.days`): the list opens these by `dayData`, and the subjects open
- * these alone to such a reader (`@repo/mocks` `subjects.ts`, C27.8).
+ * these alone to such a reader (`@repo/rules` `subjects.ts`, C27.8).
  */
 export const hiredDayReads: ReadonlySet<ResourceName> = new Set<ResourceName>([
   'sessions',

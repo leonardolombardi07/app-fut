@@ -8,9 +8,9 @@ Read `docs/architecture.md` before any technical work: it is the source of truth
 
 ## Tests: money and trust only
 
-**One suite exists: money and trust.** `packages/domain/money-trust/` tests the rules and projections (centavos, the ledger, the court split, permissions, the entry policy, invites, contact, `isMinorOn`). `packages/mocks/money-trust/` runs the real command handlers on a small fixture with a fixed clock and `simulatedChecks` off: who may move money or claim trust, what rows are written, that money rows are never edited, that a refusal writes nothing, a resent command id; and who may read what by subject (what a subject, "since", a command's `wrote` and a history page let each reader see, `subjects.spec.ts`). Run it with `pnpm test:money-trust` (seconds, no browser, no database); `pnpm check`, CI and a release run it too. Its files are `*.spec.ts`, linted and type-checked like code. `it.fails` marks a known bug until it is fixed, then becomes `it`.
+**One suite exists: money and trust.** `packages/domain/money-trust/` tests the rules and projections (centavos, the ledger, the court split, permissions, the entry policy, invites, contact, `isMinorOn`). `packages/mocks/money-trust/` runs the real command handlers (`@repo/rules`) on a small fixture with a fixed clock and `simulatedChecks` off: who may move money or claim trust, what rows are written, that money rows are never edited, that a refusal writes nothing, a resent command id; and who may read what by subject (what a subject, "since", a command's `wrote` and a history page let each reader see, `subjects.spec.ts`). Run it with `pnpm test:money-trust` (seconds, no browser, no database); `pnpm check`, CI and a release run it too. Its files are `*.spec.ts`, linted and type-checked like code. `it.fails` marks a known bug until it is fixed, then becomes `it`.
 
-**A change to a rule or command that moves, accounts or checks money or trust updates this suite in the same change**: payments, charges, expenses, reversals, fees, the court split, balances and the caixa's totals; identity verification and the `simulated` refusals, a payer's own Pix, claiming a profile, invite links, the entry policy, ties, contact and the minors' rules; and who may read what by subject (`@repo/mocks` `subjects.ts`, which the API runs too).
+**A change to a rule or command that moves, accounts or checks money or trust updates this suite in the same change**: payments, charges, expenses, reversals, fees, the court split, balances and the caixa's totals; identity verification and the `simulated` refusals, a payer's own Pix, claiming a profile, invite links, the entry policy, ties, contact and the minors' rules; and who may read what by subject (`@repo/rules` `subjects.ts`, which the API runs too).
 
 **Otherwise do not run other tests and do not write new ones** (not `pnpm test`, other Vitest files or browser tests). Finish a change with `pnpm check:branch` on its branch and by looking at it in the running app at the widths below; the full `pnpm check` on `staging` is the gate before a push. The other unit tests (`packages/*/src/*.test.ts`) are parked, out of lint and type-check: do not update them. The Playwright suite is removed (git history up to `1ef24ab`, branch `parked/e2e-browser-test-edits`): do not restore it unless asked. What tests guarded is kept by hand: catalog entries, `screens.ts`, a fresh `tokens.css`, optimistic commands that never refetch.
 
@@ -42,7 +42,7 @@ Read `docs/architecture.md` before any technical work: it is the source of truth
 
 ## Where code lives
 
-**`apps/api`** (Hono) holds all server code and imports nothing from `apps/web`. **`apps/web`** is the frontend: its server only renders pages and reaches the API over HTTP through `src/lib/api-link` (`forward.ts` passes `/api/*` on, `ask.ts` asks named queries for the public pages). A contract change touches `@repo/domain`, `@repo/mocks` and `apps/api`; the API only adds between releases (`docs/backend.md`, version skew).
+**`apps/api`** (Hono) holds all server code and imports nothing from `apps/web`. **`apps/web`** is the frontend: its server only renders pages and reaches the API over HTTP through `src/lib/api-link` (`forward.ts` passes `/api/*` on, `ask.ts` asks named queries for the public pages). A contract change touches `@repo/domain`, `@repo/rules` and `apps/api`; the API only adds between releases (`docs/backend.md`, version skew).
 
 In the web app, start at the narrowest scope and promote code only when it is reused: the route file (`route.tsx` for a layout route, `index.tsx` for an index route); route-private folders (`-route/`, `-index/`); `-shared/` for code reused down a subtree; `src/components/` for design system components; `src/lib/` for everything else.
 
@@ -68,7 +68,7 @@ Each is stated in full in `docs/architecture.md`, at the section named.
 
 - `@repo/domain` is pure: entity schemas, the contract, events and all rule logic live there (section 3).
 - **Data access in the web app goes through `@/lib/data` only**: live queries to read, never a direct write to a collection.
-- **A new write** is a command in `packages/domain/src/contract.ts`, a handler in `@repo/mocks`, a wrapper in `@/lib/data`; then regenerate the client. Inputs never carry the actor; the caller generates ids (section 5).
+- **A new write** is a command in `packages/domain/src/contract.ts`, a handler in `@repo/rules`, a wrapper in `@/lib/data`; then regenerate the client. Inputs never carry the actor; the caller generates ids (section 5).
 - **Writes are confirmed first.** Only the commands listed in section 9 are optimistic, and an optimistic command never refetches on success. Money and trust are never optimistic.
 - **Management edits are live** (section 19): no Save buttons, drafts or leave-blockers, except the three that section names. Every write goes through `send` or `sendWaiting`. A session's teams change only through `editTeams`, a championship's through `editCompetitionTeams`.
 - **No undo history** (section 19). The way back is the opposite action in sight; what cannot be redone by hand asks first. Only a one-tap removal that loses real work shows the "Desfazer" toast, by passing a `removed` label.
@@ -87,7 +87,7 @@ Each is stated in full in `docs/architecture.md`, at the section named.
 - Two registers: a calm base for operating, and a celebration register (dark surfaces, volt accent, stencil and teletext type) only for the scoreboard, recaps, achievements, rankings, polls and media. Never volt, tilt or playful type near money, trust, safety, minors or moderation.
 - Every file in `apps/web/src/components/ui` is registered in the catalog (`routes/catalog/-index/registry.tsx`) with all its states.
 - Dragging is only a shortcut: the same domain move works by tap and by keyboard. No grips; never re-parent or re-order the pressed element during a drag.
-- `@repo/mocks` storage and auth are deliberately crude, not a reference for the backend.
+- The mock's storage and auth (`@repo/mocks`, and the in-memory `Db` of `@repo/rules`) are deliberately crude, not a reference for the backend.
 
 ## TanStack Table
 

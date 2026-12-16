@@ -8,7 +8,7 @@ import {
   type PlayerStanding,
 } from '@repo/domain'
 import { type z } from 'zod'
-import { personFrom, recordOfLinked } from './person-player'
+import { personFrom, recordOfLinked } from '@repo/rules/person-player'
 
 /*
  * The people of a seed, written as they are stored since Person and Player

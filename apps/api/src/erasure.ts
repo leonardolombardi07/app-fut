@@ -13,7 +13,7 @@ import {
   type ErasureRequest,
   type LinkOfferSummary,
 } from '@repo/domain'
-import { inCharge, linkOfferOf, visibleMembershipsOf, visibleRows, type Db } from '@repo/mocks'
+import { inCharge, linkOfferOf, visibleMembershipsOf, visibleRows, type Db } from '@repo/rules'
 import { currentRequest, note } from './context'
 import { recordEvent } from './events'
 import { markObjectErased, s3Place } from './s3'

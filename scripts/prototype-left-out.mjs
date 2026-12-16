@@ -3,8 +3,8 @@
  * A real build (`VITE_PROTOTYPE=0`) must hold nothing of the prototype in what
  * a browser can fetch: not the seed's photos and pictures (`seed-photos`,
  * `seed-media`), not the mock server's worker
- * (`mockServiceWorker.js`), and not the chunks of `@repo/mocks`' backend and
- * seed, which hold the sample data. Two things keep them out: Nitro's
+ * (`mockServiceWorker.js`), and not the chunks of the mock's backend
+ * (`@repo/rules`) and seed (`@repo/mocks`), which hold the sample data. Two things keep them out: Nitro's
  * `publicAssets` ignore list (`apps/web/vite.config.ts`) and `ensureBackend`
  * testing `import.meta.env.VITE_PROTOTYPE` as a literal
  * (`apps/web/src/lib/data/backend.ts`). This checks the result, after the
@@ -32,7 +32,8 @@
  *   node scripts/prototype-left-out.mjs --maps <folder>
  *
  * checks those maps before they go to Sentry (`scripts/source-maps-upload.mjs`):
- * no source of `@repo/mocks` but `ids.ts`, and none of the seed's markers in
+ * no source of `@repo/mocks` but `ids.ts`, none of `@repo/rules` (the mock's
+ * handlers, C22.8 step 8), and none of the seed's markers in
  * their text (the seed is not the app's to send, and Sentry is a third party).
  */
 
@@ -60,6 +61,7 @@ const servedOnly = [
   ['mock:db:v', "the mock server's start (backend.ts startMockServer)"],
   ['simulatedChecks', "the mock backend (@repo/mocks' createMockBackend)"],
   ['packages/mocks/src/', 'a source path of @repo/mocks (a source map)'],
+  ['packages/rules/src/', 'a source path of @repo/rules, which the mock runs (a source map)'],
 ]
 
 /** A comment that points a browser at a map, at the start of a line (as bundlers write it). */
@@ -115,6 +117,9 @@ function checkMaps(folder) {
       if (path.includes('packages/mocks/src/') && !path.endsWith('packages/mocks/src/ids.ts')) {
         /* The file's name only: it says which module came along, never its text. */
         found.push(`a source of @repo/mocks (${path.slice(path.indexOf('packages/mocks/src/'))})`)
+      }
+      if (path.includes('packages/rules/src/')) {
+        found.push(`a source of @repo/rules (${path.slice(path.indexOf('packages/rules/src/'))})`)
       }
     }
     if (found.length > 0) problems.push(`${name}: ${found.join(', ')}`)

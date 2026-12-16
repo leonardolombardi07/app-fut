@@ -5,7 +5,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -16,6 +17,7 @@
     "typescript": "~6.0.0"
   },
   "dependencies": {
-    "@repo/domain": "workspace:*"
+    "@repo/domain": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

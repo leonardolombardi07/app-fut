@@ -9,12 +9,12 @@ import {
 } from '@repo/domain'
 import { type z } from 'zod'
 import { expect } from 'vitest'
-import { createMockBackend, mintsCodesFor, type ApiResponse, type OpenAreas } from '../src/backend'
-import { memoryAnswers } from '../src/memory-answers'
-import { runScopedSync, ScopedCopy, type Pass } from '../src/scoped-run'
-import { createSubjectLog } from '../src/subjects'
-import { createDb, wasApplied } from '../src/db'
-import { Seed } from '../src/seed'
+import { createMockBackend, mintsCodesFor, type ApiResponse, type OpenAreas } from '@repo/rules/backend'
+import { memoryAnswers } from '@repo/rules/memory-answers'
+import { runScopedSync, ScopedCopy, type Pass } from '@repo/rules/scoped-run'
+import { createSubjectLog } from '@repo/rules/subjects'
+import { createDb, wasApplied } from '@repo/rules/db'
+import { Seed } from '@repo/rules/store-shape'
 import { seedPeople, type SeedSomeone } from '../src/seed-people'
 
 /*
