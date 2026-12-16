@@ -112,6 +112,8 @@ export const signIn = {
   'signIn.ownData.help':
     'Um arquivo com tudo o que o app guarda sobre você: sua conta, seu perfil e o que os grupos registram sobre você, como você vê no app. Não traz dados pessoais de outras pessoas.',
   'signIn.ownData.download': 'Baixar meus dados',
+  'signIn.ownData.limited':
+    'Você acabou de baixar seus dados. Espere um minuto para baixar de novo.',
   /* Erasure (C27.14): money and trust, the calm register. */
   'signIn.erasure.open': 'Apagar meus dados',
   'signIn.erasure.title': 'Apagar meus dados',

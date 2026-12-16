@@ -25,9 +25,15 @@ export function OwnData() {
         <h2 className="text-lg font-semibold">{title}</h2>
         <FieldHelp label={title} help={intl.formatMessage({ id: 'signIn.ownData.help' })} />
       </div>
-      {state === 'limited' || state === 'failed' ? (
+      {/* Over the limit is a wait, not a failure: said calmly. */}
+      {state === 'limited' ? (
+        <Notice>
+          <FormattedMessage id="signIn.ownData.limited" />
+        </Notice>
+      ) : null}
+      {state === 'failed' ? (
         <Notice tone="danger">
-          <FormattedMessage id={state === 'limited' ? 'failure.limited' : 'signIn.failed'} />
+          <FormattedMessage id="signIn.failed" />
         </Notice>
       ) : null}
       <div className="flex">
