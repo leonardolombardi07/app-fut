@@ -320,8 +320,7 @@ Every screen reads a subject, a page of history or a named query; whole lists an
   whole.
 - **A command batch** (`POST /api/v1/commands`) runs each command in order, each refused on its
   own, and answers what each wrote, cut for the sender; sent again, applied ones answer as repeats.
-- **The log keeps 30 days**: `backend.mjs prune`, daily by `subjects-prune.yml` once the
-  repository variable `SUBJECTS_PRUNE` is `on`.
+- **The log keeps 30 days**: `backend.mjs prune`, daily by `subjects-prune.yml`.
 
 ### Signals
 

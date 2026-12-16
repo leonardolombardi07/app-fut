@@ -13,11 +13,9 @@ by name: `docs/operations.md`, "Switch-over and what is set up where".
 | 5 | Static keys or a role | keys in use | Confirm keys |
 | 8 | Neon history retention | Free plan, 6 hours | Decide: stay or pay |
 | 9 | Neon dress-rehearsal branch | only for `rehearse.ps1 -Copy` | None unless used |
-| 11 | GitHub `SUBJECTS_PRUNE` | to confirm | Set to `on` |
 | 12 | Google OAuth client, published | in "Testing" | Fill the policy links, publish |
 | 13 | Signals (AppSync) | on | Rotate the key by 2027-12-01 |
-| 14 | `ADMIN_TOKEN` rotation | to confirm | Rotate it to a long random value |
-| 15 | Before setting `ERASURES=on` | a. and b. set | Check a., settle `dev`, look at the screenshots, then the switch |
+| 15 | Erasures | switching on 2026-12-16 | Nothing; the coordinator checks a. from 2026-12-20 |
 | 16 | Narrower tokens, previews re-seeded | not started | Four short steps |
 
 ## 3. AWS: the S3 upload bucket (files)
@@ -82,9 +80,9 @@ release and `copy.yml` make their own copies). It has never run against Neon. It
 
 ## 11. GitHub: the subject log's daily prune
 
-`.github/workflows/subjects-prune.yml` runs once the repository variable `SUBJECTS_PRUNE` = `on`
-(it also uses `API_PRODUCTION_URL` and `ADMIN_TOKEN`). **To confirm:** the "Subjects prune" runs
-are green and do not say "Prune skipped".
+Nothing to do: `.github/workflows/subjects-prune.yml` runs every day by itself since 2026-12-16
+(it uses `API_PRODUCTION_URL` and `ADMIN_TOKEN`). Its runs are green and do not say "Prune
+skipped".
 
 ## 12. Google: publishing the OAuth client
 
@@ -127,7 +125,7 @@ account (C21.15) wait for this.
 ## 14. Rotating `ADMIN_TOKEN`
 
 The operator token opens the whole store: a long random value, replaced if it may have leaked.
-**To confirm** whether it was already replaced by a long one.
+Done: the owner confirmed on 2026-12-16 that it is long, random and was replaced.
 
 - **Never during a release:** the release hands GitHub's `ADMIN_TOKEN` to the APIs it deploys,
   which read Vercel's. The two must match through the whole run. Do it away from 06:20 UTC, the

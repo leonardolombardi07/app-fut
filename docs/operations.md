@@ -895,8 +895,8 @@ reaches only a new deployment, and ours are prebuilt, so a change takes an ordin
 - **GitHub Actions**: the secrets and variables are named in `.env.example` (its last part) and
   checked by each workflow's first step. A release fails, naming it, when one of its own is unset;
   a pull request's rehearsal and preview, the export, the prune and the erasures skip with a
-  notice. The owner's switches are the variables `SUBJECTS_PRUNE` (`on`, `docs/owner-setup.md`,
-  item 11) and `ERASURES` (item 15). `SENTRY_AUTH_TOKEN` is an organization token, scope `org:ci`
+  notice. The owner's switch is the variable `ERASURES` (`docs/owner-setup.md`,
+  item 15). `SENTRY_AUTH_TOKEN` is an organization token, scope `org:ci`
   only.
 - **AWS**, `sa-east-1`, static keys of two least-privilege IAM users (`docs/owner-setup.md`, items 3
   to 5): the upload bucket, the export bucket, and the AppSync stack `app-fut-signals` (item 13).
