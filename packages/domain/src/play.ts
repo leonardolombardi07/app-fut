@@ -114,6 +114,29 @@ export function sessionPlay(
   return { ...play, playersPerTeam: session.playersPerTeam }
 }
 
+/**
+ * How many a side a pelada's game is played with, stamped when it starts or
+ * is entered (`MatchContext.session.playersPerTeam`, C30.1): on the day's own
+ * court, the day's size (it may have been changed from the court's on
+ * purpose); on another court of the day, that court's. A venue not known here
+ * says nothing, and the day's size stands.
+ */
+export function matchTeamSize(
+  session: Pick<Session, 'venueId' | 'courtId' | 'playersPerTeam'>,
+  place: PlayedAt,
+  venues: readonly Courts[],
+): TeamSize {
+  const own =
+    place.venueId === session.venueId &&
+    (place.courtId === undefined || place.courtId === session.courtId)
+  if (own) return session.playersPerTeam
+  const court = courtPlayedOn([place], venues)
+  if (court === undefined) return session.playersPerTeam
+  /* A day with no court of its own plays its venue's first: a game named on it is on the day's. */
+  const days = courtPlayedOn([session], venues)
+  return days?.id === court.id ? session.playersPerTeam : courtTeamSize(court)
+}
+
 /** One way the courts in use are played, with every court played that way. */
 export type CourtPlay = {
   format: GameFormat

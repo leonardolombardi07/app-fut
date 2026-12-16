@@ -91,7 +91,10 @@ using it, since a device's outbox sends what an older build queued. Until then i
 using a marked thing and warns once the day has passed (`scripts/eslint-deprecated.mjs`). A query
 offered to agents only adds, never renamed or removed, since an agent has no build that updates: the
 pages ask their own copy (`OnPage` in `queries.ts`, typed so the web app reaches page queries only),
-which changes with them. The API
+which changes with them. A command follows the 30-day rule for agents too, since an agent reads the
+catalog afresh for each task: until its day, its description (`command-docs.ts`, what
+`find_commands` and `describe_command` show) starts "Deprecated: use X", naming what replaces it and
+the day it goes. The API
 is promoted first and rolled back last (`docs/operations.md`, "Deploying"). Stored rows follow
 rule 2 of "Migrations and rollback".
 

@@ -40,7 +40,7 @@ export function PlacesSummary({
   return (
     <span className={cn('flex min-w-0 items-center', className)} data-testid="places-summary">
       <Link
-        to="/app/campo/$venueId"
+        to="/app/local/$venueId"
         params={{ venueId: first.venue.id }}
         data-testid="venue-link"
         className={cn('min-w-0 truncate hover:underline', coarse, focus)}
@@ -82,7 +82,7 @@ export function PlacesSummary({
             {listed.map(({ venue, courts }, index) => (
               <li key={venue.id}>
                 <Link
-                  to="/app/campo/$venueId"
+                  to="/app/local/$venueId"
                   params={{ venueId: venue.id }}
                   className={cn(
                     'flex min-h-11 items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-surface-muted',

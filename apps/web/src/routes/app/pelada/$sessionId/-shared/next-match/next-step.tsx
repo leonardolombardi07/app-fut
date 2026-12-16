@@ -8,7 +8,7 @@ import { FieldHelp } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { lazySheet } from '@/components/ui/sheet'
 import { ToastAnchor } from '@/lib/toast-region'
-import { setSessionRules, startSessionMatch, useStanding, useViewer } from '@/lib/data'
+import { setSessionMatchLength, startSessionMatch, useStanding, useViewer } from '@/lib/data'
 import { scoreText, space } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { buzz } from '../../../../-shared/match/buzz'
@@ -157,7 +157,7 @@ export function NextStep({
                       void (async () => {
                         const { minutes } = start
                         if (minutes !== undefined && minutes !== session.matchMinutes) {
-                          const written = await setSessionRules({
+                          const written = await setSessionMatchLength({
                             sessionId: session.id,
                             matchMinutes: minutes,
                           })

@@ -4,7 +4,7 @@ import { VenueScreen } from '../-shared/venue-screen'
 import { Managers } from './-index/managers'
 import { Staff } from './-index/staff'
 
-export const Route = createFileRoute('/app/campo/$venueId/equipe/')({
+export const Route = createFileRoute('/app/local/$venueId/equipe/')({
   head: () => pageHead({ title: 'meta.venue.team.title' }),
   component: TeamScreen,
 })

@@ -41,6 +41,7 @@ import { playerView } from './player-view'
 import { quick } from './quick'
 import { ratingGuide } from './rating-guide'
 import { ratingScale } from './rating-scale'
+import { refusal } from './refusal'
 import { session } from './session'
 import { share } from './share'
 import { snapshots } from './snapshots'
@@ -102,6 +103,7 @@ export const ptBR = {
   ...quick,
   ...ratingGuide,
   ...ratingScale,
+  ...refusal,
   ...squad,
   ...stats,
   ...statsMore,

@@ -10,6 +10,8 @@ import {
   type ApiErrorCode,
   type CommandName,
   type CommandPreview,
+  type RefusalReason,
+  reasonOnWire,
 } from '@repo/domain'
 import {
   actorFrom,
@@ -174,8 +176,13 @@ export async function dryRun(
   }
 }
 
-function refused(status: 403 | 409, code: ApiErrorCode, message: string): ApiResponse {
-  return { status, body: { error: { code, message } } }
+function refused(
+  status: 403 | 409,
+  code: ApiErrorCode,
+  message: string,
+  reason?: RefusalReason,
+): ApiResponse {
+  return { status, body: { error: { code, message, ...(reason === undefined ? {} : { reason }) } } }
 }
 
 /** Whether the command makes a group: `createGroup`, or a championship of no group (`newGroup`). */
@@ -285,6 +292,7 @@ async function applyChecked(
       409,
       'conflict',
       `${error.message}: dry-run it again and show the person the new effect.`,
+      reasonOnWire({ id: 'changed' }),
     )
   }
 }

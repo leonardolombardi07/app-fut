@@ -71,7 +71,7 @@ export function Today({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
         /* The agenda is the bookings area's. */
         bookingsShown ? (
           <Link
-            to="/app/campo/$venueId/agenda"
+            to="/app/local/$venueId/agenda"
             params={{ venueId: venue.id }}
             className={buttonClass({ variant: 'ghost', size: 'sm' })}
             data-testid="today-agenda"

@@ -14,6 +14,7 @@ import {
   resources,
   subjectKey,
   type ApiErrorCode,
+  type RefusalReason,
   type HistoryFilter,
   type HistoryResource,
   type AttachmentId,
@@ -46,6 +47,8 @@ export class ApiRequestError extends Error {
     readonly requestId?: string,
     /** For `limited`: the seconds the API asked to wait (`Retry-After`), when it said. */
     readonly retryAfter?: number,
+    /** For a conflict, why (C30.8): what to say, and whether reloading helps. Older APIs send none. */
+    readonly reason?: RefusalReason,
   ) {
     super(message)
     this.name = 'ApiRequestError'
@@ -210,6 +213,7 @@ async function failure(response: Response): Promise<ApiRequestError> {
         response.status,
         requestId,
         response.status === 429 ? retryAfterOf(response) : undefined,
+        parsed.data.error.reason,
       )
     : new ApiRequestError(
         'contract',

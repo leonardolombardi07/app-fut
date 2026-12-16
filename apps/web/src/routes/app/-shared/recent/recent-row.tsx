@@ -143,7 +143,7 @@ function sessionFacts(
     withVenue && facts.venue !== undefined ? (
       <Link
         key="venue"
-        to="/app/campo/$venueId"
+        to="/app/local/$venueId"
         params={{ venueId: facts.venue.id }}
         data-testid={`${testId}-venue`}
         className={factClass(density)}

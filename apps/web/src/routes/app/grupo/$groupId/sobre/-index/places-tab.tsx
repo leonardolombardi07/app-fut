@@ -55,7 +55,7 @@ function VenueCard({ venue }: { venue: Venue }) {
   const formats = [...new Set(venue.courts.map((court) => court.format))]
   return (
     <Link
-      to="/app/campo/$venueId"
+      to="/app/local/$venueId"
       params={{ venueId: venue.id }}
       data-testid="group-venue-card"
       className="flex min-h-16 items-center gap-3 rounded-2xl border border-border bg-surface p-4 hover:bg-surface-muted"

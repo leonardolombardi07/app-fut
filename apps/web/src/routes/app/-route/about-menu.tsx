@@ -59,7 +59,7 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
                   <>
                     {dot}
                     <Link
-                      to="/app/campo/$venueId"
+                      to="/app/local/$venueId"
                       params={{ venueId: venue.id }}
                       className={linkClass}
                     >

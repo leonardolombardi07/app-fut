@@ -33,6 +33,8 @@ import {
   scopeOf,
   ApiError,
   type ApiErrorCode,
+  type Reason,
+  reasonOnWire,
   type CommandName,
   type Competition,
   type CompetitionId,
@@ -176,9 +178,45 @@ export function mintsCodesFor(logged?: readonly string[]): boolean {
   return logged === undefined || logged.length > 0
 }
 
-/* ---------------------------------- Media ---------------------------------- */
+/* --------------------------------- Handlers --------------------------------- */
 
-const handlers: { [Name in CommandName]: Handler<Name> } = {
+/** The areas spread into `handlers`, the same list: each command must be in exactly one of them. */
+type Areas = [
+  typeof mediaHandlers,
+  typeof venuesHandlers,
+  typeof groupsHandlers,
+  typeof sessionsHandlers,
+  typeof matchesHandlers,
+  typeof championshipsHandlers,
+  typeof callsHandlers,
+  typeof trustHandlers,
+  typeof ledgerHandlers,
+]
+
+/** The commands of an area, or of any area in a union (`keyof` alone would keep only the common ones). */
+type CommandsOf<Area> = Area extends unknown ? keyof Area : never
+
+/** The commands two areas both have: a spread would let the later one win quietly. */
+type InTwoAreas<List extends unknown[]> = List extends [infer First, ...infer Rest]
+  ? Extract<keyof First, CommandsOf<Rest[number]>> | InTwoAreas<Rest>
+  : never
+
+/** Commands an area missing from `Areas` would leave out of it. */
+type InNoArea = Exclude<CommandName, CommandsOf<Areas[number]>>
+
+/**
+ * Every command's handler, checked: when a command is in two areas or in none,
+ * the type also asks for properties naming them, which `handlers` lacks, so it
+ * fails to compile and says which.
+ */
+type AllHandlers = [InTwoAreas<Areas>, InNoArea] extends [never, never]
+  ? EveryHandler
+  : EveryHandler & { commandsInTwoAreas: InTwoAreas<Areas>; commandsInNoArea: InNoArea }
+
+/** One handler for each command. */
+type EveryHandler = { [Name in CommandName]: Handler<Name> }
+
+const handlers: AllHandlers = {
   ...mediaHandlers,
   ...venuesHandlers,
   ...groupsHandlers,
@@ -495,8 +533,17 @@ const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409 | 429> = {
   limited: 429,
 }
 
-function refusal(code: ApiErrorCode, message: string): ApiResponse {
-  return { status: statusOf[code], body: { error: { code, message } } }
+/** A refusal's answer; a conflict always says why (C30.8). */
+function refusal(code: 'conflict', message: string, reason: Reason): ApiResponse
+function refusal(code: Exclude<ApiErrorCode, 'conflict'>, message: string): ApiResponse
+function refusal(code: ApiErrorCode, message: string, reason?: Reason): ApiResponse {
+  return refusalOf(code, message, reason)
+}
+
+/** The answer to a `Refusal` thrown by a handler: `refuse` already held a conflict to its reason. */
+function refusalOf(code: ApiErrorCode, message: string, reason?: Reason): ApiResponse {
+  const error = { code, message, ...(reason === undefined ? {} : { reason: reasonOnWire(reason) }) }
+  return { status: statusOf[code], body: { error } }
 }
 
 /** Why someone may not upload a file for this owner, if they may not. */
@@ -941,14 +988,14 @@ export function createMockBackend(options: {
     }
     const uploader = playerIn(db, group.id, actor)
     if (takenAsOtherKind('attachments', id.data)) {
-      return { refused: refusal('conflict', 'This file id is taken') }
+      return { refused: refusal('conflict', 'This file id is taken', { id: 'alreadySaved' }) }
     }
     /* Idempotent on the id, like a command: the same upload twice is one file. */
     const existing = db.get('attachments', id.data)
     if (existing) {
       return existing.uploadedBy === uploader
         ? { repeated: true }
-        : { refused: refusal('conflict', 'This file id is taken') }
+        : { refused: refusal('conflict', 'This file id is taken', { id: 'alreadySaved' }) }
     }
     return { row: { ...declared.data, id: id.data, size, uploadedBy: uploader, at: at() } }
   }
@@ -989,14 +1036,14 @@ export function createMockBackend(options: {
     const uploader =
       player?.groupId === undefined ? namedOutside(actor) : playerIn(db, player.groupId, actor)
     if (takenAsOtherKind('photos', id.data)) {
-      return { refused: refusal('conflict', 'This photo id is taken') }
+      return { refused: refusal('conflict', 'This photo id is taken', { id: 'alreadySaved' }) }
     }
     /* Idempotent on the id, like a command: the same upload twice is one photo. */
     const existing = db.get('photos', id.data)
     if (existing) {
       return existing.uploadedBy === uploader
         ? { repeated: true }
-        : { refused: refusal('conflict', 'This photo id is taken') }
+        : { refused: refusal('conflict', 'This photo id is taken', { id: 'alreadySaved' }) }
     }
     return { row: { ...declared.data, id: id.data, size, uploadedBy: uploader, at: at() } }
   }
@@ -1043,14 +1090,14 @@ export function createMockBackend(options: {
     if (original === undefined) return { refused: refusal('notFound', 'No photo to copy') }
     const uploader = namedOutside(actor)
     if (takenAsOtherKind('photos', id.data)) {
-      return { refused: refusal('conflict', 'This photo id is taken') }
+      return { refused: refusal('conflict', 'This photo id is taken', { id: 'alreadySaved' }) }
     }
     /* Idempotent on the id, like an upload: the same copy twice is one photo. */
     const existing = db.get('photos', id.data)
     if (existing) {
       return existing.uploadedBy === uploader && existing.playerId === playerId.data
         ? { repeated: true }
-        : { refused: refusal('conflict', 'This photo id is taken') }
+        : { refused: refusal('conflict', 'This photo id is taken', { id: 'alreadySaved' }) }
     }
     if (db.get('players', playerId.data) !== undefined) {
       return { refused: refusal('invalid', 'A copy is for a player about to be added') }
@@ -1103,14 +1150,14 @@ export function createMockBackend(options: {
     const uploader =
       whose.kind === 'group' ? playerIn(db, whose.groupId, actor) : namedOutside(actor)
     if (takenAsOtherKind('mediaFiles', id.data)) {
-      return { refused: refusal('conflict', 'This file id is taken') }
+      return { refused: refusal('conflict', 'This file id is taken', { id: 'alreadySaved' }) }
     }
     /* Idempotent on the id, like a command: the same upload twice is one file. */
     const existing = db.get('mediaFiles', id.data)
     if (existing) {
       return existing.uploadedBy === uploader
         ? { repeated: true }
-        : { refused: refusal('conflict', 'This file id is taken') }
+        : { refused: refusal('conflict', 'This file id is taken', { id: 'alreadySaved' }) }
     }
     return { row: { ...declared.data, id: id.data, size, uploadedBy: uploader, at: at() } }
   }
@@ -1335,7 +1382,7 @@ export function createMockBackend(options: {
           input.data,
         )
       } catch (error) {
-        if (error instanceof Refusal) return refusal(error.code, error.message)
+        if (error instanceof Refusal) return refusalOf(error.code, error.message, error.reason)
         throw error
       }
       db.markProcessed(processedKey(actorId, envelope.data.commandId))

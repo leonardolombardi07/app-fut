@@ -109,7 +109,7 @@ export const meta = {
   'meta.card.scoreboard.headline': 'Gol a gol',
   'meta.card.recap.description':
     'O resumo do dia: placares, artilheiros e destaques. Quem é do grupo abre e vê.',
-  'meta.card.recap.headline': 'Como foi o jogo',
+  'meta.card.recap.headline': 'Como foi a pelada',
   'meta.card.stats.title': 'Estatísticas',
   'meta.card.stats.description':
     'Gols, assistências, vitórias e os rankings do grupo, para quem joga junto.',

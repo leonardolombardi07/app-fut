@@ -92,7 +92,7 @@ export const home = {
     '{count, plural, one {# vaga de goleiro aberta} other {# vagas de goleiro abertas}}',
   'home.keeper.waiting':
     '{count, plural, one {# candidatura esperando o organizador} other {# candidaturas esperando o organizador}}',
-  'home.keeper.next': 'Próximo jogo: {when}{pay, select, none {} other { por {pay}}}',
+  'home.keeper.next': 'Próxima pelada: {when}{pay, select, none {} other { por {pay}}}',
   'home.keeper.open': 'Abrir agenda de goleiro',
   'home.sessions.title': 'Peladas',
   'home.competitions.title': 'Campeonatos',

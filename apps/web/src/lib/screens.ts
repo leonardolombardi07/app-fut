@@ -250,11 +250,11 @@ export const screenGroups: ScreenGroup[] = [
         path: `${group}/estatisticas?aba=rankings`,
         persona: 'organizer',
       },
-      { title: 'Venue page', path: '/app/campo/venue-aterro', persona: 'player' },
-      { title: 'Venue page (editable)', path: '/app/campo/venue-aterro', persona: 'organizer' },
+      { title: 'Venue page', path: '/app/local/venue-aterro', persona: 'player' },
+      { title: 'Venue page (editable)', path: '/app/local/venue-aterro', persona: 'organizer' },
       {
         title: 'Venue (claimed): overview as its manager',
-        path: `/app/campo/${macacosIds.venue}`,
+        path: `/app/local/${macacosIds.venue}`,
         persona: 'macacos',
       },
       /* The bookings area's, listed only where it is shown (`@/lib/unfinished`). */
@@ -262,39 +262,39 @@ export const screenGroups: ScreenGroup[] = [
         ? ([
             {
               title: 'Venue agenda: week, as its manager (requests to answer)',
-              path: `/app/campo/${macacosIds.venue}/agenda`,
+              path: `/app/local/${macacosIds.venue}/agenda`,
               persona: 'macacos',
             },
             {
               title: 'Venue agenda: as an organizer asking for a court',
-              path: `/app/campo/${macacosIds.venue}/agenda`,
+              path: `/app/local/${macacosIds.venue}/agenda`,
               persona: 'organizer',
             },
             {
               title: 'Venue agenda: unclaimed venue, booking for a pelada',
-              path: '/app/campo/venue-lagoa/agenda?sessao=session-domingo',
+              path: '/app/local/venue-lagoa/agenda?sessao=session-domingo',
               persona: 'organizer',
             },
             {
               title: 'Venue agenda: read only',
-              path: '/app/campo/venue-aterro/agenda',
+              path: '/app/local/venue-aterro/agenda',
               persona: 'player',
             },
           ] satisfies ScreenEntry[])
         : []),
       {
         title: 'Venue courts and prices',
-        path: `/app/campo/${macacosIds.venue}/campos`,
+        path: `/app/local/${macacosIds.venue}/campos`,
         persona: 'macacos',
       },
       {
         title: 'Venue team: staff and managers',
-        path: `/app/campo/${macacosIds.venue}/equipe`,
+        path: `/app/local/${macacosIds.venue}/equipe`,
         persona: 'macacos',
       },
       {
         title: 'Venue photos',
-        path: `/app/campo/${macacosIds.venue}/midia`,
+        path: `/app/local/${macacosIds.venue}/midia`,
         persona: 'macacos',
       },
     ],
@@ -302,7 +302,7 @@ export const screenGroups: ScreenGroup[] = [
   {
     slice: '2. Session-day board and ledger',
     screens: [
-      { title: 'Session-day board', path: `${nextSession}/campo`, persona: 'organizer' },
+      { title: 'Session-day board', path: `${nextSession}/ao-vivo`, persona: 'organizer' },
       { title: 'Teams (suggestion)', path: `${nextSession}/times`, persona: 'organizer' },
       { title: 'Teams (read-only)', path: `${lastSession}/times`, persona: 'player' },
       { title: 'Teams (rotation)', path: `${unrecorded}/times`, persona: 'organizer' },

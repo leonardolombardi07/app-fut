@@ -89,7 +89,7 @@ function venueFileOf(
   }
   if (isVideoType(file.contentType) !== (kind === 'video')) refuse('invalid', `Not a ${kind}`)
   const taken = ctx.db.rows('venueMedia').some((row) => filesOf(row.source).includes(fileId))
-  if (taken) refuse('conflict', 'This file is already shown')
+  if (taken) refuse('conflict', 'This file is already shown', { id: 'alreadySaved' })
 }
 
 /** Venues are shared, so every edit says who made it. Append-only. */
@@ -143,7 +143,8 @@ function venueInUse(ctx: Context, venueId: VenueId): boolean {
 export const venuesHandlers = {
   createVenue(ctx, input) {
     const actor = personActing(ctx)
-    if (ctx.db.get('venues', input.venueId)) refuse('conflict', 'Venue exists')
+    if (ctx.db.get('venues', input.venueId))
+      refuse('conflict', 'Venue exists', { id: 'alreadySaved' })
     refuseTakenId(ctx, 'venueChanges', input.changeId)
     ctx.db.put('venues', {
       id: input.venueId,
@@ -239,16 +240,18 @@ export const venuesHandlers = {
       venue.courts.find((court) => court.id === input.courtId),
       'Court',
     )
-    if (venue.courts.length === 1) refuse('conflict', 'A venue keeps at least one court')
+    if (venue.courts.length === 1)
+      refuse('conflict', 'A venue keeps at least one court', { id: 'lastOne', subject: 'venue' })
     /* A court that something points at stays: its sessions and games would lose their place. */
-    if (probesOf(ctx).courtInUse(input.courtId)) refuse('conflict', 'This court is in use')
+    if (probesOf(ctx).courtInUse(input.courtId))
+      refuse('conflict', 'This court is in use', { id: 'stillUsed', subject: 'court' })
     const held = ctx.db
       .rows('bookings')
       .some((booking) => booking.courtId === input.courtId && holdsCourt(booking))
-    if (held) refuse('conflict', 'This court is booked')
+    if (held) refuse('conflict', 'This court is booked', { id: 'stillUsed', subject: 'court' })
     /* Its prices would price nothing, and adding the court again would not bring them back. */
     if (venue.rates.some((rate) => rate.courtId === input.courtId)) {
-      refuse('conflict', 'This court has prices of its own')
+      refuse('conflict', 'This court has prices of its own', { id: 'stillUsed', subject: 'court' })
     }
     ctx.db.put('venues', {
       ...venue,
@@ -260,7 +263,8 @@ export const venuesHandlers = {
     const { actor, venue } = editableVenue(ctx, input.venueId)
     refuseTakenId(ctx, 'venueChanges', input.changeId)
     const known = venue.staff.some((row) => row.id === input.staff.id)
-    if (!known && venue.staff.length >= maxStaff) refuse('conflict', 'Too many people')
+    if (!known && venue.staff.length >= maxStaff)
+      refuse('conflict', 'Too many people', { id: 'full' })
     const staff = known
       ? venue.staff.map((row) => (row.id === input.staff.id ? input.staff : row))
       : [...venue.staff, input.staff]
@@ -288,7 +292,8 @@ export const venuesHandlers = {
       refuse('invalid', 'Not a court of this venue')
     }
     const known = venue.rates.some((row) => row.id === rate.id)
-    if (!known && venue.rates.length >= maxRates) refuse('conflict', 'Too many prices')
+    if (!known && venue.rates.length >= maxRates)
+      refuse('conflict', 'Too many prices', { id: 'full' })
     const rates = known
       ? venue.rates.map((row) => (row.id === rate.id ? rate : row))
       : [...venue.rates, rate]
@@ -321,7 +326,8 @@ export const venuesHandlers = {
     const club = found(ctx.db.get('clubs', input.clubId), 'Club')
     if (!club.managers.includes(actor)) refuse('forbidden', 'Not a manager of this club')
     const [first, ...others] = club.managers.filter((id) => id !== input.playerId)
-    if (first === undefined) refuse('conflict', 'A club keeps at least one manager')
+    if (first === undefined)
+      refuse('conflict', 'A club keeps at least one manager', { id: 'lastOne', subject: 'manager' })
     ctx.db.put('clubs', { ...club, managers: [first, ...others] })
   },
   requestBooking(ctx, input) {
@@ -351,10 +357,11 @@ export const venuesHandlers = {
     for (const span of input.spans) {
       const start = Date.parse(span.startsAt)
       const end = Date.parse(span.endsAt)
-      if (ctx.db.get('bookings', span.bookingId)) refuse('conflict', 'This booking id is taken')
+      if (ctx.db.get('bookings', span.bookingId))
+        refuse('conflict', 'This booking id is taken', { id: 'alreadySaved' })
       if (spanProblem(start, end) !== undefined) refuse('invalid', 'Not a span a court is held for')
       if (bookingClash(taken, { courtId: input.courtId, start, end })) {
-        refuse('conflict', 'The court is taken then')
+        refuse('conflict', 'The court is taken then', { id: 'inUse', subject: 'court' })
       }
       /* Nobody answers at an unclaimed venue, and a manager needs no answer. */
       const stands = venue.claim.kind === 'unclaimed' || manages
@@ -384,7 +391,11 @@ export const venuesHandlers = {
     if (!managesVenue(venue, reachOf(ctx, actor).managerOf)) {
       refuse('forbidden', 'Only the venue answers a booking')
     }
-    if (booking.status !== 'requested') refuse('conflict', 'This booking was already answered')
+    if (booking.status !== 'requested')
+      refuse('conflict', 'This booking was already answered', {
+        id: 'alreadyDone',
+        subject: 'booking',
+      })
     /* A no gives the court back, so a request never holds a venue while the area is closed. */
     if (input.decision === 'confirmed') bookingsOpen(ctx)
     ctx.db.put('bookings', {
@@ -411,7 +422,8 @@ export const venuesHandlers = {
   },
   addVenueMedia(ctx, input) {
     const { actor } = editableVenue(ctx, input.venueId)
-    if (ctx.db.get('venueMedia', input.mediaId)) refuse('conflict', 'This media id is taken')
+    if (ctx.db.get('venueMedia', input.mediaId))
+      refuse('conflict', 'This media id is taken', { id: 'alreadySaved' })
     checkPlace(ctx, input.venueId, input.courtId)
     venueFileOf(ctx, input.venueId, input.source.fileId, input.source.kind)
     if (input.source.kind === 'video') {
@@ -445,7 +457,8 @@ export const venuesHandlers = {
     const actor = personActing(ctx)
     const venue = found(ctx.db.get('venues', input.venueId), 'Venue')
     if (!mayDeleteVenue(ctx, venue, actor)) refuse('forbidden', 'Not allowed to delete this venue')
-    if (venueInUse(ctx, venue.id)) refuse('conflict', 'This venue is in use')
+    if (venueInUse(ctx, venue.id))
+      refuse('conflict', 'This venue is in use', { id: 'stillUsed', subject: 'venue' })
     ctx.db.markDeleted({ kind: 'venue', id: venue.id, by: actor, at: ctx.now })
   },
   restoreVenue(ctx, input) {

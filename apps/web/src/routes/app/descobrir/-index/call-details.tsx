@@ -112,7 +112,7 @@ export function CallDetails({
 
       {labels.venue === undefined ? null : (
         <Link
-          to="/app/campo/$venueId"
+          to="/app/local/$venueId"
           params={{ venueId: labels.venue.id }}
           className={buttonClass({ variant: 'ghost', size: 'sm' })}
         >
@@ -194,7 +194,7 @@ function SessionFacts({ session }: { session: CallSession }) {
             />
           )}
         </Fact>
-        <Fact label={intl.formatMessage({ id: 'discover.details.length' })}>
+        <Fact label={intl.formatMessage({ id: 'discover.details.length.session' })}>
           <FormattedMessage id="hub.minutes" values={{ minutes: session.matchMinutes }} />
         </Fact>
       </dl>

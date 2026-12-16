@@ -18,11 +18,11 @@ import { StripArrows } from '@/components/ui/strip-arrows'
 export type VenueArea = 'overview' | 'agenda' | 'courts' | 'team' | 'media'
 
 const allAreas = [
-  { area: 'overview', label: 'venue.area.overview', to: '/app/campo/$venueId' },
-  { area: 'agenda', label: 'venue.area.agenda', to: '/app/campo/$venueId/agenda' },
-  { area: 'courts', label: 'venue.area.courts', to: '/app/campo/$venueId/campos' },
-  { area: 'team', label: 'venue.area.team', to: '/app/campo/$venueId/equipe' },
-  { area: 'media', label: 'venue.area.media', to: '/app/campo/$venueId/midia' },
+  { area: 'overview', label: 'venue.area.overview', to: '/app/local/$venueId' },
+  { area: 'agenda', label: 'venue.area.agenda', to: '/app/local/$venueId/agenda' },
+  { area: 'courts', label: 'venue.area.courts', to: '/app/local/$venueId/campos' },
+  { area: 'team', label: 'venue.area.team', to: '/app/local/$venueId/equipe' },
+  { area: 'media', label: 'venue.area.media', to: '/app/local/$venueId/midia' },
 ] as const satisfies readonly { area: VenueArea; label: MessageKey; to: string }[]
 
 /* The agenda is the bookings area's: hidden with it, for everyone. */

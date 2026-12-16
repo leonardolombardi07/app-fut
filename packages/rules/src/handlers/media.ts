@@ -53,7 +53,7 @@ function mediaFileOf(
   }
   if (isVideoType(file.contentType) !== (kind === 'video')) refuse('invalid', `Not a ${kind}`)
   const taken = ctx.db.rows('media').some((row) => filesOf(row.source).includes(fileId))
-  if (taken) refuse('conflict', 'This file is already shown')
+  if (taken) refuse('conflict', 'This file is already shown', { id: 'alreadySaved' })
 }
 
 /** The match is of this pelada or championship, and every line named is a line of play of it. */
@@ -119,7 +119,8 @@ export const mediaHandlers = {
   addMedia(ctx, input) {
     const groupId = mediaGroup(ctx, input.context)
     const actor = allow(ctx, groupId, 'media.add')
-    if (ctx.db.get('media', input.mediaId)) refuse('conflict', 'This media id is taken')
+    if (ctx.db.get('media', input.mediaId))
+      refuse('conflict', 'This media id is taken', { id: 'alreadySaved' })
     mediaFileOf(ctx, groupId, input.source.fileId, input.source.kind)
     if (input.source.kind === 'video') mediaFileOf(ctx, groupId, input.source.posterId, 'image')
     if (input.match !== undefined) mediaMatchOf(ctx, input.context, input.match)
@@ -155,8 +156,10 @@ export const mediaHandlers = {
   addMediaNote(ctx, input) {
     const media = found(ctx.db.get('media', input.mediaId), 'Media')
     const actor = allow(ctx, media.groupId, 'media.add')
-    if (media.removedAt !== undefined) refuse('conflict', 'This media was taken down')
-    if (ctx.db.get('mediaNotes', input.noteId)) refuse('conflict', 'This note id is taken')
+    if (media.removedAt !== undefined)
+      refuse('conflict', 'This media was taken down', { id: 'gone' })
+    if (ctx.db.get('mediaNotes', input.noteId))
+      refuse('conflict', 'This note id is taken', { id: 'alreadySaved' })
     noteFits(media, input)
     const { noteId, ...note } = input
     ctx.db.put('mediaNotes', { ...note, id: noteId, author: actor, at: ctx.now })

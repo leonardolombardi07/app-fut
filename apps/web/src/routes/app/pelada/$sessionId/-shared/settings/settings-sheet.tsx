@@ -19,7 +19,10 @@ import {
   renameSession,
   setSessionAddress,
   setSessionPlaces,
-  setSessionRules,
+  setSessionCapacity,
+  setSessionMatchLength,
+  setSessionRotation,
+  setSessionTeamSize,
   setSessionTiming,
   useGroup,
 } from '@/lib/data'
@@ -90,27 +93,20 @@ async function save(session: Session, changes: Drafts): Promise<Record<keyof Dra
     rules === undefined || nameOf(rules) === nameOf(before)
       ? true
       : renameSession({ sessionId: session.id, name: nameOf(rules) })
-  /* How it is played and how it rotates are one command: sent once, with what changed of each. */
-  const played =
-    rules === undefined
-      ? {}
-      : {
-          ...(rules.playersPerTeam === before.playersPerTeam
-            ? {}
-            : { playersPerTeam: rules.playersPerTeam }),
-          ...(rules.matchMinutes === before.matchMinutes
-            ? {}
-            : { matchMinutes: rules.matchMinutes }),
-          ...(rules.capacity === before.capacity ? {} : { capacity: rules.capacity }),
-        }
-  const ruled =
-    Object.keys(played).length === 0 && rotation === undefined
+  /* One command per setting changed, each compare-and-set; all sent together. */
+  const sessionId = session.id
+  const ruled = Promise.all([
+    rules === undefined || rules.playersPerTeam === before.playersPerTeam
       ? true
-      : setSessionRules({
-          sessionId: session.id,
-          ...played,
-          ...(rotation === undefined ? {} : { rotation }),
-        })
+      : setSessionTeamSize({ sessionId, playersPerTeam: rules.playersPerTeam }),
+    rules === undefined || rules.matchMinutes === before.matchMinutes
+      ? true
+      : setSessionMatchLength({ sessionId, matchMinutes: rules.matchMinutes }),
+    rules === undefined || rules.capacity === before.capacity
+      ? true
+      : setSessionCapacity({ sessionId, capacity: rules.capacity }),
+  ]).then((sent) => sent.every(Boolean))
+  const rotated = rotation === undefined ? true : setSessionRotation({ sessionId, rotation })
   const timesRead = times === undefined ? undefined : readTimes(times, session)
   const timesSaved =
     times === undefined
@@ -127,9 +123,10 @@ async function save(session: Session, changes: Drafts): Promise<Record<keyof Dra
             sessionId: session.id,
             places: { main: places.main, uses: places.list },
           })
-  const [renameOk, ruledOk, timesOk, placesOk] = await Promise.all([
+  const [renameOk, ruledOk, rotatedOk, timesOk, placesOk] = await Promise.all([
     renamed,
     ruled,
+    rotated,
     timesSaved,
     placesSaved,
   ])
@@ -137,7 +134,7 @@ async function save(session: Session, changes: Drafts): Promise<Record<keyof Dra
     rules: renameOk && ruledOk,
     times: timesOk,
     places: placesOk,
-    rotation: ruledOk,
+    rotation: rotatedOk,
   }
 }
 

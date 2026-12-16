@@ -1,4 +1,5 @@
 import { ApiRequestError } from '@repo/api-client'
+import { knownReason } from '@repo/domain'
 import { showFailure } from './toast-store'
 
 // Commands never throw into event handlers: they report here and resolve.
@@ -21,5 +22,5 @@ export function reportFailure(error: unknown): void {
     error.code === 'limited' && error.retryAfter !== undefined
       ? Date.now() + error.retryAfter * 1000
       : undefined
-  showFailure(error.code, reference, openAt)
+  showFailure(error.code, reference, openAt, knownReason(error.reason))
 }

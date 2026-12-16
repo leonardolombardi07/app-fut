@@ -3,6 +3,7 @@ import {
   type Action,
   actionsChecked,
   type ApiErrorCode,
+  type Reason,
   type Attendance,
   calendarDay,
   can,
@@ -89,13 +90,25 @@ export class Refusal extends Error {
   constructor(
     readonly code: ApiErrorCode,
     message: string,
+    /** Why, for a conflict (C30.8): what the screen says and whether reloading helps. */
+    readonly reason?: Reason,
   ) {
     super(message)
   }
 }
 
-export function refuse(code: ApiErrorCode, message: string): never {
-  throw new Refusal(code, message)
+/**
+ * Refuses the command: nothing it did is kept. The English `message` is for
+ * logs and agents; a conflict always says why (C30.8), for the person.
+ */
+export function refuse(code: 'conflict', message: string, reason: Reason): never
+export function refuse(
+  code: Exclude<ApiErrorCode, 'conflict'>,
+  message: string,
+  reason?: Reason,
+): never
+export function refuse(code: ApiErrorCode, message: string, reason?: Reason): never {
+  throw new Refusal(code, message, reason)
 }
 
 export type Context = {
@@ -264,7 +277,9 @@ export function presentAt(ctx: Context, session: Session): Attendance[] {
  * command id is acknowledged before any handler runs.
  */
 export function refuseTakenId(ctx: Context, resource: ResourceName, id: string): void {
-  if (ctx.db.get(resource, id) !== undefined) refuse('conflict', 'This id is taken')
+  if (ctx.db.get(resource, id) !== undefined) {
+    refuse('conflict', 'This id is taken', { id: 'alreadySaved' })
+  }
 }
 
 /**
@@ -335,8 +350,10 @@ export function eventBase(
 ) {
   const match = found(ctx.db.get('matches', input.matchId), 'Match')
   const recordedBy = allowMatch(ctx, match)
-  if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
-  if (ctx.db.get('matchEvents', input.eventId)) refuse('conflict', 'This event id is taken')
+  if (match.status === 'discarded')
+    refuse('conflict', 'This match was discarded', { id: 'gone', subject: 'match' })
+  if (ctx.db.get('matchEvents', input.eventId))
+    refuse('conflict', 'This event id is taken', { id: 'alreadySaved' })
   return {
     match,
     base: {
@@ -465,7 +482,7 @@ export function refuseTakenIds(
     ids.membershipId !== undefined &&
     (membershipById(ctx.db, ids.membershipId) !== undefined ||
       ctx.db.rows('players').some((row) => row.membershipId === ids.membershipId))
-  if (player || membership) refuse('conflict', 'This id is taken')
+  if (player || membership) refuse('conflict', 'This id is taken', { id: 'alreadySaved' })
 }
 
 /**
@@ -622,7 +639,7 @@ export function refuseStandingMoney(
   target: { sessionId: SessionId } | { competitionId: CompetitionId },
 ): void {
   if (standingEntriesFor(groupLedger(ctx, groupId), target).length > 0) {
-    refuse('conflict', 'Its caixa entries still count: reverse them first')
+    refuse('conflict', 'Its caixa entries still count: reverse them first', { id: 'moneyFirst' })
   }
 }
 
@@ -669,7 +686,7 @@ export function checkedSlug<Slug extends string>(ctx: Context, slug: Slug, owner
     case 'idShaped':
       return refuse('invalid', 'An address cannot look like an id')
     case 'taken':
-      return refuse('conflict', 'This address is taken')
+      return refuse('conflict', 'This address is taken', { id: 'inUse' })
   }
 }
 
@@ -679,7 +696,7 @@ export function refuseIdThatIsAnAddress(ctx: Context, id: string): void {
   const users = probesOf(ctx).addressUsers(lower)
   const rows = [...users.competitions, ...users.sessions]
   const named = rows.some((row) => row.slug === lower || row.formerSlugs?.includes(lower) === true)
-  if (named) refuse('conflict', 'This id is an address in use')
+  if (named) refuse('conflict', 'This id is an address in use', { id: 'inUse' })
 }
 
 /** The row after it chooses `slug`: the address it leaves joins its former ones (`readdressed`). */
@@ -708,7 +725,8 @@ export function foundGroup(
   },
 ): void {
   const { membershipId, playerId, groupId, icon, colour, timeZone, ...group } = input
-  if (ctx.db.get('groups', groupId)) refuse('conflict', 'This group id is taken')
+  if (ctx.db.get('groups', groupId))
+    refuse('conflict', 'This group id is taken', { id: 'alreadySaved' })
   const person = personOf(ctx.db, signedIn(ctx))
   if (person === undefined) refuse('forbidden', 'This needs a person')
   const founder = playerIdFor(membershipId, playerId)

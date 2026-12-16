@@ -61,7 +61,7 @@ function VenuePreviewSheet({
       testId="venue-preview-sheet"
       footer={
         <Link
-          to="/app/campo/$venueId"
+          to="/app/local/$venueId"
           params={{ venueId }}
           target="_blank"
           rel="noreferrer"

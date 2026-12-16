@@ -33,8 +33,8 @@ export const nextMatch = {
   'nextMatch.side.change': 'Trocar o time que entra',
   'nextMatch.side.level': 'Nível médio {level}',
   'nextMatch.line.turn': '{turn}º',
-  'nextMatch.line.games': '{count, plural, one {# jogo} other {# jogos}}',
-  'nextMatch.line.games.head': 'Jogos',
+  'nextMatch.line.games': '{count, plural, one {# partida} other {# partidas}}',
+  'nextMatch.line.games.head': 'Partidas',
   'nextMatch.line.outsideFor.head': 'Fora',
   'nextMatch.line.outsideFor': '{count, plural, =0 {jogou agora} other {fora há #}}',
   'nextMatch.line.new': 'chegou agora',
@@ -93,7 +93,7 @@ export const nextMatch = {
   'nextStep.row.leaves': 'Sai',
   'nextStep.row.on.title': 'Os números de cada um',
   'nextStep.row.on.help':
-    'Jogos é quantas partidas a pessoa jogou hoje. "Há" é quantas partidas seguidas ela está em campo, contando a que acabou. Os critérios leem esses dois números.',
+    'Partidas é quantas partidas a pessoa jogou hoje. "Há" é quantas partidas seguidas ela está em campo, contando a que acabou. Os critérios leem esses dois números.',
   'nextStep.help':
     'Aqui se decide a próxima partida: quem fica, quem sai, quem entra e a posição de cada um. O que aparece escolhido vem das regras do rodízio. Tudo que você mudar vale só pra esta partida e já fica salvo; as regras do dia continuam as mesmas. Nada começa sozinho.',
   'nextStep.leaves.byHand': 'Na mão',
@@ -110,8 +110,8 @@ export const nextMatch = {
   'dayStrip.column.outsideFor': '{count, plural, =0 {jogou agora} other {fora há #}}',
   'dayStrip.column.notYet': 'ainda não jogou',
   'dayStrip.card.lent': 'no {team}',
-  'dayStrip.card.games': '{count, plural, one {# jogo} other {# jogos}}',
-  'dayStrip.cards.games': 'Jogos hoje',
+  'dayStrip.card.games': '{count, plural, one {# partida} other {# partidas}}',
+  'dayStrip.cards.games': 'Partidas hoje',
   'dayStrip.waiting.order': 'Ordem da fila',
 
   /* Rules, Sai and Entra (architecture.md section 18, "Rotation rules"). */
@@ -143,7 +143,7 @@ export const nextMatch = {
   'nextMatch.whichSide': 'Entra em qual time?',
   'nextMatch.view': 'Como ver os times',
   'nextMatch.view.list': 'Lista',
-  'nextMatch.view.pitch': 'Campo',
+  'nextMatch.view.pitch': 'Escalação',
   'nextMatch.pitch': 'Escalação do {team}',
   'nextMatch.rules.open': 'Regras do rodízio',
   'nextMatch.note.winLimit': '{team} ganhou {wins} seguidas e sai',

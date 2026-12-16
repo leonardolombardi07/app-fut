@@ -49,9 +49,10 @@ function schemaOf(schema: z.ZodType): JsonSchema {
   return z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' })
 }
 
+/* One named schema, not a copy in every answer: refusals grew a reason (C30.8). */
 const errorResponse = {
   description: 'The request was refused',
-  content: { 'application/json': { schema: schemaOf(ApiError) } },
+  content: { 'application/json': { schema: { $ref: '#/components/schemas/ApiError' } } },
 }
 
 export function buildOpenApi(): JsonSchema {
@@ -585,7 +586,7 @@ export function buildOpenApi(): JsonSchema {
     },
     paths,
     components: {
-      schemas: { CommandPreview: schemaOf(CommandPreview) },
+      schemas: { CommandPreview: schemaOf(CommandPreview), ApiError: schemaOf(ApiError) },
       parameters: {
         dryRun: {
           name: dryRunParam,

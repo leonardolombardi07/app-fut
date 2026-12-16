@@ -1,5 +1,7 @@
 import {
+  reasonOnWire,
   resourceNames,
+  type Reason,
   rowKey,
   type CommandName,
   type Membership,
@@ -9,7 +11,12 @@ import {
 } from '@repo/domain'
 import { type z } from 'zod'
 import { expect } from 'vitest'
-import { createMockBackend, mintsCodesFor, type ApiResponse, type OpenAreas } from '@repo/rules/backend'
+import {
+  createMockBackend,
+  mintsCodesFor,
+  type ApiResponse,
+  type OpenAreas,
+} from '@repo/rules/backend'
 import { memoryAnswers } from '@repo/rules/memory-answers'
 import { runScopedSync, ScopedCopy, type Pass } from '@repo/rules/scoped-run'
 import { createSubjectLog } from '@repo/rules/subjects'
@@ -201,7 +208,7 @@ function world(shared = false): Seed {
   return Seed.parse({ ...empty, ...input })
 }
 
-type Refusal = { status: number; code: string }
+type Refusal = { status: number; code: string; reason?: unknown }
 
 /** A value as text with its keys sorted: two rows equal as data compare equal. */
 function canonical(value: unknown): string {
@@ -353,17 +360,29 @@ export function harness(
 
   /**
    * Send and expect it refused with `code`, having written nothing, and its
-   * command id not spent: sent again once allowed, it must still run.
+   * command id not spent: sent again once allowed, it must still run. With
+   * `reason`, the reason it names too (C30.8), its kind from the table.
    */
-  function refused(name: CommandName, input: object, as: Person | null, code: string): void {
+  function refused(
+    name: CommandName,
+    input: object,
+    as: Person | null,
+    code: string,
+    reason?: Reason,
+  ): void {
     const before = snapshot()
     const commandId = nextCommandId()
     const response = send(name, input, as, commandId)
+    const error = 'body' in response && 'error' in response.body ? response.body.error : undefined
     const answer: Refusal = {
       status: response.status,
-      code: 'body' in response && 'error' in response.body ? response.body.error.code : '',
+      code: error?.code ?? '',
+      reason: error?.reason,
     }
-    expect(answer, `${name} as ${String(as)}`).toMatchObject({ code })
+    expect(answer, `${name} as ${String(as)}`).toMatchObject({
+      code,
+      ...(reason === undefined ? {} : { reason: reasonOnWire(reason) }),
+    })
     expect(snapshot(), `${name} as ${String(as)} wrote something`).toBe(before)
     expect(wasApplied(db, as === null ? null : people[as], commandId)).toBe(false)
   }

@@ -15,6 +15,7 @@ import {
   TeamApplication,
 } from './community'
 import { CountryCode } from './country'
+import { RefusalReason } from './refusal-reason'
 import { ErasedUpload } from './erasure'
 import {
   Competition,
@@ -420,6 +421,13 @@ const matchUp = {
   keepAsTeams: z.boolean(),
   /** Where it is played, one of the session's places. Absent: the session's default. */
   place: MatchPlace.optional(),
+  /**
+   * How many a side the device stamped it with (`matchTeamSize`, C30.1).
+   * Refused with a conflict when the API stamps another, as when the device
+   * had not yet seen a court of the day: a device and the API never store two
+   * sizes for one game. Absent (a build from before): the API's own.
+   */
+  playersPerTeam: TeamSize.optional(),
 }
 
 type CommandSpec<Input extends z.ZodType> = {
@@ -949,6 +957,11 @@ export const commands = {
       courtCost: EntryCentavos,
     }),
   }),
+  /**
+   * The first form of a day's settings, before one command per setting.
+   * @deprecated Remove after 2027-01-16: agents may still send it (the web app stopped on 2026-12-04); use
+   * `setSessionTiming`, `setSessionPlaces` and `setSessionCapacity`.
+   */
   updateSession: command({
     input: z.object({
       sessionId: SessionId,
@@ -1002,6 +1015,10 @@ export const commands = {
    * happening and after it, until the day is called off: places decide who waits, and a list set
    * too short is corrected afterwards. Money never reads places (expenses split by presence).
    */
+  /**
+   * @deprecated Remove after 2027-01-16: builds before the release of 2026-12-17 and agents send it; use
+   * `setSessionTeamSize`, `setSessionMatchLength`, `setSessionCapacity` and `setSessionRotation`.
+   */
   setSessionRules: command({
     input: z.object({
       sessionId: SessionId,
@@ -1014,9 +1031,39 @@ export const commands = {
     }),
   }),
   /**
+   * How many play on each side, compare-and-set. Like every rule of play it changes before,
+   * during and after the day, until it is called off.
+   */
+  setSessionTeamSize: command({
+    input: z.object({ sessionId: SessionId, before: TeamSize, after: TeamSize }),
+  }),
+  /** How long a match lasts, compare-and-set; as `setSessionTeamSize`. */
+  setSessionMatchLength: command({
+    input: z.object({ sessionId: SessionId, before: MatchLength, after: MatchLength }),
+  }),
+  /**
+   * How many places the day has, compare-and-set: `null` is no limit. Places decide who waits,
+   * so two organizers raising them at once must not both land on the same number.
+   */
+  setSessionCapacity: command({
+    input: z.object({
+      sessionId: SessionId,
+      before: z.number().int().min(2).nullable(),
+      after: z.number().int().min(2).nullable(),
+    }),
+  }),
+  /** The day's own rules for its next match, compare-and-set: `null` is the group's rules. */
+  setSessionRotation: command({
+    input: z.object({
+      sessionId: SessionId,
+      before: RotationRules.nullable(),
+      after: RotationRules.nullable(),
+    }),
+  }),
+  /**
    * The venues and courts the day uses, its default first (architecture.md
    * section 18, "Places"). Compare-and-set on all of it. The default moves
-   * only while the day is scheduled, as with `updateSession`; the others
+   * only while the day is scheduled; the others
    * change until it is called off. A match keeps the place it was played at.
    */
   setSessionPlaces: command({
@@ -2083,9 +2130,9 @@ export const commands = {
    * created. Only what is sent changes. The format and the size change only
    * while no game of it has a date or has been played (`competitionPlayStarted`):
    * a game with a date was announced at that size. A new size reshapes every
-   * team's lineup to the size's usual formation, keeping as many people where
-   * they are as it can, and drops the formations a team kept for the old one
-   * (`resizeTeam`: kept per size, each size keeps its own, C30.1).
+   * team's lineup to the formation it kept for that size, else the size's
+   * usual one, keeping as many people where they are as it can; what it kept
+   * for the old size stays for a return (`resizeTeam`, C30.1).
    * A format sent alone keeps the size.
    */
   updateCompetition: command({
@@ -2467,6 +2514,10 @@ export type CommandEnvelope = z.infer<typeof CommandEnvelope>
  * window (status 429, with `Retry-After` in seconds); nothing was done. Its
  * message names the seconds too (`limitedMessage`), so a refusal inside a
  * command batch, which has no header of its own, still says when.
+ * `reason` (C30.8, added): why a conflict was refused, typed, for a screen to
+ * say and to know whether reloading helps (`refusal-reason.ts`). Optional for
+ * ever: an older API sends none, and one this build cannot read is dropped
+ * rather than failing the whole refusal.
  */
 export const ApiError = z.object({
   error: z.object({
@@ -2481,6 +2532,7 @@ export const ApiError = z.object({
       'limited',
     ]),
     message: z.string(),
+    reason: RefusalReason.optional().catch(undefined),
   }),
 })
 export type ApiError = z.infer<typeof ApiError>

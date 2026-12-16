@@ -8,7 +8,6 @@ import { cn } from '@/lib/cn'
  * nothing moves when the real one replaces it. Reads no data.
  */
 
-
 /*
  * The group's mark comes in as an element (`<GroupMark zoomable={false} />`):
  * the shell's own skeleton is drawn from here before the data layer has
@@ -144,7 +143,7 @@ export function HubSkeleton({
 /** The shell's fallback, so the frame does not change on arrival. */
 export function SkeletonFor({ pathname }: { pathname: string }) {
   /* The board and the scoreboard own the whole screen, with no hub. */
-  if (pathname.startsWith('/app/pelada/') && !/\/(campo|placar)$/.test(pathname)) {
+  if (pathname.startsWith('/app/pelada/') && !/\/(ao-vivo|placar)$/.test(pathname)) {
     return <HubSkeleton />
   }
   /* A championship's areas: not its creation, nor a game's page, which has no areas. */

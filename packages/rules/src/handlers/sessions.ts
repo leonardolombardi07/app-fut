@@ -36,6 +36,7 @@ import {
   type TeamDraftId,
   type TeamDraftName,
   timingOfTimes,
+  sameRotationRules,
 } from '@repo/domain'
 import { closeDuePolls } from '../poll-close'
 import { type BookingTarget } from '../probes'
@@ -114,11 +115,13 @@ function draftsAllowed(
 function draftable(ctx: Context, context: TeamDraftContext): void {
   if (context.kind === 'session') {
     const session = found(ctx.db.get('sessions', context.sessionId), 'Session')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session has no teams', { id: 'cancelled' })
     return
   }
   const competition = found(ctx.db.get('competitions', context.competitionId), 'Competition')
-  if (competition.status === 'finished') refuse('conflict', 'This competition is over')
+  if (competition.status === 'finished')
+    refuse('conflict', 'This competition is over', { id: 'over', subject: 'competition' })
 }
 
 /** A draft someone who may edit its teams is about to change. */
@@ -174,8 +177,10 @@ function newDraft(
 ): void {
   const { actor, groupId } = draftsAllowed(ctx, context)
   draftable(ctx, context)
-  if (ctx.db.get('teamDrafts', input.draftId)) refuse('conflict', 'This draft id is taken')
-  if (draftsOf(ctx, context).length >= maxTeamDrafts) refuse('conflict', 'Too many drafts')
+  if (ctx.db.get('teamDrafts', input.draftId))
+    refuse('conflict', 'This draft id is taken', { id: 'alreadySaved' })
+  if (draftsOf(ctx, context).length >= maxTeamDrafts)
+    refuse('conflict', 'Too many drafts', { id: 'full' })
   const ids = new Set(input.teams.map((team) => team.id))
   if (ids.size !== input.teams.length) refuse('invalid', 'A team is in a draft once')
   mayBeDrafted(
@@ -240,7 +245,11 @@ export const sessionsHandlers = {
   updateSession(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
-    if (session.status !== 'scheduled') refuse('conflict', 'Only a scheduled session can change')
+    if (session.status !== 'scheduled')
+      refuse('conflict', 'Only a scheduled session can change', {
+        id: 'started',
+        subject: 'session',
+      })
     const { venueId, courtId, capacity: was, ...rest } = session
     const place = input.place ?? { venueId, courtId }
     if (input.place) checkPlace(ctx, place.venueId, place.courtId)
@@ -267,13 +276,14 @@ export const sessionsHandlers = {
   setSessionTiming(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
     const now = sessionTimingOf(session)
     if (
       now.startsAt !== input.before.startsAt ||
       now.durationMinutes !== input.before.durationMinutes
     ) {
-      refuse('conflict', 'Someone changed when this day is')
+      refuse('conflict', 'Someone changed when this day is', { id: 'changed', subject: 'session' })
     }
     ctx.db.put('sessions', withTiming(session, input.after))
   },
@@ -281,7 +291,8 @@ export const sessionsHandlers = {
   setSessionTimes(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
     const { before, after } = input
     const now = sessionTimesOf(session)
     if (
@@ -290,7 +301,7 @@ export const sessionsHandlers = {
       now.startedAt !== before.startedAt ||
       now.endedAt !== before.endedAt
     ) {
-      refuse('conflict', 'Someone changed these times')
+      refuse('conflict', 'Someone changed these times', { id: 'changed', subject: 'session' })
     }
     const timing = timingOfTimes(after)
     /* That release shows no duration: an end it still says nothing of keeps the one stored. */
@@ -308,7 +319,8 @@ export const sessionsHandlers = {
   renameSession(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
     const next: typeof session = { ...session }
     if (input.name === null) delete next.name
     else next.name = input.name
@@ -319,7 +331,7 @@ export const sessionsHandlers = {
     allow(ctx, session.groupId, 'session.manage')
     /* A day called off may still lose its address, never gain one. */
     if (session.status === 'cancelled' && input.slug !== null) {
-      refuse('conflict', 'A cancelled session cannot change')
+      refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
     }
     const slug = input.slug === null ? null : checkedSlug(ctx, input.slug, session.id)
     ctx.db.put('sessions', withAddresses(session, slug))
@@ -327,7 +339,8 @@ export const sessionsHandlers = {
   setSessionDescription(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
     const next: typeof session = { ...session }
     if (input.description === null) delete next.description
     else next.description = input.description
@@ -336,7 +349,8 @@ export const sessionsHandlers = {
   setSessionRules(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
     const { capacity: was, rotation: rules, ...rest } = session
     /* `null` lifts the limit; absent keeps it. */
     const capacity = input.capacity === undefined ? was : (input.capacity ?? undefined)
@@ -350,21 +364,56 @@ export const sessionsHandlers = {
       ...(rotation === undefined ? {} : { rotation }),
     })
   },
+  setSessionTeamSize(ctx, input) {
+    const session = playable(ctx, input.sessionId)
+    if (session.playersPerTeam !== input.before) changedSetting()
+    ctx.db.put('sessions', { ...session, playersPerTeam: input.after })
+  },
+  setSessionMatchLength(ctx, input) {
+    const session = playable(ctx, input.sessionId)
+    if (session.matchMinutes !== input.before) changedSetting()
+    ctx.db.put('sessions', { ...session, matchMinutes: input.after })
+  },
+  setSessionCapacity(ctx, input) {
+    const session = playable(ctx, input.sessionId)
+    if ((session.capacity ?? null) !== input.before) changedSetting()
+    const next: Session = { ...session }
+    if (input.after === null) delete next.capacity
+    else next.capacity = input.after
+    ctx.db.put('sessions', next)
+  },
+  setSessionRotation(ctx, input) {
+    const session = playable(ctx, input.sessionId)
+    const now = session.rotation ?? null
+    const same =
+      now === null || input.before === null
+        ? now === input.before
+        : sameRotationRules(now, input.before)
+    if (!same) changedSetting()
+    const next: Session = { ...session }
+    if (input.after === null) delete next.rotation
+    else next.rotation = input.after
+    ctx.db.put('sessions', next)
+  },
   setSessionPlaces(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
     const now = sessionPlaces(session)
     const { before, after } = input
     if (
       !samePlace(matchPlaceAt(session.venueId, session.courtId), before.main) ||
       !sameUses(storedUses(now), storedUses({ main: before.main, uses: before.uses }))
     ) {
-      refuse('conflict', 'Someone changed these places')
+      refuse('conflict', 'Someone changed these places', { id: 'changed', subject: 'session' })
     }
     const moved = !samePlace(before.main, after.main)
     if (moved && session.status !== 'scheduled') {
-      refuse('conflict', 'The default place changes only before the day')
+      refuse('conflict', 'The default place changes only before the day', {
+        id: 'started',
+        subject: 'session',
+      })
     }
     checkUses(ctx, after.uses)
     const places = { main: after.main, uses: after.uses }
@@ -381,8 +430,10 @@ export const sessionsHandlers = {
   saveTally(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const recordedBy = allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no goals')
-    if (ctx.db.get('tallies', input.tallyId)) refuse('conflict', 'This tally id is taken')
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session has no goals', { id: 'cancelled' })
+    if (ctx.db.get('tallies', input.tallyId))
+      refuse('conflict', 'This tally id is taken', { id: 'alreadySaved' })
     mayPlay(
       ctx,
       session,
@@ -395,7 +446,10 @@ export const sessionsHandlers = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
     if (session.status !== 'scheduled')
-      refuse('conflict', 'Only a scheduled session can be cancelled')
+      refuse('conflict', 'Only a scheduled session can be cancelled', {
+        id: 'started',
+        subject: 'session',
+      })
     ctx.db.put('sessions', { ...session, status: 'cancelled' })
     releaseCourts(ctx, personActing(ctx), forSession(session.id))
   },
@@ -404,7 +458,11 @@ export const sessionsHandlers = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
     if (session.status === 'scheduled') return
-    if (session.status !== 'cancelled') refuse('conflict', 'Only a cancelled session is reinstated')
+    if (session.status !== 'cancelled')
+      refuse('conflict', 'Only a cancelled session is reinstated', {
+        id: 'changed',
+        subject: 'session',
+      })
     ctx.db.put('sessions', { ...session, status: 'scheduled' })
   },
   answerSession(ctx, input) {
@@ -417,7 +475,10 @@ export const sessionsHandlers = {
      * of a live or finished day (who really came), never a cancelled one.
      */
     if (session.status === 'cancelled' || (session.status !== 'scheduled' && !manages)) {
-      refuse('conflict', 'This session no longer takes answers')
+      refuse('conflict', 'This session no longer takes answers', {
+        id: 'closed',
+        subject: 'session',
+      })
     }
     const standing = standingOf(ctx, group.id, input.playerId)
     if (standing === 'outsider') refuse('forbidden', 'Not a member of this group')
@@ -484,14 +545,16 @@ export const sessionsHandlers = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
     if (session.status === 'live') return
-    if (session.status !== 'scheduled') refuse('conflict', 'This session cannot start')
+    if (session.status !== 'scheduled')
+      refuse('conflict', 'This session cannot start', { id: 'changed', subject: 'session' })
     /* When the day is stays the organizers' word: a tap may come late (architecture.md 18). */
     ctx.db.put('sessions', { ...session, status: 'live' })
   },
   finishSession(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot finish')
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session cannot finish', { id: 'cancelled' })
     const playing = ctx.db
       .rows('matches')
       .some(
@@ -500,7 +563,7 @@ export const sessionsHandlers = {
           match.context.kind === 'session' &&
           match.context.sessionId === session.id,
       )
-    if (playing) refuse('conflict', 'End the match before the session')
+    if (playing) refuse('conflict', 'End the match before the session', { id: 'matchOpen' })
     /* Every id is checked before the first write: the court's in `recordCourt`, its only write. */
     const hasPoll = ctx.db.rows('polls').some((poll) => poll.sessionId === session.id)
     if (!hasPoll) refuseTakenId(ctx, 'polls', input.pollId)
@@ -534,7 +597,8 @@ export const sessionsHandlers = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
     if (session.status === 'live') return
-    if (session.status !== 'finished') refuse('conflict', 'Only a finished session reopens')
+    if (session.status !== 'finished')
+      refuse('conflict', 'Only a finished session reopens', { id: 'changed', subject: 'session' })
     ctx.db.put('sessions', { ...session, status: 'live' })
   },
   changeTeams(ctx, input) {
@@ -544,7 +608,8 @@ export const sessionsHandlers = {
 
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
+    if (session.status === 'cancelled')
+      refuse('conflict', 'A cancelled session has no teams', { id: 'cancelled' })
 
     const after = new Map(
       ctx.db
@@ -555,9 +620,10 @@ export const sessionsHandlers = {
     const joining: PlayerId[] = []
     for (const change of input.changes) {
       const row = ctx.db.get('teams', change.teamId)
-      if (row && row.sessionId !== session.id) refuse('conflict', 'A team of another session')
+      if (row && row.sessionId !== session.id)
+        refuse('conflict', 'A team of another session', { id: 'changed', subject: 'team' })
       if (!sameBoardTeam(row ?? null, change.before)) {
-        refuse('conflict', 'Someone changed this team')
+        refuse('conflict', 'Someone changed this team', { id: 'changed', subject: 'team' })
       }
       if (change.after === null) {
         after.delete(change.teamId)
@@ -587,8 +653,8 @@ export const sessionsHandlers = {
           other.colours?.[0] === team.colours?.[0],
       ),
     )
-    if (twice) refuse('conflict', 'This team is already on the board')
-    if (after.size > maxBoardTeams) refuse('conflict', 'Too many teams')
+    if (twice) refuse('conflict', 'This team is already on the board', { id: 'already' })
+    if (after.size > maxBoardTeams) refuse('conflict', 'Too many teams', { id: 'full' })
     mayPlay(ctx, session, joining)
 
     /* Everything is checked: nothing above wrote. */
@@ -601,10 +667,10 @@ export const sessionsHandlers = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
     if (session.status === 'finished' || session.status === 'cancelled') {
-      refuse('conflict', 'This session has no next match')
+      refuse('conflict', 'This session has no next match', { id: 'changed', subject: 'session' })
     }
     if (!sameNextPlan(ctx.db.get('nextMatches', session.id) ?? null, input.before)) {
-      refuse('conflict', 'Someone changed the next match')
+      refuse('conflict', 'Someone changed the next match', { id: 'changed', subject: 'match' })
     }
     const { after } = input
     if (after !== null && after.sessionId !== session.id) {
@@ -625,8 +691,8 @@ export const sessionsHandlers = {
     const { draft, groupId } = standingDraft(ctx, input.draftId)
     for (const change of input.changes) teamAvatar(ctx, groupId, change)
     const teams = draftTeamsAfter(draft.teams, input.changes)
-    if (teams === undefined) refuse('conflict', 'Someone changed this draft')
-    if (teams.length > maxBoardTeams) refuse('conflict', 'Too many teams')
+    if (teams === undefined) refuse('conflict', 'Someone changed this draft', { id: 'changed' })
+    if (teams.length > maxBoardTeams) refuse('conflict', 'Too many teams', { id: 'full' })
     /* Only who joins is checked, as on the board. */
     const joining = input.changes.flatMap((change) => {
       if (change.after === null) return []
@@ -651,7 +717,8 @@ export const sessionsHandlers = {
     const draft = found(ctx.db.get('teamDrafts', input.draftId), 'Draft')
     draftsAllowed(ctx, draft.context)
     if (!ctx.db.deletion('teamDraft', draft.id)) return
-    if (draftsOf(ctx, draft.context).length >= maxTeamDrafts) refuse('conflict', 'Too many drafts')
+    if (draftsOf(ctx, draft.context).length >= maxTeamDrafts)
+      refuse('conflict', 'Too many drafts', { id: 'full' })
     ctx.db.unmarkDeleted('teamDraft', draft.id)
   },
   /* Deleting: tombstones the reads skip (deletions.ts). */
@@ -667,7 +734,22 @@ export const sessionsHandlers = {
     if (!ctx.db.deletion('session', session.id)) return
     allow(ctx, session.groupId, 'session.manage')
     if (ctx.db.deletion('group', session.groupId)) refuse('notFound', 'Group not found')
-    if (ctx.db.deletion('venue', session.venueId)) refuse('conflict', 'Its venue was deleted')
+    if (ctx.db.deletion('venue', session.venueId))
+      refuse('conflict', 'Its venue was deleted', { id: 'gone', subject: 'venue' })
     ctx.db.unmarkDeleted('session', session.id)
   },
 } satisfies Handlers
+
+/** A day whose rules of play may change: any but one called off, by its organizers. */
+function playable(ctx: Context, sessionId: SessionId): Session {
+  const session = found(ctx.db.get('sessions', sessionId), 'Session')
+  allow(ctx, session.groupId, 'session.manage')
+  if (session.status === 'cancelled')
+    refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
+  return session
+}
+
+/** Compare-and-set lost: someone else set it since it was read. */
+function changedSetting(): never {
+  return refuse('conflict', 'Someone changed this setting', { id: 'changed', subject: 'session' })
+}

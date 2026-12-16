@@ -4,7 +4,7 @@ import { VenueScreen } from '../-shared/venue-screen'
 import { Courts } from './-index/courts'
 import { Rates } from './-index/rates'
 
-export const Route = createFileRoute('/app/campo/$venueId/campos/')({
+export const Route = createFileRoute('/app/local/$venueId/campos/')({
   head: () => pageHead({ title: 'meta.venue.courts.title' }),
   component: CourtsScreen,
 })

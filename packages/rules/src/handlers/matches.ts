@@ -9,6 +9,7 @@ import {
   type Competition,
   competitionTeamOrdinal,
   datedAtStart,
+  dayVenueIds,
   type DayToStart,
   deciderOf,
   extraTimeOf,
@@ -33,6 +34,7 @@ import {
   reinforcementsOf,
   resetTargets,
   samePlace,
+  type Row,
   type Session,
   sessionMatchOf,
   sessionMatchStarted,
@@ -93,7 +95,10 @@ function actingInMatch(ctx: Context, match: Match): PlayerId {
  */
 function startedOnly(match: Match): void {
   if (match.status === 'scheduled') {
-    refuse('conflict', 'This match has not started: start it, or record its result')
+    refuse('conflict', 'This match has not started: start it, or record its result', {
+      id: 'notYet',
+      subject: 'match',
+    })
   }
 }
 
@@ -125,7 +130,7 @@ function checkShootout(
   for (const kick of input.kicks ?? []) {
     inMatch(match, kick.teamId)
     if (ids.has(kick.eventId) || ctx.db.get('matchEvents', kick.eventId)) {
-      refuse('conflict', 'This event id is taken')
+      refuse('conflict', 'This event id is taken', { id: 'alreadySaved' })
     }
     ids.add(kick.eventId)
   }
@@ -182,8 +187,10 @@ function newSessionMatch(
   session: Session,
   input: CommandData<'startSessionMatch'>,
 ): Omit<Match, 'status'> {
-  if (ctx.db.get('matches', input.matchId)) refuse('conflict', 'This match id is taken')
-  if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no matches')
+  if (ctx.db.get('matches', input.matchId))
+    refuse('conflict', 'This match id is taken', { id: 'alreadySaved' })
+  if (session.status === 'cancelled')
+    refuse('conflict', 'A cancelled session has no matches', { id: 'cancelled' })
   const { home, away } = input
   if (home.id === away.id) refuse('invalid', 'A team cannot play itself')
   if (sharedPlayers(home.lineup, away.lineup).length > 0) {
@@ -191,7 +198,8 @@ function newSessionMatch(
   }
   for (const team of [home, away]) {
     const row = ctx.db.get('teams', team.id)
-    if (row && row.sessionId !== session.id) refuse('conflict', 'A team of another session')
+    if (row && row.sessionId !== session.id)
+      refuse('conflict', 'A team of another session', { id: 'changed', subject: 'team' })
     mayPlay(ctx, session, squadOf(team.lineup))
   }
   /*
@@ -209,15 +217,31 @@ function newSessionMatch(
     }
   }
   if (input.place !== undefined) checkInPlaces(ctx, sessionPlaces(session), input.place)
-  return sessionMatchOf(input, {
+  const game = sessionMatchOf(input, {
     session,
     teams: ctx.db.rows('teams').filter((row) => row.sessionId === session.id),
+    venues: dayVenues(ctx, session),
   })
+  /* The device stamped another size (it had not seen a court of the day): never two sizes for one game. */
+  const size = game.context.kind === 'session' ? game.context.playersPerTeam : undefined
+  if (input.playersPerTeam !== undefined && input.playersPerTeam !== size) {
+    refuse('conflict', 'The courts of this day changed: reload', {
+      id: 'changed',
+      subject: 'session',
+    })
+  }
+  return game
+}
+
+/** The venues of a day's places, those still there (`dayVenueIds`). */
+function dayVenues(ctx: Context, session: Session): Row<'venues'>[] {
+  return dayVenueIds(session).flatMap((id) => ctx.db.get('venues', id) ?? [])
 }
 
 /** The rows of a day that a start reads (`sessionMatchStarted`). */
 function dayToStart(ctx: Context, session: Session): DayToStart {
   return {
+    venues: dayVenues(ctx, session),
     session,
     group: ctx.db.get('groups', session.groupId),
     teams: ctx.db.rows('teams').filter((team) => team.sessionId === session.id),
@@ -246,7 +270,8 @@ function refuseSecondLive(ctx: Context, match: Match): void {
         row.context.kind === 'session' &&
         row.context.sessionId === context.sessionId,
     )
-  if (running) refuse('conflict', 'A match is already being played')
+  if (running)
+    refuse('conflict', 'A match is already being played', { id: 'already', subject: 'match' })
 }
 
 /** Append the event that settles a claim, if the actor may settle it. */
@@ -265,10 +290,11 @@ function settleClaim(
   const actor = actingInMatch(ctx, match)
   const claim = found(ctx.db.get('matchEvents', input.targetId), 'Claim')
   if (claim.type !== 'claim' || claim.matchId !== match.id)
-    refuse('conflict', 'Not a claim of this match')
+    refuse('conflict', 'Not a claim of this match', { id: 'gone' })
   const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
   const state = claimsOf(events).find((row) => row.event.id === claim.id)?.state
-  if (state !== 'pending') refuse('conflict', 'This claim was already settled')
+  if (state !== 'pending')
+    refuse('conflict', 'This claim was already settled', { id: 'alreadyDone', subject: 'claim' })
 
   const groupId = groupOfMatch(ctx, match)
   const operatesBoard =
@@ -367,7 +393,8 @@ export const matchesHandlers = {
   startSessionMatch(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'finished') refuse('conflict', 'This session is over')
+    if (session.status === 'finished')
+      refuse('conflict', 'This session is over', { id: 'over', subject: 'session' })
     newSessionMatch(ctx, session, input)
     const running = ctx.db
       .rows('matches')
@@ -377,7 +404,8 @@ export const matchesHandlers = {
           row.context.kind === 'session' &&
           row.context.sessionId === session.id,
       )
-    if (running) refuse('conflict', 'A match is already being played')
+    if (running)
+      refuse('conflict', 'A match is already being played', { id: 'already', subject: 'match' })
     /* The rows are the device's own at the tap (`sessionMatchStarted`): a start made offline shows as stored. */
     const written = sessionMatchStarted(input, dayToStart(ctx, session))
     ctx.db.put('matches', written.match)
@@ -400,7 +428,7 @@ export const matchesHandlers = {
         refuse('invalid', 'A goal for a team that did not play')
       }
       if (ids.has(goal.eventId) || ctx.db.get('matchEvents', goal.eventId)) {
-        refuse('conflict', 'This event id is taken')
+        refuse('conflict', 'This event id is taken', { id: 'alreadySaved' })
       }
       ids.add(goal.eventId)
       const named = goal.type === 'goal' ? [goal.scorerId, goal.assistId] : [goal.playerId]
@@ -413,7 +441,7 @@ export const matchesHandlers = {
     for (const line of [input.period, input.shootout, input.decider]) {
       if (line === undefined) continue
       if (ids.has(line.eventId) || ctx.db.get('matchEvents', line.eventId)) {
-        refuse('conflict', 'This event id is taken')
+        refuse('conflict', 'This event id is taken', { id: 'alreadySaved' })
       }
       ids.add(line.eventId)
     }
@@ -487,7 +515,7 @@ export const matchesHandlers = {
         'Competition',
       )
       if (!matchEdits(competition, match, false).has('restore')) {
-        refuse('conflict', 'This game cannot be restored')
+        refuse('conflict', 'This game cannot be restored', { id: 'notNow' })
       }
       /* Who it was between may no longer be in the competition. */
       planFits(ctx, competition, planOf(match))
@@ -508,7 +536,8 @@ export const matchesHandlers = {
       refuseSecondLive(ctx, match)
       if (match.context.kind === 'session') {
         const session = found(ctx.db.get('sessions', match.context.sessionId), 'Session')
-        if (session.status === 'finished') refuse('conflict', 'This session is over')
+        if (session.status === 'finished')
+          refuse('conflict', 'This session is over', { id: 'over', subject: 'session' })
       }
     }
     ctx.db.put('matches', { ...match, status })
@@ -516,13 +545,15 @@ export const matchesHandlers = {
   reopenMatch(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
-    if (match.context.kind !== 'session') refuse('conflict', 'Only a session match reopens')
+    if (match.context.kind !== 'session')
+      refuse('conflict', 'Only a session match reopens', { id: 'notNow' })
     if (match.status === 'live') return
     if (match.status !== 'finished' || match.startedAt === undefined) {
-      refuse('conflict', 'Only a match that was played live reopens')
+      refuse('conflict', 'Only a match that was played live reopens', { id: 'notNow' })
     }
     const session = found(ctx.db.get('sessions', match.context.sessionId), 'Session')
-    if (session.status !== 'live') refuse('conflict', 'This session is not being played')
+    if (session.status !== 'live')
+      refuse('conflict', 'This session is not being played', { id: 'changed', subject: 'session' })
     refuseSecondLive(ctx, match)
     const open: Match = { ...match, status: 'live' }
     delete open.endedAt
@@ -537,7 +568,7 @@ export const matchesHandlers = {
         'Competition',
       )
       if (!matchEdits(competition, match, played(ctx, match)).has('discard')) {
-        refuse('conflict', 'This game cannot be discarded')
+        refuse('conflict', 'This game cannot be discarded', { id: 'notNow' })
       }
     }
     ctx.db.put('matches', { ...match, status: 'discarded' })
@@ -545,9 +576,10 @@ export const matchesHandlers = {
   resetGame(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     const recordedBy = allowMatch(ctx, match)
-    if (match.context.kind !== 'competition') refuse('conflict', 'Only a championship game resets')
+    if (match.context.kind !== 'competition')
+      refuse('conflict', 'Only a championship game resets', { id: 'notNow' })
     const log = matchLog(ctx, match.id)
-    if (!mayResetGame(match, log)) refuse('conflict', 'This game cannot be reset')
+    if (!mayResetGame(match, log)) refuse('conflict', 'This game cannot be reset', { id: 'notNow' })
     /* Exactly the lines standing now: a line logged meanwhile would survive the reset. */
     const standing = new Set(resetTargets(log).map((event) => event.id))
     const named = new Set(input.voids.map((row) => row.targetId))
@@ -556,11 +588,14 @@ export const matchesHandlers = {
       named.size !== standing.size ||
       [...named].some((id) => !standing.has(id))
     ) {
-      refuse('conflict', 'Someone logged in this game meanwhile')
+      refuse('conflict', 'Someone logged in this game meanwhile', {
+        id: 'changed',
+        subject: 'match',
+      })
     }
     const ids = new Set(input.voids.map((row) => row.eventId))
     if (ids.size !== input.voids.length || [...ids].some((id) => ctx.db.get('matchEvents', id))) {
-      refuse('conflict', 'This event id is taken')
+      refuse('conflict', 'This event id is taken', { id: 'alreadySaved' })
     }
     /* Append-only: every line is voided, none deleted; the log keeps the game as it was. */
     const first = log.reduce((max, event) => Math.max(max, event.seq), -1) + 1
@@ -587,9 +622,10 @@ export const matchesHandlers = {
   setMatchColours(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
-    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    if (match.status === 'discarded')
+      refuse('conflict', 'This match was discarded', { id: 'gone', subject: 'match' })
     const sides = match.context.sides
-    if (!sides) refuse('conflict', 'This match has no sides yet')
+    if (!sides) refuse('conflict', 'This match has no sides yet', { id: 'notNow' })
     const side = { ...sides[input.side] }
     if (input.colours === null) delete side.colours
     else side.colours = input.colours
@@ -601,7 +637,8 @@ export const matchesHandlers = {
   setMatchTimes(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
-    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    if (match.status === 'discarded')
+      refuse('conflict', 'This match was discarded', { id: 'gone', subject: 'match' })
     const now = matchTimesOf(match)
     const { before, after } = input
     if (
@@ -610,16 +647,19 @@ export const matchesHandlers = {
       now.startedAt !== before.startedAt ||
       now.endedAt !== before.endedAt
     ) {
-      refuse('conflict', 'Someone changed these times')
+      refuse('conflict', 'Someone changed these times', { id: 'changed', subject: 'match' })
     }
     if (match.context.kind === 'competition' && after.scheduledAt !== now.scheduledAt) {
-      refuse('conflict', 'A championship game moves by its plan')
+      refuse('conflict', 'A championship game moves by its plan', { id: 'notNow' })
     }
     if (after.startedAt !== now.startedAt && match.status === 'scheduled') {
-      refuse('conflict', 'A match that has not started has no real start')
+      refuse('conflict', 'A match that has not started has no real start', {
+        id: 'notYet',
+        subject: 'match',
+      })
     }
     if (after.endedAt !== null && match.status !== 'finished') {
-      refuse('conflict', 'A match still being played has no end')
+      refuse('conflict', 'A match still being played has no end', { id: 'notNow' })
     }
     const next: Match = { ...match }
     delete next.scheduledAt
@@ -637,11 +677,13 @@ export const matchesHandlers = {
   swapMatchSides(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
-    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    if (match.status === 'discarded')
+      refuse('conflict', 'This match was discarded', { id: 'gone', subject: 'match' })
     const { context } = match
     if (context.kind !== 'session')
       refuse('invalid', 'A championship game changes sides by its plan')
-    if (match.homeTeamId !== input.homeTeamId) refuse('conflict', 'Someone changed the sides')
+    if (match.homeTeamId !== input.homeTeamId)
+      refuse('conflict', 'Someone changed the sides', { id: 'changed', subject: 'match' })
     ctx.db.put('matches', {
       ...match,
       homeTeamId: match.awayTeamId,
@@ -652,11 +694,14 @@ export const matchesHandlers = {
   setMatchGoalLimit(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
-    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
-    if (match.status === 'finished') refuse('conflict', 'This match is over')
+    if (match.status === 'discarded')
+      refuse('conflict', 'This match was discarded', { id: 'gone', subject: 'match' })
+    if (match.status === 'finished')
+      refuse('conflict', 'This match is over', { id: 'over', subject: 'match' })
     const { context } = match
     if (context.kind !== 'session') refuse('invalid', 'A championship game has no goal limit')
-    if ((context.goalLimit ?? null) !== input.before) refuse('conflict', 'Someone changed it')
+    if ((context.goalLimit ?? null) !== input.before)
+      refuse('conflict', 'Someone changed it', { id: 'changed', subject: 'match' })
     const next = { ...context }
     if (input.after === null) delete next.goalLimit
     else next.goalLimit = input.after
@@ -665,21 +710,28 @@ export const matchesHandlers = {
   setMatchPlace(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
-    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    if (match.status === 'discarded')
+      refuse('conflict', 'This match was discarded', { id: 'gone', subject: 'match' })
     const { context } = match
     if (context.kind !== 'session') refuse('invalid', 'A championship game moves by its plan')
     const session = found(ctx.db.get('sessions', context.sessionId), 'Session')
     /* A pelada's game is placed by its day: no venue is looked up ([q]). */
     const now = placeOfMatch(match, session, [])
-    if (!samePlace(now, input.before)) refuse('conflict', 'Someone moved this match')
+    if (!samePlace(now, input.before))
+      refuse('conflict', 'Someone moved this match', { id: 'changed', subject: 'match' })
     checkInPlaces(ctx, sessionPlaces(session), input.after)
     ctx.db.put('matches', { ...match, context: { ...context, place: input.after } })
   },
   correctLineups(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     const recordedBy = allowMatch(ctx, match)
-    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
-    if (!match.context.sides) refuse('conflict', 'This game has no lineups until it starts')
+    if (match.status === 'discarded')
+      refuse('conflict', 'This match was discarded', { id: 'gone', subject: 'match' })
+    if (!match.context.sides)
+      refuse('conflict', 'This game has no lineups until it starts', {
+        id: 'notYet',
+        subject: 'match',
+      })
     const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
 
     const changed = new Map<TeamId, Lineup>()
@@ -692,7 +744,7 @@ export const matchesHandlers = {
         refuse('invalid', 'A reforco plays in the lineup')
       }
       if (ids.has(eventId) || ctx.db.get('matchEvents', eventId)) {
-        refuse('conflict', 'This event id is taken')
+        refuse('conflict', 'This event id is taken', { id: 'alreadySaved' })
       }
       changed.set(teamId, lineup)
       ids.add(eventId)
@@ -737,7 +789,11 @@ export const matchesHandlers = {
   recordSubstitution(ctx, input) {
     const { match, base } = eventBase(ctx, input)
     inMatch(match, input.teamId)
-    if (!match.context.sides) refuse('conflict', 'This game has no lineups until it starts')
+    if (!match.context.sides)
+      refuse('conflict', 'This game has no lineups until it starts', {
+        id: 'notYet',
+        subject: 'match',
+      })
     const { change } = input
     const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
     if (change.kind === 'arrange') {
@@ -787,8 +843,10 @@ export const matchesHandlers = {
     allowMatch(ctx, match)
     /* Started already: two organizers tapping at once both see it start. */
     if (match.status === 'live') return
-    if (match.status === 'finished') refuse('conflict', 'This match has finished')
-    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    if (match.status === 'finished')
+      refuse('conflict', 'This match has finished', { id: 'over', subject: 'match' })
+    if (match.status === 'discarded')
+      refuse('conflict', 'This match was discarded', { id: 'gone', subject: 'match' })
     if (match.context.kind === 'competition') {
       const competition = found(
         ctx.db.get('competitions', match.context.competitionId),
@@ -796,7 +854,9 @@ export const matchesHandlers = {
       )
       /* Its two teams first: the people a game credits are theirs (`namedInGame`). */
       if (!gameReadiness(competition, match).ready) {
-        refuse('conflict', 'Both teams of this game need people before it starts')
+        refuse('conflict', 'Both teams of this game need people before it starts', {
+          id: 'needsPlayers',
+        })
       }
       /*
        * A game started with no date, or postponed, takes its start as its date, so lists and
@@ -826,10 +886,14 @@ export const matchesHandlers = {
     allowMatch(ctx, match)
     if (match.status === 'finished') return
     if (match.status === 'scheduled') {
-      refuse('conflict', 'This match has not started: start it, or record its result')
+      refuse('conflict', 'This match has not started: start it, or record its result', {
+        id: 'notYet',
+        subject: 'match',
+      })
     }
     /* An end sent from a device that was offline must not bring back a game thrown away meanwhile. */
-    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    if (match.status === 'discarded')
+      refuse('conflict', 'This match was discarded', { id: 'gone', subject: 'match' })
     ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
   },
   recordDecider(ctx, input) {
@@ -918,7 +982,7 @@ export const matchesHandlers = {
       target.type === 'shootout' ||
       target.type === 'kick'
     if (target.matchId !== input.matchId || !voidable) {
-      refuse('conflict', 'Not play of this match')
+      refuse('conflict', 'Not play of this match', { id: 'gone' })
     }
     ctx.db.put('matchEvents', { ...base, type: 'void', targetId: input.targetId })
   },
@@ -933,19 +997,21 @@ export const matchesHandlers = {
       original.type === 'substitution' ||
       original.status !== 'official'
     ) {
-      refuse('conflict', 'Only a line of play of this match can be amended')
+      refuse('conflict', 'Only a line of play of this match can be amended', { id: 'gone' })
     }
-    if (ctx.db.get('matchEvents', input.replacementId)) refuse('conflict', 'This event id is taken')
+    if (ctx.db.get('matchEvents', input.replacementId))
+      refuse('conflict', 'This event id is taken', { id: 'alreadySaved' })
     const replaced = ctx.db
       .rows('matchEvents')
       .some((event) => event.type === 'void' && event.targetId === original.id)
     /* Two edits of one line must not become two lines. */
-    if (replaced) refuse('conflict', 'This line was already changed')
+    if (replaced) refuse('conflict', 'This line was already changed', { id: 'alreadyDone' })
     /* A goal someone claimed stays a goal: turning it into something else would orphan the claim. */
     const claimed = ctx.db
       .rows('matchEvents')
       .some((event) => event.type === 'claim' && event.targetId === original.id)
-    if (claimed && content.type !== 'goal') refuse('conflict', 'This goal has a claim on it')
+    if (claimed && content.type !== 'goal')
+      refuse('conflict', 'This goal has a claim on it', { id: 'already', subject: 'claim' })
     namedInGame(ctx, match, namedBy(content), namedBy(original))
     /* Append-only: void the line and append its new version in the same place. */
     ctx.db.put('matchEvents', { ...base, type: 'void', targetId: original.id })
@@ -962,8 +1028,9 @@ export const matchesHandlers = {
     const claimant = actingInMatch(ctx, match)
     const goal = found(ctx.db.get('matchEvents', input.targetId), 'Goal')
     if (goal.type !== 'goal' || goal.matchId !== match.id)
-      refuse('conflict', 'Not a goal of this match')
-    if (goal.scorerId !== undefined) refuse('conflict', 'This goal already has a scorer')
+      refuse('conflict', 'Not a goal of this match', { id: 'gone' })
+    if (goal.scorerId !== undefined)
+      refuse('conflict', 'This goal already has a scorer', { id: 'alreadyDone' })
     /* Only someone who played for the scoring team can say the goal was theirs. */
     const { played, atSession } = playedIn(ctx, match)
     const eligible = mayClaim({
@@ -978,7 +1045,8 @@ export const matchesHandlers = {
     const open = claimsOf(events).some(
       (claim) => claim.event.targetId === goal.id && claim.state !== 'rejected',
     )
-    if (open) refuse('conflict', 'This goal is already claimed')
+    if (open)
+      refuse('conflict', 'This goal is already claimed', { id: 'already', subject: 'claim' })
     refuseTakenId(ctx, 'matchEvents', input.eventId)
     ctx.db.put('matchEvents', {
       id: input.eventId,
@@ -1003,7 +1071,7 @@ export const matchesHandlers = {
     const { match, base } = eventBase(ctx, input)
     startedOnly(match)
     if (extraTimeOf(matchLog(ctx, match.id)) !== undefined) {
-      refuse('conflict', 'Extra time already began')
+      refuse('conflict', 'Extra time already began', { id: 'alreadyDone' })
     }
     ctx.db.put('matchEvents', {
       ...base,
@@ -1015,7 +1083,8 @@ export const matchesHandlers = {
   },
   recordClock(ctx, input) {
     const { match, base } = eventBase(ctx, input)
-    if (match.status !== 'live') refuse('conflict', 'Only a match being played has a running clock')
+    if (match.status !== 'live')
+      refuse('conflict', 'Only a match being played has a running clock', { id: 'notNow' })
     ctx.db.put('matchEvents', { ...base, type: 'clock', running: input.running })
   },
   recordShootout(ctx, input) {
@@ -1035,11 +1104,12 @@ export const matchesHandlers = {
       shootout.eventId !== input.shootoutId ||
       shootout.state === undefined
     ) {
-      refuse('conflict', 'Not the shoot-out being played')
+      refuse('conflict', 'Not the shoot-out being played', { id: 'changed', subject: 'match' })
     }
-    if (shootout.winner !== undefined) refuse('conflict', 'This shoot-out is decided')
+    if (shootout.winner !== undefined)
+      refuse('conflict', 'This shoot-out is decided', { id: 'alreadyDone' })
     if (shootout.kicks.some((kick) => kick.order === input.order)) {
-      refuse('conflict', 'This kick was already taken')
+      refuse('conflict', 'This kick was already taken', { id: 'alreadyDone' })
     }
     ctx.db.put('matchEvents', {
       ...base,
@@ -1062,14 +1132,15 @@ export const matchesHandlers = {
       original.type !== 'kick' ||
       original.status !== 'official'
     ) {
-      refuse('conflict', 'Only a kick of this match can be amended')
+      refuse('conflict', 'Only a kick of this match can be amended', { id: 'gone' })
     }
-    if (ctx.db.get('matchEvents', input.replacementId)) refuse('conflict', 'This event id is taken')
+    if (ctx.db.get('matchEvents', input.replacementId))
+      refuse('conflict', 'This event id is taken', { id: 'alreadySaved' })
     const replaced = matchLog(ctx, match.id).some(
       (event) => event.type === 'void' && event.targetId === original.id,
     )
     /* Two edits of one kick must not become two kicks. */
-    if (replaced) refuse('conflict', 'This kick was already changed')
+    if (replaced) refuse('conflict', 'This kick was already changed', { id: 'alreadyDone' })
     /* Append-only: void the kick and append its new version, with its shoot-out and order. */
     ctx.db.put('matchEvents', { ...base, type: 'void', targetId: original.id })
     ctx.db.put('matchEvents', {

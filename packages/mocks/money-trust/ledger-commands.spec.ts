@@ -247,8 +247,14 @@ describe('correcting money', () => {
     })
     expect(added).toMatchObject([{ id: 'undo', kind: 'reversal', reversesId: 'fee' }])
     expect(balances(world.ledger()).size).toBe(0)
-    world.refused('reverseEntry', { entryId: 'again', targetId: 'fee' }, 'admin', 'conflict')
-    world.refused('reverseEntry', { entryId: 'back', targetId: 'undo' }, 'admin', 'conflict')
+    world.refused('reverseEntry', { entryId: 'again', targetId: 'fee' }, 'admin', 'conflict', {
+      id: 'gone',
+      subject: 'payment',
+    })
+    world.refused('reverseEntry', { entryId: 'back', targetId: 'undo' }, 'admin', 'conflict', {
+      id: 'notNow',
+      subject: 'reversal',
+    })
   })
 
   it('edits by appending a replacement, and refuses an edit of a version already replaced', () => {
@@ -378,7 +384,7 @@ describe('correcting money', () => {
       const world = harness()
       world.ok('addCharge', charge('taken', people.member, 2500), 'admin')
       world.ok('addCharge', charge('other', people.member, 100), 'admin')
-      world.refused(name, input, as, 'conflict')
+      world.refused(name, input, as, 'conflict', { id: 'alreadySaved' })
       expect(row(world, 'taken')).toMatchObject({ kind: 'charge', groupId: group, amount: 2500 })
     })
   }
@@ -465,7 +471,10 @@ describe('the court split', () => {
     expect(sumOf(positions(world.ledger()).values())).toBe(0)
 
     /* Once it stands it is not recorded again, and its price is changed in the caixa. */
-    world.refused('splitCourt', { entryId: 'court-2', sessionId: ids.live }, 'admin', 'conflict')
+    world.refused('splitCourt', { entryId: 'court-2', sessionId: ids.live }, 'admin', 'conflict', {
+      id: 'already',
+      subject: 'courtSplit',
+    })
     world.refused(
       'setSessionCourtCost',
       { sessionId: ids.live, courtCost: 15000 },
@@ -486,7 +495,10 @@ describe('the court split', () => {
     world.ok('splitCourt', { entryId: 'free', sessionId: ids.ahead }, 'admin')
     expect(world.ledger()).toEqual([])
     world.ok('setSessionCourtCost', { sessionId: ids.ahead, courtCost: 5000 }, 'admin')
-    world.refused('splitCourt', { entryId: 'none', sessionId: ids.ahead }, 'admin', 'conflict')
+    world.refused('splitCourt', { entryId: 'none', sessionId: ids.ahead }, 'admin', 'conflict', {
+      id: 'notNow',
+      subject: 'courtSplit',
+    })
   })
 })
 
@@ -713,7 +725,9 @@ describe('deleting a day or a championship that money still counts on', () => {
     expect(
       world.ledger().some((entry) => 'sessionId' in entry && entry.sessionId === ids.live),
     ).toBe(true)
-    world.refused('deleteSession', { sessionId: ids.live }, 'admin', 'conflict')
+    world.refused('deleteSession', { sessionId: ids.live }, 'admin', 'conflict', {
+      id: 'moneyFirst',
+    })
     reverseAll(world, (entry) => 'sessionId' in entry && entry.sessionId === ids.live)
     world.ok('deleteSession', { sessionId: ids.live }, 'admin')
   })
@@ -749,7 +763,9 @@ describe('deleting a day or a championship that money still counts on', () => {
       { ...charge('fee-cup', people.member, 4000), competitionId: 'cup-1' },
       'admin',
     )
-    world.refused('deleteCompetition', { competitionId: 'cup-1' }, 'admin', 'conflict')
+    world.refused('deleteCompetition', { competitionId: 'cup-1' }, 'admin', 'conflict', {
+      id: 'moneyFirst',
+    })
     world.ok('reverseEntry', { entryId: 'undo-fee-cup', targetId: 'fee-cup' }, 'admin')
     world.ok('deleteCompetition', { competitionId: 'cup-1' }, 'admin')
   })

@@ -1,9 +1,14 @@
 import {
   PlayerId,
   TeamId,
+  Venue,
   commands,
   emptyLineup,
   sessionMatchStarted,
+  sessionMatchSize,
+  VenueId,
+  CourtId,
+  dayVenueIds,
   type CommandInput,
   type DayToStart,
   type TeamSheet,
@@ -56,6 +61,51 @@ function dayOf(world: Harness): DayToStart {
     matches: world.db
       .rows('matches')
       .filter((row) => row.context.kind === 'session' && row.context.sessionId === session.id),
+    venues: dayVenueIds(session).flatMap((id) => world.db.get('venues', id) ?? []),
+  }
+}
+
+/** The live day with a second place, a campo court played eleven a side; the day plays 5 on its own. */
+function withCampo(): Harness {
+  const world = harness()
+  world.db.put(
+    'venues',
+    Venue.parse({
+      id: 'venue-campo',
+      name: 'Campo',
+      neighborhood: 'Tijuca',
+      city: 'Rio de Janeiro',
+      courts: [{ id: 'court-campo', name: 'Campo 1', format: 'campo' }],
+    }),
+  )
+  const main = { venueId: ids.venue }
+  world.ok(
+    'setSessionPlaces',
+    {
+      sessionId: ids.live,
+      before: { main, uses: [] },
+      after: { main, uses: [{ venueId: 'venue-campo', courtIds: ['court-campo'] }] },
+    },
+    'admin',
+  )
+  return world
+}
+
+function onCampo(input: CommandInput<'startSessionMatch'>): CommandInput<'startSessionMatch'> {
+  return {
+    ...input,
+    place: { venueId: VenueId.parse('venue-campo'), courtId: CourtId.parse('court-campo') },
+  }
+}
+
+/** The command as a device holding `day` sends it: with the size it shows. */
+function sentAsShown(
+  input: CommandInput<'startSessionMatch'>,
+  day: DayToStart,
+): CommandInput<'startSessionMatch'> {
+  return {
+    ...input,
+    playersPerTeam: sessionMatchSize(commands.startSessionMatch.input.parse(input), day),
   }
 }
 
@@ -70,6 +120,34 @@ describe('a game started and ended with no connection', () => {
     expect(world.db.rows('teams').filter((team) => team.sessionId === ids.live)).toHaveLength(
       shown.teams.length,
     )
+  })
+
+  it('is stamped with the size of the court it is played on, the same on the device and stored', () => {
+    const world = withCampo()
+    const campo = sentAsShown(onCampo(start('game-campo')), dayOf(world))
+    const shown = sessionMatchStarted(commands.startSessionMatch.input.parse(campo), dayOf(world))
+    world.ok('startSessionMatch', campo, 'admin')
+    expect(world.db.get('matches', 'game-campo')).toEqual(shown.match)
+    expect(world.db.get('matches', 'game-campo')?.context).toMatchObject({ playersPerTeam: 11 })
+    world.ok('finishMatch', { matchId: 'game-campo', at }, 'admin')
+    const home = sentAsShown(start('game-home'), dayOf(world))
+    const atHome = sessionMatchStarted(commands.startSessionMatch.input.parse(home), dayOf(world))
+    world.ok('startSessionMatch', home, 'admin')
+    expect(world.db.get('matches', 'game-home')).toEqual(atHome.match)
+    expect(world.db.get('matches', 'game-home')?.context).toMatchObject({ playersPerTeam: 5 })
+  })
+
+  it('refuses a game from a device that had not seen the new court, writing nothing', () => {
+    /* The device holds the day with its new place but not that venue yet: it would show 5, the API 11. */
+    const world = withCampo()
+    const behind = { ...dayOf(world), venues: [] }
+    const campo = sentAsShown(onCampo(start('game-campo')), behind)
+    expect(campo.playersPerTeam).toBe(5)
+    world.refused('startSessionMatch', campo, 'admin', 'conflict')
+    const entered = { ...onCampo(start('game-entered')), playersPerTeam: 5, goals: [] }
+    world.refused('recordMatch', entered, 'admin', 'conflict')
+    world.ok('recordMatch', { ...entered, playersPerTeam: 11 }, 'admin')
+    expect(world.db.get('matches', 'game-entered')?.context).toMatchObject({ playersPerTeam: 11 })
   })
 
   it('takes a goal tapped while its start waited, in order, and changes nothing when all is sent again', () => {

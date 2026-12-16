@@ -53,6 +53,7 @@ import {
   type GroupIcon,
   type InviteRequirement,
   type MatchLength,
+  type TeamSize,
   type SessionTiming,
   type MatchTimes,
   type MatchPlace,
@@ -82,6 +83,8 @@ import {
   commands,
   nextGoalTarget,
   sessionMatchStarted,
+  sessionMatchSize,
+  dayVenueIds,
   type DayToStart,
 } from '@repo/domain'
 import { newId, now } from './clock'
@@ -489,16 +492,6 @@ export async function createSession(input: {
   return applied ? sessionId : undefined
 }
 
-export function updateSession(input: {
-  sessionId: string
-  startsAt?: string
-  /** `null` lifts the limit on places. */
-  capacity?: number | null
-  place?: { venueId: string; courtId?: string }
-}): Promise<boolean> {
-  return send('updateSession', input)
-}
-
 /** Name a day, or take its name away with `null`. */
 export function renameSession(input: { sessionId: string; name: string | null }): Promise<boolean> {
   return send('renameSession', { sessionId: SessionId.parse(input.sessionId), name: input.name })
@@ -549,16 +542,67 @@ export function setSessionTiming(input: {
   })
 }
 
-export function setSessionRules(input: {
+/**
+ * How many play on each side. Compare-and-set, as each setting below: refused
+ * if someone changed it since it was read.
+ */
+export function setSessionTeamSize(input: {
   sessionId: string
-  playersPerTeam?: number
-  matchMinutes?: MatchLength
-  /** `null` lifts the limit on places. */
-  capacity?: number | null
-  /** The day's own rules for its next match; `null` returns it to the group's. */
-  rotation?: RotationRules | null
+  playersPerTeam: TeamSize
 }): Promise<boolean> {
-  return send('setSessionRules', input)
+  const sessionId = SessionId.parse(input.sessionId)
+  const session = rowNow('sessions', sessionId)
+  if (!session) return Promise.resolve(reportStale())
+  return send('setSessionTeamSize', {
+    sessionId,
+    before: session.playersPerTeam,
+    after: input.playersPerTeam,
+  })
+}
+
+/** How long a match lasts. */
+export function setSessionMatchLength(input: {
+  sessionId: string
+  matchMinutes: MatchLength
+}): Promise<boolean> {
+  const sessionId = SessionId.parse(input.sessionId)
+  const session = rowNow('sessions', sessionId)
+  if (!session) return Promise.resolve(reportStale())
+  return send('setSessionMatchLength', {
+    sessionId,
+    before: session.matchMinutes,
+    after: input.matchMinutes,
+  })
+}
+
+/** How many places the day has: `null` lifts the limit. */
+export function setSessionCapacity(input: {
+  sessionId: string
+  capacity: number | null
+}): Promise<boolean> {
+  const sessionId = SessionId.parse(input.sessionId)
+  const session = rowNow('sessions', sessionId)
+  if (!session) return Promise.resolve(reportStale())
+  return send('setSessionCapacity', {
+    sessionId,
+    before: session.capacity ?? null,
+    after: input.capacity,
+  })
+}
+
+/** The day's own rules for its next match; `null` returns it to the group's. */
+export function setSessionRotation(input: {
+  sessionId: string
+  rotation: RotationRules | null
+}): Promise<boolean> {
+  const sessionId = SessionId.parse(input.sessionId)
+  const session = rowNow('sessions', sessionId)
+  if (!session) return Promise.resolve(reportStale())
+  return send('setSessionRotation', {
+    sessionId,
+    before: session.rotation ?? null,
+    after: input.rotation,
+  })
 }
 
 type TallyValue = { totalGoals: number; scorers: { playerId: string; goals: number }[] }
@@ -761,6 +805,7 @@ export async function startSessionMatch(
     matches: rowsNow('matches').filter(
       (match) => match.context.kind === 'session' && match.context.sessionId === session.id,
     ),
+    venues: dayVenueIds(session).flatMap((id) => rowNow('venues', id) ?? []),
   }
   const matchId = MatchId.parse(newId())
   const command = commands.startSessionMatch.input.parse({
@@ -768,6 +813,8 @@ export async function startSessionMatch(
     matchId,
     at: now(),
     goalLimit: input.goalLimit === undefined ? (nextGoalTarget(day) ?? null) : input.goalLimit,
+    /* The size shown is the size sent: the API refuses rather than store another. */
+    playersPerTeam: sessionMatchSize(input, day),
   })
   const written = sessionMatchStarted(command, day)
   const rows = [
@@ -803,8 +850,18 @@ export async function recordMatch(
   const matchId = MatchId.parse(newId())
   const { period, shootout, decider, ...rest } = input
   const goals = rest.goals.map((goal) => ({ ...goal, eventId: newId() }))
+  const session = rowNow('sessions', input.sessionId)
+  /* As a start: the size it is entered with is the one this device would show. */
+  const size =
+    session === undefined
+      ? undefined
+      : sessionMatchSize(input, {
+          session,
+          venues: dayVenueIds(session).flatMap((id) => rowNow('venues', id) ?? []),
+        })
   const recorded = await send('recordMatch', {
     ...rest,
+    ...(size === undefined ? {} : { playersPerTeam: size }),
     goals,
     matchId,
     at: now(),

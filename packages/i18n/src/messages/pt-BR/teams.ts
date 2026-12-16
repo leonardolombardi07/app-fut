@@ -104,7 +104,7 @@ export const teams = {
   'board.sort.name': 'Nome (A a Z)',
   'board.sortMenu': 'Ordenar',
   'board.sortMenu.teams': 'Times',
-  'board.sortMenu.pitch': 'Ordenar só no Quadro: no Campo, cada um fica onde foi colocado',
+  'board.sortMenu.pitch': 'Ordenar só no Quadro: na Escalação, cada um fica onde foi colocado',
   'board.sortMenu.players': 'Jogadores de todos os times e da espera',
   'board.sortTeams.ratingDown': 'Nota (do melhor para o pior)',
   'board.sortTeams.ratingUp': 'Nota (do pior para o melhor)',

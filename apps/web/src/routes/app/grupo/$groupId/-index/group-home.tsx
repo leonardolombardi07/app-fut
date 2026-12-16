@@ -157,7 +157,7 @@ function NextSession({
         <div className="grid grid-cols-2 gap-2">
           <Link
             className={shortcutClass}
-            to="/app/pelada/$sessionId/campo"
+            to="/app/pelada/$sessionId/ao-vivo"
             params={{ sessionId: session.id }}
             data-testid="shortcut-board"
           >

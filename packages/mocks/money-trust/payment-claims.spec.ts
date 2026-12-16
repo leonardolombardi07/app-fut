@@ -94,10 +94,19 @@ describe('saying one paid', () => {
     world.ok('reverseEntry', { entryId: 'rev', targetId: 'fee-gone' }, 'admin')
     world.refused('claimPayment', claim('c', 2500, { settles: 'fee' }), 'dropIn', 'invalid')
     world.refused('claimPayment', claim('c', 2000, { settles: 'fee' }), 'member', 'invalid')
-    world.refused('claimPayment', claim('c', 1000, { settles: 'fee-paid' }), 'member', 'conflict')
-    world.refused('claimPayment', claim('c', 1000, { settles: 'fee-gone' }), 'member', 'conflict')
+    world.refused('claimPayment', claim('c', 1000, { settles: 'fee-paid' }), 'member', 'conflict', {
+      id: 'alreadyDone',
+      subject: 'payment',
+    })
+    world.refused('claimPayment', claim('c', 1000, { settles: 'fee-gone' }), 'member', 'conflict', {
+      id: 'gone',
+      subject: 'payment',
+    })
     world.ok('claimPayment', claim('c', 2500, { settles: 'fee' }), 'member')
-    world.refused('claimPayment', claim('c2', 2500, { settles: 'fee' }), 'member', 'conflict')
+    world.refused('claimPayment', claim('c2', 2500, { settles: 'fee' }), 'member', 'conflict', {
+      id: 'already',
+      subject: 'claim',
+    })
   })
 
   it("refuses another group's pelada and a receipt the payer did not upload", () => {
@@ -132,7 +141,7 @@ describe('saying one paid', () => {
     world.ok('claimPayment', claim('c', 9999), 'member', 'same')
     expect(claimRow(world, 'c')).toMatchObject({ amount: 1000 })
     /* Whoever's it is: another player's new command with that id is refused. */
-    world.refused('claimPayment', claim('c', 500), 'dropIn', 'conflict')
+    world.refused('claimPayment', claim('c', 500), 'dropIn', 'conflict', { id: 'alreadySaved' })
     world.refused('claimPayment', claim('c', 500), 'member', 'conflict')
   })
 })
@@ -188,9 +197,18 @@ describe('confirming', () => {
     world.ok('confirmPaymentClaim', { claimId: 'c', entryId: 'e1' }, 'admin', 'same')
     /* Resent: acknowledged, applied once. */
     world.ok('confirmPaymentClaim', { claimId: 'c', entryId: 'e1' }, 'admin', 'same')
-    world.refused('confirmPaymentClaim', { claimId: 'c', entryId: 'e2' }, 'admin', 'conflict')
-    world.refused('refusePaymentClaim', { claimId: 'c' }, 'admin', 'conflict')
-    world.refused('withdrawPaymentClaim', { claimId: 'c' }, 'member', 'conflict')
+    world.refused('confirmPaymentClaim', { claimId: 'c', entryId: 'e2' }, 'admin', 'conflict', {
+      id: 'alreadyDone',
+      subject: 'claim',
+    })
+    world.refused('refusePaymentClaim', { claimId: 'c' }, 'admin', 'conflict', {
+      id: 'alreadyDone',
+      subject: 'claim',
+    })
+    world.refused('withdrawPaymentClaim', { claimId: 'c' }, 'member', 'conflict', {
+      id: 'alreadyDone',
+      subject: 'claim',
+    })
     expect(world.ledger().map((entry) => entry.id)).toEqual(['e1'])
   })
 
@@ -198,7 +216,9 @@ describe('confirming', () => {
     const world = harness()
     world.ok('addCharge', charge('fee', people.member, 2500), 'admin')
     world.ok('claimPayment', claim('c', 1000), 'member')
-    world.refused('confirmPaymentClaim', { claimId: 'c', entryId: 'fee' }, 'admin', 'conflict')
+    world.refused('confirmPaymentClaim', { claimId: 'c', entryId: 'fee' }, 'admin', 'conflict', {
+      id: 'alreadySaved',
+    })
     expect(claimRow(world, 'c')).toMatchObject({ state: 'pending' })
   })
 

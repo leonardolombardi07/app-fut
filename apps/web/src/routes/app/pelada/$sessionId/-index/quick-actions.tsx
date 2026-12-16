@@ -142,7 +142,7 @@ export function QuickActions({
       {settingUp ? <SetupSteps day={day} onOpenList={onOpenList} /> : null}
       {manages && open && !settingUp ? (
         <Link
-          to="/app/pelada/$sessionId/campo"
+          to="/app/pelada/$sessionId/ao-vivo"
           params={{ sessionId }}
           data-testid="open-board"
           className={buttonClass({ fullWidth: true, size: 'court' })}

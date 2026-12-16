@@ -42,7 +42,12 @@ export function ToastCard({ toast }: { toast: Shown }) {
                 { id: 'failure.limitedUntil' },
                 { time: format.retryTime(toast.openAt) },
               )
-            : intl.formatMessage({ id: failureOf[toast.code] })}
+            : toast.reason === undefined
+              ? intl.formatMessage({ id: failureOf[toast.code] })
+              : intl.formatMessage(
+                  { id: `refusal.${toast.reason.id}` },
+                  { subject: toast.reason.subject ?? 'other' },
+                )}
           {toast.reference === undefined ? null : (
             <span
               className="block text-xs font-normal text-text-muted tabular-nums select-all"

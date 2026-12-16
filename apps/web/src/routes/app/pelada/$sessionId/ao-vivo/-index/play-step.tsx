@@ -17,7 +17,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
 import {
   setMatchPlace,
-  setSessionRules,
+  setSessionMatchLength,
   startSessionMatch,
   coreSubject,
   daySubject,
@@ -186,7 +186,7 @@ function NextSettings({
         minutes={next.minutes === undefined ? matchMinutes : next.minutes}
         onChange={(minutes) => {
           onNext({ minutes })
-          if (!live) void setSessionRules({ sessionId: id, matchMinutes: minutes })
+          if (!live) void setSessionMatchLength({ sessionId: id, matchMinutes: minutes })
         }}
       />
       {byRule === undefined ? null : (
@@ -213,7 +213,7 @@ async function startNext(
 ): Promise<boolean> {
   const { id, matchMinutes } = day.session
   if (next.minutes !== undefined && next.minutes !== matchMinutes) {
-    const written = await setSessionRules({ sessionId: id, matchMinutes: next.minutes })
+    const written = await setSessionMatchLength({ sessionId: id, matchMinutes: next.minutes })
     if (!written) return false
   }
   return (await startSessionMatch(start)) !== undefined

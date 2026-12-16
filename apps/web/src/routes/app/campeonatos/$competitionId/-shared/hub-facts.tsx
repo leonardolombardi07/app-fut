@@ -85,7 +85,7 @@ export function HubFacts({
                   {listed.map(({ venue, courts }) => (
                     <li key={venue.id}>
                       <Link
-                        to="/app/campo/$venueId"
+                        to="/app/local/$venueId"
                         params={{ venueId: venue.id }}
                         className={cn('font-semibold hover:underline', focus)}
                       >

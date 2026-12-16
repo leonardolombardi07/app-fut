@@ -188,7 +188,7 @@ function Scoreboard({ session }: { session: Session }) {
         </h1>
         <Tooltip label={exitLabel}>
           <Link
-            to="/app/pelada/$sessionId/campo"
+            to="/app/pelada/$sessionId/ao-vivo"
             params={{ sessionId }}
             aria-label={exitLabel}
             className="inline-flex size-11 items-center justify-center rounded-full"

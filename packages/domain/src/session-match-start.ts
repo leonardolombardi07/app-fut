@@ -1,11 +1,14 @@
 import { type CommandData, type Row } from './contract'
-import { type TeamId } from './ids'
+import { type TeamId, type VenueId } from './ids'
 import { squadOf, withoutPlayers } from './lineup'
 import { sideOf } from './match'
 import { matchPlaceAt } from './place'
+import { matchTeamSize } from './play'
 import { reinforcementsOf } from './reinforcement'
 import { goalTargetOf, rotationRulesOf, type GoalTarget } from './rotation-rules'
 import { type TeamSheet } from './session'
+import { resizeTeam } from './team-formations'
+import { TeamSize } from './team-size'
 import { sessionTeamOrdinal } from './team-label'
 
 /*
@@ -16,12 +19,23 @@ import { sessionTeamOrdinal } from './team-label'
  * rows written out; whether it may start at all is the handler's to say.
  */
 
-/** The rows of one day a start reads: its session, its group, its board's teams and its games. */
+/**
+ * The rows of one day a start reads: its session, its group, its board's
+ * teams, its games, and the venues of its places (a game on another court
+ * of the day is played at that court's size, `matchTeamSize`).
+ */
 export type DayToStart = {
   session: Row<'sessions'>
   group: Row<'groups'> | undefined
   teams: readonly Row<'teams'>[]
   matches: readonly Row<'matches'>[]
+  venues: readonly Pick<Row<'venues'>, 'id' | 'courts'>[]
+}
+
+/** The venues a day's games may be played at: its own first, then those of its places. */
+export function dayVenueIds(session: Row<'sessions'>): VenueId[] {
+  const uses = (session.places ?? []).map((use) => use.venueId)
+  return [...new Set([session.venueId, ...uses])]
 }
 
 /**
@@ -48,10 +62,23 @@ export type StartWritten = {
   teams: Row<'teams'>[]
 }
 
-/** A day's game as both a start and a game entered afterwards make it: who played, where, and its sides. */
+/** The size a day's game is stamped with where it is played (`matchTeamSize`). */
+export function sessionMatchSize(
+  input: Pick<CommandData<'startSessionMatch'>, 'place'>,
+  day: Pick<DayToStart, 'session' | 'venues'>,
+): TeamSize {
+  const { session } = day
+  const place = input.place ?? matchPlaceAt(session.venueId, session.courtId)
+  return matchTeamSize(session, place, day.venues)
+}
+
+/**
+ * A day's game as both a start and a game entered afterwards make it: who
+ * played, where, at what size, and its sides.
+ */
 export function sessionMatchOf(
   input: Pick<CommandData<'startSessionMatch'>, 'matchId' | 'home' | 'away' | 'place'>,
-  day: Pick<DayToStart, 'session' | 'teams'>,
+  day: Pick<DayToStart, 'session' | 'teams' | 'venues'>,
 ): Omit<Row<'matches'>, 'status'> {
   const { session } = day
   const { home, away } = input
@@ -64,12 +91,14 @@ export function sessionMatchOf(
       .filter((team) => !board.some((row) => row.id === team.id))
       .map((team, index) => ({ id: team.id, order: last + 1 + index })),
   ]
+  const place = input.place ?? matchPlaceAt(session.venueId, session.courtId)
   return {
     id: input.matchId,
     context: {
       kind: 'session',
       sessionId: session.id,
-      place: input.place ?? matchPlaceAt(session.venueId, session.courtId),
+      place,
+      playersPerTeam: sessionMatchSize(input, day),
       sides: {
         home: sideOf(home, sessionTeamOrdinal(placed, home.id)),
         away: sideOf(away, sessionTeamOrdinal(placed, away.id)),
@@ -129,6 +158,12 @@ export function teamsAfterMix(
   }
   for (const team of [home, away]) {
     const row = now.get(team.id)
+    const size = TeamSize.safeParse(team.lineup.slots.length)
+    /* Lined up at another size, the team keeps what it kept for the size it leaves (`resizeTeam`). */
+    const kept =
+      row === undefined || !size.success || row.lineup.slots.length === size.data
+        ? row?.formations
+        : resizeTeam(row, size.data).formations
     /* A team keeps its own colours: a match's own (other shirts in a clash) never follow it back. */
     const colours = row ? row.colours : team.colours
     const avatar = row ? row.avatar : team.avatar
@@ -138,7 +173,7 @@ export function teamsAfterMix(
       ...(colours === undefined ? {} : { colours }),
       ...(avatar === undefined ? {} : { avatar }),
       /* A match plays the lineup in use; the formations kept beside it stay the team's. */
-      ...(row?.formations === undefined ? {} : { formations: row.formations }),
+      ...(kept === undefined ? {} : { formations: kept }),
       lineup: team.lineup,
       /* Reforcos the team carried stay marked while they stay in it. */
       ...(reinforcementsOf(team).length === 0 ? {} : { reinforcements: reinforcementsOf(team) }),

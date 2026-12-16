@@ -16,7 +16,7 @@ export function Photos({ venue }: { venue: Venue }) {
       title={intl.formatMessage({ id: 'venue.area.media' })}
       action={
         <Link
-          to="/app/campo/$venueId/midia"
+          to="/app/local/$venueId/midia"
           params={{ venueId: venue.id }}
           className={buttonClass({ variant: 'ghost', size: 'sm' })}
         >
@@ -29,7 +29,7 @@ export function Photos({ venue }: { venue: Venue }) {
         {media.map((item) => (
           <li key={item.id} className="min-w-0">
             <Link
-              to="/app/campo/$venueId/midia"
+              to="/app/local/$venueId/midia"
               params={{ venueId: venue.id }}
               className="block overflow-hidden rounded-xl"
             >

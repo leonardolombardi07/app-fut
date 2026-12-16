@@ -51,7 +51,7 @@ export const squad = {
   'teams.none': 'Os times ainda não saíram',
   'teams.add': 'Novo time',
   'teams.view': 'Ver times como',
-  'teams.view.pitch': 'Campo',
+  'teams.view.pitch': 'Escalação',
   'teams.play': 'Ir para o jogo',
   'teams.skip': 'Só o placar, sem escalar',
   'teams.gone':

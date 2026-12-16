@@ -175,7 +175,10 @@ describe('while the request waits', () => {
       'forbidden',
     )
     /* A claim (how a link-in guest gets an account) is the other way to take a Player: refused too. */
-    world.refused('claimProfile', { playerId: people.member }, null, 'conflict')
+    world.refused('claimProfile', { playerId: people.member }, null, 'conflict', {
+      id: 'linked',
+      subject: 'player',
+    })
   })
 })
 
@@ -458,7 +461,10 @@ describe('day 8: erasing for good', () => {
     world.refused('erasePerson', input, 'member', 'conflict')
     ask(world, 'erasure-1', [group, other])
     world.at(due)
-    world.refused('erasePerson', { ...input, erasureId: 'erasure-9' }, 'member', 'conflict')
+    world.refused('erasePerson', { ...input, erasureId: 'erasure-9' }, 'member', 'conflict', {
+      id: 'changed',
+      subject: 'erasure',
+    })
     world.refused('erasePerson', { ...input, groupIds: [other] }, 'member', 'invalid')
     world.refused('erasePerson', { ...input, photoIds: [] }, 'member', 'invalid')
     world.refused('erasePerson', input, 'admin', 'conflict')
@@ -671,13 +677,24 @@ describe('forgetting a guest (decision D)', () => {
     addZe(world)
     world.refused('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'member', 'forbidden')
     world.refused('forgetPlayer', { groupId: group, playerId: 'p-ze' }, null, 'unauthenticated')
-    world.refused('forgetPlayer', { groupId: group, playerId: people.member }, 'admin', 'conflict')
+    world.refused(
+      'forgetPlayer',
+      { groupId: group, playerId: people.member },
+      'admin',
+      'conflict',
+      {
+        id: 'linked',
+        subject: 'player',
+      },
+    )
     world.ok('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin', 'forget-ze')
     const rows = world.snapshot()
     /* The same command id again is acknowledged and changes nothing; a new one is refused. */
     world.ok('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin', 'forget-ze')
     expect(world.snapshot()).toBe(rows)
-    world.refused('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin', 'conflict')
+    world.refused('forgetPlayer', { groupId: group, playerId: 'p-ze' }, 'admin', 'conflict', {
+      id: 'alreadyDone',
+    })
   })
 
   it('is refused, writing nothing, while erasures are not open: its finish runs with them', () => {

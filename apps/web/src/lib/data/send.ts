@@ -138,9 +138,14 @@ async function deliver<Name extends CommandName>(
     return { ok: true }
   } catch (error) {
     console.error(`Command "${name}" failed`, error)
-    /* A conflict or a missing row means this client's picture is stale, so everything reloads. */
+    /*
+     * A conflict or a missing row means this client's picture is stale, so
+     * everything reloads; but not a conflict whose reason says a rule refused
+     * it while the screen is right (C30.8). An older API sends no reason.
+     */
     const stale =
-      error instanceof ApiRequestError && (error.code === 'conflict' || error.code === 'notFound')
+      error instanceof ApiRequestError &&
+      (error.code === 'notFound' || (error.code === 'conflict' && error.reason?.kind !== 'refused'))
     /*
      * A refusal wrote nothing, but what was on screen may be out of date (a
      * conflict, a row gone); with no answer it may have landed after all.
@@ -181,6 +186,11 @@ export function sendUnreported<Name extends CommandName>(
 
 /** Say that what was on screen is no longer what is stored, so the write was not sent. */
 export function reportStale(): false {
-  reportFailure(new ApiRequestError('conflict', 'It changed since'))
+  reportFailure(
+    new ApiRequestError('conflict', 'It changed since', undefined, undefined, undefined, {
+      id: 'changed',
+      kind: 'stale',
+    }),
+  )
   return false
 }

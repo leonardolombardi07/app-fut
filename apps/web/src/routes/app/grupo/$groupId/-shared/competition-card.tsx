@@ -259,7 +259,7 @@ function CardOnClock({ competition, facts, venueName, seriesName, menu }: CardPr
               {venueName === undefined || competition.venueId === undefined ? null : (
                 <Fact icon={<MapPin />}>
                   <Link
-                    to="/app/campo/$venueId"
+                    to="/app/local/$venueId"
                     params={{ venueId: competition.venueId }}
                     data-testid={`competition-${competition.id}-venue`}
                     className={factLinkClass}
