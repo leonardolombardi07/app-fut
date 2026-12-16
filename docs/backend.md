@@ -349,7 +349,8 @@ Production started on `typed`. The move of a store still on `rows`, and `move --
 `docs/operations.md`, "Moving to the typed store". While on `typed`, every write also writes
 `store_rows` in the same transaction, which is what keeps `move --back` safe. Writes the typed
 tables missed (an import) are taken in at the next catch-up (`syncTyped`). `backend.mjs verify`
-compares both sides in one snapshot.
+compares both sides in one snapshot, and only once the typed tables have caught up: behind, it
+compares nothing and says so on its first and last lines.
 
 ### What later releases remove
 
