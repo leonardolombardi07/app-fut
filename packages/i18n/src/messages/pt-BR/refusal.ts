@@ -1,18 +1,19 @@
 /*
  * Why a change was refused (C30.8), shown in the failure notice in place of
  * the code's words when the API names a reason this build knows. Calm and
- * short: what happened, then what to do. A `stale` reason has already
- * reloaded the screen, so it says to check it; a `refused` one changed
- * nothing on screen. `subject` is what it is about; `other` when unnamed.
+ * short: what happened, then what to do. A `stale` reason asks to check
+ * what is there now (a reload is tried, never promised); a `refused` one
+ * says the rule. `subject` is what it is about; `other` when unnamed.
  */
 export const refusal = {
   'refusal.changed':
-    '{subject, select, session {Alguém mudou esta pelada} match {Alguém mudou este jogo} competition {Alguém mudou este campeonato} payment {Alguém mudou este lançamento} team {Alguém mudou este time} other {Alguém mudou isso}} enquanto você olhava. A tela foi atualizada: confira e tente de novo.',
+    '{subject, select, session {Alguém mudou esta pelada} match {Alguém mudou este jogo} competition {Alguém mudou este campeonato} payment {Alguém mudou este lançamento} team {Alguém mudou este time} other {Alguém mudou isso}} enquanto você olhava. Confira e tente de novo.',
   'refusal.alreadyDone':
-    '{subject, select, claim {Este pedido já foi respondido} payment {Este lançamento já foi resolvido} invitation {Este convite já foi respondido} other {Alguém já resolveu isso}}. A tela foi atualizada.',
+    '{subject, select, claim {Este pedido já foi respondido} payment {Este lançamento já foi resolvido} invitation {Este convite já foi respondido} other {Alguém já resolveu isso}}. Confira como ficou.',
   'refusal.gone':
-    '{subject, select, match {Este jogo foi descartado} venue {Este local foi apagado} team {Este time saiu do campeonato} payment {Este lançamento foi estornado} other {Isso foi removido}}. A tela foi atualizada.',
-  'refusal.alreadySaved': 'Isso já estava salvo. A tela foi atualizada.',
+    '{subject, select, match {Este jogo foi descartado} venue {Este local foi apagado} team {Este time saiu do campeonato} payment {Este lançamento foi estornado} other {Isso foi removido}}. Confira como ficou.',
+  'refusal.alreadySaved':
+    'Isso já tinha sido enviado antes. Confira se está lá antes de enviar de novo.',
   'refusal.closed':
     '{subject, select, call {Esta convocação está fechada} poll {Esta votação já fechou} invitation {Este convite não está mais aberto} competition {As inscrições deste campeonato estão fechadas} session {Esta pelada não recebe mais respostas} other {Isso não está mais aberto}}.',
   'refusal.full':

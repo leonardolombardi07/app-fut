@@ -69,7 +69,9 @@ describe('refusal reasons', () => {
       error: { code: 'conflict', message: 'm', reason: { id: 'someday', kind: 'refused' } },
     })
     expect(newer.error.reason).toEqual({ id: 'someday', kind: 'refused' })
-    expect(knownReason(newer.error.reason)).toBeUndefined()
+    /* Shown by its kind: a rule said no, so never "it changed". */
+    expect(knownReason(newer.error.reason)).toEqual({ id: 'notNow' })
+    expect(knownReason({ id: 'someday', kind: 'stale' })).toBeUndefined()
     /* One it cannot read at all: dropped, never the whole refusal. */
     const unreadable = { code: 'conflict', message: 'm', reason: { id: 'x', kind: 'later' } }
     expect(ApiError.parse({ error: unreadable }).error).toEqual({ code: 'conflict', message: 'm' })

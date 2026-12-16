@@ -97,9 +97,14 @@ export function reasonOnWire(reason: Reason): RefusalReason {
   }
 }
 
-/** A reason this build knows, from what the API sent; `undefined` for one it does not. */
+/**
+ * A reason this build knows, from what the API sent. One it does not know
+ * falls back by its kind: a rule's refusal says so plainly (`notNow`), never
+ * that something changed; a stale one leaves the code's own words.
+ */
 export function knownReason(reason: RefusalReason | undefined): Reason | undefined {
-  if (reason === undefined || !isConflictReason(reason.id)) return undefined
+  if (reason === undefined) return undefined
+  if (!isConflictReason(reason.id)) return reason.kind === 'refused' ? { id: 'notNow' } : undefined
   const subject = refusalSubjects.find((known) => known === reason.subject)
   return { id: reason.id, ...(subject === undefined ? {} : { subject }) }
 }
