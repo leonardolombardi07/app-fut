@@ -176,9 +176,45 @@ export function mintsCodesFor(logged?: readonly string[]): boolean {
   return logged === undefined || logged.length > 0
 }
 
-/* ---------------------------------- Media ---------------------------------- */
+/* --------------------------------- Handlers --------------------------------- */
 
-const handlers: { [Name in CommandName]: Handler<Name> } = {
+/** The areas spread into `handlers`, the same list: each command must be in exactly one of them. */
+type Areas = [
+  typeof mediaHandlers,
+  typeof venuesHandlers,
+  typeof groupsHandlers,
+  typeof sessionsHandlers,
+  typeof matchesHandlers,
+  typeof championshipsHandlers,
+  typeof callsHandlers,
+  typeof trustHandlers,
+  typeof ledgerHandlers,
+]
+
+/** The commands of an area, or of any area in a union (`keyof` alone would keep only the common ones). */
+type CommandsOf<Area> = Area extends unknown ? keyof Area : never
+
+/** The commands two areas both have: a spread would let the later one win quietly. */
+type InTwoAreas<List extends unknown[]> = List extends [infer First, ...infer Rest]
+  ? Extract<keyof First, CommandsOf<Rest[number]>> | InTwoAreas<Rest>
+  : never
+
+/** Commands an area missing from `Areas` would leave out of it. */
+type InNoArea = Exclude<CommandName, CommandsOf<Areas[number]>>
+
+/**
+ * Every command's handler, checked: when a command is in two areas or in none,
+ * the type also asks for properties naming them, which `handlers` lacks, so it
+ * fails to compile and says which.
+ */
+type AllHandlers = [InTwoAreas<Areas>, InNoArea] extends [never, never]
+  ? EveryHandler
+  : EveryHandler & { commandsInTwoAreas: InTwoAreas<Areas>; commandsInNoArea: InNoArea }
+
+/** One handler for each command. */
+type EveryHandler = { [Name in CommandName]: Handler<Name> }
+
+const handlers: AllHandlers = {
   ...mediaHandlers,
   ...venuesHandlers,
   ...groupsHandlers,
