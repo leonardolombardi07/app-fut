@@ -28,7 +28,7 @@ export type Billing = z.infer<typeof Billing>
  * A Player's standing in its group (docs/design/person-player.md, section
  * 2.2): what absorbs `Membership` and its archive. Written from P2 on; a row
  * without one is of today's shape, and its membership (or archived one) says
- * it. Read only through `@repo/mocks` `standing.ts` (and its readers).
+ * it. Read only through `@repo/rules` `standing.ts` (and its readers).
  *
  * - `member`: today's membership, without its id (kept on the Player as
  *   `membershipId`) and without the group's view (on the Player).

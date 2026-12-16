@@ -8,7 +8,7 @@ import {
   UploadDeclaration,
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
-import { membershipsOf } from '../src/standing'
+import { membershipsOf } from '@repo/rules/standing'
 import { harness, ids, people, start, type Harness, type Person } from './fixture'
 
 /*

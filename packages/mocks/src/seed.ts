@@ -1,56 +1,18 @@
 import {
-  Ballot,
-  Attachment,
-  Booking,
-  Club,
-  VenueMedia,
-  Photo,
-  Media,
-  MediaFile,
-  MediaNote,
-  AttributeChange,
   overallOf,
-  Attendance,
-  Pool,
   Competition,
   calendarDay,
   addDays,
   LocalDateTime,
-  Group,
   Instant,
-  Invite,
-  LedgerEntry,
-  PaymentClaim,
-  PlayerLink,
-  LogEntry,
   Match,
   MatchEvent,
-  NextMatchPlan,
-  TeamDraft,
   type Membership,
-  NoticesSeen,
-  OpenCall,
-  PlayerAvailability,
-  Review,
-  Person as PersonRow,
-  Player,
+  type Player,
   type Playstyles,
-  PolicyOverride,
-  GroupInvitation,
   playerCodeFrom,
-  Poll,
-  CompetitionPoll,
-  Ruling,
-  Series,
-  Session,
-  SessionTally,
-  SessionTeam,
   TeamColours,
   TeamId,
-  Tie,
-  Venue,
-  VenueChange,
-  Vouch,
   arrangeLineup,
   balanceTeams,
   birthDateOf,
@@ -86,15 +48,16 @@ import {
   resourceNames,
   pollClosesAt,
 } from '@repo/domain'
-import { z } from 'zod'
+import { type z } from 'zod'
+import { Seed, type SeedInput } from '@repo/rules/store-shape'
 import { macacosIds, seedIds } from './ids'
 import { createMacacosSeed } from './macacos/seed'
 import { createMediaSeed } from './media-seed'
 import { createVenueSeed } from './venue-seed'
-import { createDb } from './db'
+import { createDb } from '@repo/rules/db'
 import { seedPeople, type SeedSomeone } from './seed-people'
-import { startOrganizerLogs, voicesOfGroupAt } from './organizers'
-import { spreadOverall, storeOveralls } from './stored-overall'
+import { startOrganizerLogs, voicesOfGroupAt } from '@repo/rules/organizers'
+import { spreadOverall, storeOveralls } from '@repo/rules/stored-overall'
 
 /*
  * One seed scenario: a Thursday pelada in Rio with history, money, a small
@@ -102,59 +65,6 @@ import { spreadOverall, storeOveralls } from './stored-overall'
  * `now`, so the same `now` always produces the same data.
  */
 
-export const Seed = z.object({
-  players: z.array(Player),
-  /* Who someone is, a Person for each account (docs/design/person-player.md, `seed-people.ts`). */
-  people: z.array(PersonRow),
-  venues: z.array(Venue),
-  venueChanges: z.array(VenueChange),
-  clubs: z.array(Club),
-  bookings: z.array(Booking),
-  venueMedia: z.array(VenueMedia),
-  groups: z.array(Group),
-  attributeChanges: z.array(AttributeChange),
-  invites: z.array(Invite),
-  sessions: z.array(Session),
-  attendances: z.array(Attendance),
-  teams: z.array(SessionTeam),
-  /* No day is seeded with something said about its next match. */
-  nextMatches: z.array(NextMatchPlan).default([]),
-  /* No day is seeded with drafts of its teams. */
-  teamDrafts: z.array(TeamDraft).default([]),
-  tallies: z.array(SessionTally),
-  ties: z.array(Tie),
-  matches: z.array(Match),
-  matchEvents: z.array(MatchEvent),
-  ledger: z.array(LedgerEntry),
-  /* Optional so a store saved before claims existed still loads. */
-  paymentClaims: z.array(PaymentClaim).default([]),
-  pools: z.array(Pool),
-  attachments: z.array(Attachment),
-  photos: z.array(Photo),
-  mediaFiles: z.array(MediaFile),
-  media: z.array(Media),
-  mediaNotes: z.array(MediaNote),
-  competitions: z.array(Competition),
-  rulings: z.array(Ruling),
-  competitionLog: z.array(LogEntry),
-  noticesSeen: z.array(NoticesSeen),
-  series: z.array(Series),
-  polls: z.array(Poll),
-  competitionPolls: z.array(CompetitionPoll),
-  vouches: z.array(Vouch),
-  openCalls: z.array(OpenCall),
-  availabilities: z.array(PlayerAvailability),
-  reviews: z.array(Review),
-  overrides: z.array(PolicyOverride),
-  /* Nobody is seeded as invited: one tap in the add-player form makes one. */
-  groupInvitations: z.array(GroupInvitation).default([]),
-  /* Nobody is seeded as linked by hand: each line comes from a link, an unlink or a join. */
-  playerLinks: z.array(PlayerLink).default([]),
-  /* Every seeded poll keeps its ballots in its array (shape 15): no ballot row. */
-  ballots: z.array(Ballot).default([]),
-})
-export type Seed = z.infer<typeof Seed>
-export type SeedInput = z.input<typeof Seed>
 
 const minute = 60_000
 const hour = 60 * minute

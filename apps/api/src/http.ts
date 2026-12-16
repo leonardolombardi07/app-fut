@@ -34,7 +34,7 @@ import {
   type QueryResponse,
   type StoredFile,
   type WroteUncut,
-} from '@repo/mocks'
+} from '@repo/rules'
 import { z } from 'zod'
 import {
   changeSeqHeader,
@@ -71,7 +71,7 @@ import {
 } from './store'
 
 /*
- * The contract's HTTP paths over the real store: the mapping of `@repo/mocks`
+ * The contract's HTTP paths over the real store: the mapping of `@repo/rules`
  * `http.ts`, except that the actor comes from the session cookie only, a
  * visitor without a session reads one public championship, and nobody writes
  * without a session.
@@ -310,7 +310,7 @@ async function publicChannelOf(
   address: string,
   from: ListenFrom,
 ): Promise<SignalChannel | undefined> {
-  const { rowsDb, visibleRows } = await import('@repo/mocks')
+  const { rowsDb, visibleRows } = await import('@repo/rules')
   const candidates =
     from === 'sql'
       ? await typedOnly(async () => (await import('./subjects')).competitionsAt(address))
@@ -341,7 +341,7 @@ async function listenerOf(
   actor: string,
   from: ListenFrom,
 ): Promise<{ scopes: string[]; channels: SignalChannel[] }> {
-  const { feedScopes, readerOf } = await import('@repo/mocks')
+  const { feedScopes, readerOf } = await import('@repo/rules')
   const reader =
     from === 'sql'
       ? await typedOnly(async () => (await import('./subjects')).listenerOf(actor))
@@ -481,7 +481,7 @@ async function readerFor(
       ? await typedOnly(async () => (await import('./subjects')).listenerOf(actor))
       : undefined
   if (reader !== undefined) return reader
-  const { readerOf } = await import('@repo/mocks')
+  const { readerOf } = await import('@repo/rules')
   return (await read((_backend, db) => readerOf(db, actor))).result
 }
 
@@ -702,7 +702,7 @@ async function rest(
     if (actor === null) return signedOut()
     const id = second
     if (method === 'GET') {
-      const { mayReadFile, readerOf } = await import('@repo/mocks')
+      const { mayReadFile, readerOf } = await import('@repo/rules')
       const at = Instant.parse(new Date().toISOString())
       const allowed = (
         await read((_backend, db) => mayReadFile(readerOf(db, actor), db, first, id, at))

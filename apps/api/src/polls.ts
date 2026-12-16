@@ -91,7 +91,7 @@ async function anyDue(actor: string, at: Instant): Promise<boolean> {
     [actor],
   )
   if (textOrNull(found[0] ?? {}, 'engine') !== 'typed') {
-    const { hasDuePolls, readerOf } = await import('@repo/mocks')
+    const { hasDuePolls, readerOf } = await import('@repo/rules')
     return (
       await read((_backend, db) => hasDuePolls(db, at, { groups: readerOf(db, actor).groups }))
     ).result
@@ -148,7 +148,7 @@ export async function closeDue(
       if (!(error instanceof NotTyped) && !(error instanceof EngineSwitched)) throw error
     }
   }
-  const { closeDuePolls, readerOf } = await import('@repo/mocks')
+  const { closeDuePolls, readerOf } = await import('@repo/rules')
   let closed = 0
   await operate((db) => {
     closed = closeDuePolls(db, at, { groups: readerOf(db, actor).groups }, openAreas().voiceCount)
@@ -158,7 +158,7 @@ export async function closeDue(
 }
 
 /*
- * What a scoped close reads (`closeReads` in @repo/mocks says the same over a
+ * What a scoped close reads (`closeReads` in @repo/rules says the same over a
  * whole store): the open polls of the groups' days, and those days. Every
  * row `closeDuePolls` reads for the groups, removed ones kept for their
  * versions.
@@ -174,7 +174,7 @@ const theirVotes = `group_id = ANY($1::text[]) AND (body #>> '{status}') = 'fini
   AND (body #>> '{voteClosedAt}') IS NULL`
 
 async function closeScoped(actor: string, at: Instant): Promise<number> {
-  const { closeDuePolls } = await import('@repo/mocks')
+  const { closeDuePolls } = await import('@repo/rules')
   const { listenerIn } = await import('./subjects')
   const { load } = await import('./scoped-load')
   const { checkMeta } = await import('./scoped-runner')

@@ -59,16 +59,16 @@ import {
   answerQueryBySubject,
   contentTagged,
   type TaggedQueryResponse,
-} from '../src/query-subjects'
-import { mockSubjectReader, mockSubjectSource, type SubjectLog } from '../src/subjects'
+} from '@repo/rules/query-subjects'
+import { mockSubjectReader, mockSubjectSource, type SubjectLog } from '@repo/rules/subjects'
 import { createSeed } from '../src/seed'
 import { seedIds } from '../src/ids'
-import { visibleRows } from '../src/deletions'
-import { closeReads, duePollIds, dueVoteIds } from '../src/poll-close'
-import { startOrganizerLogs, voicesOfGroupAt } from '../src/organizers'
-import { rowsDb } from '../src/rows-db'
-import { readerOf } from '../src/standing'
-import { createMockBackend, type OpenAreas } from '../src/backend'
+import { visibleRows } from '@repo/rules/deletions'
+import { closeReads, duePollIds, dueVoteIds } from '@repo/rules/poll-close'
+import { startOrganizerLogs, voicesOfGroupAt } from '@repo/rules/organizers'
+import { rowsDb } from '@repo/rules/rows-db'
+import { readerOf } from '@repo/rules/standing'
+import { createMockBackend, type OpenAreas } from '@repo/rules/backend'
 import { harness, ids, people, start, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*

@@ -18,7 +18,7 @@ import {
   type ApiResponse,
   type QueryResponse,
   type WroteUncut,
-} from '@repo/mocks'
+} from '@repo/rules'
 import { type Channel } from './channel'
 import { codeLookupIn, codesOver, foundByCode, spendCode } from './codes-limit'
 import { limitedMessage } from './limit'

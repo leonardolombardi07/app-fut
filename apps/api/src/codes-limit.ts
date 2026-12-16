@@ -1,5 +1,5 @@
 import { GroupId, can, codeIn } from '@repo/domain'
-import { actorFrom, standingIn } from '@repo/mocks'
+import { actorFrom, standingIn } from '@repo/rules'
 import { describeError, note, writeLine } from './context'
 import { countOne, limitsOn, peekOne } from './limit'
 import { read } from './store'

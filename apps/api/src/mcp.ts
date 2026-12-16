@@ -20,7 +20,7 @@ import {
   type ApiError,
   type CommandName,
 } from '@repo/domain'
-import { type ApiResponse, type QueryResponse } from '@repo/mocks'
+import { type ApiResponse, type QueryResponse } from '@repo/rules'
 import { z } from 'zod'
 import { applyCommand, dryRun, runQuery } from './agent'
 import { buildCommit } from './build'

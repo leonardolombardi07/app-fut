@@ -1,6 +1,6 @@
 import { Instant, PlayerId, balances, queries, unlinkNotices, type PlayerLink } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
-import { linkOfferOf } from '../src/queries'
+import { linkOfferOf } from '@repo/rules/queries'
 import { harness, ids, people, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*

@@ -27,8 +27,8 @@ pnpm workspaces and Turborepo, scope `@repo/*`.
 apps/web             TanStack Start: the pages; its server only renders and passes /api on
 apps/api             Hono: every server path, the store, sign-in, agents, migrations
 packages/domain      Zod schemas, the contract, commands, events, policies, pure logic
-packages/rules       the API's rules over a store, which the API and the mock both run
-packages/mocks       mock server (MSW), the command handlers, seed scenarios, provider simulators
+packages/rules       the command handlers and the API's rules over a store, which the API and the mock both run
+packages/mocks       mock server (MSW), seed scenarios, provider simulators
 packages/api-client  typed client and OpenAPI document, generated from the contract
 packages/i18n        ICU messages, typed ids
 packages/design-tokens
@@ -36,7 +36,7 @@ packages/config      shared TypeScript and lint settings
 ```
 
 - `@repo/domain` is pure: no framework, database, network or Node imports, no DOM or Node globals. Lint and type-check enforce it.
-- `@repo/rules` holds what the API runs over its store and the mock runs too, so the two cannot drift. Pure like the domain; it never imports `@repo/mocks`. Lint enforces both. The command handlers still live in `@repo/mocks` and move with C22.8.
+- `@repo/rules` holds what the API runs over its store and the mock runs too, so the two cannot drift. Pure like the domain; it never imports `@repo/mocks`. Lint enforces both. The command handlers live there since C22.8 step 8; the API runs no code from `@repo/mocks` but the admin seed (`SEED_ALLOWED` only).
 - Sport-free modules (identity, groups, trust, payments, notifications, venues) should import nothing soccer-specific, so they can be extracted later. Not enforced.
 - Gameplay is soccer-native: hardcoded soccer types (goal, card, goalkeeper), formats as data.
 - Web and native share logic, not components.
@@ -160,7 +160,7 @@ Rejected: an own Server-Sent Events endpoint; a sync engine for all data; Electr
 
 ## 10. The mock phase
 
-The prototype (`pnpm dev`, the default build) runs the whole app on a mock backend: Mock Service Worker handlers in `@repo/mocks` answer the contract, with delays, errors and permission denials. The contract and domain logic are exact (the API runs the same handlers over its store); mock storage, auth and sync internals are deliberately crude and not a reference.
+The prototype (`pnpm dev`, the default build) runs the whole app on a mock backend: Mock Service Worker handlers in `@repo/mocks` answer the contract through the command handlers of `@repo/rules`, with delays, errors and permission denials. The contract and domain logic are exact (the API runs the same handlers over its store); mock storage, auth and sync internals are deliberately crude and not a reference.
 
 - **One switch**, `VITE_PROTOTYPE` (on by default). Off: no mock starts, `/dev` answers 404, the app reads the real API with real sign-in. The app imports `@repo/mocks` by value only as `@repo/mocks/ids`; the rest loads through one dynamic import in `@/lib/data/backend`.
 - **A served answer is as fresh as the last time it was asked**; no screen works out a server change on the device. Signals shorten the wait.
@@ -175,7 +175,7 @@ The prototype (`pnpm dev`, the default build) runs the whole app on a mock backe
 
 ### Who reads what
 
-Four rules answer every read, in `@repo/domain` `read-rules.ts`, applied by the API to every list, subject, "since", history page, command answer and file (`@repo/mocks` `list-as-read.ts` and `subjects.ts`, which the money and trust suite runs too) and by the named queries. Nothing is read that no rule allows; there is no second mode.
+Four rules answer every read, in `@repo/domain` `read-rules.ts`, applied by the API to every list, subject, "since", history page, command answer and file (`@repo/rules` `list-as-read.ts` and `subjects.ts`, which the money and trust suite runs too) and by the named queries. Nothing is read that no rule allows; there is no second mode.
 
 1. **A group's data is read only by its members**: its days, matches, money, media, calls and its record of each player. Some only by roles: ties by `ties.view`, drafts by who may make them, everyone's payment claims by the caixa's managers, invitations by the roster's managers.
 2. **What is about you is yours**: your record in every group, your invitations, payment claims and posts, your games and events, a career in a group you left, a day played as a guest or hired keeper (the last two by query).
@@ -406,7 +406,7 @@ The architecture's open choices; everything else open is in [roadmap.md](roadmap
 
 - The Pix provider and the legal no-custody question (section 16); a KYC provider (and gov.br login).
 - The infrastructure-as-code tool and the Postgres queue library (section 14).
-- Per-scope loading for writes, with the handlers' move out of `@repo/mocks` (C22.8).
+- Per-scope loading for writes (C22.8; the handlers left `@repo/mocks` in step 8).
 - The proof of the offline day on real phones, or PowerSync (section 9).
 - Verify the items marked **Unverified**.
 
@@ -589,7 +589,7 @@ Rejected: a stored completeness flag; a per-group logging mode to judge against.
 - **Two voices** (`bestOf`): points by place; organizers' ballots averaged into one voice, the players' share growing with their ballots, never past 80%. A shared first crowns nobody. Ballots are never shown (section 10, "What the mock fakes").
 - **A day's polls close 48 hours after the later of the day's end and its finish**; an organizer may close earlier, and nothing reopens a poll.
 - **The close is written, not derived**, so every device learns it. A late vote is refused before the close is written. The server writes due closes in the request path, only for the reader's groups, idempotently (`apps/api/src/polls.ts`), since Vercel runs no worker.
-- **A ballot is a row of its own** (`ballots`, C30.11): a poll that stores no array keeps one row per voter, so two people voting at once never write the same row. A poll keeps one way, array or rows, and every vote on it is written that way. A ballot row never travels: whatever sends a poll folds its rows in first and sends the poll, cut as before (`foldingBallots` in `@repo/mocks` `subjects.ts`), and the change feed names the polls, never `ballots`. The day's and the championship's polls stay two tables beside one ballot table. Shape 16 is learned first; the release that writes it moves every array to rows (`ballotsToRows`).
+- **A ballot is a row of its own** (`ballots`, C30.11): a poll that stores no array keeps one row per voter, so two people voting at once never write the same row. A poll keeps one way, array or rows, and every vote on it is written that way. A ballot row never travels: whatever sends a poll folds its rows in first and sends the poll, cut as before (`foldingBallots` in `@repo/rules` `subjects.ts`), and the change feed names the polls, never `ballots`. The day's and the championship's polls stay two tables beside one ballot table. Shape 16 is learned first; the release that writes it moves every array to rows (`ballotsToRows`).
 - **A championship's awards' vote closes 7 days after its champion is known** (`awardVote`), or earlier by an organizer (`voteClosedAt`). For a group's championship the close by its days is written too, in the same request-path close, at the deadline itself, so it counts the organizers the group had then. A championship of no group has no reader's group to close it: its close stays read from the deadline.
 
 Rejected: Borda over the whole roster; the organizer's ranking as decisive or as display only.

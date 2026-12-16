@@ -41,7 +41,7 @@ export function pollClosesAt(poll: Pick<Poll, 'closesAt'> | undefined, session: 
 /**
  * Whether a poll of this day is due to close: the day finished and the
  * poll's deadline reached. The server writes the close (`closeDuePolls` in
- * `@repo/mocks`), so the history moves and the answers counted from it change.
+ * `@repo/rules`), so the history moves and the answers counted from it change.
  * `poll` absent: the day's poll not created yet, judged by the day alone.
  */
 export function pollOverdue(

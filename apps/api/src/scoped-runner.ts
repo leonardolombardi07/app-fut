@@ -21,7 +21,7 @@ import {
   type Pass,
   type Question,
   type ScopedCommand,
-} from '@repo/mocks'
+} from '@repo/rules'
 import { note } from './context'
 import { newEntityId } from './entity-id'
 import { answer, scopedBase, type Loaded } from './scoped-load'

@@ -13,7 +13,7 @@ import {
   type Row,
 } from '@repo/domain'
 import { z } from 'zod'
-import { type Seed } from './seed'
+import { type Seed } from './store-shape'
 
 /*
  * The mock server's storage: plain maps, saved as one JSON blob. Deliberately

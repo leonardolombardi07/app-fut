@@ -1,7 +1,7 @@
 import { AttachmentId, GroupId, Instant, PlayerId } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
-import { ownRows, type OwnRows } from '../src/own-data'
-import { mockSubjectReader, mockSubjectSource } from '../src/subjects'
+import { ownRows, type OwnRows } from '@repo/rules/own-data'
+import { mockSubjectReader, mockSubjectSource } from '@repo/rules/subjects'
 import { harness, ids, people, type Harness, type Person } from './fixture'
 
 /*

@@ -14,7 +14,7 @@ import { note } from './context'
  * once it has one (docs/design/person-player.md, from P2), else its player
  * id, or `null` for nobody. An account that has not yet named or claimed a
  * player (`account.ts`) is nobody to the API. The commands and queries
- * resolve either to a group's Player through `@repo/mocks` `standing.ts`.
+ * resolve either to a group's Player through `@repo/rules` `standing.ts`.
  */
 
 /** A signed-in account, as the server sees it. Never leaves the server whole. */

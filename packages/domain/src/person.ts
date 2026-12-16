@@ -12,7 +12,7 @@ import { Player } from './player'
  * account's standing; nothing any group said about them.
  *
  * Learned in P1, written from P2 (the row upgrade gives each account holder
- * one, with their player id as its id). Read through `@repo/mocks`
+ * one, with their player id as its id). Read through `@repo/rules`
  * `standing.ts`, never field by field.
  */
 export const Person = Player.omit({

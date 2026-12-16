@@ -9,7 +9,7 @@ import {
   type ResourceName,
   type Session,
 } from '@repo/domain'
-import { startOrganizerLogs, storeOveralls, type Db } from '@repo/mocks'
+import { startOrganizerLogs, storeOveralls, type Db } from '@repo/rules'
 
 /*
  * Row upgrades (docs/backend.md, "Migrations and rollback", rule 3): filling a
@@ -32,7 +32,7 @@ import { startOrganizerLogs, storeOveralls, type Db } from '@repo/mocks'
  * that starts writing a field (the one that raises `rowShape.writes`), never
  * to the one that only learns it.
  *
- * Written ahead, not listed (C30.11): `ballotsToRows` in @repo/mocks moves
+ * Written ahead, not listed (C30.11): `ballotsToRows` in @repo/rules moves
  * every poll's ballot array to ballot rows. The learn release ships it unrun;
  * the release that raises `rowShape.writes` to 16 appends it here, named
  * `<yyyymmdd>_ballot_rows`, with `run: ballotsToRows`.

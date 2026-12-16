@@ -16,7 +16,7 @@ import {
   idErased,
   mayAskErasure,
 } from '@repo/domain'
-import { actorFrom, linkOfferOf, membershipsOf, standingIn, type Db } from '@repo/mocks'
+import { actorFrom, linkOfferOf, membershipsOf, standingIn, type Db } from '@repo/rules'
 import { z } from 'zod'
 import {
   claimPath,

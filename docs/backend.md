@@ -29,7 +29,7 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
         |  and, for /c, /p and /og: named queries (lib/api-link/ask.ts)  |
         v                                                                v
    apps/api (Hono; app.ts)  ->  http, session, store, public-view, admin, auth, mcp
-        |                          |- rules: the handlers of @repo/mocks, run per command
+        |                          |- rules: the handlers of @repo/rules, run per command
         v                          '- contract: @repo/domain (commands, queries, wire)
    Postgres (Neon, Sao Paulo; a branch per preview; PGlite file in local development)
 ```
@@ -46,7 +46,7 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
   OAuth token ("Agents").
 - **A person's own data** (LGPD access): `GET /api/account/data` is one JSON file: the account
   (never a token or a session id), their own subject whole, and in each group, day and
-  championship the rows about them as the subjects send them to them (`ownRows` in `@repo/mocks`),
+  championship the rows about them as the subjects send them to them (`ownRows` in `@repo/rules`),
   so never what the app would not show them. A row naming them only as who did something is the
   group's; a file they uploaded is theirs. Their commands by name and time only.
 - **Realtime**: signals ("Signals") tell a page which subjects moved; the page asks "since".
@@ -291,7 +291,7 @@ person or a venue (the lock check below catches them).
   built, its shadow (`SCOPED_SHADOW=1`) and its switch (`SCOPED_WRITES=1`) both off by default
   (`docs/release-plan.md`, "Shadow" and "Switch").
 - **The read rules on every request** (architecture.md section 10): pure in `@repo/domain`
-  `read-rules.ts`, applied by `@repo/mocks` `list-as-read.ts` to every list, file and the change
+  `read-rules.ts`, applied by `@repo/rules` `list-as-read.ts` to every list, file and the change
   feed. Deny by default. Named queries answer the same rules: an id the asker may not read is
   left out as an unknown one. The operator reads everything, through `/api/admin` only.
 
@@ -306,7 +306,7 @@ Every screen reads a subject, a page of history or a named query; whole lists an
 - **Named queries** that name their subjects (`reads`) answer from one snapshot with an `ETag`, and
   `x-reads` names what they read, so a page asks again only when that moves.
 - **The same code decides in the mock and the API**: which rows a subject holds, who may open it
-  and which rows and fields travel live in `@repo/mocks` `subjects.ts`, over the mock's memory or
+  and which rows and fields travel live in `@repo/rules` `subjects.ts`, over the mock's memory or
   the SQL snapshot of `apps/api` `subjects.ts`; the money and trust suite holds them. What a
   subject's rows name (players, venues, groups) travels beside it, cut like any row.
 - **Every typed write keeps the versions** in its own transaction (`subject_heads`,
@@ -508,7 +508,7 @@ Vercel firewall rule on the **web** project, by IP, on `/api/v1/*`, is the owner
 
 Files go to **AWS S3 in sa-east-1** when `FILES_S3_*` is set, else their bytes stay in Postgres
 (`store_files`). Uploads go **straight from the browser to S3**, past a Vercel function's 4.5 MB
-request limit. Three kinds with their own checks (`@repo/mocks` `backend.ts`): `attachments`,
+request limit. Three kinds with their own checks (`@repo/rules` `backend.ts`): `attachments`,
 `photos` (a minor's is refused) and `mediaFiles`. A read needs a session and `mayReadFile` (the
 reader reads the row that describes it).
 
@@ -713,7 +713,7 @@ What is in production and where: `docs/operations.md`, "Where things are"; what 
   server `fetch` says `cors`, and the OAuth provider would answer a browser with JSON.
 - A 413 says `connection: close`: one that left its body unread poisoned the web app's connection
   pool.
-- `refuseTakenIds` (`@repo/mocks`): a command that makes a player or a membership refuses an id
+- `refuseTakenIds` (`@repo/rules`): a command that makes a player or a membership refuses an id
   that is already a row's.
 - The `postgres` pool's `max` is 5.
 

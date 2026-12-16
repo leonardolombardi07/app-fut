@@ -12,7 +12,7 @@ import {
   type PlayerId,
   type SessionId,
 } from '@repo/domain'
-import { type Facts } from '@repo/rules'
+import { type Facts } from './facts'
 import { type Db } from './db'
 import { linkedPerson, networkSubjectOf } from './person-player'
 

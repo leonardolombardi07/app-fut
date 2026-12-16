@@ -44,7 +44,7 @@ import {
   type SubjectSource,
   type TaggedQueryResponse,
   type WroteUncut,
-} from '@repo/mocks'
+} from '@repo/rules'
 import { describeError, note, writeLine } from './context'
 import { keepWorking } from './report'
 import { StoreUnavailable } from './store'
@@ -57,7 +57,7 @@ import { tables } from './typed-tables'
  * and 14): every read of one request inside one read-only snapshot, one
  * indexed query per resource, never through the instance's in-memory copy
  * (decision 11: reads leave it). What travels and to whom is decided by the
- * same code the mock runs (`answerSubjects` in `@repo/mocks`).
+ * same code the mock runs (`answerSubjects` in `@repo/rules`).
  */
 
 /** A subject read that this store cannot answer: it is not on the typed tables. */
@@ -206,7 +206,7 @@ function byContext(
   return `${column} = $1`
 }
 
-/** The ids under a tombstone, of each kind a read hides by (`Hidden` in `@repo/mocks`). */
+/** The ids under a tombstone, of each kind a read hides by (`Hidden` in `@repo/rules`). */
 /* As jsonb, read as every body is: a driver's text form of an array is never mistaken for none. */
 const tombstoneColumns = `
   (SELECT COALESCE(jsonb_agg(key), '[]') FROM groups WHERE deleted_at IS NOT NULL) AS hidden_groups,

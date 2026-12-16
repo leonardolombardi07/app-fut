@@ -6,7 +6,7 @@ import {
   type DirectUpload,
   type ResourceName,
 } from '@repo/domain'
-import { type ApiResponse, type PhotoCopy } from '@repo/mocks'
+import { type ApiResponse, type PhotoCopy } from '@repo/rules'
 import { note } from './context'
 import {
   firstBytes,

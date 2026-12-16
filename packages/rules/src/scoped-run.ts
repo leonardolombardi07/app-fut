@@ -13,14 +13,9 @@ import {
   type Row,
   type TrustProfile,
 } from '@repo/domain'
-import {
-  reachOf,
-  type BookingTarget,
-  type Facts,
-  type NetworkFact,
-  type OutsideRead,
-  type Probes,
-} from '@repo/rules'
+import { reachOf, type OutsideRead } from './scope-guard'
+import { type BookingTarget, type Probes } from './probes'
+import { type Facts, type NetworkFact } from './facts'
 import { createMockBackend, type ApiResponse, type OpenAreas } from './backend'
 import { type Db, type Deletion, type DeletionKind } from './db'
 

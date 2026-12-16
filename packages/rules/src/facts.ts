@@ -20,7 +20,7 @@ export type NetworkFact =
  * answer and never the rows behind it, so declaring it loads nothing.
  *
  * Each fact is computed with the same `@repo/domain` function the helper used.
- * Today `memoryFacts` in `@repo/mocks` answers from memory with the scans the
+ * Today `memoryFacts` in `@repo/rules` answers from memory with the scans the
  * helpers did; the scoped loader answers from a narrow query and may keep an
  * answer until the group's `scope_heads` row moves (`networkCard` is a
  * person's across groups, kept by the person and the day it is asked on).
