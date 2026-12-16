@@ -292,6 +292,36 @@ describe('what travels', () => {
     expect(keysOf('people', other)).not.toContain(people.teen)
   })
 
+  it('tells who uploaded a photo to the uploader alone (C30.17)', async () => {
+    const world = harness({ subjects: true, shared: true })
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).buffer
+    const uploaded = await world.backend.uploadPhoto(
+      { id: 'ph-guest', playerId: people.guest, contentType: 'image/jpeg', bytes },
+      people.admin,
+    )
+    expect(uploaded).toEqual({ status: 204 })
+    world.ok('updatePlayer', { playerId: people.guest, photo: 'ph-guest' }, 'admin')
+    /* Stored as the uploader's Person, which the server keeps. */
+    expect(world.db.get('photos', 'ph-guest')?.uploadedBy).toBe(people.admin)
+    function photoOf(answer: SubjectsAnswer) {
+      const rows = [
+        ...answer.subjects.flatMap((one) => (one.kind === 'whole' ? (one.rows.photos ?? []) : [])),
+        ...(answer.named.photos ?? []),
+      ]
+      return rows.find((row) => rowKey('photos', row as never) === 'ph-guest')
+    }
+    expect(photoOf(await read(world, 'admin', [{ key: core }]))).toMatchObject({
+      uploadedBy: people.admin,
+    })
+    for (const as of ['member', 'guest', 'monthly'] as const) {
+      const seen = photoOf(await read(world, as, [{ key: core }]))
+      expect(seen, as).toMatchObject({ id: 'ph-guest', uploadedBy: people.guest })
+    }
+    /* Someone of another group reads no photo of ours, and no one's Person through one. */
+    const other = await read(world, 'otherAdmin', [{ key: `core:${ids.otherGroup}` }])
+    expect(JSON.stringify(other)).not.toContain(`"uploadedBy":"${people.admin}"`)
+  })
+
   it('shows a Player the same made on the device from what a subject sends as made before the cut (C27.17)', () => {
     const world = harness({ subjects: true, shared: true })
     const at = Instant.parse(world.now().toISOString())

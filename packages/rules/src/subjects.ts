@@ -21,6 +21,7 @@ import {
   groupAsRead,
   hiredDays,
   personAsRead,
+  photoAsRead,
   placementOf,
   playerAsRead,
   pollAsRead,
@@ -276,6 +277,9 @@ function cut(
   }
   if (resource === 'groups') {
     return (rows as Row<'groups'>[]).map((row) => groupAsRead(reader.rules, row))
+  }
+  if (resource === 'photos') {
+    return (rows as Row<'photos'>[]).map((row) => photoAsRead(reader.rules, row))
   }
   /* What the court cost is is the group's money: an outsider playing the day reads it as none. */
   if (resource === 'sessions') {
