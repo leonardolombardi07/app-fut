@@ -364,7 +364,7 @@ function OfferRow({
         )}
         {venue === undefined ? null : (
           <Link
-            to="/app/campo/$venueId"
+            to="/app/local/$venueId"
             params={{ venueId: venue.venueId }}
             className="text-sm font-semibold underline-offset-4 hover:underline"
           >

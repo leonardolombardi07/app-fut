@@ -151,7 +151,7 @@ const appCards: readonly (readonly [RegExp, CardName])[] = [
   [/^\/app\/(pelada|grupo|campeonatos)\/[^/]+\/caixa(\/|$)/, 'ledger'],
   [/^\/app\/pelada\/[^/]+\/(placar|partidas\/[^/]+)(\/|$)/, 'scoreboard'],
   [/^\/app\/pelada\/[^/]+\/resenha(\/|$)/, 'recap'],
-  [/^\/app\/(pelada|campeonatos|campo)\/[^/]+\/midia(\/|$)/, 'media'],
+  [/^\/app\/(pelada|campeonatos|local|campo)\/[^/]+\/midia(\/|$)/, 'media'],
   [/^\/app\/pelada\/[^/]+\/goleiro(\/|$)/, 'keeper'],
   [/^\/app\/pelada\/[^/]+\/estatisticas(\/|$)/, 'stats'],
   [/^\/app\/pelada\//, 'session'],
@@ -165,7 +165,7 @@ const appCards: readonly (readonly [RegExp, CardName])[] = [
   [/^\/app\/campeonatos\/[^/]+\/(disciplina|regras|formato|times|jogadores)(\/|$)/, 'teams'],
   /* Not the form that makes one: nothing of a championship is there yet. */
   [/^\/app\/(campeonatos|ligas)\/(?!novo(\/|$))[^/]+/, 'competition'],
-  [/^\/app\/campo\//, 'venue'],
+  [/^\/app\/(local|campo)\//, 'venue'],
   [/^\/app\/goleiro(\/|$)/, 'keeper'],
   [/^\/app\/descobrir(\/|$)/, 'discover'],
   [/^\/app\/jogador\//, 'player'],

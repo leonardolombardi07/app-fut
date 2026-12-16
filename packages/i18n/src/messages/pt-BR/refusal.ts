@@ -42,7 +42,8 @@ export const refusal = {
     'Os dois perfis estiveram na mesma pelada. Corrija a presença desse dia antes de juntá-los.',
   'refusal.declinedRecently':
     'Esta pessoa recusou um convite há pouco tempo. Espere um pouco antes de convidar de novo.',
-  'refusal.matchOpen': 'Ainda há um jogo em andamento. Encerre o jogo antes de encerrar a pelada.',
+  'refusal.matchOpen':
+    'Ainda há uma partida em andamento. Encerre a partida antes de encerrar a pelada.',
   'refusal.onTeam': 'Este jogador está num time. Tire-o do time antes.',
   'refusal.needsPlayers': 'Os dois times precisam de jogadores antes de o jogo começar.',
   'refusal.notNow':

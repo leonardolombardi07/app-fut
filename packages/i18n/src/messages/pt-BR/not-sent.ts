@@ -38,7 +38,7 @@ export const notSent = {
   'notSent.command.restoreTeamDraft': 'Volta de um rascunho de times',
   'notSent.command.setAttributes': 'Atributos de um jogador',
   'notSent.command.setPlaystyles': 'Estilos de jogo de um jogador',
-  'notSent.command.startSessionMatch': 'Começo de um jogo',
+  'notSent.command.startSessionMatch': 'Começo de uma partida',
   'notSent.command.finishMatch': 'Fim de um jogo',
   'notSent.command.reopenMatch': 'Volta a um jogo encerrado',
   'notSent.command.changeCompetitionPlayers': 'Inscritos no campeonato',

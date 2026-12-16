@@ -119,7 +119,7 @@ export const network = {
   'venue.new.title': 'Cadastrar local',
   'venue.new.description':
     'Só o essencial. Horário, estrutura e contato ficam na página do local, que outros grupos também veem.',
-  'venue.new.required': 'Preencha este campo.',
+  'venue.new.required': 'Preencha aqui.',
   'venue.new.courtName': 'Campo 1',
   'venue.new.submit': 'Cadastrar',
   'venue.groups': 'Quem joga aqui',

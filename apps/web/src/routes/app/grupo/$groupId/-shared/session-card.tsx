@@ -186,7 +186,7 @@ export function SessionCard({
                 {venueName === undefined ? null : (
                   <Fact icon={<MapPin />}>
                     <Link
-                      to="/app/campo/$venueId"
+                      to="/app/local/$venueId"
                       params={{ venueId: session.venueId }}
                       data-testid={`session-${session.id}-venue`}
                       className={factLinkClass}

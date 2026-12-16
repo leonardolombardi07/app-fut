@@ -186,7 +186,7 @@ function AppLayout() {
 
 /* The session-day board, the scoreboard and a player's retrospective own the whole screen. */
 function isImmersive(pathname: string): boolean {
-  return /\/(campo|placar|retrospectiva)$/.test(pathname)
+  return /\/(ao-vivo|placar|retrospectiva)$/.test(pathname)
 }
 
 /**

@@ -331,14 +331,16 @@ A change is done when `pnpm check:branch` passes on its branch (`pnpm check` on 
 | `Ledger`, `LedgerEntry` | The caixa: a track-only record of fees, expenses and payments |
 | `Party` | Who money moves between: a player or the group's `pot` |
 | `Pool` | Rateio: a named set of people who share expenses apart from the pot |
-| `Person` | Who someone with an account is, the same in every group. The actor of every command |
+| `Person` | Who someone with an account is, the same in every group. The actor of every command. Some fields named for a Player hold a Person's id: a call's applications and a championship's team applications (`playerId`), an availability (`playerId`), a venue's `addedBy`, a club's `managers`, and the inputs `inviteToCall`, `decideApplication`, `withdrawApplication`, `addClubManager`, `removeClubManager` and `inviteToGroup` (`playerId`; its `linkPlayerId` is a Player). Renaming them, inputs and stored rows together, is open work |
 | `Player` | How one group sees and records someone: holds the membership (`standing`), may be linked to a Person (`playerIn`) |
 | `Group` | People who play together. No format or team size: those are its court's |
 | `Membership` | A member Player's standing, derived (`membershipsOf`), never stored |
 | `EntryRule` | An entry policy: a rule tree of trust requirements for a context |
 | `Invite` | A limited-use, expiring link carrying its own requirements |
 | `GroupInvitation` | A group asking an account holder to join |
-| `Match` | The shared atom produced by sessions and championships |
+| `Match` | The shared atom produced by sessions and championships: a *partida* of a pelada, a *jogo* of a championship |
+| `Competition` | A championship (a *campeonato* in the UI). Commands say `...Competition...`; the queries agents ask keep `championship` (`championship`, `groupOverview.championships`), since a query offered to agents is never renamed. Its subject is stored as `cup:<competition>` and stays so |
+| Game | A championship's fixture: a match row planned (who, when, where) before it is played. Some names still say game for a played match (`goalsPerGame`, the `games` counts): read them as matches |
 | `SessionTeam` | A team of the day and who is in it now. The present |
 | `BoardTeam` | A team as the board stores it |
 | `MatchSide` | A team as it lined up for one match, copied into the match. The past |
@@ -363,7 +365,7 @@ A change is done when `pnpm check:branch` passes on its branch (`pnpm check` on 
 | `Playstyle` | What a player is known for in a group (habilidades); feeds nothing |
 | `Tie` | An organizer's "play together" or "keep apart" about two players (afinidade) |
 | `Venue` | A place with courts (a local in the UI), shared by every group that plays there |
-| `Court` | One court of a venue (a campo in the UI) |
+| `Court` | One court of a venue: the only thing *campo* names on screen, besides the format (futebol de campo) and "em campo". The day's live screen is *ao vivo* (`/app/pelada/<id>/ao-vivo`) |
 | `Play` | What is played somewhere: format and team size, read from a court |
 | `UsualSlot` | One of a group's usual days (dia de jogo); the first is the main one |
 | `Club` | The business that runs a claimed venue; its managers are accounts |
@@ -708,7 +710,7 @@ Rejected: a group format overriding the court's (two places for one fact); a for
 
 ### Venues are shared, so edits are accountable
 
-- A venue (a *local* in the UI; addresses stay `/app/campo/...`) has courts, address, location, time zone, opening hours (empty is "not known", never "closed"), amenities, contact and a claim by a club.
+- A venue (a *local* in the UI, at `/app/local/...`; the old `/app/campo/...` addresses redirect for good) has courts, address, location, time zone, opening hours (empty is "not known", never "closed"), amenities, contact and a claim by a club.
 - **Who edits** (`mayEditVenue`): once claimed, its club's managers (section 25); until then whoever added it and an admin of any group with a usual day there. Anyone signed in may create one. Every edit is logged and shown on the venue page. A venue keeps at least one court.
 - The venue never shows a group's members or money.
 
@@ -774,7 +776,7 @@ Rejected: media as attachments on match events (only organizers write the log, a
 
 For later; bookings stay closed in production until their area is opened (section 10). The design in force:
 
-- No venue area's address ends in `/campo` or `/placar` (the shell's immersive session screens).
+- No venue area's address ends in `/ao-vivo` or `/placar` (the shell's immersive session screens).
 - **Managers are the club**: a club has at least one manager, each an account; staff are not accounts. `managesVenue` and `mayEditVenue` are the rules.
 - **A price is a projection** of the venue's hourly price list (`priceOf`); any minute no line covers makes it `null`: to be agreed, never guessed or zero.
 

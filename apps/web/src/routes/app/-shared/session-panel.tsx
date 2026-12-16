@@ -65,7 +65,7 @@ export function SessionSummary({
             <>
               {dot}
               <Link
-                to="/app/campo/$venueId"
+                to="/app/local/$venueId"
                 params={{ venueId: venue.id }}
                 data-testid="venue-link"
                 className="underline underline-offset-4"
@@ -175,11 +175,9 @@ export function AnswerPanel({
 
   function answer(value: 'in' | 'out') {
     setSending(value)
-    void answerSession({ sessionId: session.id, playerId: viewerId, answer: value }).finally(
-      () => {
-        setSending(null)
-      },
-    )
+    void answerSession({ sessionId: session.id, playerId: viewerId, answer: value }).finally(() => {
+      setSending(null)
+    })
   }
 
   if (place.status === 'confirmed' || place.status === 'waitlisted') {

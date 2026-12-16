@@ -176,7 +176,7 @@ function Teams({ session }: { session: Session }) {
             operates
               ? () => {
                   void navigate({
-                    to: '/app/pelada/$sessionId/campo',
+                    to: '/app/pelada/$sessionId/ao-vivo',
                     params: { sessionId: session.id },
                   })
                 }

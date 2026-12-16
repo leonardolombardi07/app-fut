@@ -69,7 +69,8 @@ export const pelada = {
   'teamsDay.next.ifWins': 'se ganhar',
   'teamsDay.next.place': 'vaga',
   'teamsDay.shirts': 'Time',
-  'teamsDay.shirt.games': '{count, plural, =0 {ainda não jogou} one {# jogo} other {# jogos}}',
+  'teamsDay.shirt.games':
+    '{count, plural, =0 {ainda não jogou} one {# partida} other {# partidas}}',
   'teamsDay.shirt.record': '{won}V {drawn}E {lost}D',
   'teamsDay.keep': 'Guardar como time',
   'teamsDay.side.more': 'Mais sobre {team}',
@@ -148,7 +149,8 @@ export const pelada = {
 
   'session.howWasIt.finish': 'Encerrar pelada',
   'session.reopen': 'Reabrir pelada',
-  'session.reopen.hint': 'Para lançar ou corrigir partidas. Encerrar de novo não lança o campo duas vezes.',
+  'session.reopen.hint':
+    'Para lançar ou corrigir partidas. Encerrar de novo não lança o campo duas vezes.',
   'session.reinstate': 'Reativar pelada',
   'session.reinstate.hint': 'Volta para a agenda com as respostas que já tinha.',
 
@@ -217,13 +219,13 @@ export const pelada = {
   'rules.cancel.hint': 'Quem confirmou é avisado na hora. A pelada fica na lista, como cancelada.',
   'rules.delete.hint':
     'Tira a pelada e o que foi registrado nela. Não dá se ela já tem dinheiro no caixa.',
-  'rules.description': 'Valem para esta pelada. Dá para mudar até durante o jogo.',
+  'rules.description': 'Valem para esta pelada. Dá para mudar até durante a pelada.',
   'rules.size': 'Jogadores por time',
   'rules.size.hint': 'É o padrão do dia. Cada time pode jogar com mais ou menos.',
   'rules.timed': 'Partida com tempo',
   'rules.minutes': 'Minutos',
   'rules.defaults':
-    'São o padrão desta pelada: uma partida pode ter outro tempo e um time pode jogar com mais ou menos gente. Dá para mudar até durante o jogo.',
+    'São o padrão desta pelada: uma partida pode ter outro tempo e um time pode jogar com mais ou menos gente. Dá para mudar até durante a pelada.',
   'rules.minutes.default': 'Minutos por partida (padrão)',
   'rules.size.default': 'Jogadores por time (padrão)',
   'rules.size.apart':
@@ -233,7 +235,7 @@ export const pelada = {
   'rules.timed.help':
     'Ligado, cada partida tem uma duração padrão. Desligado, a partida não tem tempo e termina quando for encerrada. Para acabar a partida por gols, use "Partida acaba por gols" no Rodízio: com tempo, vale o que vier primeiro.',
   'rules.minutes.help':
-    'É a duração padrão das partidas desta pelada. Uma partida pode ter outro tempo, e dá para mudar até durante o jogo.',
+    'É a duração padrão das partidas desta pelada. Uma partida pode ter outro tempo, e dá para mudar até durante a pelada.',
   'rules.capacity.limited.help':
     'Ligado, quem confirmar depois que as vagas acabarem entra na espera. Desligado, todo mundo que confirmar joga.',
   'rules.capacity.help':
@@ -274,8 +276,8 @@ export const pelada = {
   'day.stat.wins': 'Vitórias do dia',
   'day.stat.cards': 'Cartões do dia',
   'day.stat.minutes': 'Minutos em campo',
-  'day.stat.goalsPerGame': 'Gols por jogo de cada um',
-  'day.stat.games': 'Jogos de cada um',
+  'day.stat.goalsPerGame': 'Gols por partida de cada um',
+  'day.stat.games': 'Partidas de cada um',
   'day.stat.draws': 'Empates do dia',
   'day.stat.yellow': 'Amarelos do dia',
   'day.stat.red': 'Vermelhos do dia',
@@ -288,10 +290,10 @@ export const pelada = {
   'day.stat.kicksMissed': 'Pênaltis perdidos (disputa)',
   'day.stat.kickSaves': 'Defesas nos pênaltis',
   'day.shootouts': 'Decididas nos pênaltis',
-  'day.row.minutes': '{minutes} min em {games, plural, one {# jogo} other {# jogos}}',
+  'day.row.minutes': '{minutes} min em {games, plural, one {# partida} other {# partidas}}',
   'day.row.goalsPerGame':
-    '{rate} por jogo ({goals, plural, one {# gol} other {# gols}} em {games, plural, one {# jogo} other {# jogos}})',
-  'day.row.games': '{count, plural, one {# jogo} other {# jogos}}',
+    '{rate} por partida ({goals, plural, one {# gol} other {# gols}} em {games, plural, one {# partida} other {# partidas}})',
+  'day.row.games': '{count, plural, one {# partida} other {# partidas}}',
   'day.row.draws': '{count, plural, one {# empate} other {# empates}}',
   'day.row.penalties': '{count, plural, one {# gol de pênalti} other {# gols de pênalti}}',
   'day.row.penaltiesMissed': '{count, plural, one {# pênalti perdido} other {# pênaltis perdidos}}',
@@ -304,7 +306,7 @@ export const pelada = {
   'day.row.kickSaves': '{count, plural, one {# cobrança defendida} other {# cobranças defendidas}}',
   'day.row.assists': '{count, plural, one {# assistência} other {# assistências}}',
   'day.row.wins':
-    '{won, plural, =0 {Nenhuma vitória} one {# vitória} other {# vitórias}} em {games, plural, one {# jogo} other {# jogos}}',
+    '{won, plural, =0 {Nenhuma vitória} one {# vitória} other {# vitórias}} em {games, plural, one {# partida} other {# partidas}}',
   'day.row.yellow': '{count, plural, one {# amarelo} other {# amarelos}}',
   'day.row.red': '{count, plural, one {# vermelho} other {# vermelhos}}',
   'day.more': '{count, plural, one {Ver mais # jogador} other {Ver mais # jogadores}}',
@@ -318,7 +320,7 @@ export const pelada = {
   'matches.title': 'Partidas',
   'matches.empty': 'Nenhuma partida registrada',
   'matches.empty.hint':
-    'Registre cada jogo em Nova partida. Se não der, o total de gols do dia já conta.',
+    'Registre cada partida em Nova partida. Se não der, o total de gols do dia já conta.',
   'matches.number': 'Partida',
   'matches.live': 'Rolando',
   'matches.finished': 'Fim',
@@ -329,7 +331,7 @@ export const pelada = {
   'matches.way.tally': 'Só os gols do dia',
   'matches.way.tally.hint': 'O total e, se quiser, quem fez.',
   'matches.way.result': 'Placar de uma partida',
-  'matches.way.result.hint': 'Depois do jogo. Autor e escalação são opcionais.',
+  'matches.way.result.hint': 'Depois da partida. Autor e escalação são opcionais.',
   'matches.way.match': 'Nova partida',
   'matches.way.match.hint': 'Escolha os times e registre lances, minutos e o resto na partida.',
   'matches.way.event': 'Lance de uma partida',

@@ -112,7 +112,7 @@ export function CallDetails({
 
       {labels.venue === undefined ? null : (
         <Link
-          to="/app/campo/$venueId"
+          to="/app/local/$venueId"
           params={{ venueId: labels.venue.id }}
           className={buttonClass({ variant: 'ghost', size: 'sm' })}
         >

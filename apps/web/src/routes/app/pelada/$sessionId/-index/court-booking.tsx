@@ -22,7 +22,7 @@ export function CourtBooking({ session }: { session: Session }) {
   if (!booking) {
     return (
       <Link
-        to="/app/campo/$venueId/agenda"
+        to="/app/local/$venueId/agenda"
         params={{ venueId: venue.id }}
         search={{ sessao: session.id }}
         className={link}
@@ -35,7 +35,7 @@ export function CourtBooking({ session }: { session: Session }) {
   }
   return (
     <Link
-      to="/app/campo/$venueId/agenda"
+      to="/app/local/$venueId/agenda"
       params={{ venueId: venue.id }}
       search={{ dia: calendarDay(Date.parse(booking.startsAt), venue.timeZone), ver: 'dia' }}
       className={link}

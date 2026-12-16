@@ -4,42 +4,42 @@
  * person, never a ranking.
  */
 export const history = {
-  'matchHistory.view': 'Resumo ou jogos',
+  'matchHistory.view': 'Resumo ou partidas',
   'matchHistory.view.summary': 'Resumo',
-  'matchHistory.view.games': 'Jogos',
+  'matchHistory.view.games': 'Partidas',
 
-  'matchHistory.filter': 'Filtrar os jogos',
+  'matchHistory.filter': 'Filtrar as partidas',
   'matchHistory.filter.all': 'Todos',
   'matchHistory.filter.won': 'Vitórias',
   'matchHistory.filter.drawn': 'Empates',
   'matchHistory.filter.lost': 'Derrotas',
   'matchHistory.filter.scored': 'Com gol',
   'matchHistory.filter.assisted': 'Com assistência',
-  'matchHistory.filter.empty': 'Nenhum jogo com este filtro',
-  'matchHistory.filter.clear': 'Ver todos os jogos',
+  'matchHistory.filter.empty': 'Nenhuma partida com este filtro',
+  'matchHistory.filter.clear': 'Ver todas as partidas',
   'matchHistory.summary':
-    '{days, plural, one {# dia de pelada} other {# dias de pelada}} · {games, plural, =0 {nenhum jogo com escalação} one {# jogo} other {# jogos}}',
+    '{days, plural, one {# dia de pelada} other {# dias de pelada}} · {games, plural, =0 {nenhuma partida com escalação} one {# partida} other {# partidas}}',
   'matchHistory.empty': 'Nenhuma partida finalizada ainda',
   'matchHistory.empty.hint':
     'As partidas aparecem aqui quando terminam, com o dia em que foram jogadas.',
 
   'matchHistory.day.session': 'Pelada',
   'matchHistory.day.undated': 'Sem data',
-  'matchHistory.day.games': '{count, plural, one {# jogo} other {# jogos}} de {total}',
+  'matchHistory.day.games': '{count, plural, one {# partida} other {# partidas}} de {total}',
   'matchHistory.day.bothSides':
     '{count, plural, one {# deles pelos dois lados} other {# deles pelos dois lados}}',
   'matchHistory.day.goals': '{count, plural, one {# gol} other {# gols}}',
   'matchHistory.day.assists': '{count, plural, one {# assistência} other {# assistências}}',
   /* A day known by the presence list or by the day's total: nothing says which matches. */
-  'matchHistory.day.noMatches': 'Presença registrada, sem os jogos de quem jogou.',
-  'matchHistory.day.totalOnly': 'Gols do total do dia: a pelada não registrou em quais jogos.',
+  'matchHistory.day.noMatches': 'Presença registrada, sem as partidas de quem jogou.',
+  'matchHistory.day.totalOnly': 'Gols do total do dia: a pelada não registrou em quais partidas.',
   'matchHistory.day.open.session': 'Abrir a pelada',
   'matchHistory.day.open.competition': 'Ver o campeonato',
 
-  'matchHistory.match.open': 'Abrir o jogo: {home} {homeGoals} x {awayGoals} {away}',
+  'matchHistory.match.open': 'Abrir a partida: {home} {homeGoals} x {awayGoals} {away}',
   'matchHistory.match.noLineup': 'Sem escalação',
   'matchHistory.match.noLineup.hint':
-    'O jogo cita o jogador, mas sem escalação não conta como jogo.',
+    'A partida cita o jogador, mas sem escalação não conta como partida.',
   'matchHistory.match.goals': '{count, plural, one {# gol} other {# gols}}',
   'matchHistory.match.assists': '{count, plural, one {# assistência} other {# assistências}}',
   'matchHistory.match.ownGoals': '{count, plural, one {# gol contra} other {# gols contra}}',
@@ -49,9 +49,9 @@ export const history = {
   'matchHistory.result.drawn': 'Empate',
   'matchHistory.result.lost': 'Derrota',
 
-  'matchHistory.recent.title': 'Últimos jogos',
+  'matchHistory.recent.title': 'Últimas partidas',
   'matchHistory.recent.all': 'Ver todos',
-  'matchHistory.recent.none': 'Nenhum jogo com escalação neste período.',
+  'matchHistory.recent.none': 'Nenhuma partida com escalação neste período.',
 
   'career.title': 'Suas estatísticas',
   'career.tabs': 'Visões das suas estatísticas',

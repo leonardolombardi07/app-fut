@@ -3,7 +3,7 @@ import { pageHead } from '@/lib/head'
 import { VenueScreen } from '../-shared/venue-screen'
 import { Gallery } from './-index/gallery'
 
-export const Route = createFileRoute('/app/campo/$venueId/midia/')({
+export const Route = createFileRoute('/app/local/$venueId/midia/')({
   head: () => pageHead({ title: 'meta.venue.media.title' }),
   component: MediaScreen,
 })

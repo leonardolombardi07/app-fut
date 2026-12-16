@@ -43,7 +43,7 @@ const AgendaSearch = z.object({
   sessao: SessionId.optional().catch(undefined),
 })
 
-export const Route = createFileRoute('/app/campo/$venueId/agenda/')({
+export const Route = createFileRoute('/app/local/$venueId/agenda/')({
   validateSearch: AgendaSearch,
   /* Hidden, the tab names only the venue: a build-time constant, so the first script keeps one id. */
   head: () => pageHead({ title: bookingsShown ? 'meta.venue.agenda.title' : 'meta.venue.title' }),

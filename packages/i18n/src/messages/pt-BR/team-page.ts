@@ -34,7 +34,7 @@ export const teamPage = {
   'positionFit.count':
     '{count, plural, =0 {Nada a ver} one {# ponto a ver} other {# pontos a ver}}',
   'positionFit.none': 'Todo mundo está na posição em que costuma jogar.',
-  'positionFit.hint': 'Toque em alguém no campo para ver o que vale para essa pessoa.',
+  'positionFit.hint': 'Toque em alguém na escalação para ver o que vale para essa pessoa.',
   'positionFit.main': '{name} está na posição principal ({position}).',
   'positionFit.other':
     '{name} está de {position}, uma das posições em que joga (a principal é {main}).',

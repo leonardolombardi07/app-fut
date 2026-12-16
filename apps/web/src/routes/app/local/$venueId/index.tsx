@@ -15,7 +15,7 @@ import { Place } from './-index/place'
 import { Today } from './-index/today'
 
 /* One page every group that plays there shares (architecture.md 21). */
-export const Route = createFileRoute('/app/campo/$venueId/')({
+export const Route = createFileRoute('/app/local/$venueId/')({
   head: () => pageHead({ title: 'meta.venue.title' }),
   component: OverviewScreen,
 })

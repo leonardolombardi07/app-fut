@@ -102,7 +102,7 @@ function Matches({ session }: { session: Session }) {
                 <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
                   {runsLive ? (
                     <Link
-                      to="/app/pelada/$sessionId/campo"
+                      to="/app/pelada/$sessionId/ao-vivo"
                       params={{ sessionId: session.id }}
                       data-testid="way-live"
                       className={shortcutClass}
