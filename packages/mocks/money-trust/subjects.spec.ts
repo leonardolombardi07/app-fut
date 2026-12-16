@@ -67,6 +67,7 @@ import { visibleRows } from '@repo/rules/deletions'
 import { closeReads, duePollIds, dueVoteIds } from '@repo/rules/poll-close'
 import { startOrganizerLogs, voicesOfGroupAt } from '@repo/rules/organizers'
 import { rowsDb } from '@repo/rules/rows-db'
+import { pollWithBallots } from '@repo/rules/ballots'
 import { readerOf } from '@repo/rules/standing'
 import { createMockBackend, type OpenAreas } from '@repo/rules/backend'
 import { harness, ids, people, start, subjectEpoch, type Harness, type Person } from './fixture'
@@ -3588,7 +3589,7 @@ describe('group facts by subject', () => {
         voter,
       )
     }
-    const poll = world.db.get('polls', 'poll-1')
+    const poll = heldPoll(world.db, 'poll-1')
     if (poll === undefined) throw new Error('The day has no poll')
     world.db.put('polls', { ...poll, status: 'closed' })
     const names: StageNames = {
@@ -3882,7 +3883,7 @@ describe('a day poll closes by itself (C25.15)', () => {
       world.refused('closePoll', { pollId: 'poll-z' }, as, 'forbidden')
     }
     world.ok('closePoll', { pollId: 'poll-z' }, 'admin')
-    expect(world.db.get('polls', 'poll-z')?.status).toBe('closed')
+    expect(heldPoll(world.db, 'poll-z')?.status).toBe('closed')
     /* Closing it again changes nothing. */
     const before = world.snapshot()
     world.ok('closePoll', { pollId: 'poll-z' }, 'admin')
@@ -3904,7 +3905,7 @@ describe('a day poll closes by itself (C25.15)', () => {
       'dropIn',
     )
     world.at(deadline)
-    expect(world.db.get('polls', 'poll-z')?.status).toBe('open')
+    expect(heldPoll(world.db, 'poll-z')?.status).toBe('open')
     world.refused(
       'submitBallot',
       { sessionId: ids.live, pollId: 'poll-z', ranking: [people.member] },
@@ -3923,7 +3924,7 @@ describe('a day poll closes by itself (C25.15)', () => {
     expect((await stats(world, tag)).status).toBe(304)
     world.at(deadline)
     expect(world.backend.closeDuePolls(people.admin)).toBe(1)
-    expect(world.db.get('polls', 'poll-z')?.status).toBe('closed')
+    expect(heldPoll(world.db, 'poll-z')?.status).toBe('closed')
     const moved = await stats(world, tag)
     expect(moved.status).toBe(200)
     expect(crownsOf(moved)).toBe(1)
@@ -3946,7 +3947,7 @@ describe('a day poll closes by itself (C25.15)', () => {
       expect(world.backend.closeDuePolls(people[as]), as).toBe(0)
     }
     expect(world.snapshot()).toBe(untouched)
-    expect(world.db.get('polls', 'poll-z')?.status).toBe('open')
+    expect(heldPoll(world.db, 'poll-z')?.status).toBe('open')
     /* A member of the group closes it; the next request, racing or not, finds it closed and writes nothing. */
     expect(world.backend.closeDuePolls(people.member)).toBe(1)
     const closed = world.snapshot()
@@ -4016,7 +4017,7 @@ describe('a day poll closes by itself (C25.15)', () => {
 
   it("closes a poll with a stored deadline at it, not at the day's", () => {
     const world = voted()
-    const poll = world.db.get('polls', 'poll-z')
+    const poll = heldPoll(world.db, 'poll-z')
     if (poll === undefined) throw new Error('The day has no poll')
     /* As a later release stores it: finished on the 13th, 48 hours on. */
     world.db.put('polls', { ...poll, closesAt: Instant.parse('2026-12-15T10:00:00.000Z') })
@@ -4060,7 +4061,7 @@ describe('a day poll closes by itself (C25.15)', () => {
   it("moves an open poll's deadline with the day's times, and never reopens a closed one", () => {
     const world = voted()
     /* A poll opened before deadlines were stored: its deadline is its day's. */
-    const opened = world.db.get('polls', 'poll-z')
+    const opened = heldPoll(world.db, 'poll-z')
     if (opened === undefined) throw new Error('The day has no poll')
     world.db.put('polls', { ...opened, closesAt: undefined })
     /* Two hours long: it ends at midnight, so its poll closes two hours later than before. */
@@ -4092,7 +4093,7 @@ describe('a day poll closes by itself (C25.15)', () => {
       },
       'admin',
     )
-    expect(world.db.get('polls', 'poll-z')?.status).toBe('closed')
+    expect(heldPoll(world.db, 'poll-z')?.status).toBe('closed')
     world.refused(
       'submitBallot',
       { sessionId: ids.live, pollId: 'poll-z', ranking: [people.member] },
@@ -4109,7 +4110,7 @@ describe('a day poll closes by itself (C25.15)', () => {
       { sessionId: ids.live, pollId: 'poll-late', courtEntryId: 'court-late' },
       'admin',
     )
-    const poll = world.db.get('polls', 'poll-late')
+    const poll = heldPoll(world.db, 'poll-late')
     expect(poll?.status).toBe('open')
     expect(poll?.closesAt).toBe('2026-12-15T22:00:00.000Z')
     world.at('2026-12-15T21:59:00.000Z')
@@ -4131,7 +4132,7 @@ describe('a day poll closes by itself (C25.15)', () => {
 
   it('stores 48 hours after the day ends for a day finished on time', () => {
     const world = voted()
-    expect(world.db.get('polls', 'poll-z')?.closesAt).toBe(deadline)
+    expect(heldPoll(world.db, 'poll-z')?.closesAt).toBe(deadline)
   })
 })
 
@@ -4652,7 +4653,7 @@ describe('polls by subject (C27.9)', () => {
   function expectSent(world: Harness, as: Person, rows: readonly unknown[] | undefined): number {
     for (const row of rows ?? []) {
       const sent = Poll.parse(row)
-      const stored = world.db.get('polls', sent.id)
+      const stored = heldPoll(world.db, sent.id)
       if (stored === undefined) throw new Error(`no poll ${sent.id}`)
       const selves = new Set<string>(
         as === 'outsider' ? [people.outsider, visitorOf] : [people[as]],
@@ -4696,7 +4697,7 @@ describe('polls by subject (C27.9)', () => {
       }),
     )
     world.ok('castVote', { pollId: 'poll-live', choiceId: people.admin }, 'outsider')
-    const stored = world.db.get('polls', 'poll-live')
+    const stored = heldPoll(world.db, 'poll-live')
     expect(stored?.kind === 'bestGoal' ? (stored.votes ?? []).length : 0).toBe(3)
 
     /* The hired player is sent his own vote back: his visitor Player is one of his selves. */
@@ -4756,7 +4757,7 @@ describe('polls by subject (C27.9)', () => {
     expect(
       expectSent(world, 'admin', shut.wrote.find((entry) => entry.subject === day)?.changed.polls),
     ).toBe(1)
-    expect(world.db.get('polls', 'poll-best')?.status).toBe('closed')
+    expect(heldPoll(world.db, 'poll-best')?.status).toBe('closed')
 
     for (const as of readers) {
       /* "Since" what each device held: the polls that moved, cut alike. */
@@ -4852,7 +4853,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
    */
   function shownTo(world: Harness, as: Person, rows: readonly unknown[] | undefined) {
     const sent = (rows ?? []).map((row) => Poll.parse(row)).find((row) => row.id === 'poll-one')
-    const stored = world.db.get('polls', 'poll-one')
+    const stored = heldPoll(world.db, 'poll-one')
     if (sent?.kind !== 'bestPlayer' || stored?.kind !== 'bestPlayer') {
       throw new Error(`no ranked vote to ${as}`)
     }
@@ -4935,7 +4936,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       { sessionId: ids.live, pollId: 'poll-one', ranking: [people.member, people.hired] },
       'monthly',
     )
-    const stored = world.db.get('polls', 'poll-one')
+    const stored = heldPoll(world.db, 'poll-one')
     expect(
       stored?.kind === 'bestPlayer' ? (stored.ballots ?? []).map((ballot) => ballot.voice) : [],
     ).toEqual(['organizer', 'player', 'player', 'player', 'organizer'])
@@ -4996,7 +4997,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
   /** The day's ranked vote as sent to `as`: the reader's own ballot at most, and one count for all. */
   function shownTo(world: Harness, as: Person, rows: readonly unknown[] | undefined) {
     const sent = (rows ?? []).map((row) => Poll.parse(row)).find((row) => row.id === 'poll-v')
-    const stored = world.db.get('polls', 'poll-v')
+    const stored = heldPoll(world.db, 'poll-v')
     if (sent?.kind !== 'bestPlayer' || stored?.kind !== 'bestPlayer') {
       throw new Error(`no ranked vote to ${as}`)
     }
@@ -5073,7 +5074,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
       expect(shownTo(world, as, (await whole(world, as, day)).rows.polls), as).toEqual(wrote)
     }
     /* Her ballot is still stamped an organizer's: one voice is how it is counted, not who she is. */
-    const stored = world.db.get('polls', 'poll-v')
+    const stored = heldPoll(world.db, 'poll-v')
     expect(
       stored?.kind === 'bestPlayer' ? (stored.ballots ?? []).map((ballot) => ballot.voice) : [],
     ).toEqual(['organizer', 'player', 'player'])
@@ -5113,7 +5114,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
 
     /* Closed with two organizers: so it is counted from then on. */
     world.ok('closePoll', { pollId: 'poll-v' }, 'admin')
-    const closed = world.db.get('polls', 'poll-v')
+    const closed = heldPoll(world.db, 'poll-v')
     expect(closed?.kind === 'bestPlayer' ? closed.voices : undefined).toBe('two')
     const crowned = closed === undefined ? null : pollWinner(closed)
 
@@ -5126,7 +5127,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
         voices: 'two',
       })
     }
-    const after = world.db.get('polls', 'poll-v')
+    const after = heldPoll(world.db, 'poll-v')
     expect(after === undefined ? null : pollWinner(after)).toBe(crowned)
   })
 
@@ -5156,7 +5157,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     if (tonight === undefined || due === undefined) throw new Error('not read')
     expect(voicesOfGroupAt(part, ids.group, pollClosesAt(due, tonight))).toBe('one')
     expect(world.backend.closeDuePolls(people.member)).toBe(1)
-    const stored = world.db.get('polls', 'poll-v')
+    const stored = heldPoll(world.db, 'poll-v')
     expect(stored?.kind === 'bestPlayer' ? stored.voices : undefined).toBe('one')
 
     /* A second organizer named after the deadline, before the close was written, would count two. */
@@ -5166,7 +5167,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     later.at('2026-12-13T10:00:00.000Z')
     later.ok('updatePlayer', { playerId: people.monthly, role: 'admin' }, 'admin')
     later.backend.closeDuePolls(people.member)
-    const closed = later.db.get('polls', 'poll-v')
+    const closed = heldPoll(later.db, 'poll-v')
     expect(closed?.status).toBe('closed')
     expect(closed?.kind === 'bestPlayer' ? closed.voices : undefined).toBe('one')
   })
@@ -5208,7 +5209,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     world.ok('updatePlayer', { playerId: people.monthly, role: 'member' }, 'admin')
     world.ok('closePoll', { pollId: 'poll-v' }, 'admin')
     expect(world.db.get('groups', ids.group)?.organizers).toBeUndefined()
-    const stored = world.db.get('polls', 'poll-v')
+    const stored = heldPoll(world.db, 'poll-v')
     expect(stored === undefined ? false : 'voices' in stored).toBe(false)
     for (const as of readers) {
       expect(shownTo(world, as, (await whole(world, as, day)).rows.polls), as).toMatchObject({
@@ -5299,7 +5300,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     /* Closing at its deadline, after the upgrade: one voice, the scores of three rankings. */
     world.at('2026-12-12T23:00:00.000Z')
     expect(world.backend.closeDuePolls(people.member)).toBe(1)
-    const closed = world.db.get('polls', 'poll-v')
+    const closed = heldPoll(world.db, 'poll-v')
     expect(closed?.kind === 'bestPlayer' ? closed.voices : undefined).toBe('one')
 
     /* Its deadline passed before the upgrade, its close written after: two voices, as it was counted. */
@@ -5316,7 +5317,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     startOrganizerLogs(late.db, () => Instant.parse('2026-12-13T12:00:00.000Z'))
     late.at('2026-12-13T13:00:00.000Z')
     expect(late.backend.closeDuePolls(people.member)).toBe(1)
-    const kept = late.db.get('polls', 'poll-v')
+    const kept = heldPoll(late.db, 'poll-v')
     expect(kept?.kind === 'bestPlayer' ? kept.voices : undefined).toBe('two')
   })
 
@@ -5331,12 +5332,12 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     world.ok('requestErasure', { erasureId: 'erasure-voice', groupIds: [ids.group] }, 'monthly')
     expect(logOf(world)).toEqual([1, 2, 1])
     world.ok('closePoll', { pollId: 'poll-v' }, 'admin')
-    const closed = world.db.get('polls', 'poll-v')
+    const closed = heldPoll(world.db, 'poll-v')
     expect(closed?.kind === 'bestPlayer' ? closed.voices : undefined).toBe('one')
     /* He signs in again within the grace: two organizers again, and the closed vote stays as it closed. */
     world.ok('cancelErasure', { erasureId: 'erasure-voice', groupIds: [ids.group] }, 'monthly')
     expect(logOf(world)).toEqual([1, 2, 1, 2])
-    expect(world.db.get('polls', 'poll-v')).toEqual(closed)
+    expect(heldPoll(world.db, 'poll-v')).toEqual(closed)
   })
 
   it('learns a role a build with the count shut changed only at its next write here: a vote closing between counts the line before (C27.25)', () => {
@@ -5366,12 +5367,12 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     expect(logOf(world)).toEqual([1])
     world.at('2026-12-12T23:00:00.000Z')
     expect(world.backend.closeDuePolls(people.member)).toBe(1)
-    const closed = world.db.get('polls', 'poll-v')
+    const closed = heldPoll(world.db, 'poll-v')
     expect(closed?.kind === 'bestPlayer' ? closed.voices : undefined).toBe('one')
     /* The next write of this build that touches the group's Players adds the line, from then. */
     world.ok('updatePlayer', { playerId: people.member, nickname: 'Bia' }, 'admin')
     expect(logOf(world)).toEqual([1, 2])
-    expect(world.db.get('polls', 'poll-v')).toEqual(closed)
+    expect(heldPoll(world.db, 'poll-v')).toEqual(closed)
   })
 
   it('never sends a group its log of organizers', async () => {
@@ -5404,3 +5405,13 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     }
   })
 })
+
+/**
+ * A day's poll as the store holds it, its ballot rows folded in: a poll opened
+ * since row shape 16 keeps its ballots as rows (C30.11), so this is the
+ * reference a sent poll is checked against, whichever way it keeps them.
+ */
+function heldPoll(db: Harness['db'], id: string): Poll | undefined {
+  const stored = db.get('polls', id)
+  return stored === undefined ? undefined : pollWithBallots(db, stored)
+}

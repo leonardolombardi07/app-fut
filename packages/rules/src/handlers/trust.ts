@@ -199,7 +199,6 @@ export const trustHandlers = {
             sessionId: session.id,
             kind: 'bestPlayer' as const,
             status: 'open' as const,
-            ballots: [],
           }
     /* Past its deadline it is closed, whether or not the close is written yet. */
     if (!pollTakesVotes(poll, session, ctx.now))
@@ -218,6 +217,8 @@ export const trustHandlers = {
       refuse('invalid', 'Rank only who was at the session')
     }
 
+    /* A poll opened by its first ballot stores no array: its ballots are rows (row shape 16, C30.11). */
+    if (existing === undefined) ctx.db.put('polls', poll)
     castDayBallot(
       ctx.db,
       poll,

@@ -291,7 +291,8 @@ describe('ballots as rows (C30.11)', () => {
 
   it("writes a championship award's ballot as a row and sends the cup as an array poll would", async () => {
     /** A group's championship just finished: one game, won, its sides answered by the rosters. */
-    function cupWorld(mode: Mode): Harness {
+    /** `opened`: no vote stored yet, so the first ballot opens it (row shape 16). */
+    function cupWorld(mode: Mode | 'opened'): Harness {
       const world = harness({ subjects: true, shared: true })
       const fit = presetFor('knockout', 4, stageNames)
       if (!fit.fits) throw new Error('A knockout of four fits')
@@ -327,15 +328,17 @@ describe('ballots as rows (C30.11)', () => {
           },
         })),
       })
-      world.db.put(
-        'competitionPolls',
-        CompetitionPoll.parse({
-          id: 'award-best',
-          competitionId: 'cup-award',
-          award: 'bestPlayer',
-          ...(mode === 'array' ? { ballots: [] } : {}),
-        }),
-      )
+      if (mode !== 'opened') {
+        world.db.put(
+          'competitionPolls',
+          CompetitionPoll.parse({
+            id: 'award-best',
+            competitionId: 'cup-award',
+            award: 'bestPlayer',
+            ...(mode === 'array' ? { ballots: [] } : {}),
+          }),
+        )
+      }
       world.db.commit()
       /* Each round won by its home side; any write to the championship settles it and draws the next. */
       for (let round = 0; round < 3; round += 1) {
@@ -378,32 +381,36 @@ describe('ballots as rows (C30.11)', () => {
     }
     const array = cupWorld('array')
     const rows = cupWorld('rows')
+    const opened = cupWorld('opened')
     /* What the member's device held before the votes. */
     const held = await whole(rows, 'member', cup)
     if (held === undefined) throw new Error('The member reads the cup')
-    for (const world of [array, rows]) {
+    for (const world of [array, rows, opened]) {
       ballot(world, 'member', [people.hired])
       ballot(world, 'admin', [people.member, people.dropIn])
       ballot(world, 'hired', [people.monthly])
       /* Taken back: the row goes. */
       ballot(world, 'hired', [])
     }
-    expect(rows.db.get('competitionPolls', 'award-best')?.ballots).toBeUndefined()
-    expect(
-      ballotRows(rows)
-        .map((row) => rowKey('ballots', row))
-        .sort(),
-    ).toEqual([`award-best:${people.admin}`, `award-best:${people.member}`])
+    for (const world of [rows, opened]) {
+      expect(world.db.get('competitionPolls', 'award-best')?.ballots).toBeUndefined()
+      expect(
+        ballotRows(world)
+          .map((row) => rowKey('ballots', row))
+          .sort(),
+      ).toEqual([`award-best:${people.admin}`, `award-best:${people.member}`])
+    }
     expect(ballotRows(array)).toEqual([])
-    let opened = 0
+    let reading = 0
     for (const as of readers) {
       const a = await whole(array, as, cup)
       const r = await whole(rows, as, cup)
       expect(r?.rows, as).toEqual(a?.rows)
+      expect((await whole(opened, as, cup))?.rows, as).toEqual(a?.rows)
       expect(Object.keys(r?.rows ?? {}), as).not.toContain('ballots')
-      if (r !== undefined) opened += 1
+      if (r !== undefined) reading += 1
     }
-    expect(opened).toBeGreaterThan(0)
+    expect(reading).toBeGreaterThan(0)
     /* "Since" tells the votes as the poll, and brings the device to a whole read. */
     const answer = await read(rows, 'member', [
       { key: cup, since: held.version, access: held.access },
@@ -468,6 +475,94 @@ describe('ballots as rows (C30.11)', () => {
         )
       }
     }
+  })
+
+  it("opens a day's poll with no array, at the day's end or by its first ballot, and every reader is sent what an array poll sends", async () => {
+    /* The day's end opens it: a day with no poll yet. Its twin stores the same poll with an array. */
+    function ending(mode: Mode): Harness {
+      const world = harness({ subjects: true, shared: true })
+      world.db.remove('polls', 'poll-live')
+      world.db.commit()
+      world.ok(
+        'finishSession',
+        { sessionId: ids.live, pollId: 'poll-best', courtEntryId: 'court-best' },
+        'admin',
+      )
+      const poll = world.db.get('polls', 'poll-best')
+      if (poll?.kind !== 'bestPlayer') throw new Error('The day end opened its ranked poll')
+      if (mode === 'array') {
+        world.db.put('polls', { ...poll, ballots: [] })
+        world.db.commit()
+      }
+      return world
+    }
+    const ended = ending('rows')
+    const endedArray = ending('array')
+    /* The first ballot opens it: a day that ended with no poll (finished before polls opened by themselves). */
+    const first = harness({ subjects: true, shared: true })
+    const live = first.db.get('sessions', ids.live)
+    if (live === undefined) throw new Error('The live day is there')
+    first.db.put('sessions', { ...live, status: 'finished' })
+    first.db.commit()
+    expect(first.db.get('polls', 'poll-best')).toBeUndefined()
+    /* An array poll opened by hand, as the first ballot's twin. */
+    const array = harness({ subjects: true, shared: true })
+    finished(array, 'array')
+    for (const world of [ended, endedArray, first, array]) {
+      for (const [voter, ranking] of [
+        ['member', [people.monthly, people.hired]],
+        ['admin', [people.member]],
+      ] as const) {
+        world.ok('submitBallot', { sessionId: ids.live, pollId: 'poll-best', ranking }, voter)
+      }
+    }
+    for (const world of [ended, first]) {
+      const stored = world.db.get('polls', 'poll-best')
+      expect(stored?.kind === 'bestPlayer' ? stored.ballots : 'not a ranked poll').toBeUndefined()
+      expect(
+        ballotRows(world)
+          .map((row) => rowKey('ballots', row))
+          .sort(),
+      ).toEqual([`poll-best:${people.admin}`, `poll-best:${people.member}`])
+    }
+    expect(ballotRows(array)).toEqual([])
+    expect(ballotRows(endedArray)).toEqual([])
+    for (const as of readers) {
+      async function sent(world: Harness) {
+        const answer = await whole(world, as, day)
+        return (answer?.rows.polls ?? [])
+          .map((row) => Poll.parse(row))
+          .find((poll) => poll.id === 'poll-best')
+      }
+      if (as === 'admin') expect(await sent(ended), as).toBeDefined()
+      expect(await sent(ended), as).toEqual(await sent(endedArray))
+      expect(await sent(first), as).toEqual(await sent(array))
+    }
+  })
+
+  it('stops the upgrade on a voter id with a colon, writing nothing', () => {
+    const world = voting('array')
+    const poll = world.db.get('polls', 'poll-best')
+    if (poll?.kind !== 'bestPlayer') throw new Error('The ranked poll is there')
+    world.db.put(
+      'polls',
+      Poll.parse({
+        ...poll,
+        ballots: [
+          ...(poll.ballots ?? []),
+          {
+            voterId: 'p:odd',
+            voice: 'player',
+            ranking: [people.member],
+            at: '2026-12-09T21:00:00.000Z',
+          },
+        ],
+      }),
+    )
+    world.db.commit()
+    const before = JSON.stringify([world.db.rows('polls'), world.db.rows('ballots')])
+    expect(() => ballotsToRows(world.db)).toThrow(/colon.*poll-best p:odd/)
+    expect(JSON.stringify([world.db.rows('polls'), world.db.rows('ballots')])).toBe(before)
   })
 
   it('moves every array to rows once, and changes nothing anyone is sent', async () => {

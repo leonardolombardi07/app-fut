@@ -196,9 +196,10 @@ const cache = {
  * so a poll is never split between an array and rows; it makes no row poll.
  * The release that raises `writes` to 16 opens new polls as row polls and
  * runs `ballotsToRows`, which moves every array to rows. It comes after C30.1
- * B has raised `writes` to 15.
+ * B has raised `writes` to 15. Written since the write release: a rollback
+ * past it is to the learn release or later, which reads row polls.
  */
-export const rowShape = { reads: 16, writes: 15 } as const
+export const rowShape = { reads: 16, writes: 16 } as const
 
 /** The shape erasures write (shape 14): they stay shut until this build writes it. */
 const erasureShape = 14

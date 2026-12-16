@@ -582,7 +582,7 @@ export const sessionsHandlers = {
         sessionId: session.id,
         kind: 'bestPlayer',
         status: 'open',
-        ballots: [],
+        /* No array: a new poll keeps its ballots as rows (row shape 16, C30.11). */
         closesAt: pollClosesAtOnOpen(session, ctx.now),
       })
     }
