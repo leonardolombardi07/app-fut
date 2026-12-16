@@ -83,8 +83,7 @@ import {
   birthDateParts,
   competitionTeamsProblem,
   emptyLineup,
-  defaultFormation,
-  reshapeLineup,
+  resizeTeam,
   competitionPlayStarted,
   formatTeamSize,
   matchEdits,
@@ -5812,14 +5811,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...(input.name === undefined ? {} : { name: input.name }),
       ...(input.format === undefined ? {} : { format: input.format }),
       playersPerTeam: size,
-      teams: resizes
-        ? competition.teams.map((team) => {
-            /* Another size plays none of the kept formations. */
-            const resized = { ...team, lineup: reshapeLineup(team.lineup, defaultFormation(size)) }
-            delete resized.formations
-            return resized
-          })
-        : competition.teams,
+      teams: resizes ? competition.teams.map((team) => resizeTeam(team, size)) : competition.teams,
     })
   },
 

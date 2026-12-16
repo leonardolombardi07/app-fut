@@ -422,6 +422,7 @@ The general view of a session is **many matches, different teams in each**. One 
 - A **past lineup is fixed** by an appended lineup event; a change during play is a **substitution**, replayed over the starting side. Neither moves the board.
 - **Who counts as having played**: a side's whole squad until a substitution is logged; then the starters and whoever came in.
 - A **lineup** is one value (formation, a slot per place, bench), so membership and position cannot disagree. A player may be in two session teams (a floating keeper), never on both sides of one match.
+- **A team keeps several formations**, per size (`formations.bySize`, C30.1): an edit touches the lineup's size and keeps the others; `resizeTeam` takes up what was kept for the new size. Release A only reads that shape; release B starts writing it and stamps a pelada match with its size.
 
 Rejected: matches pointing at session teams by id (a re-mix rewrites who played); a team row per mix; team versions.
 

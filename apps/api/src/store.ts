@@ -176,8 +176,17 @@ const cache = {
  * (`voiceCountWritable`) and whose upgrade `20261215_organizer_logs` starts
  * every group's log (`startOrganizerLogs` in @repo/mocks) at that moment.
  * Before it every vote counted with two voices, as decision 60 built it.
+ *
+ * Shape 15: a team's formations per size (`BoardTeam.formations.bySize`) and
+ * a pelada match's size (`MatchContext.session.playersPerTeam`), C30.1. A
+ * build that does not know `bySize` fails to parse such a team; one that does
+ * not know the match's size drops it when it writes the match. Learned by
+ * release A, which carries a team's `bySize` through every edit but never
+ * starts one; release B raises `writes` to 15, starts both and makes a
+ * resized team keep every size's formations. No row upgrade: a team in the
+ * one-size shape reads as the entry of its lineup's size.
  */
-export const rowShape = { reads: 14, writes: 14 } as const
+export const rowShape = { reads: 15, writes: 14 } as const
 
 /** The shape erasures write (shape 14): they stay shut until this build writes it. */
 const erasureShape = 14

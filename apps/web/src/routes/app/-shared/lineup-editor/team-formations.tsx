@@ -2,14 +2,13 @@ import {
   addFormation,
   changeFormation,
   clearDefaultFormation,
-  defaultFormation,
   formationText,
   formationsFor,
   formationsOf,
   makeDefaultFormation,
   maxShapes,
   removeFormation,
-  reshapeLineup,
+  resizeTeam,
   switchFormation,
   type BoardTeam,
 } from '@repo/domain'
@@ -57,13 +56,8 @@ export function TeamFormations<Team extends BoardTeam>({
         value={size}
         testId="team-size"
         onValueChange={(next) => {
-          /* Another size plays none of the kept formations. */
-          const resized: Team = {
-            ...team,
-            lineup: reshapeLineup(team.lineup, defaultFormation(next)),
-          }
-          delete resized.formations
-          onChange(resized)
+          /* Kept per size, each size keeps its own formations; kept in one shape, they go. */
+          onChange(resizeTeam(team, next))
         }}
       />
       <div className="flex flex-col gap-2">

@@ -2065,7 +2065,8 @@ export const commands = {
    * while no game of it has a date or has been played (`competitionPlayStarted`):
    * a game with a date was announced at that size. A new size reshapes every
    * team's lineup to the size's usual formation, keeping as many people where
-   * they are as it can, and drops the formations a team kept for the old one.
+   * they are as it can, and drops the formations a team kept for the old one
+   * (`resizeTeam`: kept per size, each size keeps its own, C30.1).
    * A format sent alone keeps the size.
    */
   updateCompetition: command({

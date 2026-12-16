@@ -16,6 +16,7 @@ import { Markdown } from './markdown'
 import { MatchPlace } from './place'
 import { GoalTarget } from './rotation-rules'
 import { TeamSheet, maxReinforcements } from './session'
+import { TeamSize } from './team-size'
 
 /** A team as it lined up for one match. Its id is the match's home or away team id. */
 export const MatchSide = TeamSheet.omit({ id: true }).extend({
@@ -79,6 +80,12 @@ const MatchContext = z.discriminatedUnion('kind', [
      * recorded afterwards and every match from before the rule existed.
      */
     goalLimit: GoalTarget.optional(),
+    /**
+     * How many players a side it was played with, its court's, stamped when it
+     * starts (C30.1). Learned in release A, so no build strips it; written
+     * from release B. Absent: as many as its sides lined up.
+     */
+    playersPerTeam: TeamSize.optional(),
     /** A snapshot: re-mixing the session's teams never changes who played a match. */
     sides: z.object({ home: MatchSide, away: MatchSide }),
   }),
