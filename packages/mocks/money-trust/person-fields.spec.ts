@@ -2,6 +2,7 @@ import {
   applicationRowsOf,
   erasureCommandId,
   ErasureId,
+  Instant,
   MediaFile,
   OpenCall,
   placementOf,
@@ -301,7 +302,7 @@ describe('a post stored under personId (row shape 18)', () => {
 })
 
 describe('the availabilities write release (row shape 18)', () => {
-  const at = '2026-12-09T12:00:00.000Z'
+  const at = Instant.parse('2026-12-09T12:00:00.000Z')
   const nobody: ReadonlySet<string> = new Set()
 
   function post(id: string, owner: string, status: 'open' | 'withdrawn' = 'open') {
