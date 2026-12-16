@@ -180,6 +180,8 @@ function where(kind: SubjectKind, resource: ResourceName): string {
       }
       if (resource === 'photos') return `((body #>> '{personId}') = $1 OR player_id = $1)`
       if (resource === 'playerLinks') return 'person_id = $1'
+      /* A post names its Person as `personId` from shape 18, `playerId` before (C30.15). */
+      if (resource === 'availabilities') return `((body #>> '{personId}') = $1 OR player_id = $1)`
       return 'player_id = $1'
   }
 }
