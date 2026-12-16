@@ -630,7 +630,7 @@ export function refuseStandingMoney(
   target: { sessionId: SessionId } | { competitionId: CompetitionId },
 ): void {
   if (standingEntriesFor(groupLedger(ctx, groupId), target).length > 0) {
-    refuse('conflict', 'Its caixa entries still count: reverse them first')
+    refuse('conflict', 'Its caixa entries still count: reverse them first', { id: 'moneyFirst' })
   }
 }
 

@@ -7,11 +7,11 @@
  */
 export const refusal = {
   'refusal.changed':
-    '{subject, select, session {Alguém mudou esta pelada} match {Alguém mudou este jogo} competition {Alguém mudou este campeonato} payment {Alguém mudou este lançamento} team {Alguém mudou este time} call {Alguém mudou esta vaga} erasure {O pedido para apagar a conta mudou} other {Alguém mudou isso}} enquanto você olhava. Confira e tente de novo.',
+    '{subject, select, session {Alguém mudou esta pelada} match {Alguém mudou este jogo} competition {Alguém mudou este campeonato} payment {Alguém mudou este lançamento} team {Alguém mudou este time} call {Alguém mudou esta vaga} balance {Alguém mudou o saldo inicial} erasure {O pedido para apagar a conta mudou} other {Alguém mudou isso}} enquanto você olhava. Confira e tente de novo.',
   'refusal.alreadyDone':
     '{subject, select, claim {Este pedido já foi respondido} payment {Este lançamento já foi resolvido} invitation {Este convite já foi respondido} booking {Esta reserva já foi respondida} other {Alguém já resolveu isso}}. Confira como ficou.',
   'refusal.gone':
-    '{subject, select, match {Este jogo foi descartado} venue {Este local foi apagado} team {Este time saiu do campeonato} payment {Este lançamento foi estornado} invitation {Este convite não existe mais} erasure {Não há pedido para apagar esta conta} other {Isso foi removido}}. Confira como ficou.',
+    '{subject, select, match {Este jogo foi descartado} venue {Este local foi apagado} team {Este time saiu do campeonato} payment {Este lançamento já foi estornado ou corrigido} invitation {Este convite não existe mais} erasure {Não há pedido para apagar esta conta} other {Isso foi removido}}. Confira como ficou.',
   'refusal.alreadySaved':
     'Isso já tinha sido enviado antes. Confira se está lá antes de enviar de novo.',
   'refusal.closed':
@@ -30,7 +30,7 @@ export const refusal = {
   'refusal.stillUsed':
     '{subject, select, court {Este campo tem peladas, jogos, reservas ou preços ligados a ele, por isso continua} venue {Este local tem peladas ou jogos ligados a ele, por isso continua} other {Há coisas ligadas a isso, por isso continua}}.',
   'refusal.already':
-    '{subject, select, group {Já faz parte do grupo} organizer {Já é organizador do grupo} match {Já há um jogo em andamento} invitation {Já há um convite esperando resposta} poll {Já há uma votação para isso} claim {Já há um pedido esperando resposta} erasure {Já há um pedido para apagar esta conta} other {Isso já está feito}}.',
+    '{subject, select, group {Já faz parte do grupo} organizer {Já é organizador do grupo} match {Já há um jogo em andamento} invitation {Já há um convite esperando resposta} poll {Já há uma votação para isso} claim {Já há um pedido esperando resposta} erasure {Já há um pedido para apagar esta conta} balance {O caixa já tem um saldo inicial} courtSplit {O campo desta pelada já foi dividido} other {Isso já está feito}}.',
   'refusal.lastOne':
     '{subject, select, group {O grupo precisa de pelo menos um organizador} venue {O local precisa de pelo menos um campo} manager {O local precisa de pelo menos um gestor} usualDay {O grupo precisa de pelo menos um dia fixo} account {Você é o único organizador de um grupo: passe a organização ou exclua o grupo antes} other {Precisa ficar pelo menos um}}.',
   'refusal.played':
@@ -45,6 +45,7 @@ export const refusal = {
   'refusal.matchOpen': 'Ainda há um jogo em andamento. Encerre o jogo antes de encerrar a pelada.',
   'refusal.onTeam': 'Este jogador está num time. Tire-o do time antes.',
   'refusal.needsPlayers': 'Os dois times precisam de jogadores antes de o jogo começar.',
-  'refusal.notNow': 'Isso não pode ser feito agora.',
+  'refusal.notNow':
+    '{subject, select, reversal {Um estorno não pode ser estornado. Se for preciso, lance o valor de novo} courtSplit {Ninguém marcou presença nesta pelada, então não há com quem dividir o campo} other {Isso não pode ser feito agora}}.',
   'refusal.retry': 'Não deu certo desta vez. Tente de novo.',
 } as const

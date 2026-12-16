@@ -99,6 +99,9 @@ export const refusalSubjects = [
   'stage',
   'draft',
   'review',
+  'balance',
+  'reversal',
+  'courtSplit',
 ] as const
 export type RefusalSubject = (typeof refusalSubjects)[number]
 
