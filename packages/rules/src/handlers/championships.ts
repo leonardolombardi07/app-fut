@@ -91,9 +91,12 @@ import {
 function refuseAwardBallot(refusal: AwardBallotRefusal): never {
   switch (refusal) {
     case 'notOpen':
-      return refuse('conflict', 'The championship has not finished')
+      return refuse('conflict', 'The championship has not finished', {
+        id: 'notYet',
+        subject: 'competition',
+      })
     case 'closed':
-      return refuse('conflict', 'This poll is closed')
+      return refuse('conflict', 'This poll is closed', { id: 'closed', subject: 'poll' })
     case 'notVoter':
       return refuse('forbidden', 'Only who played the championship ranks it')
     case 'self':
@@ -229,7 +232,7 @@ export const championshipsHandlers = {
     const address =
       input.address === undefined ? undefined : checkedSlug(ctx, input.address, input.competitionId)
     if (ctx.db.get('competitions', input.competitionId)) {
-      refuse('conflict', 'This competition id is taken')
+      refuse('conflict', 'This competition id is taken', { id: 'alreadySaved' })
     }
     refuseIdThatIsAnAddress(ctx, input.competitionId)
     const size = input.playersPerTeam ?? formatTeamSize[input.format]
@@ -295,7 +298,8 @@ export const championshipsHandlers = {
   },
   changeCompetitionPlayers(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
-    if (competition.status === 'finished') refuse('conflict', 'This competition is over')
+    if (competition.status === 'finished')
+      refuse('conflict', 'This competition is over', { id: 'over', subject: 'competition' })
     for (const id of input.add) found(ctx.db.get('players', id), 'Player')
     if (competition.groupId !== undefined) {
       const members = new Set(
@@ -307,7 +311,7 @@ export const championshipsHandlers = {
     }
     const rostered = new Set(competition.teams.flatMap(teamRoster))
     if (input.remove.some((id) => rostered.has(id))) {
-      refuse('conflict', 'This player is on a team: they leave it first')
+      refuse('conflict', 'This player is on a team: they leave it first', { id: 'onTeam' })
     }
     const removed = new Set(input.remove)
     const players = [...new Set([...competitionPlayers(competition), ...input.add])].filter(
@@ -318,14 +322,15 @@ export const championshipsHandlers = {
   changeCompetitionTeams(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
     for (const change of input.changes) teamAvatar(ctx, competition.groupId, change)
-    if (competition.status === 'finished') refuse('conflict', 'This competition is over')
+    if (competition.status === 'finished')
+      refuse('conflict', 'This competition is over', { id: 'over', subject: 'competition' })
     const matches = competitionMatches(ctx, competition.id)
     const teams = [...competition.teams]
     const joining: PlayerId[] = []
     for (const change of input.changes) {
       const index = teams.findIndex((team) => team.id === change.teamId)
       if (!sameBoardTeam(teams[index] ?? null, change.before)) {
-        refuse('conflict', 'Someone changed this team')
+        refuse('conflict', 'Someone changed this team', { id: 'changed', subject: 'team' })
       }
       if (change.after === null) {
         if (
@@ -337,7 +342,10 @@ export const championshipsHandlers = {
             joinState(ctx, competition),
           )
         ) {
-          refuse('conflict', 'This team has games: it withdraws instead')
+          refuse('conflict', 'This team has games: it withdraws instead', {
+            id: 'played',
+            subject: 'team',
+          })
         }
         teams.splice(index, 1)
         continue
@@ -349,7 +357,11 @@ export const championshipsHandlers = {
       joining.push(...squadOf(change.after.lineup).filter((id) => !before.has(id)))
       if (index >= 0) teams[index] = change.after
       else if (mayAddTeams(competition, joinState(ctx, competition))) teams.push(change.after)
-      else refuse('conflict', 'No team can join this competition now')
+      else
+        refuse('conflict', 'No team can join this competition now', {
+          id: 'closed',
+          subject: 'competition',
+        })
     }
     const problem = competitionTeamsProblem(teams, {
       competition,
@@ -357,7 +369,8 @@ export const championshipsHandlers = {
       rulings: ctx.db.rows('rulings').filter((row) => row.competitionId === competition.id),
       now: ctx.now,
     })
-    if (problem === 'closed') refuse('conflict', 'Registration is closed')
+    if (problem === 'closed')
+      refuse('conflict', 'Registration is closed', { id: 'closed', subject: 'competition' })
     if (problem !== undefined) refuse('invalid', problem)
     if (competition.groupId !== undefined) {
       const members = new Set(
@@ -373,9 +386,10 @@ export const championshipsHandlers = {
   scheduleCompetitionMatch(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
     if (!manualStages(competition).some((stage) => stage.id === input.stageId)) {
-      refuse('conflict', 'This stage takes no games by hand')
+      refuse('conflict', 'This stage takes no games by hand', { id: 'notNow' })
     }
-    if (ctx.db.get('matches', input.matchId)) refuse('conflict', 'This match id is taken')
+    if (ctx.db.get('matches', input.matchId))
+      refuse('conflict', 'This match id is taken', { id: 'alreadySaved' })
     planFits(ctx, competition, input.plan)
     if (input.plan.scheduledAt !== null) gameDateFits(competition, input.plan.scheduledAt)
     ctx.db.put('matches', {
@@ -400,20 +414,23 @@ export const championshipsHandlers = {
       if (match.context.kind !== 'competition' || match.context.competitionId !== competition.id) {
         refuse('invalid', 'Not a game of this competition')
       }
-      if (!samePlan(planOf(match), before)) refuse('conflict', 'Someone changed this game')
+      if (!samePlan(planOf(match), before))
+        refuse('conflict', 'Someone changed this game', { id: 'changed', subject: 'match' })
       const edits = matchEdits(competition, match, played(ctx, match))
       const repaired =
         before.homeTeamId !== after.homeTeamId ||
         before.awayTeamId !== after.awayTeamId ||
         before.round !== after.round
-      if (repaired && !edits.has('pairing')) refuse('conflict', 'Who plays this game is decided')
+      if (repaired && !edits.has('pairing'))
+        refuse('conflict', 'Who plays this game is decided', { id: 'changed', subject: 'match' })
       const moved =
         before.scheduledAt !== after.scheduledAt ||
         before.courtId !== after.courtId ||
         before.postponed !== after.postponed ||
         before.refereeId !== after.refereeId ||
         !samePlan({ ...before, reinforcements: after.reinforcements }, before)
-      if (moved && !edits.has('schedule')) refuse('conflict', 'This game was played')
+      if (moved && !edits.has('schedule'))
+        refuse('conflict', 'This game was played', { id: 'over', subject: 'match' })
       planFits(ctx, competition, after)
       /* Only a new date is checked: a game kept where it was, or postponed, stays as it is. */
       if (after.scheduledAt !== null && after.scheduledAt !== before.scheduledAt) {
@@ -431,7 +448,7 @@ export const championshipsHandlers = {
       'Competition',
     )
     if (!matchEdits(competition, match, played(ctx, match)).has('walkover')) {
-      refuse('conflict', 'This game was played')
+      refuse('conflict', 'This game was played', { id: 'over', subject: 'match' })
     }
     ctx.db.put('matchEvents', { ...base, type: 'walkover', absent: input.absent })
   },
@@ -441,11 +458,12 @@ export const championshipsHandlers = {
       refuse('invalid', 'Only a competition game is abandoned')
     const { context } = match
     const competition = found(ctx.db.get('competitions', context.competitionId), 'Competition')
-    if (competition.status === 'finished') refuse('conflict', 'This competition is over')
+    if (competition.status === 'finished')
+      refuse('conflict', 'This competition is over', { id: 'over', subject: 'competition' })
     const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
     const before = abandonmentOf(events)
     if (match.status === 'scheduled' && before !== 'resume') {
-      refuse('conflict', 'A game is abandoned once it started')
+      refuse('conflict', 'A game is abandoned once it started', { id: 'notYet', subject: 'match' })
     }
     if (before === 'replay') {
       /* Once the new game is played, the old one cannot count again. */
@@ -457,7 +475,7 @@ export const championshipsHandlers = {
           other.context.fixture === context.fixture &&
           played(ctx, other),
       )
-      if (replayed) refuse('conflict', 'The game was already played again')
+      if (replayed) refuse('conflict', 'The game was already played again', { id: 'alreadyDone' })
     }
     ctx.db.put('matchEvents', {
       ...base,
@@ -478,7 +496,8 @@ export const championshipsHandlers = {
   },
   issueRuling(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
-    if (ctx.db.get('rulings', input.rulingId)) refuse('conflict', 'This ruling id is taken')
+    if (ctx.db.get('rulings', input.rulingId))
+      refuse('conflict', 'This ruling id is taken', { id: 'alreadySaved' })
     const { body } = input
     const teams = new Set(competition.teams.map((team) => team.id))
     const standing = standingRulings(
@@ -487,7 +506,8 @@ export const championshipsHandlers = {
     switch (body.kind) {
       case 'withdrawal':
         if (!teams.has(body.teamId)) refuse('invalid', 'Not a team of this competition')
-        if (withdrawalsOf(standing).has(body.teamId)) refuse('conflict', 'This team already left')
+        if (withdrawalsOf(standing).has(body.teamId))
+          refuse('conflict', 'This team already left', { id: 'gone', subject: 'team' })
         break
       case 'points':
         if (!teams.has(body.teamId)) refuse('invalid', 'Not a team of this competition')
@@ -510,7 +530,7 @@ export const championshipsHandlers = {
         break
       case 'void':
         if (!standing.some((row) => row.id === body.targetId)) {
-          refuse('conflict', 'There is no such ruling standing')
+          refuse('conflict', 'There is no such ruling standing', { id: 'gone' })
         }
         break
     }
@@ -526,7 +546,7 @@ export const championshipsHandlers = {
   changeStages(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
     if (!sameStages(competition.stages, input.before)) {
-      refuse('conflict', 'Someone changed the format')
+      refuse('conflict', 'Someone changed the format', { id: 'changed', subject: 'competition' })
     }
     /* A stage with played games stays: they are facts. */
     const kept = new Set(input.after.map((stage) => stage.id))
@@ -536,7 +556,8 @@ export const championshipsHandlers = {
         !kept.has(match.context.stageId) &&
         played(ctx, match),
     )
-    if (orphaned) refuse('conflict', 'A stage that has played games cannot be removed')
+    if (orphaned)
+      refuse('conflict', 'A stage that has played games cannot be removed', { id: 'played' })
     /* Nor may a played game stop counting, as a knockout game does when its legs change. */
     const own = competitionMatches(ctx, competition.id)
     const ids = new Set(own.map((match) => match.id))
@@ -551,7 +572,8 @@ export const championshipsHandlers = {
       uncountedGames(competition, own, events, championshipOf(competition, own, events, rulings)),
     )
     const after = uncountedGames(next, own, events, championshipOf(next, own, events, rulings))
-    if (after.some((id) => !before.has(id))) refuse('conflict', 'A played game would stop counting')
+    if (after.some((id) => !before.has(id)))
+      refuse('conflict', 'A played game would stop counting', { id: 'played' })
     ctx.db.put('competitions', { ...competition, stages: input.after })
     /* Games of stages that are gone wait aside, so the old format can come back. */
     for (const match of competitionMatches(ctx, competition.id)) {
@@ -568,7 +590,10 @@ export const championshipsHandlers = {
     const competition = managedCompetition(ctx, input.competitionId)
     const courts = competitionCourts(ctx, competition)
     if (!sameSettings(settingsOf(competition), input.before)) {
-      refuse('conflict', 'Someone changed these settings')
+      refuse('conflict', 'Someone changed these settings', {
+        id: 'changed',
+        subject: 'competition',
+      })
     }
     const { after } = input
     const teams = new Set(competition.teams.map((team) => team.id))
@@ -601,18 +626,23 @@ export const championshipsHandlers = {
   setCompetitionDates(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
     if (!sameDates(datesOf(competition), input.before)) {
-      refuse('conflict', 'Someone changed these dates')
+      refuse('conflict', 'Someone changed these dates', { id: 'changed', subject: 'competition' })
     }
     const outside = gamesOutside(competition, input.after, competitionMatches(ctx, competition.id))
     /* Everything is checked before anything is written. */
     for (const match of outside) {
       if (!matchEdits(competition, match, played(ctx, match)).has('schedule')) {
-        refuse('conflict', 'A game played or in progress falls outside these dates')
+        refuse('conflict', 'A game played or in progress falls outside these dates', {
+          id: 'played',
+        })
       }
     }
     const agreed = new Set(input.unschedule)
     if (outside.length !== agreed.size || outside.some((match) => !agreed.has(match.id))) {
-      refuse('conflict', 'The games outside these dates are not the ones agreed to')
+      refuse('conflict', 'The games outside these dates are not the ones agreed to', {
+        id: 'changed',
+        subject: 'competition',
+      })
     }
     /* Only the date goes: the court, the referee and the rest of the plan stay for the new one. */
     for (const match of outside) applyPlan(ctx, match, { ...planOf(match), scheduledAt: null })
@@ -632,7 +662,11 @@ export const championshipsHandlers = {
       const started = competitionPlayStarted(competitionMatches(ctx, competition.id), (match) =>
         ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id),
       )
-      if (started) refuse('conflict', 'Its games have begun: the format and the size stay')
+      if (started)
+        refuse('conflict', 'Its games have begun: the format and the size stay', {
+          id: 'started',
+          subject: 'competition',
+        })
     }
     ctx.db.put('competitions', {
       ...competition,
@@ -657,10 +691,10 @@ export const championshipsHandlers = {
       .rows('competitionPolls')
       .find((poll) => poll.competitionId === competition.id && poll.award === input.award)
     if (existing !== undefined && existing.id !== input.pollId) {
-      refuse('conflict', 'This award already has a poll')
+      refuse('conflict', 'This award already has a poll', { id: 'already', subject: 'poll' })
     }
     if (existing === undefined && ctx.db.get('competitionPolls', input.pollId)) {
-      refuse('conflict', 'This poll id is taken')
+      refuse('conflict', 'This poll id is taken', { id: 'alreadySaved' })
     }
     const matches = competitionMatches(ctx, competition.id)
     const ids = new Set(matches.map((match) => match.id))
@@ -710,8 +744,13 @@ export const championshipsHandlers = {
   closeCompetitionVote(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
     const vote = awardVote(competition, ctx.now)
-    if (vote.kind === 'waiting') refuse('conflict', 'The championship has not finished')
-    if (vote.kind === 'closed') refuse('conflict', 'This vote is closed')
+    if (vote.kind === 'waiting')
+      refuse('conflict', 'The championship has not finished', {
+        id: 'notYet',
+        subject: 'competition',
+      })
+    if (vote.kind === 'closed')
+      refuse('conflict', 'This vote is closed', { id: 'closed', subject: 'poll' })
     ctx.db.put('competitions', { ...competition, voteClosedAt: ctx.now })
   },
   setCompetitionPlaces(ctx, input) {
@@ -727,7 +766,7 @@ export const championshipsHandlers = {
         storedUses({ main: main(before.main), uses: before.uses }),
       )
     ) {
-      refuse('conflict', 'Someone changed these places')
+      refuse('conflict', 'Someone changed these places', { id: 'changed', subject: 'competition' })
     }
     const venue = after.main === null ? undefined : found(ctx.db.get('venues', after.main), 'Venue')
     checkUses(ctx, after.uses)
@@ -742,12 +781,13 @@ export const championshipsHandlers = {
     ctx.db.put('competitions', next)
   },
   createSeries(ctx, input) {
-    if (ctx.db.get('series', input.seriesId)) refuse('conflict', 'This series id is taken')
+    if (ctx.db.get('series', input.seriesId))
+      refuse('conflict', 'This series id is taken', { id: 'alreadySaved' })
     const competitions = input.divisions.map((id) => managedCompetition(ctx, id))
     const groups = new Set(competitions.map((row) => row.groupId))
     if (groups.size !== 1) refuse('invalid', 'The divisions of a series belong to one group')
     if (competitions.some((row) => row.series !== undefined)) {
-      refuse('conflict', 'A competition is already in a series')
+      refuse('conflict', 'A competition is already in a series', { id: 'already' })
     }
     const [first] = competitions
     ctx.db.put('series', {
@@ -769,11 +809,12 @@ export const championshipsHandlers = {
     const last = cups.filter(
       (row) => row.series?.seriesId === series.id && row.series.season === input.season - 1,
     )
-    if (last.length === 0) refuse('conflict', 'The season before this one does not exist')
+    if (last.length === 0)
+      refuse('conflict', 'The season before this one does not exist', { id: 'gone' })
     if (
       cups.some((row) => row.series?.seriesId === series.id && row.series.season === input.season)
     ) {
-      refuse('conflict', 'This season has started')
+      refuse('conflict', 'This season has started', { id: 'started' })
     }
     for (const competition of last) managedCompetition(ctx, competition.id)
     const plan = nextSeason(
@@ -783,7 +824,11 @@ export const championshipsHandlers = {
         view: championshipData(ctx, competition).view,
       })),
     )
-    if (!plan) refuse('conflict', 'Every division must finish first')
+    if (!plan)
+      refuse('conflict', 'Every division must finish first', {
+        id: 'notYet',
+        subject: 'competition',
+      })
     if (input.divisions.length !== plan.length) refuse('invalid', 'One competition per division')
     const everyone = new Map<TeamId, CompetitionTeam>(
       last.flatMap((competition) => competition.teams.map((team) => [team.id, team] as const)),
@@ -793,7 +838,7 @@ export const championshipsHandlers = {
       const source = last.find((row) => row.id === division.from)
       if (!target || !source) return
       if (ctx.db.get('competitions', target.competitionId)) {
-        refuse('conflict', 'This competition id is taken')
+        refuse('conflict', 'This competition id is taken', { id: 'alreadySaved' })
       }
       refuseIdThatIsAnAddress(ctx, target.competitionId)
       const next: Competition = {
@@ -824,7 +869,7 @@ export const championshipsHandlers = {
     const competition = managedCompetition(ctx, input.competitionId)
     const actor = actingInCompetition(ctx, competition.id)
     if (competition.series !== undefined) {
-      refuse('conflict', 'A division of a series is not deleted')
+      refuse('conflict', 'A division of a series is not deleted', { id: 'notNow' })
     }
     const groupId = competition.groupId
     if (groupId !== undefined) {

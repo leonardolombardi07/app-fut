@@ -30,10 +30,11 @@ export const refusal = {
   'refusal.stillUsed':
     '{subject, select, court {Este campo tem peladas, jogos, reservas ou preços ligados a ele, por isso continua} venue {Este local tem peladas ou jogos ligados a ele, por isso continua} other {Há coisas ligadas a isso, por isso continua}}.',
   'refusal.already':
-    '{subject, select, group {Já faz parte do grupo} organizer {Já é organizador do grupo} invitation {Já há um convite esperando resposta} poll {Já há uma votação para isso} claim {Já há um pedido esperando resposta} erasure {Já há um pedido para apagar esta conta} other {Isso já está feito}}.',
+    '{subject, select, group {Já faz parte do grupo} organizer {Já é organizador do grupo} match {Já há um jogo em andamento} invitation {Já há um convite esperando resposta} poll {Já há uma votação para isso} claim {Já há um pedido esperando resposta} erasure {Já há um pedido para apagar esta conta} other {Isso já está feito}}.',
   'refusal.lastOne':
     '{subject, select, group {O grupo precisa de pelo menos um organizador} venue {O local precisa de pelo menos um campo} manager {O local precisa de pelo menos um gestor} usualDay {O grupo precisa de pelo menos um dia fixo} account {Você é o único organizador de um grupo: passe a organização ou exclua o grupo antes} other {Precisa ficar pelo menos um}}.',
-  'refusal.played': 'Já há jogos disputados: o que eles contaram fica como está.',
+  'refusal.played':
+    '{subject, select, team {Este time já jogou: em vez de tirá-lo, registre a desistência} other {Já há jogos disputados: o que eles contaram fica como está}}.',
   'refusal.moneyFirst': 'Ainda há lançamentos no caixa ligados a isso. Estorne-os no caixa antes.',
   'refusal.linked':
     '{subject, select, player {Este perfil é de uma pessoa com conta no app} account {Este é o seu próprio perfil} other {Isso está ligado ao perfil de uma pessoa}}.',
@@ -41,6 +42,9 @@ export const refusal = {
     'Os dois perfis estiveram na mesma pelada. Corrija a presença desse dia antes de juntá-los.',
   'refusal.declinedRecently':
     'Esta pessoa recusou um convite há pouco tempo. Espere um pouco antes de convidar de novo.',
+  'refusal.matchOpen': 'Ainda há um jogo em andamento. Encerre o jogo antes de encerrar a pelada.',
+  'refusal.onTeam': 'Este jogador está num time. Tire-o do time antes.',
+  'refusal.needsPlayers': 'Os dois times precisam de jogadores antes de o jogo começar.',
   'refusal.notNow': 'Isso não pode ser feito agora.',
   'refusal.retry': 'Não deu certo desta vez. Tente de novo.',
 } as const

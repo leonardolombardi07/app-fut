@@ -58,6 +58,12 @@ export const conflictReasons = {
   sameDay: 'refused',
   /** They declined an invitation not long ago: asking again waits. */
   declinedRecently: 'refused',
+  /** A game is still being played: it ends before the day does. */
+  matchOpen: 'refused',
+  /** The player is on a team: they leave it first. */
+  onTeam: 'refused',
+  /** A side has nobody yet: a game starts with people on both. */
+  needsPlayers: 'refused',
   /** Not in the state it is in now. */
   notNow: 'refused',
   /** Nothing was done this time: trying again may work. */
