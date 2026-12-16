@@ -130,7 +130,7 @@ export const network = {
   'venue.changes': 'Alterações',
   'venue.changes.someone': 'Alguém',
   'venue.changes.created': '{who} cadastrou o local',
-  'venue.changes.details': '{who} mudou nome ou endereço',
+  'venue.changes.details': '{who} mudou os dados do local',
   'venue.changes.hours': '{who} mudou o horário',
   'venue.changes.amenities': '{who} mudou a estrutura',
   'venue.changes.contact': '{who} mudou o contato',

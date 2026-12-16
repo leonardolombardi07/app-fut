@@ -3082,6 +3082,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     refuseTakenId(ctx, 'venueChanges', input.changeId)
     const was = venue.timeZone
     ctx.db.put('venues', { ...venue, timeZone: input.timeZone })
+    /* Logged with the details: a kind of its own would be a new stored value an older build drops. */
     logVenueChange(ctx, { ...input, by: actor, kind: 'details' })
     if (was === input.timeZone) return
     /*
