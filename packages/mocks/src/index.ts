@@ -11,6 +11,7 @@ export { linkedPlayers, shownPlayer, shownView } from './person-player'
 export * from './http'
 export * from './ids'
 export { closeDuePolls, closeReads, duePollIds, hasDuePolls, type PollScope } from './poll-close'
+export { ballotsToRows } from './ballots'
 export { answerQuery, linkOfferOf, type QueryResponse } from './queries'
 export { seedPhotoPath } from './macacos/seed'
 export { seedMediaPath } from './media-seed'
@@ -39,6 +40,7 @@ export {
   answerHistoryPage,
   answerSubjects,
   createSubjectLog,
+  foldingBallots,
   historyAt,
   lookupIn,
   mockSubjectReader,

@@ -66,7 +66,7 @@ export function BestOfCard({
   /* A vote not made yet has no ballot to count: its voices change nothing. */
   const result = useMemo(() => bestOfServed(poll ?? { ballots: [] }, 'two'), [poll])
   const mine = useMemo(
-    () => poll?.ballots.find((ballot) => ballot.voterId === viewerId)?.ranking ?? [],
+    () => poll?.ballots?.find((ballot) => ballot.voterId === viewerId)?.ranking ?? [],
     [poll, viewerId],
   )
   const closed = closedByCaller ?? poll?.status === 'closed'

@@ -296,6 +296,7 @@ import {
   identityIsPersons,
   whoSomeoneIs,
   idErased,
+  toldResources,
 } from '@repo/domain'
 import {
   admittedProbes,
@@ -308,6 +309,7 @@ import {
 } from '@repo/rules'
 import { noteOrganizers, voicesNow } from './organizers'
 import { closeDuePolls, hasDuePolls } from './poll-close'
+import { castAwardBallot, castDayBallot, castDayVote } from './ballots'
 import { z } from 'zod'
 import { processedKey, wasApplied, type Db, type DeletionKind } from './db'
 import { isHidden, keyedHidden, namesHidden, visibleRows } from './deletions'
@@ -4929,14 +4931,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (!votesOnDay(ctx, session))
       refuse('forbidden', 'Only the group and who was hired for the day vote')
     const voter = actingIn(ctx, session.groupId)
-    const others = poll.votes.filter((vote) => vote.voterId !== voter)
-    ctx.db.put('polls', {
-      ...poll,
-      votes:
-        input.choiceId === null
-          ? others
-          : [...others, { voterId: voter, choiceId: input.choiceId }],
-    })
+    castDayVote(
+      ctx.db,
+      poll,
+      voter,
+      input.choiceId === null ? undefined : { voterId: voter, choiceId: input.choiceId },
+    )
   },
 
   submitBallot(ctx, input) {
@@ -4979,14 +4979,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       refuse('invalid', 'Rank only who was at the session')
     }
 
-    const others = poll.ballots.filter((ballot) => ballot.voterId !== voter)
-    ctx.db.put('polls', {
-      ...poll,
-      ballots:
-        input.ranking.length === 0
-          ? others
-          : [...others, { voterId: voter, voice, ranking: input.ranking, at: ctx.now }],
-    })
+    castDayBallot(
+      ctx.db,
+      poll,
+      voter,
+      input.ranking.length === 0
+        ? undefined
+        : { voterId: voter, voice, ranking: input.ranking, at: ctx.now },
+    )
   },
 
   closePoll(ctx, input) {
@@ -5900,22 +5900,19 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       award: input.award,
       ballots: [],
     }
-    const others = poll.ballots.filter((ballot) => ballot.voterId !== voter)
-    ctx.db.put('competitionPolls', {
-      ...poll,
-      ballots:
-        input.ranking.length === 0
-          ? others
-          : [
-              ...others,
-              {
-                voterId: voter,
-                voice: organizer ? ('organizer' as const) : ('player' as const),
-                ranking: input.ranking,
-                at: ctx.now,
-              },
-            ],
-    })
+    castAwardBallot(
+      ctx.db,
+      poll,
+      voter,
+      input.ranking.length === 0
+        ? undefined
+        : {
+            voterId: voter,
+            voice: organizer ? ('organizer' as const) : ('player' as const),
+            ranking: input.ranking,
+            at: ctx.now,
+          },
+    )
   },
 
   closeCompetitionVote(ctx, input) {
@@ -7799,7 +7796,7 @@ export function createMockBackend(options: {
       }
       db.markProcessed(processedKey(actorId, envelope.data.commandId))
       db.commit()
-      options.signals?.publish(written)
+      options.signals?.publish(toldResources(written))
       return { status: 204 }
     },
 

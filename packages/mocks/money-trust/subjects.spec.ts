@@ -4644,8 +4644,8 @@ describe('polls by subject (C27.9)', () => {
   function votersOf(row: unknown): string[] {
     const poll = Poll.parse(row)
     return poll.kind === 'bestGoal'
-      ? poll.votes.map((vote) => vote.voterId)
-      : poll.ballots.map((ballot) => ballot.voterId)
+      ? (poll.votes ?? []).map((vote) => vote.voterId)
+      : (poll.ballots ?? []).map((ballot) => ballot.voterId)
   }
 
   /** A poll row as sent: the reader's own vote at most, and the count of the stored row, all of it. */
@@ -4664,10 +4664,10 @@ describe('polls by subject (C27.9)', () => {
       const voices = voicesNowOf(world, stored)
       expect(sent, `${sent.id} to ${as}`).toEqual(pollAsRead(selves, stored, voices))
       if (stored.kind === 'bestGoal' && sent.kind === 'bestGoal') {
-        expect(sent.result?.tally, sent.id).toEqual(tallyVotes(stored.votes))
+        expect(sent.result?.tally, sent.id).toEqual(tallyVotes(stored.votes ?? []))
       }
       if (stored.kind === 'bestPlayer' && sent.kind === 'bestPlayer') {
-        expect(sent.result?.shown, sent.id).toEqual(bestShown(stored.ballots, voices))
+        expect(sent.result?.shown, sent.id).toEqual(bestShown(stored.ballots ?? [], voices))
       }
     }
     return rows?.length ?? 0
@@ -4697,7 +4697,7 @@ describe('polls by subject (C27.9)', () => {
     )
     world.ok('castVote', { pollId: 'poll-live', choiceId: people.admin }, 'outsider')
     const stored = world.db.get('polls', 'poll-live')
-    expect(stored?.kind === 'bestGoal' ? stored.votes.length : 0).toBe(3)
+    expect(stored?.kind === 'bestGoal' ? (stored.votes ?? []).length : 0).toBe(3)
 
     /* The hired player is sent his own vote back: his visitor Player is one of his selves. */
     const his = (await whole(world, 'outsider', day)).rows.polls ?? []
@@ -4832,11 +4832,11 @@ describe('polls by subject (C27.9)', () => {
       expect(sent, as).toEqual([competitionPollAsRead(new Set([people[as]]), row, 'two')])
       const [poll] = sent as Row<'competitionPolls'>[]
       expect(
-        poll?.ballots.every((ballot) => ballot.voterId === people[as]),
+        (poll?.ballots ?? []).every((ballot) => ballot.voterId === people[as]),
         as,
       ).toBe(true)
       /* One organizer ranked: the order alone (C27.21, decision 60). */
-      expect(poll?.result?.shown, as).toEqual(bestShown(row.ballots, 'two'))
+      expect(poll?.result?.shown, as).toEqual(bestShown(row.ballots ?? [], 'two'))
       expect(poll?.result?.shown.detail, as).toBe('order')
     }
   })
@@ -4859,12 +4859,12 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
     const voices = voicesNowOf(world, stored)
     expect(sent, as).toEqual(pollAsRead(new Set([people[as]]), stored, voices))
     expect(
-      sent.ballots.every((ballot) => ballot.voterId === people[as]),
+      (sent.ballots ?? []).every((ballot) => ballot.voterId === people[as]),
       as,
     ).toBe(true)
     const shown = sent.result?.shown
     if (shown === undefined) throw new Error(`no result to ${as}`)
-    expect(shown, as).toEqual(bestShown(stored.ballots, voices))
+    expect(shown, as).toEqual(bestShown(stored.ballots ?? [], voices))
     if (shown.detail === 'order') {
       expect(JSON.stringify(shown), as).not.toMatch(detail)
       expect(
@@ -4873,7 +4873,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       ).toBe(true)
       expect(sent.result?.best?.parts.organizer.ballots, as).toBe(0)
       expect(sent.result?.best?.parts.player.ballots, as).toBe(0)
-    } else expect(sent.result?.best, as).toEqual(bestOf(stored.ballots))
+    } else expect(sent.result?.best, as).toEqual(bestOf(stored.ballots ?? []))
     return shown
   }
 
@@ -4937,7 +4937,7 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
     )
     const stored = world.db.get('polls', 'poll-one')
     expect(
-      stored?.kind === 'bestPlayer' ? stored.ballots.map((ballot) => ballot.voice) : [],
+      stored?.kind === 'bestPlayer' ? (stored.ballots ?? []).map((ballot) => ballot.voice) : [],
     ).toEqual(['organizer', 'player', 'player', 'player', 'organizer'])
     const held = new Map<Person, Awaited<ReturnType<typeof whole>>>()
     for (const as of ['admin', 'member', 'guest'] as const) {
@@ -5002,7 +5002,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     }
     expect(sent, as).toEqual(pollAsRead(new Set([people[as]]), stored, voicesNowOf(world, stored)))
     expect(
-      sent.ballots.every((ballot) => ballot.voterId === people[as]),
+      (sent.ballots ?? []).every((ballot) => ballot.voterId === people[as]),
       as,
     ).toBe(true)
     const shown = sent.result?.shown
@@ -5075,7 +5075,7 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     /* Her ballot is still stamped an organizer's: one voice is how it is counted, not who she is. */
     const stored = world.db.get('polls', 'poll-v')
     expect(
-      stored?.kind === 'bestPlayer' ? stored.ballots.map((ballot) => ballot.voice) : [],
+      stored?.kind === 'bestPlayer' ? (stored.ballots ?? []).map((ballot) => ballot.voice) : [],
     ).toEqual(['organizer', 'player', 'player'])
     /* An older tab (f849ab12) draws it as a vote nobody organizes: all of it in the players' part. */
     const sent = (await whole(world, 'member', day)).rows.polls?.map((row) => Poll.parse(row))

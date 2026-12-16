@@ -489,6 +489,8 @@ const access: Record<ResourceName, Decide> = {
   series: groupData,
   polls: dayData,
   competitionPolls: groupData,
+  /* Nobody: a ballot row reaches a reader only folded into its poll, cut by `pollAsRead`. */
+  ballots: () => false,
   vouches: groupData,
   /* Rule 1 for the reviews' readers, rule 2 for their author (C27.6). */
   reviews: (reader, row, facts) =>
@@ -687,17 +689,20 @@ export function sessionAsRead(reader: Reader, row: Session): Session {
  * score, is one person's ballot.
  */
 export function pollAsRead(selves: ReadonlySet<string>, row: Poll, voices: Voices): Poll {
+  /* Always the array, however the poll keeps its ballots: a build before shape 16 requires it. */
   if (row.kind === 'bestPlayer') {
+    const ballots = row.ballots ?? []
     return {
       ...row,
-      ballots: row.ballots.filter((ballot) => selves.has(ballot.voterId)),
-      result: rankedAsRead(row.ballots, row.status === 'closed' ? (row.voices ?? 'two') : voices),
+      ballots: ballots.filter((ballot) => selves.has(ballot.voterId)),
+      result: rankedAsRead(ballots, row.status === 'closed' ? (row.voices ?? 'two') : voices),
     }
   }
+  const votes = row.votes ?? []
   return {
     ...row,
-    votes: row.votes.filter((vote) => selves.has(vote.voterId)),
-    result: { tally: tallyVotes(row.votes) },
+    votes: votes.filter((vote) => selves.has(vote.voterId)),
+    result: { tally: tallyVotes(votes) },
   }
 }
 
@@ -711,10 +716,11 @@ export function competitionPollAsRead(
   row: CompetitionPoll,
   voices: Voices,
 ): CompetitionPoll {
+  const ballots = row.ballots ?? []
   return {
     ...row,
-    ballots: row.ballots.filter((ballot) => selves.has(ballot.voterId)),
-    result: rankedAsRead(row.ballots, voices),
+    ballots: ballots.filter((ballot) => selves.has(ballot.voterId)),
+    result: rankedAsRead(ballots, voices),
   }
 }
 

@@ -30,6 +30,7 @@ import {
   answerHistoryPage,
   answerQueryBySubject,
   answerSubjects,
+  foldingBallots,
   isHidden,
   ownRows,
   subjectReader,
@@ -289,7 +290,8 @@ function sqlSource(
   meta: { epoch: string; floor: number; seq: number },
   hidden: Hidden,
 ): SubjectSource {
-  return {
+  /* Ballot rows are folded into their polls wherever this hands rows out (C30.11). */
+  return foldingBallots({
     epoch: meta.epoch,
     async heads(keys) {
       const rows = await tx.query(
@@ -458,6 +460,14 @@ function sqlSource(
       }
       return out
     },
+    async ballotsOf(pollIds) {
+      if (pollIds.length === 0) return []
+      const found = await tx.query(
+        'SELECT body FROM ballots WHERE poll_id = ANY($1::text[]) AND NOT gone',
+        [textArray(pollIds)],
+      )
+      return visible(hidden, 'ballots', bodies(found)) as Row<'ballots'>[]
+    },
     async playersOf(persons) {
       const found = await tx.query(
         `SELECT body FROM players WHERE (body #>> '{personId}') = ANY($1::text[]) AND NOT gone`,
@@ -541,7 +551,7 @@ function sqlSource(
         gone: row.gone === true,
       }))
     },
-  }
+  })
 }
 
 /**

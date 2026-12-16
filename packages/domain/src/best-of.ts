@@ -349,10 +349,13 @@ export function bestOfBefore(shown: BestShown): BestOf {
  * own rows).
  */
 export function bestOfServed(
-  poll: { ballots: readonly RankedBallot[]; result?: { shown: BestShown } | undefined },
+  poll: {
+    ballots?: readonly RankedBallot[] | undefined
+    result?: { shown: BestShown } | undefined
+  },
   voices: Voices,
 ): BestShown {
-  return poll.result?.shown ?? bestShown(poll.ballots, voices)
+  return poll.result?.shown ?? bestShown(poll.ballots ?? [], voices)
 }
 
 /** How many ballots a ranked vote holds, all voices together; only a result with scores says. */

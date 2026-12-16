@@ -1,4 +1,5 @@
 import {
+  Ballot,
   Attachment,
   Booking,
   Club,
@@ -149,6 +150,8 @@ export const Seed = z.object({
   groupInvitations: z.array(GroupInvitation).default([]),
   /* Nobody is seeded as linked by hand: each line comes from a link, an unlink or a join. */
   playerLinks: z.array(PlayerLink).default([]),
+  /* Every seeded poll keeps its ballots in its array (shape 15): no ballot row. */
+  ballots: z.array(Ballot).default([]),
 })
 export type Seed = z.infer<typeof Seed>
 export type SeedInput = z.input<typeof Seed>

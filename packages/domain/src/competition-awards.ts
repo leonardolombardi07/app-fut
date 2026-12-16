@@ -28,8 +28,12 @@ export const CompetitionPoll = z.object({
   id: PollId,
   competitionId: CompetitionId,
   award: CompetitionAward,
-  /** Every ballot where it is stored; to a reader only their own (`competitionPollAsRead`). */
-  ballots: z.array(RankedBallot),
+  /**
+   * Every ballot where it is stored; to a reader only their own
+   * (`competitionPollAsRead`). Absent where stored on a vote that keeps its
+   * ballots as rows (`ballot.ts`, row shape 16); always sent, folded from them.
+   */
+  ballots: z.array(RankedBallot).optional(),
   /**
    * What every ballot adds up to, computed by the server for the reader;
    * never stored. `shown` is what of it the reader may see (`bestShown`);

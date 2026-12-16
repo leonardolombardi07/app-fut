@@ -57,6 +57,7 @@ export const rowOwners = {
   overrides: 'group',
   groupInvitations: 'group',
   playerLinks: 'group',
+  ballots: 'parent',
 } as const satisfies Record<ResourceName, RowOwner>
 
 /** Reads a parent row by resource and key. */
@@ -132,7 +133,9 @@ export function scopeOfRow(resource: ResourceName, row: unknown, lookup: RowLook
     case 'parent':
       break
   }
-  if (resource === 'matches' || resource === 'teamDrafts') return contextScope(lookup, row)
+  if (resource === 'matches' || resource === 'teamDrafts' || resource === 'ballots') {
+    return contextScope(lookup, row)
+  }
   if (resource === 'matchEvents') {
     return contextScope(lookup, lookup('matches', must(field(row, 'matchId'), 'matchId')))
   }

@@ -200,6 +200,14 @@ export function dayBothWereThere(
   for (const poll of db.rows('competitionPolls')) {
     if (groupOfRow(db, 'competitionPolls', poll) === groupId) seen(`c:${poll.id}`, poll)
   }
+  /* A poll that keeps its ballots as rows (C30.11): each row is its poll's, as an array entry is. */
+  for (const ballot of db.rows('ballots')) {
+    if (groupOfRow(db, 'ballots', ballot) !== groupId) continue
+    seen(
+      ballot.context.kind === 'session' ? `s:${ballot.context.sessionId}` : `c:${ballot.pollId}`,
+      ballot,
+    )
+  }
   for (const [day, ids] of days) {
     if (ids.size < 2) continue
     const id = day.slice(2)
