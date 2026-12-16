@@ -12,7 +12,7 @@ import {
   type NetworkFacts,
   type OpenCall,
   type PlayerAvailability,
-  type PlayerId,
+  PlayerId,
   type Standing,
 } from '@repo/domain'
 import { Plus } from 'lucide-react'
@@ -266,22 +266,24 @@ function meets(call: OpenCall, card: NetworkFacts, standing: Standing): boolean 
 
 function FreeRow({ post, ...props }: Props & { post: PlayerAvailability }) {
   const intl = useIntl()
-  const player = props.players.get(post.playerId)
-  const card = props.cards.get(post.playerId)
+  /* Whose post: their Person, whose id the network's cards are keyed by. */
+  const poster = PlayerId.parse(post.personId)
+  const player = props.players.get(poster)
+  const card = props.cards.get(poster)
   if (!player || !card) return null
   const open = props.calls.filter(
     ({ call }) =>
       isPlayerCall(call) &&
       call.status === 'open' &&
       fitsRole(post.role, call.role) &&
-      !call.applications.some((row) => row.playerId === post.playerId),
+      !call.applications.some((row) => row.playerId === poster),
   )
   const asked = props.calls.filter(({ call }) =>
-    call.applications.some((row) => row.playerId === post.playerId),
+    call.applications.some((row) => row.playerId === poster),
   )
   return (
     <li>
-      <Card className="p-0" data-testid={`free-${post.playerId}`}>
+      <Card className="p-0" data-testid={`free-${poster}`}>
         <ul>
           <PersonRow
             player={player}
