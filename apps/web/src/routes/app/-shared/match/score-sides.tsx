@@ -107,7 +107,7 @@ export function ScoreSides({
                   onValueChange={(next) => {
                     onChange(side, next)
                   }}
-                  className="w-20 font-display text-5xl leading-none"
+                  className="w-14 font-display text-4xl leading-none @sm:w-20 @sm:text-5xl"
                   {...(team.testId === undefined ? {} : { testId: team.testId })}
                 />
                 <IconButton
