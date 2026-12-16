@@ -528,10 +528,10 @@ describe('ballots as rows (C30.11)', () => {
     expect(ballotRows(array)).toEqual([])
     expect(ballotRows(endedArray)).toEqual([])
     for (const as of readers) {
-      const sent = (world: Harness) =>
-        whole(world, as, day).then((answer) =>
-          answer?.rows.polls?.find((row) => row.id === 'poll-best'),
-        )
+      async function sent(world: Harness) {
+        const answer = await whole(world, as, day)
+        return answer?.rows.polls?.find((row) => row.id === 'poll-best')
+      }
       if (as === 'admin') expect(await sent(ended), as).toBeDefined()
       expect(await sent(ended), as).toEqual(await sent(endedArray))
       expect(await sent(first), as).toEqual(await sent(array))
