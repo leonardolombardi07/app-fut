@@ -36,6 +36,7 @@ import {
   type TeamDraftId,
   type TeamDraftName,
   timingOfTimes,
+  sameRotationRules,
 } from '@repo/domain'
 import { closeDuePolls } from '../poll-close'
 import { type BookingTarget } from '../probes'
@@ -362,6 +363,37 @@ export const sessionsHandlers = {
       ...(capacity === undefined ? {} : { capacity }),
       ...(rotation === undefined ? {} : { rotation }),
     })
+  },
+  setSessionTeamSize(ctx, input) {
+    const session = playable(ctx, input.sessionId)
+    if (session.playersPerTeam !== input.before) changedSetting()
+    ctx.db.put('sessions', { ...session, playersPerTeam: input.after })
+  },
+  setSessionMatchLength(ctx, input) {
+    const session = playable(ctx, input.sessionId)
+    if (session.matchMinutes !== input.before) changedSetting()
+    ctx.db.put('sessions', { ...session, matchMinutes: input.after })
+  },
+  setSessionCapacity(ctx, input) {
+    const session = playable(ctx, input.sessionId)
+    if ((session.capacity ?? null) !== input.before) changedSetting()
+    const next: Session = { ...session }
+    if (input.after === null) delete next.capacity
+    else next.capacity = input.after
+    ctx.db.put('sessions', next)
+  },
+  setSessionRotation(ctx, input) {
+    const session = playable(ctx, input.sessionId)
+    const now = session.rotation ?? null
+    const same =
+      now === null || input.before === null
+        ? now === input.before
+        : sameRotationRules(now, input.before)
+    if (!same) changedSetting()
+    const next: Session = { ...session }
+    if (input.after === null) delete next.rotation
+    else next.rotation = input.after
+    ctx.db.put('sessions', next)
   },
   setSessionPlaces(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
@@ -707,3 +739,17 @@ export const sessionsHandlers = {
     ctx.db.unmarkDeleted('session', session.id)
   },
 } satisfies Handlers
+
+/** A day whose rules of play may change: any but one called off, by its organizers. */
+function playable(ctx: Context, sessionId: SessionId): Session {
+  const session = found(ctx.db.get('sessions', sessionId), 'Session')
+  allow(ctx, session.groupId, 'session.manage')
+  if (session.status === 'cancelled')
+    refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
+  return session
+}
+
+/** Compare-and-set lost: someone else set it since it was read. */
+function changedSetting(): never {
+  return refuse('conflict', 'Someone changed this setting', { id: 'changed', subject: 'session' })
+}

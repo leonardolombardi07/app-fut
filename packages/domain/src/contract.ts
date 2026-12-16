@@ -957,6 +957,11 @@ export const commands = {
       courtCost: EntryCentavos,
     }),
   }),
+  /**
+   * The first form of a day's settings, before one command per setting.
+   * @deprecated Remove after 2027-01-16: agents may still send it (the web app stopped on 2026-12-04); use
+   * `setSessionTiming`, `setSessionPlaces` and `setSessionCapacity`.
+   */
   updateSession: command({
     input: z.object({
       sessionId: SessionId,
@@ -1010,6 +1015,10 @@ export const commands = {
    * happening and after it, until the day is called off: places decide who waits, and a list set
    * too short is corrected afterwards. Money never reads places (expenses split by presence).
    */
+  /**
+   * @deprecated Remove after 2027-01-16: builds before the release of 2026-12-17 and agents send it; use
+   * `setSessionTeamSize`, `setSessionMatchLength`, `setSessionCapacity` and `setSessionRotation`.
+   */
   setSessionRules: command({
     input: z.object({
       sessionId: SessionId,
@@ -1022,9 +1031,39 @@ export const commands = {
     }),
   }),
   /**
+   * How many play on each side, compare-and-set. Like every rule of play it changes before,
+   * during and after the day, until it is called off.
+   */
+  setSessionTeamSize: command({
+    input: z.object({ sessionId: SessionId, before: TeamSize, after: TeamSize }),
+  }),
+  /** How long a match lasts, compare-and-set; as `setSessionTeamSize`. */
+  setSessionMatchLength: command({
+    input: z.object({ sessionId: SessionId, before: MatchLength, after: MatchLength }),
+  }),
+  /**
+   * How many places the day has, compare-and-set: `null` is no limit. Places decide who waits,
+   * so two organizers raising them at once must not both land on the same number.
+   */
+  setSessionCapacity: command({
+    input: z.object({
+      sessionId: SessionId,
+      before: z.number().int().min(2).nullable(),
+      after: z.number().int().min(2).nullable(),
+    }),
+  }),
+  /** The day's own rules for its next match, compare-and-set: `null` is the group's rules. */
+  setSessionRotation: command({
+    input: z.object({
+      sessionId: SessionId,
+      before: RotationRules.nullable(),
+      after: RotationRules.nullable(),
+    }),
+  }),
+  /**
    * The venues and courts the day uses, its default first (architecture.md
    * section 18, "Places"). Compare-and-set on all of it. The default moves
-   * only while the day is scheduled, as with `updateSession`; the others
+   * only while the day is scheduled; the others
    * change until it is called off. A match keeps the place it was played at.
    */
   setSessionPlaces: command({

@@ -9216,7 +9216,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Use setSessionTiming for its start and duration together, setSessionCourtCost for cost. Organizers only. Refused once the session started, finished or was cancelled.",
+        "description": "Deprecated: use setSessionTiming, setSessionPlaces and setSessionCapacity; removed after 2027-01-16. Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Organizers only. Refused once the session started, finished or was cancelled.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
@@ -10217,7 +10217,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes how a session is played: players per team, match minutes, capacity (null lifts the limit) and rotation rules (null returns to the group's). Absent fields stay. Works before, during and after the day. Organizers only. Refused once cancelled.",
+        "description": "Deprecated: use setSessionTeamSize, setSessionMatchLength, setSessionCapacity and setSessionRotation; removed after 2027-01-16. Changes how a session is played: players per team, match minutes, capacity (null lifts the limit) and rotation rules (null returns to the group's). Absent fields stay. Organizers only. Refused once cancelled.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -10368,6 +10368,740 @@
                     },
                     "required": [
                       "sessionId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/setSessionTeamSize": {
+      "post": {
+        "operationId": "setSessionTeamSize",
+        "tags": [
+          "commands"
+        ],
+        "description": "Sets how many players each side of a session has, compare-and-set against before. Works before, during and after the day. Organizers only. Refused once cancelled or if someone changed it meanwhile.",
+        "x-money": false,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": false,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "sessionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "before": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 11
+                      },
+                      "after": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 11
+                      }
+                    },
+                    "required": [
+                      "sessionId",
+                      "before",
+                      "after"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/setSessionMatchLength": {
+      "post": {
+        "operationId": "setSessionMatchLength",
+        "tags": [
+          "commands"
+        ],
+        "description": "Sets how many minutes a match of a session lasts, compare-and-set against before. Works before, during and after the day. Organizers only. Refused once cancelled or if someone changed it meanwhile.",
+        "x-money": false,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": false,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "sessionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "before": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 180
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "after": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 180
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "sessionId",
+                      "before",
+                      "after"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/setSessionCapacity": {
+      "post": {
+        "operationId": "setSessionCapacity",
+        "tags": [
+          "commands"
+        ],
+        "description": "Sets how many places a session has (null: no limit), compare-and-set against before (null when it had none). Places decide who waits. Works before, during and after the day. Organizers only. Refused once cancelled or if someone changed it meanwhile.",
+        "x-money": false,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": false,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "sessionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "before": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 2,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "after": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 2,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "sessionId",
+                      "before",
+                      "after"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/setSessionRotation": {
+      "post": {
+        "operationId": "setSessionRotation",
+        "tags": [
+          "commands"
+        ],
+        "description": "Sets a session's own rules for its next match (who stays, draws, limits), compare-and-set against before; null on either side means the group's rules. Organizers only. Refused once cancelled or if someone changed them meanwhile.",
+        "x-money": false,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": false,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "sessionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "before": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "rule": {
+                                "type": "string",
+                                "enum": [
+                                  "winnerStays",
+                                  "bothOut",
+                                  "rematch"
+                                ]
+                              },
+                              "draw": {
+                                "type": "string",
+                                "enum": [
+                                  "longerLeaves",
+                                  "newerLeaves",
+                                  "bothOut",
+                                  "ask",
+                                  "penalties",
+                                  "goldenGoal"
+                                ]
+                              },
+                              "winLimit": {
+                                "type": "integer",
+                                "minimum": 2,
+                                "maximum": 9
+                              },
+                              "leaves": {
+                                "type": "string",
+                                "enum": [
+                                  "byHand",
+                                  "mostPlayed",
+                                  "random",
+                                  "longestOn"
+                                ]
+                              },
+                              "enters": {
+                                "type": "string",
+                                "enum": [
+                                  "line",
+                                  "byHand",
+                                  "leastPlayed",
+                                  "random"
+                                ]
+                              },
+                              "goalLimit": {
+                                "type": "object",
+                                "properties": {
+                                  "goals": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  },
+                                  "first": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  }
+                                },
+                                "required": [
+                                  "goals"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "rule",
+                              "draw",
+                              "leaves",
+                              "enters"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "after": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "rule": {
+                                "type": "string",
+                                "enum": [
+                                  "winnerStays",
+                                  "bothOut",
+                                  "rematch"
+                                ]
+                              },
+                              "draw": {
+                                "type": "string",
+                                "enum": [
+                                  "longerLeaves",
+                                  "newerLeaves",
+                                  "bothOut",
+                                  "ask",
+                                  "penalties",
+                                  "goldenGoal"
+                                ]
+                              },
+                              "winLimit": {
+                                "type": "integer",
+                                "minimum": 2,
+                                "maximum": 9
+                              },
+                              "leaves": {
+                                "type": "string",
+                                "enum": [
+                                  "byHand",
+                                  "mostPlayed",
+                                  "random",
+                                  "longestOn"
+                                ]
+                              },
+                              "enters": {
+                                "type": "string",
+                                "enum": [
+                                  "line",
+                                  "byHand",
+                                  "leastPlayed",
+                                  "random"
+                                ]
+                              },
+                              "goalLimit": {
+                                "type": "object",
+                                "properties": {
+                                  "goals": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  },
+                                  "first": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  }
+                                },
+                                "required": [
+                                  "goals"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "rule",
+                              "draw",
+                              "leaves",
+                              "enters"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "sessionId",
+                      "before",
+                      "after"
                     ]
                   }
                 },

@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { setSessionRules } from '@/lib/data'
+import { setSessionCapacity } from '@/lib/data'
 
 /**
  * Where people wait, the organizer opens places right there: one more, or
@@ -25,7 +25,7 @@ export function MoreSpots({
 
   function raise(to: number): void {
     setSending(true)
-    void setSessionRules({ sessionId: session.id, capacity: to }).then(() => {
+    void setSessionCapacity({ sessionId: session.id, capacity: to }).then(() => {
       setSending(false)
     })
   }

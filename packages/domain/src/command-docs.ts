@@ -271,7 +271,7 @@ export const commandDocs = {
   },
   updateSession: {
     description:
-      "Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Use setSessionTiming for its start and duration together, setSessionCourtCost for cost. Organizers only. Refused once the session started, finished or was cancelled.",
+      "Deprecated: use setSessionTiming, setSessionPlaces and setSessionCapacity; removed after 2027-01-16. Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Organizers only. Refused once the session started, finished or was cancelled.",
     destructive: true,
   },
   setSessionTiming: {
@@ -296,7 +296,23 @@ export const commandDocs = {
   },
   setSessionRules: {
     description:
-      "Changes how a session is played: players per team, match minutes, capacity (null lifts the limit) and rotation rules (null returns to the group's). Absent fields stay. Works before, during and after the day. Organizers only. Refused once cancelled.",
+      "Deprecated: use setSessionTeamSize, setSessionMatchLength, setSessionCapacity and setSessionRotation; removed after 2027-01-16. Changes how a session is played: players per team, match minutes, capacity (null lifts the limit) and rotation rules (null returns to the group's). Absent fields stay. Organizers only. Refused once cancelled.",
+  },
+  setSessionTeamSize: {
+    description:
+      'Sets how many players each side of a session has, compare-and-set against before. Works before, during and after the day. Organizers only. Refused once cancelled or if someone changed it meanwhile.',
+  },
+  setSessionMatchLength: {
+    description:
+      'Sets how many minutes a match of a session lasts, compare-and-set against before. Works before, during and after the day. Organizers only. Refused once cancelled or if someone changed it meanwhile.',
+  },
+  setSessionCapacity: {
+    description:
+      'Sets how many places a session has (null: no limit), compare-and-set against before (null when it had none). Places decide who waits. Works before, during and after the day. Organizers only. Refused once cancelled or if someone changed it meanwhile.',
+  },
+  setSessionRotation: {
+    description:
+      "Sets a session's own rules for its next match (who stays, draws, limits), compare-and-set against before; null on either side means the group's rules. Organizers only. Refused once cancelled or if someone changed them meanwhile.",
   },
   setSessionPlaces: {
     description:
