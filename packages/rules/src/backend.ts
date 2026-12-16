@@ -533,7 +533,15 @@ const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409 | 429> = {
   limited: 429,
 }
 
+/** A refusal's answer; a conflict always says why (C30.8). */
+function refusal(code: 'conflict', message: string, reason: Reason): ApiResponse
+function refusal(code: Exclude<ApiErrorCode, 'conflict'>, message: string): ApiResponse
 function refusal(code: ApiErrorCode, message: string, reason?: Reason): ApiResponse {
+  return refusalOf(code, message, reason)
+}
+
+/** The answer to a `Refusal` thrown by a handler: `refuse` already held a conflict to its reason. */
+function refusalOf(code: ApiErrorCode, message: string, reason?: Reason): ApiResponse {
   const error = { code, message, ...(reason === undefined ? {} : { reason: reasonOnWire(reason) }) }
   return { status: statusOf[code], body: { error } }
 }
@@ -1374,7 +1382,7 @@ export function createMockBackend(options: {
           input.data,
         )
       } catch (error) {
-        if (error instanceof Refusal) return refusal(error.code, error.message, error.reason)
+        if (error instanceof Refusal) return refusalOf(error.code, error.message, error.reason)
         throw error
       }
       db.markProcessed(processedKey(actorId, envelope.data.commandId))

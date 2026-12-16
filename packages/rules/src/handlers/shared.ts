@@ -97,7 +97,16 @@ export class Refusal extends Error {
   }
 }
 
-/** Refuses the command: nothing it did is kept. The English `message` is for logs and agents. */
+/**
+ * Refuses the command: nothing it did is kept. The English `message` is for
+ * logs and agents; a conflict always says why (C30.8), for the person.
+ */
+export function refuse(code: 'conflict', message: string, reason: Reason): never
+export function refuse(
+  code: Exclude<ApiErrorCode, 'conflict'>,
+  message: string,
+  reason?: Reason,
+): never
 export function refuse(code: ApiErrorCode, message: string, reason?: Reason): never {
   throw new Refusal(code, message, reason)
 }
