@@ -84,6 +84,9 @@ export const network = {
   'venue.hours.span': '{opens} às {closes}',
   'venue.hours.closed': 'Fechado',
   'venue.hours.unknown': 'Horário ainda não informado.',
+  'venue.timeZone': 'Fuso horário',
+  'venue.timeZone.help':
+    'O relógio do local: os horários de funcionamento, os preços, a agenda e as reservas seguem este fuso. Ao mudar, os bloqueios do próprio local que ainda vão acontecer mantêm o dia e o horário no novo fuso; as reservas de um grupo, as peladas e os campeonatos continuam no mesmo momento. O preço de uma reserva não muda.',
   'venue.amenities': 'Estrutura',
   'venue.amenities.unknown': 'Ninguém informou a estrutura ainda.',
   'venue.amenity.parking': 'Estacionamento',

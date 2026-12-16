@@ -1,8 +1,12 @@
 import {
   AttendanceId,
+  BookingId,
+  Centavos,
+  CourtId,
   Instant,
   PlayerId,
   SessionId,
+  VenueId,
   balances,
   isPublicCommand,
   positions,
@@ -951,5 +955,79 @@ describe('who a ledger row says recorded it (C27.23)', () => {
     /* In the first group, where his account is his Player, the organizer there records as before. */
     world.ok('addCharge', charge('r-first', people.member, 100), 'admin')
     expect(world.db.get('ledger', 'r-first')).toMatchObject({ recordedBy: people.admin })
+  })
+})
+
+describe("a venue's clock (C30.5)", () => {
+  /* Bookings are closed in production; opened here, as the shift is what these rows go through once they open. */
+  /** The venue's own hold on Friday evening on Sao Paulo's clock, and the group's booking for the pelada ahead. */
+  function book(world: Harness) {
+    /* A hold is its managers' to make, and this venue has none yet: the row as it would stand, priced when held. */
+    world.db.put('bookings', {
+      id: BookingId.parse('friday'),
+      venueId: VenueId.parse(ids.venue),
+      courtId: CourtId.parse('court-1'),
+      startsAt: Instant.parse('2026-12-18T23:00:00.000Z'),
+      endsAt: Instant.parse('2026-12-19T00:00:00.000Z'),
+      purpose: { kind: 'other', note: 'Maintenance' },
+      status: 'confirmed',
+      price: Centavos.parse(10000),
+      requestedBy: PlayerId.parse(people.admin),
+      requestedAt: Instant.parse(start),
+    })
+    world.ok(
+      'requestBooking',
+      {
+        venueId: ids.venue,
+        courtId: 'court-1',
+        groupId: ids.group,
+        purpose: { kind: 'session', sessionId: ids.ahead },
+        spans: [
+          {
+            bookingId: 'pelada',
+            startsAt: '2026-12-17T22:00:00.000Z',
+            endsAt: '2026-12-17T23:00:00.000Z',
+          },
+        ],
+      },
+      'admin',
+    )
+  }
+
+  it("keeps the venue's own hold ahead at its day and time and its price; a group's booking and its pelada keep their instant", () => {
+    const world = harness({ open: { bookings: true } })
+    book(world)
+    const price = world.db.get('bookings', 'friday')?.price
+    expect(price).toBe(10000)
+    const added = appendsOnly(world, () => {
+      world.ok(
+        'setVenueTimeZone',
+        { venueId: ids.venue, changeId: 'zone-change', timeZone: 'America/Manaus' },
+        'admin',
+      )
+    })
+    expect(added).toEqual([])
+    expect(world.db.get('venues', ids.venue)?.timeZone).toBe('America/Manaus')
+    /* 20:00 on the venue's clock still, now Manaus's: an hour later as an instant. */
+    expect(world.db.get('bookings', 'friday')).toMatchObject({
+      startsAt: '2026-12-19T00:00:00.000Z',
+      endsAt: '2026-12-19T01:00:00.000Z',
+      price,
+    })
+    expect(world.db.get('bookings', 'pelada')).toMatchObject({
+      startsAt: '2026-12-17T22:00:00.000Z',
+      endsAt: '2026-12-17T23:00:00.000Z',
+    })
+    expect(world.db.get('sessions', ids.ahead)?.startsAt).toBe('2026-12-17T22:00:00.000Z')
+  })
+
+  it('refuses, writing nothing, whoever may not edit the venue and a zone the runtime does not know', () => {
+    const world = harness({ open: { bookings: true } })
+    book(world)
+    const input = { venueId: ids.venue, changeId: 'zone-change', timeZone: 'America/Manaus' }
+    for (const as of ['member', 'outsider'] as const) {
+      world.refused('setVenueTimeZone', input, as, 'forbidden')
+    }
+    world.refused('setVenueTimeZone', { ...input, timeZone: 'Mars/Olympus' }, 'admin', 'invalid')
   })
 })

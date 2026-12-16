@@ -3077,6 +3077,35 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     logVenueChange(ctx, { ...input, by: actor, kind })
   },
 
+  setVenueTimeZone(ctx, input) {
+    const { actor, venue } = editableVenue(ctx, input.venueId)
+    refuseTakenId(ctx, 'venueChanges', input.changeId)
+    const was = venue.timeZone
+    ctx.db.put('venues', { ...venue, timeZone: input.timeZone })
+    logVenueChange(ctx, { ...input, by: actor, kind: 'details' })
+    if (was === input.timeZone) return
+    /*
+     * The venue's own holds still ahead were set for a day and time on its
+     * clock: they keep them on the new one. What a group asked for keeps its
+     * instant, as the group's days do; it sits in that group too, which this
+     * command does not reach (C30.5). A price stays as it was asked: nothing
+     * here moves money.
+     */
+    const now = Date.parse(ctx.now)
+    for (const booking of ctx.db.rows('bookings')) {
+      if (booking.venueId !== venue.id || booking.groupId !== undefined) continue
+      const startsAt = Date.parse(booking.startsAt)
+      if (startsAt <= now) continue
+      const moved = sameWallClock(startsAt, was, input.timeZone)
+      const shift = moved - startsAt
+      ctx.db.put('bookings', {
+        ...booking,
+        startsAt: Instant.parse(new Date(moved).toISOString()),
+        endsAt: Instant.parse(new Date(Date.parse(booking.endsAt) + shift).toISOString()),
+      })
+    }
+  },
+
   setCourt(ctx, input) {
     const { actor, venue } = editableVenue(ctx, input.venueId)
     refuseTakenId(ctx, 'venueChanges', input.changeId)
@@ -5407,8 +5436,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       main: input.venueId === undefined ? undefined : { venueId: input.venueId },
       uses: input.places ?? [],
     })
+    /* A copy of its main venue's clock (C30.5), so its fixtures keep their time if the venue's changes. */
     const timeZone =
       input.timeZone ??
+      (input.venueId === undefined ? undefined : ctx.db.get('venues', input.venueId)?.timeZone) ??
       (newGroup === undefined ? groupTimeZone(ctx.db.get('groups', groupId)) : undefined)
     if (newGroup !== undefined && groupName !== undefined) {
       foundGroup(ctx, {
@@ -5908,12 +5939,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ) {
       refuse('conflict', 'Someone changed these places')
     }
-    if (after.main !== null) found(ctx.db.get('venues', after.main), 'Venue')
+    const venue = after.main === null ? undefined : found(ctx.db.get('venues', after.main), 'Venue')
     checkUses(ctx, after.uses)
     const uses = storedUses({ main: main(after.main), uses: after.uses })
     const next: Competition = { ...competition }
     if (after.main === null) delete next.venueId
     else next.venueId = after.main
+    /* A new main venue brings its clock (C30.5); with none, the championship keeps the one it has. */
+    if (venue !== undefined && after.main !== before.main) next.timeZone = venue.timeZone
     if (uses.length === 0) delete next.places
     else next.places = uses
     ctx.db.put('competitions', next)

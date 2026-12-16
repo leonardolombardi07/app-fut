@@ -673,11 +673,11 @@ Rejected: converting the guests imported from the old app; dividing the whole co
 
 **A group keeps its days in its own time zone** (`groupTimeZone`, default Sao Paulo), never the browser's: caixa dates, schedules, typed times, statistics periods and times shown. Changing it keeps a scheduled day at its wall-clock time; what is begun or past keeps its instant.
 
-**A championship is on its own clock** (`competitionTimeZone`), starting as its group's. Its caixa card stays on the group's clock.
+**A championship's clock comes from the venue** (`competitionTimeZone`, C30.5): a copy of its main venue's zone, taken when it is created and when its main venue changes; with no venue, its group's. A copy, so its fixtures keep their time when a venue's zone changes later, as a match keeps its place. Its caixa card stays on the group's clock.
 
 **A page across groups shows each item on its own clock**, naming the zone only when it differs from the device's. Order stays by instant.
 
-A booking stays on its venue's clock.
+**A venue has its own clock** (`setVenueTimeZone`, C30.5): its hours, prices, agenda and bookings are read on it. Changing it keeps the venue's own holds still ahead at their day and time; what a group asked for keeps its instant, as the group's days do, and no price moves.
 
 ### Hub bars
 

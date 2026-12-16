@@ -133,6 +133,7 @@ export const commandPermissions = {
   setMainSlot: { kind: 'group', action: 'group.edit' },
   createVenue: { kind: 'person' },
   editVenue: { kind: 'venue' },
+  setVenueTimeZone: { kind: 'venue' },
   setCourt: { kind: 'venue' },
   removeCourt: { kind: 'venue' },
   setVenueStaff: { kind: 'venue' },

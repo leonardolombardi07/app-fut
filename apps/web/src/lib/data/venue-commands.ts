@@ -94,6 +94,11 @@ type VenueEdit = {
   location?: GeoPoint | null
 }
 
+/** The venue's clock (C30.5): its own holds ahead keep their wall-clock time; a group's bookings their instant. */
+export function setVenueTimeZone(input: { venueId: VenueId; timeZone: string }): Promise<boolean> {
+  return send('setVenueTimeZone', { ...input, changeId: changeId() })
+}
+
 /** Only the fields given change. Each write is one more line in the venue's log. */
 export function editVenue(input: { venueId: VenueId } & VenueEdit): Promise<boolean> {
   return send('editVenue', { ...input, changeId: changeId() })

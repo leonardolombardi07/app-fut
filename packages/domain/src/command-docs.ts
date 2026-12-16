@@ -166,6 +166,10 @@ export const commandDocs = {
     description:
       "Edits a venue's name, neighborhood, city, address, opening hours, amenities, contact or map pin; only fields sent change, null clears address or pin. Use setCourt for courts. Its adder or organizers of groups that play there while unclaimed; its club's managers once claimed. New ids: changeId.",
   },
+  setVenueTimeZone: {
+    description:
+      "Sets the venue's time zone (an IANA name such as 'America/Manaus'), the clock its opening hours, prices, agenda and bookings are read on. The venue's own holds still ahead keep their day and time on the new clock; bookings a group asked for keep their instant, as do peladas and championships; a booking's price stays as it was asked. Whoever may edit the venue. New ids: changeId.",
+  },
   setCourt: {
     description:
       'Adds a court to a venue or changes one in place (name, format, team size, surface, covered). Whoever may edit the venue (adder or organizers of groups playing there while unclaimed, club managers once claimed). New ids: changeId, court.id when adding.',
