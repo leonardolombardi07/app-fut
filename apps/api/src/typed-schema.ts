@@ -217,6 +217,9 @@ export const playerLinks = pgTable('player_links', frame(tables.playerLinks), ()
 export const ballots = pgTable('ballots', frame(tables.ballots), () => [
   scopeCheck('ballots', byCompetition),
 ])
+export const callApplications = pgTable('call_applications', frame(tables.callApplications), () => [
+  scopeCheck('call_applications', byGroup),
+])
 
 /** Every command id applied, once: a second apply of the same id cannot be stored. */
 export const processedCommands = pgTable(processedTable, {

@@ -59,6 +59,8 @@ export type SubjectPlacement = {
 export type SubjectLookup = {
   get: <Name extends ResourceName>(name: Name, key: string) => Row<Name> | undefined
   playersOfPerson: (personId: string) => readonly Row<'players'>[]
+  /** The application rows of a call that keeps them as rows (C30.12): whom a change to the call is about. */
+  applicationsOfCall: (callId: string) => readonly Row<'callApplications'>[]
 }
 
 /** The resources each kind of subject holds, read by the stored column named. */
@@ -74,6 +76,7 @@ export const subjectContent = {
     'vouches',
     'bookings',
     'openCalls',
+    'callApplications',
     'competitions',
     'sessions',
     'playerLinks',
@@ -365,10 +368,20 @@ export function placementOf<Name extends ResourceName>(
       const call = row as Row<'openCalls'>
       const placed = only(subjectKey('core', call.groupId))
       const people = new Set<string>()
-      for (const application of call.applications) {
-        people.add(lookup.get('players', application.playerId)?.personId ?? application.playerId)
-      }
+      const named =
+        call.applications?.map((application) => application.playerId) ??
+        lookup.applicationsOfCall(call.id).map((application) => application.applicantId)
+      for (const id of named) people.add(lookup.get('players', id)?.personId ?? id)
       placed.moves.push(...[...people].sort().map(callsHead))
+      return placed
+    }
+    /* An application row moves what a change to its call about that person moves (C30.12). */
+    case 'callApplications': {
+      const application = row as Row<'callApplications'>
+      const placed = only(subjectKey('core', application.groupId))
+      const person =
+        lookup.get('players', application.applicantId)?.personId ?? application.applicantId
+      placed.moves.push(callsHead(person))
       return placed
     }
     case 'bookings': {

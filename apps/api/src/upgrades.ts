@@ -242,6 +242,13 @@ export const upgrades: readonly Upgrade[] = [
     run: ballotsToRows,
   },
 ]
+/*
+ * Written ahead, not listed: `applicationsToRows` (@repo/rules), C30.12's
+ * upgrade, moves every call that stores its applications in an array to one
+ * `callApplications` row per person. It belongs to the release that raises
+ * `rowShape.writes` to 17: listed by this one, a rollback to C30.11's write
+ * release would meet row calls it cannot parse.
+ */
 
 /** A started championship game as `startMatch` now leaves it, or `undefined` when it already is. */
 function datedByStart(match: Match): Match | undefined {

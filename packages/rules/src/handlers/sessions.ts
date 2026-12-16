@@ -1,3 +1,4 @@
+import { heldCallById } from '../call-applications'
 /* The handlers of this area and what only they use (C22.8 step 8), moved from `backend.ts` as they were. */
 import {
   type BoardTeam,
@@ -499,7 +500,7 @@ export const sessionsHandlers = {
     if (existing === undefined) refuseTakenId(ctx, 'attendances', input.attendanceId)
     /* "Out" from a booked place gives the booking up, and the call's spot opens again. */
     const booking =
-      existing?.booked === undefined ? undefined : ctx.db.get('openCalls', existing.booked)
+      existing?.booked === undefined ? undefined : heldCallById(ctx.db, existing.booked)
     if (input.answer === 'out' && booking !== undefined && isPlayerCall(booking)) {
       release(ctx, booking, input.playerId)
       return

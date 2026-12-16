@@ -9,6 +9,7 @@ import {
   historySettledKeys,
   historyOrder,
   hiredDays,
+  withApplications,
   membershipOfPlayer,
   normalSlug,
   rowKey,
@@ -30,7 +31,7 @@ import {
   answerHistoryPage,
   answerQueryBySubject,
   answerSubjects,
-  foldingBallots,
+  foldingRows,
   isHidden,
   ownRows,
   subjectReader,
@@ -290,8 +291,8 @@ function sqlSource(
   meta: { epoch: string; floor: number; seq: number },
   hidden: Hidden,
 ): SubjectSource {
-  /* Ballot rows are folded into their polls wherever this hands rows out (C30.11). */
-  return foldingBallots({
+  /* Ballot and application rows are folded into their parents wherever this hands rows out (C30.11, C30.12). */
+  return foldingRows({
     epoch: meta.epoch,
     async heads(keys) {
       const rows = await tx.query(
@@ -468,6 +469,14 @@ function sqlSource(
       )
       return visible(hidden, 'ballots', bodies(found)) as Row<'ballots'>[]
     },
+    async applicationsOf(callIds) {
+      if (callIds.length === 0) return []
+      const found = await tx.query(
+        'SELECT body FROM call_applications WHERE call_id = ANY($1::text[]) AND NOT gone',
+        [textArray(callIds)],
+      )
+      return visible(hidden, 'callApplications', bodies(found)) as Row<'callApplications'>[]
+    },
     async playersOf(persons) {
       const found = await tx.query(
         `SELECT body FROM players WHERE (body #>> '{personId}') = ANY($1::text[]) AND NOT gone`,
@@ -564,20 +573,27 @@ const acceptedApplicants = `jsonb_path_query_array(body, '$.applications[*] ? (@
 /**
  * What a reader is made of, for one statement: their Players (linked to them
  * or with their id), their groups' Players, and the open calls that accepted
- * one of their selves, with those calls' groups (`hiredDays`).
+ * one of their selves, with those calls' groups (`hiredDays`). A call that
+ * keeps its applications as rows (C30.12) is found by its accepted row
+ * (`call_applications_by_accepted`) and read with its rows, folded in
+ * `readerOver`.
  */
 const readerRows = `mine AS (
     SELECT body FROM players WHERE NOT gone AND ((body #>> '{personId}') = $1 OR key = $1)),
   theirs AS (SELECT body #>> '{groupId}' AS g FROM mine),
   selves AS (SELECT $1::text AS id UNION SELECT body #>> '{id}' FROM mine),
   hired AS (
-    SELECT body FROM open_calls WHERE NOT gone
-      AND ${acceptedApplicants} ?| ARRAY(SELECT id FROM selves))`
+    SELECT key, body FROM open_calls WHERE NOT gone
+      AND (${acceptedApplicants} ?| ARRAY(SELECT id FROM selves)
+        OR key = ANY(ARRAY(SELECT call_id FROM call_applications
+          WHERE NOT gone AND status = 'accepted' AND applicant_id = ANY(ARRAY(SELECT id FROM selves))))))`
 
 const readerParts = `SELECT 'mine' AS r, body FROM mine
   UNION ALL SELECT 'players', body FROM players
     WHERE NOT gone AND group_id = ANY(ARRAY(SELECT g FROM theirs WHERE g IS NOT NULL))
   UNION ALL SELECT 'calls', body FROM hired
+  UNION ALL SELECT 'applications', body FROM call_applications
+    WHERE NOT gone AND call_id = ANY(ARRAY(SELECT key FROM hired))
   UNION ALL SELECT 'groups', body FROM groups
     WHERE NOT gone AND key = ANY(ARRAY(SELECT body #>> '{groupId}' FROM hired))`
 
@@ -625,9 +641,10 @@ function readerOver(
     (row) => !hidden.groups.has(row.id),
   )
   const live = new Set(groups.map((row) => row.id))
-  const calls = ((found.get(':calls') ?? []) as Row<'openCalls'>[]).filter((row) =>
-    live.has(row.groupId),
-  )
+  const applications = (found.get(':applications') ?? []) as Row<'callApplications'>[]
+  const calls = ((found.get(':calls') ?? []) as Row<'openCalls'>[])
+    .filter((row) => live.has(row.groupId))
+    .map((row) => withApplications(row, applications))
   const days = hiredDays({ selves, calls, groups })
   return subjectReader(actor, players, { members, links: groupPlayers, days }, at)
 }

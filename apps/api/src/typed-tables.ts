@@ -163,6 +163,20 @@ export const tables = {
       text('poll_id', 'pollId'),
     ],
   },
+  /*
+   * A call's applications as rows (C30.12): its group's, read by their call;
+   * who and in what state, so a hired reader's calls are found by key
+   * (`hired` in subjects.ts) as `open_calls_by_accepted` finds an array's.
+   */
+  callApplications: {
+    table: 'call_applications',
+    derived: [
+      groupId,
+      text('call_id', 'callId'),
+      text('applicant_id', 'applicantId'),
+      text('status', 'status'),
+    ],
+  },
 } as const satisfies Record<ResourceName, TableSpec>
 
 /** Each subject's version: the sequence number of the last write that moved it. */

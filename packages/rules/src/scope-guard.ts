@@ -202,6 +202,11 @@ function placeOf(raw: Raw, resource: ResourceName, row: object): Place {
       ? { group: field(row.owner, 'groupId'), venue: field(row.owner, 'venueId') }
       : {}
   }
+  /* An application row stands where its call does (C30.12). */
+  if (resource === 'callApplications') {
+    const callId = field(row, 'callId')
+    return callId === undefined ? {} : placeOfRow(raw, 'openCalls', callId)
+  }
   if (resource === 'openCalls') {
     const sessionId = field(row, 'sessionId')
     const competitionId = field(row, 'competitionId')
@@ -368,6 +373,8 @@ function lookupOn(raw: Raw): SubjectLookup {
       }
       return byPerson.get(personId) ?? []
     },
+    applicationsOfCall: (callId) =>
+      raw.rows('callApplications').filter((row) => row.callId === callId),
   }
 }
 

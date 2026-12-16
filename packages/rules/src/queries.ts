@@ -1,3 +1,4 @@
+import { heldCalls } from './call-applications'
 import {
   aboutNamesOf,
   caixaSeen,
@@ -154,6 +155,7 @@ import {
   venueCursorOf,
   venueDirectoryPage,
   sourceQuery,
+  foldCallRows,
   foldPollRows,
 } from '@repo/domain'
 import { type Db } from './db'
@@ -208,6 +210,8 @@ type Context = {
   db: Db
   /** Reads a resource without what was deleted, once per query. */
   rows: <Name extends ResourceName>(name: Name) => Row<Name>[]
+  /** The open calls without what was deleted, their applications always in their array (C30.12), once per query. */
+  calls: () => OpenCall[]
   /** Memberships as member Players have them (`standing.ts`), without the deleted groups', once per query. */
   memberships: () => Membership[]
   /** Who asks (`standing.ts`): a Person once their account is one (P2), else today's player. */
@@ -234,7 +238,7 @@ function cardFactsOf(ctx: Context): {
   const reader = ctx.reader()
   /* Who answered whose calls, and who posted that they are free: what opens a card beyond a group in common. */
   const appliedTo = new Map<string, Set<string>>()
-  for (const call of ctx.rows('openCalls')) {
+  for (const call of ctx.calls()) {
     for (const row of call.applications) {
       const groups = appliedTo.get(row.playerId) ?? new Set<string>()
       groups.add(call.groupId)
@@ -1822,7 +1826,7 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
     const wanted = new Set<string>(input.callIds)
     const allSessions = ctx.rows('sessions')
     const sessions = new Map(allSessions.map((session) => [session.id, session]))
-    const calls = ctx.rows('openCalls')
+    const calls = ctx.calls()
     const attendances = ctx.rows('attendances')
     const zones = groupZones(ctx)
     /* The same record `OfferFacts` shows a member: finished peladas, and who was hired for them. */
@@ -2093,7 +2097,7 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
     const competitions = new Map(ctx.rows('competitions').map((row) => [row.id, row]))
     const matches = ctx.rows('matches')
     /* Field by field: team names and counts, never who plays for them. */
-    const answered = ctx.rows('openCalls').flatMap((call) => {
+    const answered = ctx.calls().flatMap((call) => {
       /* A call nobody lets the asker read is left out as a gone one is. */
       if (!wanted.has(call.id) || call.kind === 'session' || !reads(call)) return []
       const competition = competitions.get(call.competitionId)
@@ -2398,7 +2402,7 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
       }
     }
 
-    const calls = ctx.rows('openCalls')
+    const calls = ctx.calls()
     /* One call, by the same rule: what the panel opened by its address shows. */
     if (input.callId !== undefined) {
       const call = calls.find((row) => row.id === input.callId)
@@ -2617,7 +2621,7 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
 
   keeperJob(ctx, input) {
     const actor = signedIn(ctx)
-    const call = ctx.rows('openCalls').find((row) => row.id === input.callId)
+    const call = ctx.calls().find((row) => row.id === input.callId)
     if (call?.kind !== 'session') return { state: 'none' as const }
     const application = call.applications.find(
       (row) => row.playerId === actor && row.status === 'accepted',
@@ -2699,7 +2703,7 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
     }
 
     /* Field by field: the call's facts and the asker's own answer, never anyone else's. */
-    const calls = ctx.rows('openCalls').flatMap((call): QueryResult<'myCalls'>['calls'] => {
+    const calls = ctx.calls().flatMap((call): QueryResult<'myCalls'>['calls'] => {
       if (call.kind === 'competitionEntry') return []
       const own = call.applications.find((row) => row.playerId === actor)
       if (own === undefined && !offered(call)) return []
@@ -3381,6 +3385,7 @@ function queryContext(db: Db, now: Date, actor: Actor | undefined): Context {
   let mine: ReadonlySet<string> | undefined
   let reader: Reader | undefined
   let members: Membership[] | undefined
+  let calls: OpenCall[] | undefined
   return {
     db,
     rows<Resource extends ResourceName>(resource: Resource): Row<Resource>[] {
@@ -3388,13 +3393,20 @@ function queryContext(db: Db, now: Date, actor: Actor | undefined): Context {
       if (!rows) {
         /* A poll that keeps its ballots as rows is read with them, as every count expects (C30.11). */
         const held = visibleRows(db, resource)
+        /* A call that keeps its applications as rows is read with them, as `calls` is (C30.12). */
         rows =
           resource === 'polls' || resource === 'competitionPolls'
             ? foldPollRows(resource, held, visibleRows(db, 'ballots'))
-            : held
+            : resource === 'openCalls'
+              ? foldCallRows(resource, held, visibleRows(db, 'callApplications'))
+              : held
         read.set(resource, rows)
       }
       return rows as Row<Resource>[]
+    },
+    calls() {
+      calls ??= heldCalls(db, visibleRows(db, 'openCalls'))
+      return calls
     },
     memberships() {
       members ??= visibleMembershipsOf(db)

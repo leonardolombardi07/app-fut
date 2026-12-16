@@ -123,15 +123,21 @@ export function foldPollRows(
 }
 
 /**
- * The resources a change feed tells for a write (C30.11): a ballot row is
- * told as the polls it belongs to, never by its own name. A page of a build
- * before shape 16 reads the feed's `changed` against its own resource names
- * and would refuse the whole answer for a name it does not know.
+ * The resources a change feed tells for a write (C30.11, C30.12): a ballot
+ * row is told as the polls it belongs to, and an application row as the open
+ * calls, never by its own name. A page of a build before shape 16 or 17
+ * reads the feed's `changed` against its own resource names and would refuse
+ * the whole answer for a name it does not know.
  */
 export function toldResources(changed: readonly ResourceName[]): ResourceName[] {
-  if (!changed.includes('ballots')) return [...changed]
-  const told = new Set<ResourceName>(changed.filter((name) => name !== 'ballots'))
-  told.add('polls')
-  told.add('competitionPolls')
+  if (!changed.includes('ballots') && !changed.includes('callApplications')) return [...changed]
+  const told = new Set<ResourceName>(
+    changed.filter((name) => name !== 'ballots' && name !== 'callApplications'),
+  )
+  if (changed.includes('ballots')) {
+    told.add('polls')
+    told.add('competitionPolls')
+  }
+  if (changed.includes('callApplications')) told.add('openCalls')
   return [...told]
 }

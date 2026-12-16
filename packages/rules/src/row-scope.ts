@@ -58,6 +58,8 @@ export const rowOwners = {
   groupInvitations: 'group',
   playerLinks: 'group',
   ballots: 'parent',
+  /* An application row carries its call's group (C30.12). */
+  callApplications: 'group',
 } as const satisfies Record<ResourceName, RowOwner>
 
 /** Reads a parent row by resource and key. */

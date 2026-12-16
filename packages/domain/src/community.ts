@@ -193,6 +193,11 @@ const callBase = {
  * for one of its championship teams, or whole teams for a championship.
  * Applicants are checked against the call's own entry policy. Outsiders see
  * only what the call is about, never the group behind it.
+ *
+ * The schema is the call as stored: its `applications` are absent on a call
+ * that keeps them as rows of their own (`call-application.ts`, row shape
+ * 17). Every reader is handed the call with them folded in, the array always
+ * there (`OpenCall`, the type), as a build before shape 17 requires.
  */
 export const OpenCall = z.discriminatedUnion('kind', [
   z.object({
@@ -202,7 +207,7 @@ export const OpenCall = z.discriminatedUnion('kind', [
     role: CallRole,
     /** What the group pays a hired goalkeeper, when it does. */
     pays: Centavos.optional(),
-    applications: z.array(PlayerApplication),
+    applications: z.array(PlayerApplication).optional(),
   }),
   z.object({
     ...callBase,
@@ -210,16 +215,23 @@ export const OpenCall = z.discriminatedUnion('kind', [
     competitionId: CompetitionId,
     teamId: TeamId,
     role: CallRole,
-    applications: z.array(PlayerApplication),
+    applications: z.array(PlayerApplication).optional(),
   }),
   z.object({
     ...callBase,
     kind: z.literal('competitionEntry'),
     competitionId: CompetitionId,
-    applications: z.array(TeamApplication),
+    applications: z.array(TeamApplication).optional(),
   }),
 ])
-export type OpenCall = z.infer<typeof OpenCall>
+/** A call as stored: its applications in its array, or absent when it keeps them as rows. */
+export type StoredCall = z.infer<typeof OpenCall>
+/** A call as every reader holds it: its applications in its array, folded in from rows if need be. */
+export type OpenCall = StoredCall extends infer Call
+  ? Call extends { kind: 'competitionEntry' }
+    ? Omit<Call, 'applications'> & { applications: TeamApplication[] }
+    : Omit<Call, 'applications'> & { applications: PlayerApplication[] }
+  : never
 export type PlayerCall = Extract<OpenCall, { kind: 'session' | 'competitionTeam' }>
 export type CallKind = OpenCall['kind']
 

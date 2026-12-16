@@ -1,3 +1,4 @@
+import { heldCalls } from './call-applications'
 import {
   MembershipId,
   membershipOfPlayer,
@@ -115,7 +116,7 @@ export function readerOf(db: Db, actorId: string): Reader {
     links: db.rows('players'),
     days: hiredDays({
       selves,
-      calls: visibleRows(db, 'openCalls'),
+      calls: heldCalls(db, visibleRows(db, 'openCalls')),
       groups: visibleRows(db, 'groups'),
     }),
   })

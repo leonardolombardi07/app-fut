@@ -34,6 +34,8 @@ import {
   dayLabelsMax,
   type QueryInput,
   type QueryResult,
+  withApplications,
+  type StoredCall,
 } from '@repo/domain'
 import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
@@ -561,13 +563,14 @@ export function useGroupSeries(groupId: GroupId): Series[] {
 export function useGroupOpenCalls(groupId: GroupId): OpenCall[] {
   useReady(coreSubject(groupId))
   const rows = useSubjectRows('openCalls')
-  return (
+  const found =
     useLiveQuery((q) =>
       rows === undefined
         ? undefined
         : q.from({ row: rows }).where(({ row }) => eq(row.groupId, groupId)),
     ).data ?? noCalls
-  )
+  /* A call always arrives with its applications folded in (C30.12): this only says so to the types. */
+  return useMemo(() => found.map((call) => withApplications(call, [])), [found])
 }
 
 /**
@@ -709,7 +712,7 @@ export function useRecentSource(groupId: GroupId) {
 const noCompetitions: Competition[] = []
 const noPlayers: Player[] = []
 const noSessions: Session[] = []
-const noCalls: OpenCall[] = []
+const noCalls: StoredCall[] = []
 const noBookings: Booking[] = []
 const noInvites: Invite[] = []
 const noVenues: Venue[] = []
