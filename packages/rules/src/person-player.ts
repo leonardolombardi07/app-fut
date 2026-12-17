@@ -14,13 +14,7 @@ import {
   type ResourceName,
   type Row,
 } from '@repo/domain'
-import {
-  identityTraits,
-  membershipOfPlayer,
-  playingTraits,
-  renamedValue,
-  shownPlayer,
-} from '@repo/domain'
+import { identityTraits, membershipOfPlayer, playingTraits, shownPlayer } from '@repo/domain'
 import { type Db } from './db'
 import { departuresOf, membershipsOf, type Actor } from './standing'
 
@@ -86,17 +80,8 @@ export function membershipById(db: Db, id: string): Membership | undefined {
   return membershipsOf(db).find((row) => row.id === id)
 }
 
-/**
- * A member as a command names them: by their Player in the group (C30.15),
- * or, from older builds, by their membership's id.
- */
-export function memberNamed(
-  db: Db,
-  input: { playerId?: string | undefined; membershipId?: string | undefined },
-): Membership | undefined {
-  if (input.playerId === undefined) {
-    return membershipById(db, renamedValue(undefined, input.membershipId))
-  }
+/** A member as a command names them: by their Player in the group. */
+export function memberNamed(db: Db, input: { playerId: string }): Membership | undefined {
   const player = db.get('players', input.playerId)
   return player === undefined ? undefined : membershipOfPlayer(player)
 }

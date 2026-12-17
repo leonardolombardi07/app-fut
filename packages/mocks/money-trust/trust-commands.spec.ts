@@ -671,7 +671,7 @@ describe('a player named on a public page', () => {
     const into = { groupId: ids.otherGroup, membershipId: 'm-new' }
     world.refused(
       'inviteToGroup',
-      { ...into, invitationId: 'inv-1', playerId: people.teen },
+      { ...into, invitationId: 'inv-1', personId: people.teen },
       'otherAdmin',
       'notFound',
     )
@@ -679,7 +679,7 @@ describe('a player named on a public page', () => {
     const code = world.newCode('teen')
     world.ok(
       'inviteToGroup',
-      { ...into, invitationId: 'inv-2', playerId: people.teen, code },
+      { ...into, invitationId: 'inv-2', personId: people.teen, code },
       'otherAdmin',
     )
   })
@@ -829,7 +829,7 @@ describe('ids the caller sends', () => {
     world.ok('applyToCall', { callId: 'call-1' }, 'outsider')
     const accept = {
       callId: 'call-1',
-      playerId: people.outsider,
+      applicantId: people.outsider,
       decision: 'accepted',
       membershipId: 'm-call',
       teamId: 't-call',

@@ -242,37 +242,6 @@ export const sessionsHandlers = {
       status: 'scheduled',
     })
   },
-  updateSession(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status !== 'scheduled')
-      refuse('conflict', 'Only a scheduled session can change', {
-        id: 'started',
-        subject: 'session',
-      })
-    const { venueId, courtId, capacity: was, ...rest } = session
-    const place = input.place ?? { venueId, courtId }
-    if (input.place) checkPlace(ctx, place.venueId, place.courtId)
-    /* `null` lifts the limit; absent keeps it. */
-    const capacity = input.capacity === undefined ? was : (input.capacity ?? undefined)
-    /* A new default court is in use where the places narrow its venue's courts. */
-    const places = rest.places?.map((use) =>
-      use.venueId === place.venueId &&
-      place.courtId !== undefined &&
-      use.courtIds.length > 0 &&
-      !use.courtIds.includes(place.courtId)
-        ? { ...use, courtIds: [...use.courtIds, place.courtId] }
-        : use,
-    )
-    ctx.db.put('sessions', {
-      ...rest,
-      ...(places === undefined ? {} : { places }),
-      venueId: place.venueId,
-      ...(place.courtId === undefined ? {} : { courtId: place.courtId }),
-      ...(input.startsAt === undefined ? {} : { startsAt: input.startsAt }),
-      ...(capacity === undefined ? {} : { capacity }),
-    })
-  },
   setSessionTiming(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
@@ -345,24 +314,6 @@ export const sessionsHandlers = {
     if (input.description === null) delete next.description
     else next.description = input.description
     ctx.db.put('sessions', next)
-  },
-  setSessionRules(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled')
-      refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
-    const { capacity: was, rotation: rules, ...rest } = session
-    /* `null` lifts the limit; absent keeps it. */
-    const capacity = input.capacity === undefined ? was : (input.capacity ?? undefined)
-    /* `null` returns the day to its group's rules; absent keeps what it has. */
-    const rotation = input.rotation === undefined ? rules : (input.rotation ?? undefined)
-    ctx.db.put('sessions', {
-      ...rest,
-      ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: input.playersPerTeam }),
-      ...(input.matchMinutes === undefined ? {} : { matchMinutes: input.matchMinutes }),
-      ...(capacity === undefined ? {} : { capacity }),
-      ...(rotation === undefined ? {} : { rotation }),
-    })
   },
   setSessionTeamSize(ctx, input) {
     const session = playable(ctx, input.sessionId)

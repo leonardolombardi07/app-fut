@@ -42,7 +42,7 @@ function offer(world: Harness, invitationId: string, playerId: string) {
     {
       invitationId,
       groupId: group,
-      playerId: people.member,
+      personId: people.member,
       membershipId: `m-${invitationId}`,
       linkPlayerId: playerId,
     },
@@ -147,7 +147,7 @@ describe('inviting a Person found through one of their Players', () => {
       return {
         invitationId,
         groupId: 'g-third',
-        playerId: memberThere,
+        personId: memberThere,
         membershipId: `m-${invitationId}`,
       }
     }
@@ -212,7 +212,7 @@ describe('unlinking', () => {
         {
           invitationId,
           groupId: group,
-          playerId: people.otherAdmin,
+          personId: people.otherAdmin,
           membershipId: `m-${invitationId}`,
           code,
           linkPlayerId: 'p-record',

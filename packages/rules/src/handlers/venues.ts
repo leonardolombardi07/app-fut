@@ -25,7 +25,6 @@ import {
   type VenueId,
   type VenueMedia,
   type VenueMediaId,
-  renamedValue,
   PersonId,
 } from '@repo/domain'
 import { type Actor } from '../standing'
@@ -143,17 +142,9 @@ function venueInUse(ctx: Context, venueId: VenueId): boolean {
 }
 
 /** The handlers of this area, spread into `handlers` in `backend.ts`. */
-/**
- * The manager a command names: a Person (C30.15), or, as older builds name
- * them, a Player, which stands for the Person behind it.
- */
-function managerNamed(
-  ctx: Context,
-  input: { personId?: PersonId | undefined; playerId?: string | undefined },
-): PersonId {
-  if (input.personId !== undefined) return found(personOf(ctx.db, input.personId), 'Person').id
-  const player = found(ctx.db.get('players', renamedValue(undefined, input.playerId)), 'Player')
-  return PersonId.parse(player.personId ?? player.id)
+/** The manager a command names: a Person. */
+function managerNamed(ctx: Context, input: { personId: PersonId }): PersonId {
+  return found(personOf(ctx.db, input.personId), 'Person').id
 }
 
 export const venuesHandlers = {
@@ -345,9 +336,7 @@ export const venuesHandlers = {
     if (!club.managers.includes(PersonId.parse(actor))) {
       refuse('forbidden', 'Not a manager of this club')
     }
-    const leaving = renamedValue(input.personId, input.playerId)
-    /* Named by older builds as a Player: the Person behind it is who manages. */
-    const manager = ctx.db.get('players', leaving)?.personId ?? PersonId.parse(leaving)
+    const manager = input.personId
     const [first, ...others] = club.managers.filter((id) => id !== manager)
     if (first === undefined)
       refuse('conflict', 'A club keeps at least one manager', { id: 'lastOne', subject: 'manager' })

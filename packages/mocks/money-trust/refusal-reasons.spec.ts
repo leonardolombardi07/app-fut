@@ -36,11 +36,7 @@ describe('refusal reasons', () => {
   it('says a rule refused it, not that something changed: the last organizer stays', () => {
     const world = harness()
     const before = world.snapshot()
-    const answer = world.send(
-      'removeMember',
-      { membershipId: `m-${people.admin}-${ids.group}` },
-      'admin',
-    )
+    const answer = world.send('removeMember', { playerId: people.admin }, 'admin')
     expect(answer).toEqual({
       status: 409,
       body: {

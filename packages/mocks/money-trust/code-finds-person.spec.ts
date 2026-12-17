@@ -29,11 +29,11 @@ function found(world: Harness, text: string, as: Person, groupId: string = group
   return body.result.people
 }
 
-function invite(invitationId: string, playerId: string, code?: string) {
+function invite(invitationId: string, personId: string, code?: string) {
   return {
     invitationId,
     groupId: group,
-    playerId,
+    personId,
     membershipId: `m-${invitationId}`,
     ...(code === undefined ? {} : { code }),
   }
@@ -47,7 +47,7 @@ function joinOther(world: Harness) {
     {
       invitationId: 'inv-other',
       groupId: other,
-      playerId: people.outsider,
+      personId: people.outsider,
       membershipId: 'm-outsider-other',
       code,
     },
@@ -128,7 +128,7 @@ describe('a code finds a person', () => {
       {
         invitationId: 'inv-admin',
         groupId: other,
-        playerId: people.admin,
+        personId: people.admin,
         membershipId: 'm-admin-other',
         code: adminCode,
       },

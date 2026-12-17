@@ -2232,8 +2232,7 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
     return {
       /* Field by field: names and photo recognise them; contact, birth date and the rest stay home. */
       posts: page.map(({ post, player }) => ({
-        /* Outputs only add: the old name stays beside the new one until 2027-01-17. */
-        post: { ...post, playerId: PlayerId.parse(post.personId) },
+        post,
         player: {
           playerId: player.id,
           firstName: player.firstName,

@@ -116,14 +116,14 @@ const steps: readonly ((world: Harness) => void)[] = [
     )
   },
   (world) => {
-    world.ok('inviteToCall', { callId, playerId: people.otherAdmin }, 'admin')
+    world.ok('inviteToCall', { callId, personId: people.otherAdmin }, 'admin')
   },
   (world) => {
     world.ok(
       'decideApplication',
       {
         callId,
-        playerId: people.outsider,
+        applicantId: people.outsider,
         decision: 'accepted',
         attendanceId: 'a-outsider',
         membershipId: 'm-outsider',
@@ -146,7 +146,7 @@ const steps: readonly ((world: Harness) => void)[] = [
     )
   },
   (world) => {
-    world.ok('withdrawApplication', { callId, playerId: people.otherAdmin }, 'otherAdmin')
+    world.ok('withdrawApplication', { callId, applicantId: people.otherAdmin }, 'otherAdmin')
   },
   (world) => {
     world.ok('closeCall', { callId }, 'admin')
@@ -255,7 +255,7 @@ describe('applications as rows (C30.12)', () => {
     const opened = await whole(world, 'admin', core)
     if (opened === undefined) throw new Error('The organizer reads the core')
     world.at('2026-12-09T12:30:00.000Z')
-    world.ok('inviteToCall', { callId, playerId: people.otherAdmin }, 'admin')
+    world.ok('inviteToCall', { callId, personId: people.otherAdmin }, 'admin')
     const answer = await read(world, 'admin', [
       { key: core, since: opened.version, access: opened.access },
     ])

@@ -49,7 +49,7 @@ function offerToOtherAdmin(world: Harness, invitationId: string, playerId: strin
     {
       invitationId,
       groupId: group,
-      playerId: people.otherAdmin,
+      personId: people.otherAdmin,
       membershipId: `m-${invitationId}`,
       code,
       linkPlayerId: playerId,
@@ -141,7 +141,7 @@ describe('the log of links (decisions 7 and 8)', () => {
       {
         invitationId: 'inv-3',
         groupId: group,
-        playerId: people.member,
+        personId: people.member,
         membershipId: 'm-inv-3',
         linkPlayerId: 'p-offered',
       },
@@ -290,7 +290,7 @@ describe('what a person reads before taking a Player (decision 4)', () => {
       {
         invitationId: 'inv-plain',
         groupId: other,
-        playerId: people.admin,
+        personId: people.admin,
         membershipId: 'm-inv-plain',
         code,
       },

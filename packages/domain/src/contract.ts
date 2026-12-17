@@ -7,7 +7,6 @@ import { Attributes } from './attributes'
 import { Ranking } from './best-of'
 import { Ballot, ballotKey } from './ballot'
 import { ApplicantId, applicationKey, CallApplication } from './call-application'
-import { renamedField } from './renamed-input'
 import {
   PlayerAvailability,
   StoredAvailability,
@@ -552,30 +551,16 @@ export const commands = {
     }),
   }),
   removeMember: command({
-    /** The member's Player in the group (C30.15); `membershipId` is its old name. */
-    input: z
-      .object({
-        playerId: PlayerId.optional(),
-        /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `playerId`. */
-        membershipId: MembershipId.optional().meta({
-          deprecated: true,
-          description: 'Old name of playerId.',
-        }),
-      })
-      .superRefine(renamedField('playerId', 'membershipId')),
+    /** The member's Player in the group. */
+    input: z.object({
+      playerId: PlayerId,
+    }),
   }),
   /** The opposite of `removeMember`: the membership comes back exactly as it was. */
   restoreMember: command({
-    input: z
-      .object({
-        playerId: PlayerId.optional(),
-        /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `playerId`. */
-        membershipId: MembershipId.optional().meta({
-          deprecated: true,
-          description: 'Old name of playerId.',
-        }),
-      })
-      .superRefine(renamedField('playerId', 'membershipId')),
+    input: z.object({
+      playerId: PlayerId,
+    }),
   }),
   /*
    * Person and Player (docs/design/person-player.md, section 4). A Person is
@@ -677,18 +662,11 @@ export const commands = {
   }),
   /** Logged as an `AttributeChange` (id from the caller), so the overall's rise or fall is known. */
   setAttributes: command({
-    input: z
-      .object({
-        playerId: PlayerId.optional(),
-        /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `playerId`. */
-        membershipId: MembershipId.optional().meta({
-          deprecated: true,
-          description: 'Old name of playerId.',
-        }),
-        changeId: AttributeChangeId,
-        attributes: Attributes,
-      })
-      .superRefine(renamedField('playerId', 'membershipId')),
+    input: z.object({
+      playerId: PlayerId,
+      changeId: AttributeChangeId,
+      attributes: Attributes,
+    }),
   }),
   /**
    * A table's save: everyone's edited attributes at once, all or none. Each
@@ -702,42 +680,26 @@ export const commands = {
       batchId: AttributeBatchId,
       entries: z
         .array(
-          z
-            .object({
-              playerId: PlayerId.optional(),
-              /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `playerId`. */
-              membershipId: MembershipId.optional().meta({
-                deprecated: true,
-                description: 'Old name of playerId.',
-              }),
-              changeId: AttributeChangeId,
-              attributes: Attributes,
-            })
-            .superRefine(renamedField('playerId', 'membershipId')),
+          z.object({
+            playerId: PlayerId,
+            changeId: AttributeChangeId,
+            attributes: Attributes,
+          }),
         )
         .min(1)
         .max(500)
         .refine(
-          (entries) =>
-            new Set(entries.map((entry) => entry.playerId ?? entry.membershipId)).size ===
-            entries.length,
+          (entries) => new Set(entries.map((entry) => entry.playerId)).size === entries.length,
           'One entry per member',
         ),
     }),
   }),
   /** The organizers' word on what a player is known for in the group. Replaces the list. */
   setPlaystyles: command({
-    input: z
-      .object({
-        playerId: PlayerId.optional(),
-        /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `playerId`. */
-        membershipId: MembershipId.optional().meta({
-          deprecated: true,
-          description: 'Old name of playerId.',
-        }),
-        playstyles: Playstyles,
-      })
-      .superRefine(renamedField('playerId', 'membershipId')),
+    input: z.object({
+      playerId: PlayerId,
+      playstyles: Playstyles,
+    }),
   }),
   setTie: command({
     input: z.object({
@@ -879,31 +841,17 @@ export const commands = {
   }),
   /** A club's manager makes someone else a manager too. */
   addClubManager: command({
-    input: z
-      .object({
-        clubId: ClubId,
-        personId: PersonId.optional(),
-        /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `personId`. */
-        playerId: PlayerId.optional().meta({
-          deprecated: true,
-          description: 'Old name of personId.',
-        }),
-      })
-      .superRefine(renamedField('personId', 'playerId')),
+    input: z.object({
+      clubId: ClubId,
+      personId: PersonId,
+    }),
   }),
   /** Refused for the last manager. A manager may step down themself. */
   removeClubManager: command({
-    input: z
-      .object({
-        clubId: ClubId,
-        personId: PersonId.optional(),
-        /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `personId`. */
-        playerId: PlayerId.optional().meta({
-          deprecated: true,
-          description: 'Old name of personId.',
-        }),
-      })
-      .superRefine(renamedField('personId', 'playerId')),
+    input: z.object({
+      clubId: ClubId,
+      personId: PersonId,
+    }),
   }),
 
   /*
@@ -1034,21 +982,6 @@ export const commands = {
     }),
   }),
   /**
-   * The first form of a day's settings, before one command per setting.
-   * @deprecated Remove after 2027-01-15: agents may still send it (the web app stopped on 2026-12-04); use
-   * `setSessionTiming`, `setSessionPlaces` and `setSessionCapacity`.
-   */
-  updateSession: command({
-    input: z.object({
-      sessionId: SessionId,
-      startsAt: Instant.optional(),
-      /** `null` lifts the limit on places. */
-      capacity: z.number().int().min(2).nullable().optional(),
-      /** Where, as one value: a court always belongs to the venue. */
-      place: z.object({ venueId: VenueId, courtId: CourtId.optional() }).optional(),
-    }),
-  }),
-  /**
    * When the day is: its start and duration (architecture.md section 18, "When a day is played"),
    * compare-and-set on both. Both move before and after the day is played, never once it is
    * called off.
@@ -1086,26 +1019,11 @@ export const commands = {
   setSessionDescription: command({
     input: z.object({ sessionId: SessionId, description: Markdown.nullable() }),
   }),
-  /**
+  /*
    * How the day is played, places included. Unlike when and where, it can change while it is
    * happening and after it, until the day is called off: places decide who waits, and a list set
    * too short is corrected afterwards. Money never reads places (expenses split by presence).
    */
-  /**
-   * @deprecated Remove after 2027-01-15: builds before the release of 2026-12-16 and agents send it; use
-   * `setSessionTeamSize`, `setSessionMatchLength`, `setSessionCapacity` and `setSessionRotation`.
-   */
-  setSessionRules: command({
-    input: z.object({
-      sessionId: SessionId,
-      playersPerTeam: TeamSize.optional(),
-      matchMinutes: MatchLength.optional(),
-      /** `null` lifts the limit on places; absent leaves it. */
-      capacity: z.number().int().min(2).nullable().optional(),
-      /** This day's own rules for its next match; `null` returns it to the group's; absent leaves it. */
-      rotation: RotationRules.nullable().optional(),
-    }),
-  }),
   /**
    * How many play on each side, compare-and-set. Like every rule of play it changes before,
    * during and after the day, until it is called off.
@@ -1893,46 +1811,32 @@ export const commands = {
    * its captain. Joining a championship makes them a guest of the group.
    */
   decideApplication: command({
-    input: z
-      .object({
-        callId: OpenCallId,
-        /** Who is on the call: a Person, or the Player a guest with no account answers as. */
-        applicantId: ApplicantId.optional(),
-        /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `applicantId`. */
-        playerId: PlayerId.optional().meta({
-          deprecated: true,
-          description: 'Old name of applicantId.',
-        }),
-        decision: z.enum(['accepted', 'declined']),
-        /** Used if accepting creates the applicant's attendance. */
-        attendanceId: AttendanceId,
-        /** Used if accepting makes them a guest of the group. */
-        membershipId: MembershipId,
-        /** Used if accepting enters a new team. */
-        teamId: TeamId,
-        /**
-         * For a call that pays: the price the organizer is approving. Refused if
-         * it is no longer what the person asks, so nobody is hired at a number
-         * the organizer never saw.
-         */
-        price: EntryCentavos.optional(),
-      })
-      .superRefine(renamedField('applicantId', 'playerId')),
+    input: z.object({
+      callId: OpenCallId,
+      /** Who is on the call: a Person, or the Player a guest with no account answers as. */
+      applicantId: ApplicantId,
+      decision: z.enum(['accepted', 'declined']),
+      /** Used if accepting creates the applicant's attendance. */
+      attendanceId: AttendanceId,
+      /** Used if accepting makes them a guest of the group. */
+      membershipId: MembershipId,
+      /** Used if accepting enters a new team. */
+      teamId: TeamId,
+      /**
+       * For a call that pays: the price the organizer is approving. Refused if
+       * it is no longer what the person asks, so nobody is hired at a number
+       * the organizer never saw.
+       */
+      price: EntryCentavos.optional(),
+    }),
   }),
   /** The organizer asks someone who said they are free. Only players who posted can be asked. */
   inviteToCall: command({
-    /** The Person asked; an old `playerId` is read as that Player's Person, or as the Player if nobody is behind it. */
-    input: z
-      .object({
-        callId: OpenCallId,
-        personId: PersonId.optional(),
-        /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `personId`. */
-        playerId: PlayerId.optional().meta({
-          deprecated: true,
-          description: 'Old name of personId.',
-        }),
-      })
-      .superRefine(renamedField('personId', 'playerId')),
+    /** The Person asked. */
+    input: z.object({
+      callId: OpenCallId,
+      personId: PersonId,
+    }),
   }),
   /** The player answers the group. Accepting has the effect of an accepted application. */
   answerInvitation: command({
@@ -1954,18 +1858,11 @@ export const commands = {
    * and the booked place is given up. Money already recorded stays in the caixa.
    */
   withdrawApplication: command({
-    input: z
-      .object({
-        callId: OpenCallId,
-        /** Who is on the call: a Person, or the Player a guest with no account answers as. */
-        applicantId: ApplicantId.optional(),
-        /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `applicantId`. */
-        playerId: PlayerId.optional().meta({
-          deprecated: true,
-          description: 'Old name of applicantId.',
-        }),
-      })
-      .superRefine(renamedField('applicantId', 'playerId')),
+    input: z.object({
+      callId: OpenCallId,
+      /** Who is on the call: a Person, or the Player a guest with no account answers as. */
+      applicantId: ApplicantId,
+    }),
   }),
   /**
    * The actor's own contact, one channel at a time, with who may see it.
@@ -2473,30 +2370,23 @@ export const commands = {
    * `reinviteAfterDays` after they said no.
    */
   inviteToGroup: command({
-    input: z
-      .object({
-        invitationId: GroupInvitationId,
-        groupId: GroupId,
-        /** The Person asked. */
-        personId: PersonId.optional(),
-        /** @deprecated Remove after 2027-01-17: builds before the release of 2026-12-18 and agents send it; use `personId`. */
-        playerId: PlayerId.optional().meta({
-          deprecated: true,
-          description: 'Old name of personId.',
-        }),
-        /** The membership it becomes if accepted. */
-        membershipId: MembershipId,
-        /** Absent: a member. */
-        role: MemberRole.optional(),
-        code: PlayerCode.optional(),
-        /**
-         * An unlinked Player of the group the person is offered to take: accepting
-         * links it (`linkPlayer`), joining it with the Player they already have
-         * there, if any (docs/design/person-player.md, sections 3.2 and 3.9).
-         */
-        linkPlayerId: PlayerId.optional(),
-      })
-      .superRefine(renamedField('personId', 'playerId')),
+    input: z.object({
+      invitationId: GroupInvitationId,
+      groupId: GroupId,
+      /** The Person asked. */
+      personId: PersonId,
+      /** The membership it becomes if accepted. */
+      membershipId: MembershipId,
+      /** Absent: a member. */
+      role: MemberRole.optional(),
+      code: PlayerCode.optional(),
+      /**
+       * An unlinked Player of the group the person is offered to take: accepting
+       * links it (`linkPlayer`), joining it with the Player they already have
+       * there, if any (docs/design/person-player.md, sections 3.2 and 3.9).
+       */
+      linkPlayerId: PlayerId.optional(),
+    }),
   }),
   /**
    * By the person invited. Accepting makes them a member Player, or links the
