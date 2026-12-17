@@ -1,5 +1,4 @@
 import { type CommandData, type CommandName, type ResourceName } from './contract'
-import { renamedValue } from './renamed-input'
 
 /*
  * What each command reads, from its input alone (C22.8 part 2,
@@ -21,10 +20,7 @@ import { renamedValue } from './renamed-input'
 
 /** A row the loader resolves to the group, the day or championship, or the venue it sits in, by its parents. */
 export type ScopeRef =
-  | { readonly group: string }
-  | { readonly row: ResourceName; readonly id: string }
-  /** A membership by its id or its Player's: the Player that holds it (`players.membership_id`). */
-  | { readonly membership: string }
+  { readonly group: string } | { readonly row: ResourceName; readonly id: string }
 
 /**
  * A group's history, in three parts because no command needs all of it:
@@ -93,7 +89,7 @@ export type ScopeAsk = {
   readonly whole?: readonly ScopeRef[]
   /** Venues read whole: the venue, its changes, media, clubs and bookings. A venue, or a court's booking, media or club row. */
   readonly venues?: readonly ScopeRef[]
-  /** Other people (Persons or Players of any group, or a membership's Player), read by key with their own rows. */
+  /** Other people (Persons or Players of any group), read by key with their own rows. */
   readonly people?: readonly (string | ScopeRef)[]
   readonly probes?: readonly ScopeProbe[]
   readonly facts?: readonly ScopeFact[]
@@ -109,18 +105,9 @@ function row(resource: ResourceName, id: string): ScopeRef {
   return { row: resource, id }
 }
 
-function membership(id: string): ScopeRef {
-  return { membership: id }
-}
-
-/** A member named by their Player (C30.15) or, by older builds, their membership. */
-function member(input: {
-  playerId?: string | undefined
-  membershipId?: string | undefined
-}): ScopeRef {
-  return input.playerId === undefined
-    ? membership(renamedValue(undefined, input.membershipId))
-    : row('players', input.playerId)
+/** A member, named by their Player in the group. */
+function member(input: { playerId: string }): ScopeRef {
+  return row('players', input.playerId)
 }
 
 /** The refs given, without the absent ones (an optional id in the input). */
@@ -213,19 +200,19 @@ export const commandScopes = {
   }),
   inviteToGroup: (input) => ({
     core: [group(input.groupId)],
-    people: ids(input.personId, input.playerId, input.linkPlayerId),
+    people: ids(input.personId, input.linkPlayerId),
   }),
   inviteToCall: (input) => ({
     ...gameOf(call(input.callId)),
-    people: ids(input.personId, input.playerId),
+    people: ids(input.personId),
   }),
   withdrawApplication: (input) => ({
     ...gameOf(call(input.callId)),
-    people: ids(input.applicantId, input.playerId),
+    people: ids(input.applicantId),
   }),
   decideApplication: (input) => ({
     ...gameOf(call(input.callId)),
-    people: ids(input.applicantId, input.playerId),
+    people: ids(input.applicantId),
   }),
   answerInvitation: (input) => gameOf(call(input.callId)),
   applyToCall: (input) => ({
@@ -329,13 +316,10 @@ export const commandScopes = {
   }),
 
   /* A group's core and one day */
-  updateSession: (input) => gameOf(session(input.sessionId)),
   setSessionTiming: (input) => gameOf(session(input.sessionId)),
-  setSessionTimes: (input) => gameOf(session(input.sessionId)),
   renameSession: (input) => gameOf(session(input.sessionId)),
   setSessionAddress: (input) => ({ ...gameOf(session(input.sessionId)), probes: ['addressFree'] }),
   setSessionDescription: (input) => gameOf(session(input.sessionId)),
-  setSessionRules: (input) => gameOf(session(input.sessionId)),
   setSessionTeamSize: (input) => gameOf(session(input.sessionId)),
   setSessionMatchLength: (input) => gameOf(session(input.sessionId)),
   setSessionCapacity: (input) => gameOf(session(input.sessionId)),
@@ -525,11 +509,11 @@ export const commandScopes = {
   removeCourtRate: (input) => venueOf(row('venues', input.venueId)),
   addClubManager: (input) => ({
     ...venueOf(row('clubs', input.clubId)),
-    people: ids(input.personId, input.playerId),
+    people: ids(input.personId),
   }),
   removeClubManager: (input) => ({
     ...venueOf(row('clubs', input.clubId)),
-    people: ids(input.personId, input.playerId),
+    people: ids(input.personId),
   }),
   /* A booking a group asked for sits in that group too: answering it writes there. */
   decideBooking: (input) => ({

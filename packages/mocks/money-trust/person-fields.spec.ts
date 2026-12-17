@@ -23,10 +23,9 @@ import { harness, ids, people, type Harness } from './fixture'
 
 /*
  * The fields that hold a Person are named for one (C30.15). A call is
- * answered by a person: an invitation names their Person, and one sent by an
- * older build as a Player is stored as that Player's Person. The old input
- * names are still accepted for 30 days; sent beside the new one they must
- * agree. The row upgrade that maps stored applicants spares erased people and
+ * answered by a person: an invitation names their Person. The old input names
+ * are gone (removed on 2026-12-17, before their date: no old build is left),
+ * so a command that sends one alone is refused. The row upgrade that maps stored applicants spares erased people and
  * guests with nobody behind them, and stops before it writes on an id that
  * names nobody and on two applicants who would become one Person. Repointing
  * a group's Players never moves who put a picture up: that is a Person.
@@ -87,102 +86,129 @@ function everything(world: Harness): string {
 }
 
 describe('inputs named for a Person', () => {
-  it('invites a Person by personId, and stores the Person an older build names by a Player of theirs', () => {
-    const now = withCall()
-    now.ok('inviteToCall', { callId, personId: people.member }, 'admin')
-    const before = withCall()
-    before.ok('inviteToCall', { callId, playerId: elsewhere(before) }, 'admin')
-    expect(applicants(now)).toEqual([{ playerId: people.member, status: 'invited' }])
-    expect(everything(before)).toBe(everything(now))
-  })
-
-  it('does not invite a Person twice when asked once by each of their ids', () => {
+  it('invites a Person by personId', () => {
     const world = withCall()
     world.ok('inviteToCall', { callId, personId: people.member }, 'admin')
-    world.ok('inviteToCall', { callId, playerId: elsewhere(world) }, 'admin')
     expect(applicants(world)).toEqual([{ playerId: people.member, status: 'invited' }])
   })
 
-  it('refuses both names when they differ, writing nothing, and takes both when alike', () => {
+  it('refuses every old input name alone, writing nothing', () => {
     const world = withCall()
+    const before = everything(world)
+    world.refused('inviteToCall', { callId, playerId: elsewhere(world) }, 'admin', 'invalid')
+    world.refused('withdrawApplication', { callId, playerId: people.member }, 'admin', 'invalid')
     world.refused(
-      'inviteToCall',
-      { callId, personId: people.member, playerId: people.outsider },
+      'decideApplication',
+      {
+        callId,
+        playerId: people.member,
+        decision: 'accepted',
+        attendanceId: 'a-old',
+        membershipId: 'm-old',
+        teamId: 't-old',
+      },
       'admin',
       'invalid',
     )
-    world.ok('inviteToCall', { callId, personId: people.member, playerId: people.member }, 'admin')
-    expect(applicants(world)).toEqual([{ playerId: people.member, status: 'invited' }])
+    const member = `m-${people.member}-${ids.group}`
+    world.refused(
+      'setAttributes',
+      { membershipId: member, changeId: 'change-old', attributes: { overall: 80 } },
+      'admin',
+      'invalid',
+    )
+    world.refused('setPlaystyles', { membershipId: member, playstyles: [] }, 'admin', 'invalid')
+    world.refused(
+      'saveAttributes',
+      {
+        groupId: ids.group,
+        batchId: 'batch-old',
+        entries: [{ membershipId: member, changeId: 'change-old', attributes: { overall: 70 } }],
+      },
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'addClubManager',
+      { clubId: 'club-old', playerId: people.member },
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'removeClubManager',
+      { clubId: 'club-old', playerId: people.member },
+      'admin',
+      'invalid',
+    )
+    world.refused('removeMember', { membershipId: member }, 'admin', 'invalid')
+    world.refused('restoreMember', { membershipId: member }, 'admin', 'invalid')
+    world.refused(
+      'inviteToGroup',
+      {
+        invitationId: 'invitation-old',
+        groupId: ids.group,
+        playerId: people.outsider,
+        membershipId: 'm-invitation-old',
+      },
+      'admin',
+      'invalid',
+    )
+    expect(everything(world)).toBe(before)
   })
 
-  it('refuses a Player sent as personId, writing nothing: only the old name takes a Player', () => {
+  it('refuses a Player sent as personId, writing nothing', () => {
     const world = withCall()
     world.refused('inviteToCall', { callId, personId: elsewhere(world) }, 'admin', 'notFound')
   })
 
-  it('refuses an invitation that names nobody under either name', () => {
+  it('refuses an invitation that names nobody', () => {
     withCall().refused('inviteToCall', { callId }, 'admin', 'invalid')
   })
 
-  it('withdraws the same invitation by applicantId, or by a Player of the Person under the old name', () => {
-    const now = withCall()
-    now.ok('inviteToCall', { callId, personId: people.member }, 'admin')
-    now.ok('withdrawApplication', { callId, applicantId: people.member }, 'admin')
-    const before = withCall()
-    before.ok('inviteToCall', { callId, personId: people.member }, 'admin')
-    before.ok('withdrawApplication', { callId, playerId: elsewhere(before) }, 'admin')
-    expect(applicants(now)).toEqual([{ playerId: people.member, status: 'withdrawn' }])
-    expect(everything(before)).toBe(everything(now))
+  it('withdraws an invitation by applicantId', () => {
+    const world = withCall()
+    world.ok('inviteToCall', { callId, personId: people.member }, 'admin')
+    world.ok('withdrawApplication', { callId, applicantId: people.member }, 'admin')
+    expect(applicants(world)).toEqual([{ playerId: people.member, status: 'withdrawn' }])
   })
 
-  it('decides a request by applicantId as by the old name', () => {
-    const [now, before] = (['applicantId', 'playerId'] as const).map((name) => {
-      const world = withCall()
-      world.ok('applyToCall', { callId }, 'outsider')
-      world.ok(
-        'decideApplication',
-        {
-          callId,
-          [name]: people.outsider,
-          decision: 'accepted',
-          attendanceId: 'a-outsider',
-          membershipId: 'm-outsider',
-          teamId: 't-outsider',
-        },
-        'admin',
-      )
-      return world
-    })
-    if (now === undefined || before === undefined) throw new Error('Both worlds')
-    expect(applicants(now)).toEqual([{ playerId: people.outsider, status: 'accepted' }])
-    expect(everything(before)).toBe(everything(now))
+  it('decides a request by applicantId', () => {
+    const world = withCall()
+    world.ok('applyToCall', { callId }, 'outsider')
+    world.ok(
+      'decideApplication',
+      {
+        callId,
+        applicantId: people.outsider,
+        decision: 'accepted',
+        attendanceId: 'a-outsider',
+        membershipId: 'm-outsider',
+        teamId: 't-outsider',
+      },
+      'admin',
+    )
+    expect(applicants(world)).toEqual([{ playerId: people.outsider, status: 'accepted' }])
   })
 
-  it('names a member by playerId as by the old membershipId, writing the same rows', () => {
-    const [now, before] = (['playerId', 'membershipId'] as const).map((name) => {
-      const world = harness()
-      const member = name === 'playerId' ? people.member : `m-${people.member}-${ids.group}`
-      world.ok(
-        'setAttributes',
-        { [name]: member, changeId: 'change-1', attributes: { overall: 80 } },
-        'admin',
-      )
-      world.ok('setPlaystyles', { [name]: member, playstyles: [] }, 'admin')
-      world.ok(
-        'saveAttributes',
-        {
-          groupId: ids.group,
-          batchId: 'batch-1',
-          entries: [{ [name]: member, changeId: 'change-2', attributes: { overall: 70 } }],
-        },
-        'admin',
-      )
-      world.ok('removeMember', { [name]: member }, 'admin')
-      world.ok('restoreMember', { [name]: member }, 'admin')
-      return world
-    })
-    if (now === undefined || before === undefined) throw new Error('Both worlds')
-    expect(everything(before)).toBe(everything(now))
+  it('names a member by playerId in every member command', () => {
+    const world = harness()
+    world.ok(
+      'setAttributes',
+      { playerId: people.member, changeId: 'change-1', attributes: { overall: 80 } },
+      'admin',
+    )
+    world.ok('setPlaystyles', { playerId: people.member, playstyles: [] }, 'admin')
+    world.ok(
+      'saveAttributes',
+      {
+        groupId: ids.group,
+        batchId: 'batch-1',
+        entries: [{ playerId: people.member, changeId: 'change-2', attributes: { overall: 70 } }],
+      },
+      'admin',
+    )
+    world.ok('removeMember', { playerId: people.member }, 'admin')
+    world.ok('restoreMember', { playerId: people.member }, 'admin')
   })
 })
 

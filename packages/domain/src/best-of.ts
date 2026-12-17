@@ -313,36 +313,6 @@ export function bestShown(ballots: readonly RankedBallot[], voices: Voices): Bes
 }
 
 /**
- * `best` as the web app of f849ab12 reads it (`result.best`, which it parses
- * whole): all of it when it shows; one voice as the players' part alone,
- * weighing everything, which is how that build draws a vote nobody organizes;
- * else the order with every score, first place, weight and count at 0, so a
- * tab opened before this release still shows the order and nothing to work a
- * ballot back from. Goes the release after the one that brings
- * `result.shown` (docs/roadmap.md).
- * @deprecated Remove after 2027-01-14: tabs of builds before the release of 2026-12-15 read it.
- */
-export function bestOfBefore(shown: BestShown): BestOf {
-  function empty(voice: BallotVoice): BestPart {
-    return { voice, ballots: 0, weight: 0, standings: [] }
-  }
-  if (shown.detail === 'full') return { standings: shown.standings, parts: shown.parts }
-  if (shown.detail === 'single') {
-    return {
-      standings: shown.standings,
-      parts: {
-        organizer: empty('organizer'),
-        player: { voice: 'player', ballots: shown.ballots, weight: 1, standings: shown.standings },
-      },
-    }
-  }
-  return {
-    standings: shown.standings.map((row) => ({ ...row, score: 0, firsts: 0 })),
-    parts: { organizer: empty('organizer'), player: empty('player') },
-  }
-}
-
-/**
  * A ranked vote's result as the reader has it: the server's when the row
  * carries one (the ballots then hold only the reader's own), else worked out
  * from the ballots with `voices`, which are then all of them (the server's

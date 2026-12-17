@@ -30,7 +30,6 @@ import {
   placeOfMatch,
   planOf,
   type PlayerId,
-  recordedGoalOf,
   reinforcementsOf,
   resetTargets,
   samePlace,
@@ -418,8 +417,7 @@ export const matchesHandlers = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const recordedBy = allow(ctx, session.groupId, 'board.operate')
     const match = newSessionMatch(ctx, session, input)
-    /* In the log's shape and meaning, whichever shape an older build sent (C30.4). */
-    const goals = input.goals.map((goal) => recordedGoalOf(goal, match))
+    const goals = input.goals
     /* Everything is checked before the first write, so a refusal leaves no half match. */
     const ids = new Set<MatchEventId>()
     const scorers: PlayerId[] = []

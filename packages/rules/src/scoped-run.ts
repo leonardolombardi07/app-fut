@@ -48,8 +48,8 @@ import { type Db, type Deletion, type DeletionKind } from './db'
  *   loaded as a whole extent, wider than the guard's `isInside`, which cuts.
  * - The actor's Players (`playersOf`, the guard's `playersOfPerson`): a
  *   person's extent holds every Player linked to them.
- * - A membership by its id (the guard's `membershipPlace`): the Players
- *   holding any key of the input as their membership.
+ * - A membership by its id: the Players holding any key of the input as
+ *   their membership.
  * - The venues a club runs (the guard's `reachOf`): a club's extent.
  * - `deletions()` (every tombstone) cannot be answered from a part: throws.
  */

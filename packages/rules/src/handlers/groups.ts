@@ -50,7 +50,6 @@ import {
   uploadUsers,
   UsualSlots,
   whoSomeoneIs,
-  renamedValue,
 } from '@repo/domain'
 import {
   departureOf,
@@ -630,10 +629,7 @@ export const groupsHandlers = {
     endMembership(ctx.db, membership, ctx.now)
   },
   restoreMember(ctx, input) {
-    const departure = found(
-      departureOf(ctx.db, renamedValue(input.playerId, input.membershipId)),
-      'Removed member',
-    )
+    const departure = found(departureOf(ctx.db, input.playerId), 'Removed member')
     allow(ctx, departure.groupId, 'roster.edit')
     const back = membershipsOf(ctx.db).some(
       (row) => row.groupId === departure.groupId && row.playerId === departure.playerId,
@@ -1273,7 +1269,7 @@ export const groupsHandlers = {
     /* Offering a Player to someone already in the group is how the person confirms a join (section 3.9). */
     const asked = {
       groupId: input.groupId,
-      playerId: PlayerId.parse(renamedValue(input.personId, input.playerId)),
+      playerId: PlayerId.parse(input.personId),
       ...(input.code === undefined ? {} : { code: input.code }),
     }
     const player = reachedPerson(ctx, asked, offered !== undefined)

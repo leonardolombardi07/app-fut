@@ -12,7 +12,6 @@ import {
   PlayerId,
   Poll,
   Ruling,
-  bestOf,
   fixtureKey,
   historyFilterOf,
   idMax,
@@ -849,7 +848,7 @@ describe('a group beside the subjects that name it', () => {
       {
         invitationId: 'inv-face',
         groupId: ids.group,
-        playerId: people.outsider,
+        personId: people.outsider,
         membershipId: 'm-inv-face',
         code,
       },
@@ -899,7 +898,7 @@ describe('an invitation to someone found by their code (C27.16)', () => {
             input: {
               invitationId: 'inv-code',
               groupId: ids.group,
-              playerId: people.outsider,
+              personId: people.outsider,
               membershipId: 'm-inv-code',
               code,
             },
@@ -1658,9 +1657,7 @@ describe('named queries by subject', () => {
 
   it('keeps a career in a group left as its own, and moves it on a correction there', async () => {
     const world = played()
-    const membershipId = world.player('member')?.membershipId
-    if (membershipId === undefined) throw new Error('The member has no membership')
-    world.ok('removeMember', { membershipId }, 'admin')
+    world.ok('removeMember', { playerId: people.member }, 'admin')
     const left = await bySubject(world, 'member', 'career', null, {})
     expect({ status: left.status, body: left.body }).toEqual(world.query('career', {}, 'member'))
     expect(careerOf(left).numbers?.goals).toBe(2)
@@ -1744,7 +1741,7 @@ describe('named queries by subject', () => {
         standing: { kind: 'visitor' },
       }),
     )
-    world.ok('removeMember', { membershipId: `m-${people.dropIn}-${ids.group}` }, 'admin')
+    world.ok('removeMember', { playerId: people.dropIn }, 'admin')
     for (const as of ['outsider', 'otherAdmin', 'dropIn'] as const) {
       expect((await bySubject(world, as, 'dayLabels', null, input)).status, as).toBe(404)
       expect(world.query('dayLabels', input, as), as).toMatchObject({ status: 404 })
@@ -1848,7 +1845,7 @@ describe('named queries by subject', () => {
     /* Seeing everyone's entries is not reading another's claim. */
     expect(each.get('monthly')).toEqual(['court-receipt', 'loose', 'side-receipt'])
     /* Someone in no group of ours, the other group's organizer, someone who left: not found. */
-    world.ok('removeMember', { membershipId: `m-${people.dropIn}-${ids.group}` }, 'admin')
+    world.ok('removeMember', { playerId: people.dropIn }, 'admin')
     for (const as of ['outsider', 'otherAdmin', 'dropIn'] as const) {
       expect((await bySubject(world, as, 'receipts', null, input)).status, as).toBe(404)
       expect(world.query('receipts', input, as), as).toMatchObject({ status: 404 })
@@ -3515,7 +3512,7 @@ describe('the public channel and the personal one (E1)', () => {
       'decideApplication',
       {
         callId: 'call-e1',
-        playerId: people.outsider,
+        applicantId: people.outsider,
         decision: 'accepted',
         attendanceId: 'a-e1',
         membershipId: 'm-e1',
@@ -4250,7 +4247,7 @@ describe('who may start a Player from whose (Person and Player, decision 6)', ()
 
 describe('who is free to play', () => {
   type FreeAnswer = {
-    posts: { post: { playerId: string }; player: Record<string, unknown> }[]
+    posts: { post: { personId: string }; player: Record<string, unknown> }[]
     total: number
     nextCursor: string | null
   }
@@ -4286,12 +4283,12 @@ describe('who is free to play', () => {
     const free = world()
     for (const as of ['admin', 'otherAdmin'] as const) {
       expect(
-        freeOf(free, as).posts.map((row) => row.post.playerId),
+        freeOf(free, as).posts.map((row) => row.post.personId),
         as,
       ).toEqual([people.member, people.outsider])
     }
     /* A post of the asker's own is theirs in `me`, not someone to invite. */
-    expect(freeOf(free, 'member').posts.map((row) => row.post.playerId)).toEqual([people.outsider])
+    expect(freeOf(free, 'member').posts.map((row) => row.post.personId)).toEqual([people.outsider])
   })
 
   it('gives anyone who runs no calls an empty page', () => {
@@ -4309,16 +4306,16 @@ describe('who is free to play', () => {
   it('pages newest first, answers by id alone, and refuses a cursor it did not give', () => {
     const free = world()
     const one = freeOf(free, 'admin', { limit: 1 })
-    expect(one.posts.map((row) => row.post.playerId)).toEqual([people.member])
+    expect(one.posts.map((row) => row.post.personId)).toEqual([people.member])
     expect(one.nextCursor).not.toBeNull()
     const two = freeOf(free, 'admin', { limit: 1, cursor: one.nextCursor })
     /* The count is the whole list's on every page, never the page's. */
     expect(one.total).toBe(2)
     expect(two).toMatchObject({ nextCursor: null, total: 2 })
-    expect(two.posts.map((row) => row.post.playerId)).toEqual([people.outsider])
+    expect(two.posts.map((row) => row.post.personId)).toEqual([people.outsider])
     expect(
       freeOf(free, 'admin', { playerIds: [people.outsider, people.guest] }).posts.map(
-        (row) => row.post.playerId,
+        (row) => row.post.personId,
       ),
     ).toEqual([people.outsider])
     expect(free.query('freePlayers', { cursor: 'nope' }, 'admin').body).toMatchObject({
@@ -4340,13 +4337,13 @@ describe('who is free to play', () => {
     const there = `${people.member}~${ids.otherGroup}`
     expect(free.db.get('players', there)?.personId).toBe(people.member)
     const hiring = freeOf(free, 'otherAdmin', { outside: ids.otherGroup })
-    expect(hiring.posts.map((row) => row.post.playerId)).toEqual([people.outsider])
+    expect(hiring.posts.map((row) => row.post.personId)).toEqual([people.outsider])
   })
 
   it("narrows to a role and leaves a group's own players out for whoever runs its calls", () => {
     const free = world()
     function who(answer: FreeAnswer) {
-      return answer.posts.map((row) => row.post.playerId)
+      return answer.posts.map((row) => row.post.personId)
     }
     /* Free for either fits both roles. */
     expect(who(freeOf(free, 'admin', { role: 'goalkeeper' }))).toEqual([
@@ -4517,9 +4514,7 @@ describe("a person's coming championship games by subject", () => {
 
   it('serves nothing of a group left, and does not refuse', async () => {
     const { world } = sided()
-    const membershipId = world.player('member')?.membershipId
-    if (membershipId === undefined) throw new Error('The member has no membership')
-    world.ok('removeMember', { membershipId }, 'admin')
+    world.ok('removeMember', { playerId: people.member }, 'admin')
     const left = await coming(world, 'member')
     expect(left.status).toBe(200)
     expect(gamesOf(left)).toEqual([])
@@ -4621,7 +4616,7 @@ describe("a hired reader's own groups and the group they were hired by (C27.10)"
       'decideApplication',
       {
         callId: 'call-c27',
-        playerId: people.otherAdmin,
+        applicantId: people.otherAdmin,
         decision: 'accepted',
         attendanceId: 'a-c27',
         membershipId: 'm-c27',
@@ -4649,9 +4644,7 @@ describe("a hired reader's own groups and the group they were hired by (C27.10)"
 
   it('keeps the rest for someone who left one group', async () => {
     const world = harness({ subjects: true, shared: true })
-    const membershipId = world.player('member')?.membershipId
-    if (membershipId === undefined) throw new Error('The member has no membership')
-    world.ok('removeMember', { membershipId }, 'admin')
+    world.ok('removeMember', { playerId: people.member }, 'admin')
     expect(groupsOf(await ask(world, 'member', 'myGroups', {}))).toEqual([ids.otherGroup])
   })
 
@@ -4904,15 +4897,9 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
     const shown = sent.result?.shown
     if (shown === undefined) throw new Error(`no result to ${as}`)
     expect(shown, as).toEqual(bestShown(stored.ballots ?? [], voices))
-    if (shown.detail === 'order') {
-      expect(JSON.stringify(shown), as).not.toMatch(detail)
-      expect(
-        sent.result?.best?.standings.every((row) => row.score === 0 && row.firsts === 0),
-        as,
-      ).toBe(true)
-      expect(sent.result?.best?.parts.organizer.ballots, as).toBe(0)
-      expect(sent.result?.best?.parts.player.ballots, as).toBe(0)
-    } else expect(sent.result?.best, as).toEqual(bestOf(stored.ballots ?? []))
+    if (shown.detail === 'order') expect(JSON.stringify(shown), as).not.toMatch(detail)
+    /* Only `shown` is sent: no other form of the result to work a ballot back from. */
+    expect(JSON.stringify(rows ?? []), as).not.toContain('"best":')
     return shown
   }
 
@@ -4940,12 +4927,6 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       before.set(as, opened)
       const shown = shownTo(world, as, opened.rows.polls)
       expect(shown.detail, as).toBe('order')
-      /* No "Organizadores: Bruno 5o": the older tab's organizers' part is empty too. */
-      const sent = (opened.rows.polls ?? []).map((row) => Poll.parse(row))
-      for (const poll of sent) {
-        if (poll.kind === 'bestPlayer')
-          expect(poll.result?.best?.parts.organizer.standings).toEqual([])
-      }
     }
 
     /* A command's rows: a third player ranks; what comes back is the order. */
@@ -5116,13 +5097,6 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     expect(
       stored?.kind === 'bestPlayer' ? (stored.ballots ?? []).map((ballot) => ballot.voice) : [],
     ).toEqual(['organizer', 'player', 'player'])
-    /* An older tab (f849ab12) draws it as a vote nobody organizes: all of it in the players' part. */
-    const sent = (await whole(world, 'member', day)).rows.polls?.map((row) => Poll.parse(row))
-    const best = sent?.find((row) => row.id === 'poll-v')
-    if (best?.kind !== 'bestPlayer') throw new Error('no ranked vote')
-    expect(best.result?.best?.parts.organizer.ballots).toBe(0)
-    expect(best.result?.best?.parts.player.ballots).toBe(3)
-    expect(best.result?.best?.standings).toEqual(wrote.standings)
   })
 
   it('takes a second organizer to the open vote, fixes the voices at its close, and a later loss changes nothing', async () => {

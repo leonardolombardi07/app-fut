@@ -489,7 +489,7 @@ describe('contacts', () => {
       'decideApplication',
       {
         callId: call.callId,
-        playerId: people.outsider,
+        applicantId: people.outsider,
         decision: 'accepted',
         membershipId: 'm-call',
         teamId: 't-call',

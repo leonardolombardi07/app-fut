@@ -8,7 +8,6 @@ What waits for a decision, a date or a backlog row, and ideas for later. Work re
 - **The model changes** (C30.1 to C30.10), those that touch every handler after C22.8.
 - **Names that hold a Person, inputs and rows together** (after C30.10): `playerId` on calls, applications, availabilities and the club and invitation commands, `addedBy`, `managers`, and `membershipId` meaning "which member" on `removeMember`, `restoreMember` and the attribute commands. A stored rename: shape change, rehearsal, a fold in the row upgrade, and the inputs on a deprecation hop.
 - **Availabilities: drop the old name** (C30.15, once no build that reads a post stored as `playerId` can be rolled back to): drop `player_id` and `availabilities_by_player` from `availabilities`, the old name from its scope check and from `StoredAvailability`'s preprocess.
-- **Remove `updateSession` and `setSessionRules` after 2027-01-15** (C30.9): the release of 2026-12-16 stops the web sending them; the day moves if that release does.
 - **Every refusal says why, beyond conflicts** (after C30.8): `invalid` and `forbidden` refusals still show the code's words; the queries' own refusals (`queries.ts`) carry no reason.
 - **What C30.1 B left** (a game is stamped with its court's size, formations are kept per size): a match lineup at another size offered that size's kept formations (`kept-formations.tsx` steps the lineup alone); both sides lined up at the court's size when a game starts on a smaller court (the rest to the bench); a day's size optional (`Session.playersPerTeam`), its own pair of releases.
 - **The fixed pelada link** (`/app/grupo/{id}/pelada`): owner to decide whether its preview should name the group or date, and whether there is one link per usual day (each needs a stored shape).
@@ -36,8 +35,6 @@ Production is a beta: Google sign-in only, invite only.
 
 - **A worker** (a Postgres queue, scheduled jobs, the OAuth sweep, an outbox publisher), and with it containers instead of Vercel functions (architecture.md section 14).
 - **Ballots as rows, the array arm** (after C30.11's write release): once `20261217_ballot_rows` has run and no build before the write release is served, a later release can drop the array arm (`Poll.ballots`/`votes`, `CompetitionPoll.ballots`, the array branches of `ballots.ts`), with its own shape step.
-- **The old input names of C30.15** (`playerId` meaning a Person or an applicant, `membershipId` meaning a member): remove them after 2027-01-17, with the `renamedField` checks that hold them.
-- `recordMatch` still takes the goal shape from before C30.4 (`GoalBeforeC304`: an own goal on the team it counts for) from an older web build: remove it once no such build can be served.
 - **The typed store's last two steps**: stop writing `store_rows`, then drop it (`docs/backend.md`, "What later releases remove").
 - **Files**: multipart uploads, a CDN, a copy of the bucket; pruning uploads no row names.
 - **Agents**: a yes per sensitive agent action (elicitation); the OAuth decisions in `docs/backend.md`, "Status".
@@ -45,8 +42,7 @@ Production is a beta: Google sign-in only, invite only.
 - Rotate the AppSync publishing key before 2027-12-01 (`docs/owner-setup.md`, item 13).
 - `release-window.mjs` holds the last two-hop release's migrations and shapes: re-cut it before another two-hop release.
 - The services move from the owner's personal accounts to accounts the project owns (`docs/operations.md`, "Where things are").
-- A poll row still carries `result.best` for an older web build (`bestOfBefore`): stop sending it once no such build can be served.
-- `setSessionTimes` and a session's three old time fields are read, never written: remove them.
+- A session's three time fields from before C25.4 (`endsAt`, `startedAt`, `endedAt`) are read, never written; only the row upgrade `20261211_session_duration` reads them. Dropping them is a stored-shape step of its own.
 - Photos: re-encode uploads; drop photos that were never set. Geocoding through an API endpoint instead of Nominatim from the browser.
 - Bot protection on asking for a sign-in link; email sign-in needs a sending domain.
 - A championship of no group created before groups were made for them is operated by nobody: whether production has any, and whether to give them an organizer, is the owner's.

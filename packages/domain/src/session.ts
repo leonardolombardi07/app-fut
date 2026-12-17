@@ -63,16 +63,14 @@ export const Session = z.object({
   /** How long the day lasts. Absent: not said (rows from before it was asked). */
   durationMinutes: SessionMinutes.optional(),
   /**
-   * The previous release's four times, known so a row of that shape still parses and that
-   * release's `setSessionTimes` still compares: nothing writes them and the row upgrade
-   * `20261211_session_duration` folds them into the pair. Removed once no release before it is
-   * served (docs/backend.md, rule 2: stop writing, then stop knowing).
-   * @deprecated Remove after 2027-01-13: builds before the release of 2026-12-14 send them.
+   * The four times of rows written before C25.4, known so such a row still parses: nothing
+   * writes them and the row upgrade `20261211_session_duration` folds them into the pair.
+   * Dropping them is a stored-shape step of its own (docs/roadmap.md).
    */
   endsAt: Instant.optional(),
-  /** @deprecated Remove after 2027-01-13: as `endsAt`. */
+  /** As `endsAt`. */
   startedAt: Instant.optional(),
-  /** @deprecated Remove after 2027-01-13: as `endsAt`. */
+  /** As `endsAt`. */
   endedAt: Instant.optional(),
   /**
    * A default for this day's teams and matches: copied from the court when the day is scheduled,
@@ -94,23 +92,13 @@ export const Session = z.object({
 })
 export type Session = z.infer<typeof Session>
 
-/**
- * The previous release's times of a day, as `setSessionTimes` compares and
- * sets them: kept for that release's web app only (version skew). The day
- * itself is `SessionTiming`. `null` is not known.
- */
-export const SessionTimes = z
-  .object({
-    startsAt: Instant,
-    endsAt: Instant.nullable(),
-    startedAt: Instant.nullable(),
-    endedAt: Instant.nullable(),
-  })
-  .superRefine((times, context) => {
-    const problem = sessionTimesProblem(times)
-    if (problem !== undefined) context.addIssue({ code: 'custom', message: problem })
-  })
-export type SessionTimes = z.infer<typeof SessionTimes>
+/** The four times of a day written before C25.4, as the row upgrade reads them. `null` is not known. */
+export type SessionTimes = {
+  startsAt: Instant
+  endsAt: Instant | null
+  startedAt: Instant | null
+  endedAt: Instant | null
+}
 
 /**
  * When a day is: its start and how long it lasts, as one value, so
@@ -153,8 +141,7 @@ export function minutesBetween(start: string, end: string): SessionMinutes | und
 /**
  * The previous release's four times read as the one pair: the real start
  * when it was recorded, else the planned one, and the length of that same
- * pair (the owner, 2026-12-11). Used by the row upgrade and by that
- * release's `setSessionTimes`.
+ * pair (the owner, 2026-12-11). Used by the row upgrade.
  */
 export function timingOfTimes(times: SessionTimes): SessionTiming {
   if (times.startedAt !== null) {
@@ -171,28 +158,7 @@ export function timingOfTimes(times: SessionTimes): SessionTiming {
   }
 }
 
-/** What is wrong with a day's times, if anything: an end before its start, or a day too long. */
-function sessionTimesProblem(times: {
-  startsAt: string
-  endsAt: string | null
-  startedAt: string | null
-  endedAt: string | null
-}): 'endBeforeStart' | 'tooLong' | 'endWithoutStart' | undefined {
-  const spans: [string, string | null][] = [
-    [times.startsAt, times.endsAt],
-    [times.startedAt ?? times.startsAt, times.endedAt],
-  ]
-  if (times.endedAt !== null && times.startedAt === null) return 'endWithoutStart'
-  for (const [start, end] of spans) {
-    if (end === null) continue
-    const length = Date.parse(end) - Date.parse(start)
-    if (length <= 0) return 'endBeforeStart'
-    if (length > maxSessionHours * 3_600_000) return 'tooLong'
-  }
-  return undefined
-}
-
-/** A day's times as the value `setSessionTimes` compares and sets. */
+/** A row's four times from before C25.4, as `timingOfTimes` reads them. */
 export function sessionTimesOf(session: Session): SessionTimes {
   return {
     startsAt: session.startsAt,

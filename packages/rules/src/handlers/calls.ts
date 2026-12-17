@@ -29,7 +29,6 @@ import {
   Player,
   type PlayerCall,
   PlayerId,
-  renamedValue,
   ruleForStanding,
   spotsLeft,
   storedBilling,
@@ -359,7 +358,7 @@ export const callsHandlers = {
   decideApplication(ctx, input) {
     const call = found(heldCallById(ctx.db, input.callId), 'Call')
     const actor = allow(ctx, call.groupId, 'call.manage')
-    const asked = renamedValue(input.applicantId, input.playerId)
+    const asked = input.applicantId
     const application = found(
       call.applications.find((row) => sameApplicant(ctx.db, row.playerId, asked)),
       'Application',
@@ -395,14 +394,8 @@ export const callsHandlers = {
     if (!isPlayerCall(call)) refuse('invalid', 'A call for teams takes no invitations')
     if (call.status !== 'open')
       refuse('conflict', 'This call is closed', { id: 'closed', subject: 'call' })
-    /*
-     * A call is answered by a person: the Person asked, or, as older builds
-     * name them, a Player's Person (the Player itself if nobody is behind it).
-     */
-    const invitee =
-      input.personId === undefined
-        ? found(ctx.db.get('players', renamedValue(undefined, input.playerId)), 'Player')
-        : found(personOf(ctx.db, input.personId), 'Person')
+    /* A call is answered by a person. */
+    const invitee = found(personOf(ctx.db, input.personId), 'Person')
     if (isMinorOn(invitee, ctx.now)) refuse('forbidden', 'Minors are never matched across groups')
     const asked = applicantOf(ctx.db, invitee.id)
     /* Being found is opt-in: only someone who said they are free can be asked. */
@@ -450,7 +443,7 @@ export const callsHandlers = {
     const actor = personActing(ctx)
     const call = found(heldCallById(ctx.db, input.callId), 'Call')
     if (!isPlayerCall(call)) refuse('invalid', 'A team leaves on the championship screen')
-    const asked = renamedValue(input.applicantId, input.playerId)
+    const asked = input.applicantId
     const application = found(
       call.applications.find((row) => sameApplicant(ctx.db, row.playerId, asked)),
       'Application',

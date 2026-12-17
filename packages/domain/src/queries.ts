@@ -1394,14 +1394,7 @@ const ownQueries = {
     output: z.object({
       posts: z.array(
         z.object({
-          post: PlayerAvailability.extend({
-            /** @deprecated Remove after 2027-01-17: the post's `personId` under the name builds before the release of 2026-12-19 and agents read. */
-            playerId: PlayerId.meta({
-              deprecated: true,
-              description:
-                "Deprecated: the post's `personId` under its old name, sent until 2027-01-17.",
-            }),
-          }),
+          post: PlayerAvailability,
           player: z.object({
             playerId: PlayerId,
             firstName: PersonName,

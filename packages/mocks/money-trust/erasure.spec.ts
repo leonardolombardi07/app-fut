@@ -161,7 +161,7 @@ describe('while the request waits', () => {
       {
         invitationId: 'inv-1',
         groupId: group,
-        playerId: people.outsider,
+        personId: people.outsider,
         membershipId: 'm-inv-1',
         linkPlayerId: people.member,
       },
@@ -861,7 +861,7 @@ describe('an invitation to someone on their way out (C27.16 crossing)', () => {
       {
         invitationId: 'inv-out',
         groupId: group,
-        playerId: people.outsider,
+        personId: people.outsider,
         membershipId: 'm-inv-out',
         code: world.newCode('outsider'),
       },
@@ -946,7 +946,7 @@ describe('an invitation to someone on their way out (C27.16 crossing)', () => {
     const asked = {
       invitationId: 'inv-out',
       groupId: group,
-      playerId: people.outsider,
+      personId: people.outsider,
       membershipId: 'm-inv-out',
     }
     world.refused('inviteToGroup', { ...asked, code }, 'admin', 'notFound')
