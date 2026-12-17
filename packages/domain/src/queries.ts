@@ -65,7 +65,7 @@ import { AboutNames, Review, ReviewAbout } from './review'
  * statistics), and only with what its caller may see: nothing of a group the
  * caller is not in, the caixa by the group's own visibility setting, ties to
  * organizers alone, and to a caller with no session only what a public
- * championship page shows. A result is small and names everything by id and
+ * championship page shows, and a pelada's when and where by its id. A result is small and names everything by id and
  * by name, so the next call can use it.
  *
  * Written for a model first: an agent reads these descriptions to choose a
@@ -1238,6 +1238,22 @@ const ownQueries = {
       /** `title`: its name, only when asked by its own chosen address. */
       z.object({ kind: z.literal('visitor'), title: z.string().nullable() }),
     ]),
+  }),
+
+  sessionPreview: pageQuery({
+    description:
+      "When and where a pelada is, by its id, for the preview of a link to it: its start, its group's clock, how long it lasts, and its venue's name and neighbourhood. Nothing else of it: no name, group, people or money. The same for every reader, signed in or not; an unknown, removed or called-off pelada is refused alike (owner's decision, 2026-12-17).",
+    input: z.object({ sessionId: SessionId }),
+    public: true,
+    forPages: true,
+    output: z.object({
+      startsAt: z.string(),
+      /** The clock its pages show it on (IANA): its group's. */
+      timeZone: z.string(),
+      durationMinutes: z.number().int().nullable(),
+      /** Its default venue. `null`: the venue is gone. */
+      venue: z.object({ name: z.string(), neighborhood: z.string() }).nullable(),
+    }),
   }),
 
   search: query({

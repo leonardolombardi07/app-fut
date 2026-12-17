@@ -7,10 +7,12 @@ import {
   type Session,
 } from '@repo/domain'
 import { defaultLocale } from '@repo/i18n'
+import { formatWith } from '@/lib/format'
 import { siteHref, type SharedPreview, type StructuredData } from '@/lib/head'
+import { intlIn } from '@/lib/intl'
 import { messageText as text } from '@/lib/messages'
 import { dot } from '@/lib/punctuation'
-import { askQuery } from '@/lib/api-link/ask'
+import { ApiUnreachable, askQuery, type Asked } from '@/lib/api-link/ask'
 import { cardNames, type CardName } from './cards'
 import { drawing } from './cards.gen'
 import { type Picture } from './share-image'
@@ -21,8 +23,10 @@ import { type Picture } from './share-image'
  * no script (docs/design/link-previews.md). The data comes from the API's
  * named queries (`ask.ts`): a championship's preview from what its public
  * page shows anyway (`championship`), a pelada's from `sessionAt`, which says
- * its name and nothing else, and only to a member of its group its id. Server
- * code only, imported on demand.
+ * its name and nothing else, and only to a member of its group its id; a
+ * pelada's screen in the app from `sessionPreview`, when and where it is and
+ * nothing else (owner's decision, 2026-12-17). Server code only, imported on
+ * demand.
  *
  * The page's words are asked as the visitor, since the page is theirs. A
  * picture is asked as no one: it is kept and handed to everyone alike, so it
@@ -107,6 +111,47 @@ function sessionPicture(title: string): Picture {
   }
 }
 
+type SessionFacts = QueryResult<'sessionPreview'>
+
+/**
+ * A pelada as its card on the group's home says it (`SessionSummary`): the
+ * weekday and time as the headline, then the date, how long it lasts and
+ * where, on its group's clock (the server's is UTC).
+ */
+function sessionFactsText(facts: SessionFacts): { headline: string; line: string } {
+  const intl = intlIn(facts.timeZone)
+  const format = formatWith(intl)
+  const said = intl.formatMessage(
+    { id: 'session.headline' },
+    { weekday: format.weekday(facts.startsAt), time: format.time(facts.startsAt) },
+  )
+  const headline = `${said.charAt(0).toLocaleUpperCase(defaultLocale)}${said.slice(1)}`
+  const line = [
+    format.date(facts.startsAt),
+    facts.durationMinutes === null ? undefined : format.duration(facts.durationMinutes),
+    facts.venue === null
+      ? undefined
+      : intl.formatMessage(
+          { id: 'session.venue' },
+          { venue: facts.venue.name, neighborhood: facts.venue.neighborhood },
+        ),
+  ]
+    .filter((part) => part !== undefined)
+    .join(dot)
+  return { headline, line }
+}
+
+/** Calm, as the screen it opens: a day's facts, never the celebration register. */
+function sessionFactsPicture({ headline, line }: { headline: string; line: string }): Picture {
+  return {
+    register: 'calm',
+    kicker: text('meta.session.overview.title'),
+    headline,
+    line,
+    signed: true,
+  }
+}
+
 /** What a picture says, for who cannot see it. */
 function altOf(picture: Picture): string {
   return [
@@ -132,8 +177,8 @@ function versionOf(picture: Picture): string {
     .slice(0, 12)
 }
 
-/** `c`: a championship, by its id. `p`: a pelada, by its chosen address. */
-type PictureKind = 'c' | 'p'
+/** `c`: a championship, by its id. `p`: a pelada, by its chosen address. `s`: a pelada, by its id. */
+type PictureKind = 'c' | 'p' | 's'
 
 function picturePath(kind: PictureKind, key: string, picture: Picture): string {
   return `/og/${kind}/${encodeURIComponent(key)}/${versionOf(picture)}.png`
@@ -233,6 +278,35 @@ export async function sessionLanding(address: string): Promise<SessionLanding> {
       path: `/p/${address}`,
       image: imageOf('p', address, sessionPicture(landing.title)),
     },
+  }
+}
+
+/** How long the app's shell waits for a pelada's facts: past it, the page keeps its card. */
+const factsWithin = 1500
+
+/**
+ * A pelada's screen in the app (`/app/pelada/{id}`), for a chat app's
+ * preview: when and where, asked as no one, since the same words go to
+ * everyone the link is pasted for. `undefined` whenever there is nothing to
+ * say or no quick answer: the shell renders in the browser, so it never
+ * fails or waits long for this, and keeps the pelada's card.
+ */
+export async function sessionScreenPreview(sessionId: string): Promise<Preview | undefined> {
+  let asked: Asked<'sessionPreview'>
+  try {
+    asked = await askQuery('sessionPreview', { sessionId }, 'anyone', factsWithin)
+  } catch (error) {
+    if (error instanceof ApiUnreachable) return undefined
+    throw error
+  }
+  if (asked.kind !== 'answered') return undefined
+  const said = sessionFactsText(asked.result)
+  const picture = sessionFactsPicture(said)
+  return {
+    title: said.headline,
+    description: said.line,
+    path: `/app/pelada/${sessionId}`,
+    image: imageOf('s', sessionId, picture),
   }
 }
 
@@ -412,6 +486,15 @@ export function sessionPictureResponse(address: string, file: string): Promise<R
     const landing = asked.result
     if (landing.kind !== 'visitor' || landing.title === null) return { kind: 'gone' }
     return { kind: 'shown', picture: sessionPicture(landing.title) }
+  })
+}
+
+/** `/og/s/{id}/{version}.png`: when and where a pelada is, by its id. */
+export function sessionFactsPictureResponse(sessionId: string, file: string): Promise<Response> {
+  return pictureAt('s', sessionId, file, async () => {
+    const asked = await askQuery('sessionPreview', { sessionId }, 'anyone')
+    if (asked.kind !== 'answered') return { kind: asked.status === 404 ? 'gone' : 'down' }
+    return { kind: 'shown', picture: sessionFactsPicture(sessionFactsText(asked.result)) }
   })
 }
 

@@ -183,6 +183,8 @@ Four rules answer every read, in `@repo/domain` `read-rules.ts`, applied by the 
 3. **What an organizer published is read by everyone**, signed out included: a published championship's page (one given an address; an open championship is published from the start) and the venue directory with its agenda. An unpublished championship's page opens to its group alone.
 4. **A Person's minimal card** (names and shown photo) **is read by any signed-in person; the full profile only by members of a group in common.** Playing as a hired keeper or guest opens no profiles, either way.
 
+A pelada's link opens its when and where to whoever holds it, signed out included, for the link's preview: its start, duration, venue and neighbourhood (`sessionPreview`; owner's decision, 2026-12-17). Nothing else of the day, and nothing of a day called off.
+
 A day someone from outside was hired for is theirs (rule 2): its own rows (not its court cost) and its polls. An outfield hire always; a goalkeeper only when the group opens the day to hired keepers (`keeperView`, off by default), otherwise his job alone. Never its media or money, nor any other day of the group.
 
 Whatever else applies, **a group's assessments and records never leave the group** (attributes, playstyles, standing, ratings, reviews, ties, money). Outside a group its rows read as its face (name and picture). A person's code and the day they come of age are theirs alone. There is no access list and no profile privacy setting. Postgres row security comes after beta.

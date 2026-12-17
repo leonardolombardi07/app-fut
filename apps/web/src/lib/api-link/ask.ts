@@ -44,7 +44,7 @@ export class ApiUnreachable extends Error {
   }
 }
 
-/** How long a page waits for the API before it gives up. */
+/** How long a page waits for the API before it gives up, unless its caller says less. */
 const answerWithin = 8000
 
 /** One id per page rendered, on every call it makes and on the page itself, to find them together. */
@@ -79,11 +79,15 @@ export type Asked<Name extends QueryName> =
 /** The status an answer this build cannot read is given: never one a caller reads as "not found". */
 const unreadable = 502
 
-/** A named query as the visitor whose page is being rendered, or as no one. Throws `ApiUnreachable`. */
+/**
+ * A named query as the visitor whose page is being rendered, or as no one.
+ * Throws `ApiUnreachable`, also when no answer came within `within` ms.
+ */
 export async function askQuery<Name extends PageQueryName>(
   name: Name,
   input: QueryInput<Name>,
   as: AskAs = 'visitor',
+  within: number = answerWithin,
 ): Promise<Asked<Name>> {
   const base = apiUrl()
   if (base === null) throw new ApiUnreachable('no API_URL')
@@ -97,7 +101,7 @@ export async function askQuery<Name extends PageQueryName>(
   url.searchParams.set('input', JSON.stringify(input))
   let response: Response
   try {
-    response = await fetch(url, { headers, signal: AbortSignal.timeout(answerWithin) })
+    response = await fetch(url, { headers, signal: AbortSignal.timeout(within) })
   } catch (error) {
     const reason = error instanceof Error ? error.name : 'fetch failed'
     logLine({

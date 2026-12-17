@@ -1613,6 +1613,28 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
     return { kind: 'visitor', title: at.by === 'slug' ? (session.name ?? null) : null }
   },
 
+  /*
+   * Holding a pelada's link is the permission, as for a published
+   * championship: when and where, and nothing that names its group or its
+   * people. Asked by every reader alike, so nothing here reads the caller.
+   * A called-off day says nothing: a chat keeps the first preview for good.
+   */
+  sessionPreview(ctx, input) {
+    const session = ctx.rows('sessions').find((row) => row.id === input.sessionId)
+    if (session === undefined || session.status === 'cancelled') {
+      return refuse('notFound', 'No such pelada')
+    }
+    const group = ctx.rows('groups').find((row) => row.id === session.groupId)
+    if (group === undefined) return refuse('notFound', 'No such pelada')
+    const venue = ctx.rows('venues').find((row) => row.id === session.venueId)
+    return {
+      startsAt: session.startsAt,
+      timeZone: groupTimeZone(group),
+      durationMinutes: session.durationMinutes ?? null,
+      venue: venue === undefined ? null : { name: venue.name, neighborhood: venue.neighborhood },
+    }
+  },
+
   search(ctx, input) {
     const actor = signedIn(ctx)
     const mine = myGroupIds(ctx)

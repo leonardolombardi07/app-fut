@@ -73,7 +73,7 @@ The rules are in `AGENTS.md`, "Performance". Open:
 
 ## Never exercised
 
-- A real unfurl of a shared link on a chat app ([design/link-previews.md](design/link-previews.md), section 8).
+- A real unfurl of a shared link on a chat app ([design/link-previews.md](design/link-previews.md), section 8), a pelada's day and place included (C26.6b).
 - A real Claude or ChatGPT connector on `/api/mcp`; two devices in real time; drag on real phones (iOS Safari); video from an iPhone.
 - At a real pelada: rotation proposals, the one-handed board, days whose teams change, match deciders.
 - The release workflow's rollback steps; an older build against a newer database; `rehearse.ps1 -Copy` on Neon.
