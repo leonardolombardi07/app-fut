@@ -123,7 +123,9 @@ const cache = {
  * Shape 8: a session's `durationMinutes` (C25.4): a day is a start and a
  * duration. Learned one release; the next raises `writes` to 8, stops writing
  * `endsAt`, `startedAt` and `endedAt`, and ships the row upgrade
- * `20261211_session_duration` that folds them into the pair.
+ * `20261211_session_duration` that folds them into the pair. C30.18 stops
+ * knowing the three, still inside 8: a removal is stop writing, then stop
+ * knowing, and nothing has written them since that upgrade.
  *
  * Shape 9: the stored overall, `Attributes.overall` (C25.3, "One scale" in
  * docs/architecture.md), wherever attributes are kept: a Player's, a

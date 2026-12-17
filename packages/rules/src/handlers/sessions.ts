@@ -65,15 +65,9 @@ import {
   withAddresses,
 } from './shared'
 
-/**
- * A day with this start and duration. The previous release's four times go:
- * the pair is the only word on when it is (architecture.md 18).
- */
+/** A day with this start and duration: the pair is the only word on when it is (architecture.md 18). */
 function withTiming(session: Session, timing: SessionTiming): Session {
   const next: Session = { ...session, startsAt: timing.startsAt }
-  delete next.endsAt
-  delete next.startedAt
-  delete next.endedAt
   delete next.durationMinutes
   if (timing.durationMinutes !== null) next.durationMinutes = timing.durationMinutes
   return next

@@ -1,13 +1,10 @@
 import {
   defaultTimeZone,
   type Instant,
-  sessionTimesOf,
   storedPlayerProblem,
-  timingOfTimes,
   type Match,
   type Poll,
   type ResourceName,
-  type Session,
 } from '@repo/domain'
 import {
   applicantsToPeople,
@@ -125,30 +122,12 @@ export const upgrades: readonly Upgrade[] = [
   {
     /*
      * C25.4: a day is a start and a duration. The four times of the release
-     * before become the pair as the owner ruled (2026-12-11): the real start
-     * when it was recorded, else the planned one, and the length of that same
-     * pair; a pair with no end, or one no day may last (`SessionMinutes`),
-     * leaves the duration unsaid. Only rows still holding one of the four
-     * change, so a second run finds none left.
+     * before became the pair as the owner ruled (2026-12-11). The fold went
+     * with C30.18, when the contract stopped knowing the three old times: a
+     * store that has not run it is refused, writing nothing.
      */
     name: '20261211_session_duration',
-    run(db) {
-      for (const row of db.rows('sessions')) {
-        if (row.endsAt === undefined && row.startedAt === undefined && row.endedAt === undefined) {
-          continue
-        }
-        const timing = timingOfTimes(sessionTimesOf(row))
-        const next: Session = { ...row, startsAt: timing.startsAt }
-        delete next.endsAt
-        delete next.startedAt
-        delete next.endedAt
-        delete next.durationMinutes
-        const durationMinutes = timing.durationMinutes ?? row.durationMinutes
-        if (durationMinutes !== undefined) next.durationMinutes = durationMinutes
-        db.put('sessions', next)
-      }
-      return ['sessions']
-    },
+    run: sessionTimesFolded,
   },
   {
     /*
@@ -333,6 +312,28 @@ function datedByStart(match: Match): Match | undefined {
  * that still holds a Player of the old shape (a copy from before P3b) is
  * refused, writing nothing: it is brought forward through P3c first.
  */
+/** The times a day stored before C25.4, which a row read raw may still hold. */
+const timesBeforeC254 = ['endsAt', 'startedAt', 'endedAt'] as const
+
+/**
+ * Refuses a store whose days still hold the times from before C25.4: the
+ * contract no longer knows them, so writing such a row would drop them
+ * unfolded. Rows reach an upgrade as stored (`rowAsRead`), with keys the
+ * contract does not name.
+ */
+function sessionTimesFolded(db: Db): readonly ResourceName[] {
+  const problems = db
+    .rows('sessions')
+    .filter((session) => timesBeforeC254.some((key) => Object.hasOwn(session, key)))
+    .map((session) => `session ${session.id}`)
+  if (problems.length > 0) {
+    throw new Error(
+      `Days of the shape before C25.4 remain, which this release cannot fold; bring the store forward through a release before C30.18, writing nothing: ${problems.join('; ')}`,
+    )
+  }
+  return []
+}
+
 function shapeOfP3d(db: Db): readonly ResourceName[] {
   const problems = db.rows('players').flatMap((player) => storedPlayerProblem(player) ?? [])
   if (problems.length > 0) {

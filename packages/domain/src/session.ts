@@ -63,16 +63,6 @@ export const Session = z.object({
   /** How long the day lasts. Absent: not said (rows from before it was asked). */
   durationMinutes: SessionMinutes.optional(),
   /**
-   * The four times of rows written before C25.4, known so such a row still parses: nothing
-   * writes them and the row upgrade `20261211_session_duration` folds them into the pair.
-   * Dropping them is a stored-shape step of its own (docs/roadmap.md).
-   */
-  endsAt: Instant.optional(),
-  /** As `endsAt`. */
-  startedAt: Instant.optional(),
-  /** As `endsAt`. */
-  endedAt: Instant.optional(),
-  /**
    * A default for this day's teams and matches: copied from the court when the day is scheduled,
    * editable after; any one team may play with more or fewer. The format is never stored: it is
    * the court's (`sessionPlay`; architecture.md 18, "Defaults").
@@ -91,14 +81,6 @@ export const Session = z.object({
   status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
 })
 export type Session = z.infer<typeof Session>
-
-/** The four times of a day written before C25.4, as the row upgrade reads them. `null` is not known. */
-export type SessionTimes = {
-  startsAt: Instant
-  endsAt: Instant | null
-  startedAt: Instant | null
-  endedAt: Instant | null
-}
 
 /**
  * When a day is: its start and how long it lasts, as one value, so
@@ -127,45 +109,12 @@ export function sessionEndOf(
   )
 }
 
-/**
- * The whole minutes from one moment to another, when that is a duration a
- * day may have: what the previous release's start-and-end pair becomes.
- */
+/** The whole minutes from one moment to another, when that is a duration a day may have. */
 export function minutesBetween(start: string, end: string): SessionMinutes | undefined {
   const parsed = SessionMinutes.safeParse(
     Math.round((Date.parse(end) - Date.parse(start)) / 60_000),
   )
   return parsed.success ? parsed.data : undefined
-}
-
-/**
- * The previous release's four times read as the one pair: the real start
- * when it was recorded, else the planned one, and the length of that same
- * pair (the owner, 2026-12-11). Used by the row upgrade.
- */
-export function timingOfTimes(times: SessionTimes): SessionTiming {
-  if (times.startedAt !== null) {
-    return {
-      startsAt: times.startedAt,
-      durationMinutes:
-        times.endedAt === null ? null : (minutesBetween(times.startedAt, times.endedAt) ?? null),
-    }
-  }
-  return {
-    startsAt: times.startsAt,
-    durationMinutes:
-      times.endsAt === null ? null : (minutesBetween(times.startsAt, times.endsAt) ?? null),
-  }
-}
-
-/** A row's four times from before C25.4, as `timingOfTimes` reads them. */
-export function sessionTimesOf(session: Session): SessionTimes {
-  return {
-    startsAt: session.startsAt,
-    endsAt: session.endsAt ?? null,
-    startedAt: session.startedAt ?? null,
-    endedAt: session.endedAt ?? null,
-  }
 }
 
 /**

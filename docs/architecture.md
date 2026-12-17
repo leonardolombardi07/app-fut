@@ -497,7 +497,7 @@ Rejected: a list replacing the session's venue (many readers and bookings would 
 ### When a day is played
 
 - **A day is a start and a duration, never a start and an end**: the organizers' word; its end is derived (`sessionEndOf`). Starting and finishing a day do not touch it.
-- A row's four times from before it stay readable, never written, until a stored-shape step drops them (`docs/backend.md`, rule 2).
+- The times a row held before it were folded into the pair by the upgrade `20261211_session_duration`; C30.18 dropped them from the contract, and that upgrade now refuses a store that still holds them.
 - **A finished day reopens and a called-off one is put back** (`reopenSession`, `reinstateSession`). Reopening writes no money: finishing again finds the court split and the poll standing and writes neither twice. A court given back stays given back.
 
 ### One settings sheet for a pelada

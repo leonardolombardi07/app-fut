@@ -109,6 +109,7 @@ $shapeUpgrades = [ordered]@{
   calls_with_array         = '20261218_application_rows'
   photos_by_player         = '20261218_photo_uploaders'
   availabilities_by_player = '20261219_availability_people'
+  sessions_with_old_times  = '20261211_session_duration'
 }
 <#
   What production's shape looks like, as a production build exported it (`backend.mjs export`; no
