@@ -11,15 +11,11 @@ export function Card({ className, ...props }: ComponentProps<'section'>) {
   )
 }
 
+/** `StageCard`'s look, for a whole card that is a link. */
+export const stageCardClass =
+  'scanlines rounded-2xl border border-stage-line bg-stage p-4 text-on-stage shadow-volt'
+
 /** Celebration register: never near money or trust. */
 export function StageCard({ className, ...props }: ComponentProps<'section'>) {
-  return (
-    <section
-      className={cn(
-        'scanlines rounded-2xl border border-stage-line bg-stage p-4 text-on-stage shadow-volt',
-        className,
-      )}
-      {...props}
-    />
-  )
+  return <section className={cn(stageCardClass, className)} {...props} />
 }

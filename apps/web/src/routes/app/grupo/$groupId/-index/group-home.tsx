@@ -108,8 +108,13 @@ const pulseSkeleton = <Block className="h-56" />
 
 const abilitiesSkeleton = <Block className="h-80" />
 
-/* Title and the card of four figures. */
-const myNumbersSkeleton = <Block className="h-44" />
+/* Title, the card of four figures and the retrospective's card. */
+const myNumbersSkeleton = (
+  <div className="flex flex-col gap-2">
+    <Block className="h-44" />
+    <Block className="h-32" />
+  </div>
+)
 const recapSkeleton = <Block className="h-64" />
 
 const recentSkeleton = (

@@ -38,6 +38,10 @@ export const home = {
   'home.mine.place': '{place}º em gols no grupo',
   'home.mine.none': 'Você ainda não jogou este ano.',
   'home.mine.open': 'Ver tudo',
+  'home.mine.story.kicker': 'Retrospectiva',
+  'home.mine.story.title': 'O seu {year}',
+  'home.mine.story.full': 'O ano até aqui, capítulo por capítulo.',
+  'home.mine.story.empty': 'Nada anotado ainda: a história do ano começa no primeiro jogo.',
 
   'home.pulse.title': 'O grupo agora',
   'home.pulse.empty': 'As histórias do grupo aparecem aqui depois da primeira pelada registrada.',
