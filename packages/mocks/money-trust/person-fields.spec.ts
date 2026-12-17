@@ -128,6 +128,18 @@ describe('inputs named for a Person', () => {
       'admin',
       'invalid',
     )
+    world.refused(
+      'addClubManager',
+      { clubId: 'club-old', playerId: people.member },
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'removeClubManager',
+      { clubId: 'club-old', playerId: people.member },
+      'admin',
+      'invalid',
+    )
     world.refused('removeMember', { membershipId: member }, 'admin', 'invalid')
     world.refused('restoreMember', { membershipId: member }, 'admin', 'invalid')
     world.refused(

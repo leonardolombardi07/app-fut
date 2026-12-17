@@ -4248,7 +4248,7 @@ describe('who may start a Player from whose (Person and Player, decision 6)', ()
 
 describe('who is free to play', () => {
   type FreeAnswer = {
-    posts: { post: { playerId: string }; player: Record<string, unknown> }[]
+    posts: { post: { personId: string }; player: Record<string, unknown> }[]
     total: number
     nextCursor: string | null
   }
