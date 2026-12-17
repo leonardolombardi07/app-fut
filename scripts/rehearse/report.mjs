@@ -232,6 +232,7 @@ SELECT count(*)::int AS loose_players,
     UNION ALL SELECT 'openCalls', body::jsonb FROM open_calls WHERE NOT gone AND NOT (SELECT rows FROM engine)
     UNION ALL SELECT 'players', body::jsonb FROM players WHERE NOT gone AND NOT (SELECT rows FROM engine)
     UNION ALL SELECT 'people', body::jsonb FROM people WHERE NOT gone AND NOT (SELECT rows FROM engine)
+    UNION ALL SELECT 'sessions', body::jsonb FROM sessions WHERE NOT gone AND NOT (SELECT rows FROM engine)
   ),
   people AS (SELECT body->>'id' AS id FROM live WHERE resource = 'people'),
   players AS (SELECT body->>'id' AS id FROM live WHERE resource = 'players')
@@ -245,7 +246,10 @@ SELECT
       AND body->>'uploadedBy' NOT IN (SELECT id FROM people)) AS photos_by_player,
   /* C30.12: a call that holds its applications in an array. */
   (SELECT count(*)::int FROM live WHERE resource = 'openCalls'
-      AND body ? 'applications') AS calls_with_array`,
+      AND body ? 'applications') AS calls_with_array,
+  /* C25.4, dropped from the contract by C30.18: a day that still holds a time from before the pair. */
+  (SELECT count(*)::int FROM live WHERE resource = 'sessions'
+      AND (body ? 'endsAt' OR body ? 'startedAt' OR body ? 'endedAt')) AS sessions_with_old_times`,
   p3eAfter: `SELECT
       (to_regclass('public.memberships') IS NOT NULL)::int AS memberships_table,
       (to_regclass('public.removed_memberships') IS NOT NULL)::int AS removed_memberships_table`,

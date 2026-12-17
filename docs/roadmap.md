@@ -42,7 +42,6 @@ Production is a beta: Google sign-in only, invite only.
 - Rotate the AppSync publishing key before 2027-12-01 (`docs/owner-setup.md`, item 13).
 - `release-window.mjs` holds the last two-hop release's migrations and shapes: re-cut it before another two-hop release.
 - The services move from the owner's personal accounts to accounts the project owns (`docs/operations.md`, "Where things are").
-- A session's three time fields from before C25.4 (`endsAt`, `startedAt`, `endedAt`) are read, never written; only the row upgrade `20261211_session_duration` reads them. Dropping them is a stored-shape step of its own.
 - Photos: re-encode uploads; drop photos that were never set. Geocoding through an API endpoint instead of Nominatim from the browser.
 - Bot protection on asking for a sign-in link; email sign-in needs a sending domain.
 - A championship of no group created before groups were made for them is operated by nobody: whether production has any, and whether to give them an organizer, is the owner's.

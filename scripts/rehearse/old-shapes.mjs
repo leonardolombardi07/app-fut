@@ -16,6 +16,8 @@
  *   before C30.17, the Person after.
  * The fixture holds the rest: calls that store their applications in an
  * array (C30.12).
+ * Not a day's times from before C25.4: no build since that release writes
+ * them, so the count stays 0 from its upgrade on (C30.18).
  *
  * The guest and the organizer's Player are found in the fixture the run
  * imported (read whole, as the API's subjects need the typed engine).
