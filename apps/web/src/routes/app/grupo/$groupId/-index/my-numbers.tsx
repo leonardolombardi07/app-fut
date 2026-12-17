@@ -16,6 +16,7 @@ import { type HistoryFilter } from '../../../-shared/stats/match-history'
 import { type Period } from '../../../-shared/stats/period'
 import { useStats } from '../../../-shared/stats/use-stats'
 import { allSources } from '../../../-shared/stats/scope'
+import { RetrospectiveCard } from './retrospective-card'
 
 function Figure({ label, value, onOpen }: { label: string; value: string; onOpen?: () => void }) {
   const body = (
@@ -150,6 +151,12 @@ export function MyNumbers({ groupId, viewerId }: { groupId: GroupId; viewerId: P
           </>
         )}
       </Card>
+      <RetrospectiveCard
+        groupId={groupId}
+        viewerId={viewerId}
+        year={year}
+        played={row !== undefined && row.days > 0}
+      />
     </Section>
   )
 }
