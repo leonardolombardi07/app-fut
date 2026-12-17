@@ -15,7 +15,7 @@ import { ledgerRowsSeen, receiptsNamedBy } from './ledger-view'
 import { centavos } from './money'
 import { can } from './permissions'
 import { type Person } from './person'
-import { shownPhoto } from './photo'
+import { type Photo, shownPhoto } from './photo'
 import { type Player } from './player'
 import { type Session } from './session'
 import { type PaymentClaim } from './payment-claim'
@@ -647,6 +647,18 @@ function withoutHold(row: Player): Player {
   /* When it was linked tells that it was: it waits with the link. */
   delete rest.linkedAt
   return rest
+}
+
+/**
+ * A photo as the reader gets it. Who uploaded it is the uploader's to read
+ * (their Person, C30.17); anyone else reads it as uploaded by whose picture
+ * it is, an id the row already names, so the row still parses for a build
+ * that requires the field. The server keeps the real one (a repeated upload,
+ * erasure, the person's own data).
+ */
+export function photoAsRead(reader: Pick<Reader, 'selves'>, row: Photo): Photo {
+  if (reader.selves.has(row.uploadedBy) || row.uploadedBy === row.playerId) return row
+  return { ...row, uploadedBy: row.playerId }
 }
 
 /** A Person without their waiting request to be erased: theirs alone to read. */

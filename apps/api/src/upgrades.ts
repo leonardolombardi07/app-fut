@@ -9,7 +9,13 @@ import {
   type ResourceName,
   type Session,
 } from '@repo/domain'
-import { ballotsToRows, startOrganizerLogs, storeOveralls, type Db } from '@repo/rules'
+import {
+  ballotsToRows,
+  photoUploadersToPeople,
+  startOrganizerLogs,
+  storeOveralls,
+  type Db,
+} from '@repo/rules'
 
 /*
  * Row upgrades (docs/backend.md, "Migrations and rollback", rule 3): filling a
@@ -240,6 +246,19 @@ export const upgrades: readonly Upgrade[] = [
      */
     name: '20261217_ballot_rows',
     run: ballotsToRows,
+  },
+  {
+    /*
+     * C30.17: who uploaded a photo is the Person, as a copy always stored it.
+     * An upload of a group's Player's face stored the uploader's Player in
+     * the group, which a join could leave naming a Player that is gone. Each
+     * such id becomes its Person: through the link, an erasure's hold, the
+     * last link of a Player unlinked since, or the joins it went through. An
+     * id that names nobody, or an erased person, stays as it is (count them
+     * first, the rehearsal's pre-check). A second run finds nothing to map.
+     */
+    name: '20261218_photo_uploaders',
+    run: photoUploadersToPeople,
   },
 ]
 /*

@@ -1033,16 +1033,19 @@ export function createMockBackend(options: {
         return { refused: refusal('invalid', 'No photos of a minor') }
       }
     }
-    /* A group's picture of its Player is uploaded by the actor's Player there. */
-    const uploader =
-      player?.groupId === undefined ? namedOutside(actor) : playerIn(db, player.groupId, actor)
+    /*
+     * A photo sits outside any group: who uploaded it is the Person (C30.17),
+     * so a join of two Players never leaves it naming a Player that is gone.
+     */
+    const uploader = namedOutside(actor)
     if (takenAsOtherKind('photos', id.data)) {
       return { refused: refusal('conflict', 'This photo id is taken', { id: 'alreadySaved' }) }
     }
     /* Idempotent on the id, like a command: the same upload twice is one photo. */
     const existing = db.get('photos', id.data)
     if (existing) {
-      return existing.uploadedBy === uploader
+      /* Stored before C30.17, the uploader may be their Player in the group. */
+      return isActor(db, uploader, existing.uploadedBy)
         ? { repeated: true }
         : { refused: refusal('conflict', 'This photo id is taken', { id: 'alreadySaved' }) }
     }
