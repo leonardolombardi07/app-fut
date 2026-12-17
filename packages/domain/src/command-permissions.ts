@@ -153,7 +153,6 @@ export const commandPermissions = {
   joinByInvite: { kind: 'rule', rule: 'invite' },
   createSession: { kind: 'group', action: 'session.manage' },
   setSessionTiming: { kind: 'group', action: 'session.manage' },
-  setSessionTimes: { kind: 'group', action: 'session.manage' },
   renameSession: { kind: 'group', action: 'session.manage' },
   setSessionAddress: { kind: 'group', action: 'session.manage' },
   setSessionDescription: { kind: 'group', action: 'session.manage' },

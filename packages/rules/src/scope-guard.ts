@@ -142,17 +142,6 @@ function contextPlace(raw: Raw, context: unknown): Place {
   return {}
 }
 
-/**
- * A membership by its id or its Player's: the Player that holds it, in the
- * group or gone from it (`membershipOf`, `departureOf`). The loader reads the
- * same by key and by `players.membership_id`.
- */
-function membershipPlace(raw: Raw, key: string): Place {
-  const player =
-    raw.get('players', key) ?? raw.rows('players').find((one) => one.membershipId === key)
-  return player?.groupId === undefined ? {} : { group: player.groupId, person: player.id }
-}
-
 /** The place of a row by its resource and key, through its parents; a row not there yet is placed by what its kind says alone. */
 export function placeOfRow(raw: Raw, resource: ResourceName, key: string): Place {
   const row: object | undefined = raw.get(resource, key)
@@ -280,7 +269,6 @@ function addAll(into: Set<ResourceName>, names: readonly ResourceName[]): void {
 
 function refPlace(raw: Raw, ref: ScopeRef): Place {
   if ('group' in ref) return { group: ref.group }
-  if ('membership' in ref) return membershipPlace(raw, ref.membership)
   return placeOfRow(raw, ref.row, ref.id)
 }
 

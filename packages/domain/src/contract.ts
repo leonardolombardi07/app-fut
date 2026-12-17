@@ -200,7 +200,6 @@ import {
   Session,
   SessionName,
   SessionTally,
-  SessionTimes,
   SessionMinutes,
   SessionTiming,
   SessionTeam,
@@ -323,58 +322,6 @@ export function rowKey<Name extends ResourceName>(name: Name, row: Row<Name>): s
 
 const name = z.string().trim().min(2)
 const amount = EntryCentavos.refine((value) => value > 0, 'Amount must be positive')
-
-/**
- * A goal of `recordMatch` as an older web build sends it (before C30.4):
- * `teamId` is the team the goal counts for, and with `ownGoal` the scorer is
- * of the other team, the opposite of the log. Still taken, read as the log's
- * shape (`recordedGoalOf`); removed once no build that sends it can be served.
- * Strict like `RecordedGoal`: a goal of the new shape that the new one refuses
- * must not be taken here as a plain goal with its other keys dropped.
- * @deprecated Remove after 2027-01-14: builds before the release of 2026-12-15 send it.
- */
-const GoalBeforeC304 = z.strictObject({
-  eventId: MatchEventId,
-  teamId: TeamId,
-  scorerId: PlayerId.optional(),
-  ownGoal: z.literal(true).optional(),
-  minute: MatchMinute.optional(),
-  extraTime: z.literal(true).optional(),
-})
-type GoalBeforeC304 = z.infer<typeof GoalBeforeC304>
-
-/**
- * A goal sent to `recordMatch` in the log's shape, whichever shape it came in:
- * an older build's own goal moves to the team of whoever put it in.
- */
-export function recordedGoalOf(
-  goal: RecordedGoal | GoalBeforeC304,
-  match: { homeTeamId: TeamId; awayTeamId: TeamId },
-): RecordedGoal {
-  if ('type' in goal) return goal
-  const { eventId, teamId, scorerId, minute, extraTime } = goal
-  const rest = {
-    eventId,
-    ...(minute === undefined ? {} : { minute }),
-    ...(extraTime === undefined ? {} : { extraTime }),
-  }
-  if (goal.ownGoal !== true) {
-    return { ...rest, type: 'goal', teamId, ...(scorerId === undefined ? {} : { scorerId }) }
-  }
-  /* A team that did not play stays as sent, for the handler to refuse. */
-  const conceding =
-    teamId === match.homeTeamId
-      ? match.awayTeamId
-      : teamId === match.awayTeamId
-        ? match.homeTeamId
-        : teamId
-  return {
-    ...rest,
-    type: 'ownGoal',
-    teamId: conceding,
-    ...(scorerId === undefined ? {} : { playerId: scorerId }),
-  }
-}
 
 /** What a match event needs besides its payload: identity and client-side ordering. */
 const eventStamp = {
@@ -971,11 +918,6 @@ export const commands = {
       startsAt: Instant,
       /** How long it lasts. A day scheduled from a usual day lasts that day's length. Absent: not said. */
       durationMinutes: SessionMinutes.optional(),
-      /**
-       * The previous release's way to say how long: an end after `startsAt`, within
-       * `maxSessionHours`, stored as the duration. Ignored when `durationMinutes` is sent.
-       */
-      endsAt: Instant.optional(),
       /** Absent: no limit on places. */
       capacity: z.number().int().min(2).optional(),
       courtCost: EntryCentavos,
@@ -988,15 +930,6 @@ export const commands = {
    */
   setSessionTiming: command({
     input: z.object({ sessionId: SessionId, before: SessionTiming, after: SessionTiming }),
-  }),
-  /**
-   * The previous release's form of `setSessionTiming`, kept for its web app (version skew): its
-   * four times, compared against what the row still holds of them, become the one pair as the
-   * row upgrade reads them (`timingOfTimes`). Refused once the day is called off.
-   * @deprecated Remove after 2027-01-13: builds before the release of 2026-12-14 send it.
-   */
-  setSessionTimes: command({
-    input: z.object({ sessionId: SessionId, before: SessionTimes, after: SessionTimes }),
   }),
   /** A name is a label: it can change at any time but after the day is called off. `null` clears it. */
   renameSession: command({
@@ -1255,7 +1188,7 @@ export const commands = {
       .object({
         ...matchUp,
         /** In the log's shape (`RecordedGoal`); extra time needs `period`. */
-        goals: z.array(z.union([RecordedGoal, GoalBeforeC304])).max(100),
+        goals: z.array(RecordedGoal).max(100),
         period: z.object({ eventId: MatchEventId, ...periodInput }).optional(),
         shootout: z
           .object({ eventId: MatchEventId, ...shootoutInput })

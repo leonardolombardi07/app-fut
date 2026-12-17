@@ -13,7 +13,6 @@ import {
   matchPlaceAt,
   maxBoardTeams,
   maxTeamDrafts,
-  minutesBetween,
   namedDraft,
   OverrideId,
   type PlayerId,
@@ -27,7 +26,6 @@ import {
   type Session,
   type SessionId,
   sessionPlaces,
-  sessionTimesOf,
   type SessionTiming,
   sessionTimingOf,
   squadOf,
@@ -36,7 +34,6 @@ import {
   type TeamDraftContext,
   type TeamDraftId,
   type TeamDraftName,
-  timingOfTimes,
   sameRotationRules,
 } from '@repo/domain'
 import { closeDuePolls } from '../poll-close'
@@ -212,21 +209,8 @@ export const sessionsHandlers = {
     allow(ctx, input.groupId, 'session.manage')
     refuseTakenId(ctx, 'sessions', input.sessionId)
     refuseIdThatIsAnAddress(ctx, input.sessionId)
-    const {
-      sessionId,
-      courtId,
-      places: asked,
-      endsAt,
-      durationMinutes: asDuration,
-      ...session
-    } = input
+    const { sessionId, courtId, places: asked, durationMinutes, ...session } = input
     checkPlace(ctx, input.venueId, courtId)
-    /* The previous release says how long with an end: stored as the duration. */
-    const fromEnd = endsAt === undefined ? undefined : minutesBetween(input.startsAt, endsAt)
-    if (asDuration === undefined && endsAt !== undefined && fromEnd === undefined) {
-      refuse('invalid', 'A pelada ends after it starts, within a day')
-    }
-    const durationMinutes = asDuration ?? fromEnd
     /* Checked as `setSessionPlaces` checks them, and stored the same way. */
     const main = matchPlaceAt(input.venueId, courtId)
     const places = { main, uses: asked ?? [] }
@@ -255,35 +239,6 @@ export const sessionsHandlers = {
       refuse('conflict', 'Someone changed when this day is', { id: 'changed', subject: 'session' })
     }
     ctx.db.put('sessions', withTiming(session, input.after))
-  },
-  /* The previous release's four times: compared as that release saw the row, stored as the pair. */
-  setSessionTimes(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled')
-      refuse('conflict', 'A cancelled session cannot change', { id: 'cancelled' })
-    const { before, after } = input
-    const now = sessionTimesOf(session)
-    if (
-      now.startsAt !== before.startsAt ||
-      now.endsAt !== before.endsAt ||
-      now.startedAt !== before.startedAt ||
-      now.endedAt !== before.endedAt
-    ) {
-      refuse('conflict', 'Someone changed these times', { id: 'changed', subject: 'session' })
-    }
-    const timing = timingOfTimes(after)
-    /* That release shows no duration: an end it still says nothing of keeps the one stored. */
-    const unsaid =
-      timing.durationMinutes === null &&
-      (after.startedAt === null ? after.endsAt === null : after.endedAt === null)
-    ctx.db.put(
-      'sessions',
-      withTiming(session, {
-        startsAt: timing.startsAt,
-        durationMinutes: unsaid ? (session.durationMinutes ?? null) : timing.durationMinutes,
-      }),
-    )
   },
   renameSession(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')

@@ -20,10 +20,7 @@ import { type CommandData, type CommandName, type ResourceName } from './contrac
 
 /** A row the loader resolves to the group, the day or championship, or the venue it sits in, by its parents. */
 export type ScopeRef =
-  | { readonly group: string }
-  | { readonly row: ResourceName; readonly id: string }
-  /** A membership by its id or its Player's: the Player that holds it (`players.membership_id`). */
-  | { readonly membership: string }
+  { readonly group: string } | { readonly row: ResourceName; readonly id: string }
 
 /**
  * A group's history, in three parts because no command needs all of it:
@@ -92,7 +89,7 @@ export type ScopeAsk = {
   readonly whole?: readonly ScopeRef[]
   /** Venues read whole: the venue, its changes, media, clubs and bookings. A venue, or a court's booking, media or club row. */
   readonly venues?: readonly ScopeRef[]
-  /** Other people (Persons or Players of any group, or a membership's Player), read by key with their own rows. */
+  /** Other people (Persons or Players of any group), read by key with their own rows. */
   readonly people?: readonly (string | ScopeRef)[]
   readonly probes?: readonly ScopeProbe[]
   readonly facts?: readonly ScopeFact[]
@@ -320,7 +317,6 @@ export const commandScopes = {
 
   /* A group's core and one day */
   setSessionTiming: (input) => gameOf(session(input.sessionId)),
-  setSessionTimes: (input) => gameOf(session(input.sessionId)),
   renameSession: (input) => gameOf(session(input.sessionId)),
   setSessionAddress: (input) => ({ ...gameOf(session(input.sessionId)), probes: ['addressFree'] }),
   setSessionDescription: (input) => gameOf(session(input.sessionId)),

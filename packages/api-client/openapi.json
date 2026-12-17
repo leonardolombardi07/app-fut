@@ -8997,7 +8997,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, duration in minutes (a day is a start and a duration; endsAt is the deprecated way, ignored when durationMinutes is sent), capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId.",
+        "description": "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, duration in minutes (a day is a start and a duration), capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId.",
         "x-money": true,
         "x-trust": false,
         "x-destructive": false,
@@ -9107,11 +9107,6 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 1440
-                      },
-                      "endsAt": {
-                        "type": "string",
-                        "format": "date-time",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                       },
                       "capacity": {
                         "type": "integer",
@@ -9307,240 +9302,6 @@
                         "required": [
                           "startsAt",
                           "durationMinutes"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "sessionId",
-                      "before",
-                      "after"
-                    ]
-                  }
-                },
-                "required": [
-                  "commandId",
-                  "input"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "A dry run: whether it would be accepted, and what it would change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommandPreview"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "Applied, or already applied under the same commandId"
-          },
-          "400": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The request was refused",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/commands/setSessionTimes": {
-      "post": {
-        "operationId": "setSessionTimes",
-        "tags": [
-          "commands"
-        ],
-        "description": "Deprecated: use setSessionTiming. The previous form, four times (planned start and end, real start and end) compared against those the session row still holds; stored as one start (the real one when given, else the planned one) and the duration of that same pair. Organizers only. Refused for a cancelled session or if times changed meanwhile.",
-        "x-money": false,
-        "x-trust": false,
-        "x-destructive": false,
-        "x-needs-confirmation": false,
-        "parameters": [
-          {
-            "name": "x-actor-id",
-            "in": "header",
-            "required": true,
-            "description": "Mock-phase stand-in for the authenticated session.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/dryRun"
-          },
-          {
-            "$ref": "#/components/parameters/confirmation"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "commandId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "input": {
-                    "type": "object",
-                    "properties": {
-                      "sessionId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "before": {
-                        "type": "object",
-                        "properties": {
-                          "startsAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                          },
-                          "endsAt": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "date-time",
-                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "startedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "date-time",
-                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "endedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "date-time",
-                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "startsAt",
-                          "endsAt",
-                          "startedAt",
-                          "endedAt"
-                        ]
-                      },
-                      "after": {
-                        "type": "object",
-                        "properties": {
-                          "startsAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                          },
-                          "endsAt": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "date-time",
-                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "startedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "date-time",
-                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "endedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "date-time",
-                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "startsAt",
-                          "endsAt",
-                          "startedAt",
-                          "endedAt"
                         ]
                       }
                     },
@@ -16431,107 +16192,17 @@
                         "maxItems": 100,
                         "type": "array",
                         "items": {
-                          "anyOf": [
-                            {
-                              "oneOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "eventId": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "type": {
-                                      "type": "string",
-                                      "const": "goal"
-                                    },
-                                    "teamId": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "scorerId": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "assistId": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "penalty": {
-                                      "type": "boolean",
-                                      "const": true
-                                    },
-                                    "extraTime": {
-                                      "type": "boolean",
-                                      "const": true
-                                    },
-                                    "minute": {
-                                      "type": "integer",
-                                      "minimum": 1,
-                                      "maximum": 240
-                                    },
-                                    "description": {
-                                      "type": "string",
-                                      "minLength": 1,
-                                      "maxLength": 2000
-                                    }
-                                  },
-                                  "required": [
-                                    "eventId",
-                                    "type",
-                                    "teamId"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "eventId": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "type": {
-                                      "type": "string",
-                                      "const": "ownGoal"
-                                    },
-                                    "teamId": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "playerId": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "extraTime": {
-                                      "type": "boolean",
-                                      "const": true
-                                    },
-                                    "minute": {
-                                      "type": "integer",
-                                      "minimum": 1,
-                                      "maximum": 240
-                                    },
-                                    "description": {
-                                      "type": "string",
-                                      "minLength": 1,
-                                      "maxLength": 2000
-                                    }
-                                  },
-                                  "required": [
-                                    "eventId",
-                                    "type",
-                                    "teamId"
-                                  ],
-                                  "additionalProperties": false
-                                }
-                              ]
-                            },
+                          "oneOf": [
                             {
                               "type": "object",
                               "properties": {
                                 "eventId": {
                                   "type": "string",
                                   "minLength": 1
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "const": "goal"
                                 },
                                 "teamId": {
                                   "type": "string",
@@ -16541,7 +16212,15 @@
                                   "type": "string",
                                   "minLength": 1
                                 },
-                                "ownGoal": {
+                                "assistId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "penalty": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
+                                "extraTime": {
                                   "type": "boolean",
                                   "const": true
                                 },
@@ -16550,13 +16229,56 @@
                                   "minimum": 1,
                                   "maximum": 240
                                 },
-                                "extraTime": {
-                                  "type": "boolean",
-                                  "const": true
+                                "description": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000
                                 }
                               },
                               "required": [
                                 "eventId",
+                                "type",
+                                "teamId"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "eventId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "const": "ownGoal"
+                                },
+                                "teamId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "playerId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "extraTime": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
+                                "minute": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 240
+                                },
+                                "description": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000
+                                }
+                              },
+                              "required": [
+                                "eventId",
+                                "type",
                                 "teamId"
                               ],
                               "additionalProperties": false

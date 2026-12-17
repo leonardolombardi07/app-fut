@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import {
   CompetitionPoll,
   Group,
@@ -799,42 +798,12 @@ describe('a ranked poll never shows a single ballot (C27.21, decision 60)', () =
     }
   })
 
-  it("leaves an older tab's result nothing to work her ballot back from, and the same order", () => {
-    /* The result as the web app of f849ab12 parses it, frozen here. */
-    const OldStanding = z.object({
-      playerId: z.string(),
-      place: z.number().int().positive(),
-      score: z.number().nonnegative(),
-      firsts: z.number().nonnegative(),
-    })
-    const OldPart = z.object({
-      voice: z.enum(['organizer', 'player']),
-      ballots: z.number().int().nonnegative(),
-      weight: z.number().nonnegative(),
-      standings: z.array(OldStanding),
-    })
-    const OldResult = z.object({
-      best: z.object({
-        standings: z.array(OldStanding),
-        parts: z.object({ organizer: OldPart, player: OldPart }),
-      }),
-    })
+  it('sends every reader the shown result alone, nothing for an older tab to work a ballot back from', () => {
     for (const reader of readers) {
-      for (const result of Object.values(sent(anaAlone, reader))) {
-        const old = OldResult.parse(JSON.parse(JSON.stringify(result)))
-        expect(old.best.standings.map(({ playerId, place }) => ({ playerId, place }))).toEqual(
-          places(anaAlone),
-        )
-        expect(old.best.standings.every((row) => row.score === 0 && row.firsts === 0)).toBe(true)
-        for (const part of [old.best.parts.organizer, old.best.parts.player]) {
-          expect(part).toEqual({ voice: part.voice, ballots: 0, weight: 0, standings: [] })
+      for (const ballots of [anaAlone, twoAndTwo]) {
+        for (const result of Object.values(sent(ballots, reader))) {
+          expect(Object.keys(result ?? {}), reader).toEqual(['shown'])
         }
-      }
-      /* With two ballots in each voice, the older tab gets what it always got. */
-      for (const result of Object.values(sent(twoAndTwo, reader))) {
-        expect(OldResult.parse(JSON.parse(JSON.stringify(result))).best).toEqual(
-          bestOf(poll(twoAndTwo).ballots),
-        )
       }
     }
   })
@@ -972,38 +941,10 @@ describe('a group of fewer than two organizers has one voice (C27.24, decision 6
     expect(detailOf(poll(anaAlone), 'one')).toBe('order')
   })
 
-  it('gives an older tab (f849ab12) a one-voice result as a vote no organizer ranked', () => {
-    const OldStanding = z.object({
-      playerId: z.string(),
-      place: z.number().int().positive(),
-      score: z.number().nonnegative(),
-      firsts: z.number().nonnegative(),
-    })
-    const OldPart = z.object({
-      voice: z.enum(['organizer', 'player']),
-      ballots: z.number().int().nonnegative(),
-      weight: z.number().nonnegative(),
-      standings: z.array(OldStanding),
-    })
-    const OldResult = z.object({
-      best: z.object({
-        standings: z.array(OldStanding),
-        parts: z.object({ organizer: OldPart, player: OldPart }),
-      }),
-    })
+  it('sends a one-voice result as shown alone', () => {
     const seen = pollAsRead(new Set(['bruno']), poll(anaAlone, 'one'), 'one')
     if (seen.kind !== 'bestPlayer') throw new Error(seen.kind)
-    const old = OldResult.parse(JSON.parse(JSON.stringify(seen.result)))
-    const shown = bestShown(poll(anaAlone).ballots, 'one')
-    expect(old.best.standings).toEqual(shown.standings)
-    /* No organizer part to subtract: all of it is the players'. */
-    expect(old.best.parts.organizer).toEqual({
-      voice: 'organizer',
-      ballots: 0,
-      weight: 0,
-      standings: [],
-    })
-    expect(old.best.parts.player).toMatchObject({ ballots: 3, weight: 1 })
+    expect(seen.result).toEqual({ shown: bestShown(poll(anaAlone).ballots, 'one') })
   })
 
   it('reads the voices from the log line in force, and two where no line is (never guessed)', () => {

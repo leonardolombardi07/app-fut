@@ -249,16 +249,16 @@ export function checkMeta(meta: Row): { seq: number; epoch: string } {
  * What a command's declaration says it writes, before anything is read
  * (`ScopeWrite` in `@repo/domain`): the groups its `core` and `whole` name
  * (a group it creates too), the actor's Person, the address lock; and
- * the memberships and people whose scopes one statement resolves.
+ * the people whose scopes one statement resolves.
  */
-type DeclaredLocks = { scopes: string[]; memberships: string[]; people: string[] }
+type DeclaredLocks = { scopes: string[]; people: string[] }
 
 function isCommandName(name: string): name is CommandName {
   return Object.hasOwn(commands, name)
 }
 
 function declaredLocks(name: string, input: unknown, actor: string | null): DeclaredLocks {
-  const locks: DeclaredLocks = { scopes: [], memberships: [], people: [] }
+  const locks: DeclaredLocks = { scopes: [], people: [] }
   if (!isCommandName(name)) return locks
   const parsed = commands[name].input.safeParse(input)
   if (!parsed.success) return locks
@@ -266,7 +266,6 @@ function declaredLocks(name: string, input: unknown, actor: string | null): Decl
   const ask = scopeOf(name, parsed.data as never)
   function place(ref: ScopeRef): void {
     if ('group' in ref) locks.scopes.push(`g:${ref.group}`)
-    else if ('membership' in ref) locks.memberships.push(ref.membership)
   }
   for (const ref of [...(ask.core ?? []), ...(ask.whole ?? [])]) place(ref)
   for (const write of ask.writes ?? []) {
@@ -276,7 +275,6 @@ function declaredLocks(name: string, input: unknown, actor: string | null): Decl
     else {
       for (const person of ask.people ?? []) {
         if (typeof person === 'string') locks.people.push(person)
-        else if ('membership' in person) locks.memberships.push(person.membership)
       }
     }
   }
@@ -310,14 +308,13 @@ async function guessScopes(
   walk(input)
   const declared = declaredLocks(name, input, actor)
   const found = new Set<string>([...declared.scopes, ...(named.address ? [addressScope] : [])])
-  if (declared.memberships.length > 0 || declared.people.length > 0) {
-    /* A membership's group by `players_by_membership`; a named person's own scopes. */
+  if (declared.people.length > 0) {
+    /* A named person's own scopes. */
     const records = await tx.query(
-      `SELECT scope FROM players WHERE NOT gone AND (body->>'membershipId' = ANY($1::text[]) OR key = ANY($1::text[]))
-       UNION SELECT scope FROM people WHERE key = ANY($2::text[])
-       UNION SELECT 'p:' || (body->>'personId') FROM players WHERE key = ANY($2::text[]) AND body->>'personId' IS NOT NULL
-       UNION SELECT scope FROM players WHERE key = ANY($2::text[]) AND scope LIKE 'p:%'`,
-      [pgArray(declared.memberships), pgArray(declared.people)],
+      `SELECT scope FROM people WHERE key = ANY($1::text[])
+       UNION SELECT 'p:' || (body->>'personId') FROM players WHERE key = ANY($1::text[]) AND body->>'personId' IS NOT NULL
+       UNION SELECT scope FROM players WHERE key = ANY($1::text[]) AND scope LIKE 'p:%'`,
+      [pgArray(declared.people)],
     )
     for (const record of records) found.add(text(record, 'scope'))
   }

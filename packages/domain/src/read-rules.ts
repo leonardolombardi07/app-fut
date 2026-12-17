@@ -1,4 +1,4 @@
-import { bestOfBefore, bestShown, type RankedBallot, type Voices } from './best-of'
+import { bestShown, type RankedBallot, type Voices } from './best-of'
 import { takesPrice, tallyVotes, type OpenCall, type Poll } from './community'
 import { type CompetitionPoll } from './competition-awards'
 import { contactAsSeen } from './contact'
@@ -742,10 +742,9 @@ export function competitionPollAsRead(
   }
 }
 
-/** A ranked vote's result as every reader gets it: what of it shows (decisions 60 and 68), and that for an older tab. */
+/** A ranked vote's result as every reader gets it: what of it shows (decisions 60 and 68). */
 function rankedAsRead(ballots: readonly RankedBallot[], voices: Voices) {
-  const shown = bestShown(ballots, voices)
-  return { shown, best: bestOfBefore(shown) }
+  return { shown: bestShown(ballots, voices) }
 }
 
 /**
