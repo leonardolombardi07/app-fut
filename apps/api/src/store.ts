@@ -206,7 +206,9 @@ const cache = {
  * and never reads the rows. Learned by this release, which reads both modes
  * and writes each call the way it is (`storeCall`); it makes no row call.
  * The release that raises `writes` to 17 opens new calls as row calls and
- * runs `applicationsToRows`. It comes after C30.11's write release.
+ * runs `applicantsToPeople`, then `applicationsToRows`. It comes after
+ * C30.11's write release. Written since the write release: a rollback past it
+ * is to the learn release or later, which reads row calls.
  *
  * Shape 18: a post that someone is free names its Person as `personId`
  * (C30.15), where it said `playerId`. A build that does not know it fails to
@@ -217,7 +219,7 @@ const cache = {
  * that raises `writes` to 17, whose upgrades first run `applicantsToPeople`
  * and then `applicationsToRows`.
  */
-export const rowShape = { reads: 18, writes: 16 } as const
+export const rowShape = { reads: 18, writes: 17 } as const
 
 /** The shape erasures write (shape 14): they stay shut until this build writes it. */
 const erasureShape = 14
@@ -1143,8 +1145,13 @@ export async function runUpgrades(
 ): Promise<{ name: string; seq: number | null; rows: number }[]> {
   const applied: { name: string; seq: number | null; rows: number }[] = []
   for (const upgrade of upgrades) {
+    /*
+     * Read just before, outside the write lock: someone erased in between is
+     * an id that names nobody, and the upgrade that needs it stops instead.
+     */
+    const facts = { erased: await erasedPeople() }
     const written = await write(null, { upgrade: upgrade.name }, (_backend, db, publish) => {
-      publish(upgrade.run(db, Instant.parse(new Date().toISOString())))
+      publish(upgrade.run(db, Instant.parse(new Date().toISOString()), facts))
       return { status: 204 }
     })
     if (!written.skipped) {
@@ -1156,6 +1163,14 @@ export async function runUpgrades(
     }
   }
   return applied
+}
+
+/** Every Person an `erasePerson` command in the log erased (a row upgrade's `erased`). */
+async function erasedPeople(): Promise<Set<string>> {
+  const records = await database().query(
+    `SELECT DISTINCT actor FROM store_commands WHERE name = 'erasePerson' AND actor IS NOT NULL`,
+  )
+  return new Set(records.map((record) => text(record, 'actor')))
 }
 
 /** The names of the upgrades recorded as run. */

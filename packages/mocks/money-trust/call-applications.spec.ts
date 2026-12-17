@@ -87,10 +87,11 @@ function withCall(mode: Mode): Harness {
     },
     'admin',
   )
-  if (mode === 'rows') {
+  /* A new call keeps rows (row shape 17); an array call is one a build before stored. */
+  if (mode === 'array') {
     const opened = world.db.get('openCalls', callId)
     if (opened === undefined) throw new Error('The call is there')
-    world.db.put('openCalls', withoutApplications(opened))
+    world.db.put('openCalls', withApplications(opened, []))
     world.db.commit()
   }
   return world
@@ -167,6 +168,30 @@ function rowsOf(world: Harness): Row<'callApplications'>[] {
 }
 
 describe('applications as rows (C30.12)', () => {
+  it('opens a new call with its applications as rows, never an array (row shape 17)', () => {
+    const world = harness({ subjects: true, shared: true })
+    world.at('2026-12-09T12:00:00.000Z')
+    world.ok(
+      'openCall',
+      {
+        kind: 'session',
+        callId,
+        groupId: ids.group,
+        sessionId: ids.ahead,
+        role: 'outfield',
+        spots: 2,
+        policy: { kind: 'open' },
+      },
+      'admin',
+    )
+    expect(world.db.get('openCalls', callId)).not.toHaveProperty('applications')
+    world.ok('applyToCall', { callId }, 'outsider')
+    expect(world.db.get('openCalls', callId)).not.toHaveProperty('applications')
+    expect(world.db.rows('callApplications')).toEqual([
+      expect.objectContaining({ callId, applicantId: people.outsider, status: 'pending' }),
+    ])
+  })
+
   it('writes every command on a row call as rows, never an array, holding what an array call holds', () => {
     const array = withCall('array')
     const rows = withCall('rows')
