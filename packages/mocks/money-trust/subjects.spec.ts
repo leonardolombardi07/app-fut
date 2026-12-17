@@ -12,7 +12,6 @@ import {
   PlayerId,
   Poll,
   Ruling,
-  bestOf,
   fixtureKey,
   historyFilterOf,
   idMax,
@@ -4898,15 +4897,9 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
     const shown = sent.result?.shown
     if (shown === undefined) throw new Error(`no result to ${as}`)
     expect(shown, as).toEqual(bestShown(stored.ballots ?? [], voices))
-    if (shown.detail === 'order') {
-      expect(JSON.stringify(shown), as).not.toMatch(detail)
-      expect(
-        sent.result?.best?.standings.every((row) => row.score === 0 && row.firsts === 0),
-        as,
-      ).toBe(true)
-      expect(sent.result?.best?.parts.organizer.ballots, as).toBe(0)
-      expect(sent.result?.best?.parts.player.ballots, as).toBe(0)
-    } else expect(sent.result?.best, as).toEqual(bestOf(stored.ballots ?? []))
+    if (shown.detail === 'order') expect(JSON.stringify(shown), as).not.toMatch(detail)
+    /* Only `shown` is sent: no other form of the result to work a ballot back from. */
+    expect(JSON.stringify(rows ?? []), as).not.toContain('"best":')
     return shown
   }
 
@@ -4934,12 +4927,6 @@ describe('a ranked poll never shows a single ballot, by subject (C27.21, decisio
       before.set(as, opened)
       const shown = shownTo(world, as, opened.rows.polls)
       expect(shown.detail, as).toBe('order')
-      /* No "Organizadores: Bruno 5o": the older tab's organizers' part is empty too. */
-      const sent = (opened.rows.polls ?? []).map((row) => Poll.parse(row))
-      for (const poll of sent) {
-        if (poll.kind === 'bestPlayer')
-          expect(poll.result?.best?.parts.organizer.standings).toEqual([])
-      }
     }
 
     /* A command's rows: a third player ranks; what comes back is the order. */
@@ -5110,13 +5097,6 @@ describe('a group of fewer than two organizers has one voice, by command and sub
     expect(
       stored?.kind === 'bestPlayer' ? (stored.ballots ?? []).map((ballot) => ballot.voice) : [],
     ).toEqual(['organizer', 'player', 'player'])
-    /* An older tab (f849ab12) draws it as a vote nobody organizes: all of it in the players' part. */
-    const sent = (await whole(world, 'member', day)).rows.polls?.map((row) => Poll.parse(row))
-    const best = sent?.find((row) => row.id === 'poll-v')
-    if (best?.kind !== 'bestPlayer') throw new Error('no ranked vote')
-    expect(best.result?.best?.parts.organizer.ballots).toBe(0)
-    expect(best.result?.best?.parts.player.ballots).toBe(3)
-    expect(best.result?.best?.standings).toEqual(wrote.standings)
   })
 
   it('takes a second organizer to the open vote, fixes the voices at its close, and a later loss changes nothing', async () => {
