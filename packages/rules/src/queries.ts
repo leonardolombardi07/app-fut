@@ -246,7 +246,7 @@ function cardFactsOf(ctx: Context): {
       appliedTo.set(row.playerId, groups)
     }
   }
-  const posted = new Set<string>(ctx.rows('availabilities').map((row) => row.playerId))
+  const posted = new Set<string>(ctx.rows('availabilities').map((row) => row.personId))
   const none: ReadonlySet<string> = new Set()
   /* Whoever knows any of their Players, or the Person the network names, reads the card. */
   function readsCard(subject: { ids: ReadonlySet<string> }): boolean {
@@ -2202,12 +2202,12 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
       .flatMap((post) => {
         if (!availabilityOpen(post, ctx.now)) return []
         /* The asker's own post is theirs in `me`, not someone to invite. */
-        if (names(ctx, post.playerId)) return []
-        if (wanted !== undefined && !wanted.has(post.playerId)) return []
+        if (names(ctx, post.personId)) return []
+        if (wanted !== undefined && !wanted.has(post.personId)) return []
         if (role !== undefined && !fitsRole(post.role, role)) return []
-        if (inGroup.has(post.playerId)) return []
+        if (inGroup.has(post.personId)) return []
         /* Who posted: their Person, who may have no Player anywhere (`networkSubjectOf`). */
-        const player = networkSubjectOf(ctx.db, post.playerId)?.player
+        const player = networkSubjectOf(ctx.db, post.personId)?.player
         /* Never a minor, who never plays across groups. */
         if (player === undefined || isMinorOn(player, ctx.now)) return []
         return [{ post, player }]
@@ -2232,7 +2232,8 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
     return {
       /* Field by field: names and photo recognise them; contact, birth date and the rest stay home. */
       posts: page.map(({ post, player }) => ({
-        post,
+        /* Outputs only add: the old name stays beside the new one until 2027-01-17. */
+        post: { ...post, playerId: PlayerId.parse(post.personId) },
         player: {
           playerId: player.id,
           firstName: player.firstName,

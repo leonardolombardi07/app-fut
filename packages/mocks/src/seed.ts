@@ -2197,7 +2197,7 @@ export function createSeed(now: Date): Seed {
     const posted = nowMs - hoursAgo * hour
     return {
       id: `available-${key}`,
-      playerId: pid(key),
+      personId: pid(key),
       ...post,
       postedAt: iso(posted),
       until: iso(posted + 14 * day),

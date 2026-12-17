@@ -50,15 +50,15 @@ export function useMembershipsIn(groupIds: readonly GroupId[]): Membership[] {
   )
 }
 
-/** The viewer's own posts that they are free (their `me`): what Descobrir offers to edit. */
-export function useOwnAvailabilities(playerId: PlayerId): Row<'availabilities'>[] {
+/** The viewer's own posts that they are free (their `me`), by their Person: what Descobrir offers to edit. */
+export function useOwnAvailabilities(personId: string): Row<'availabilities'>[] {
   useReady(...useOwnSubjects())
   const rows = useSubjectRows('availabilities')
   return (
     useLiveQuery((q) =>
       rows === undefined
         ? undefined
-        : q.from({ row: rows }).where(({ row }) => eq(row.playerId, playerId)),
+        : q.from({ row: rows }).where(({ row }) => eq(row.personId, personId)),
     ).data ?? noAvailabilities
   )
 }

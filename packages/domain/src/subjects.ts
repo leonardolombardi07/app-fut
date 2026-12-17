@@ -353,9 +353,9 @@ export function placementOf<Name extends ResourceName>(
       return only(...keys)
     }
     case 'availabilities': {
-      /* A post of shape 18 names its owner `personId` and may come here unparsed (C30.15). */
+      /* A post stored before shape 18 names its owner `playerId` and may come here unparsed (C30.15). */
       const availability = rowAsRead('availabilities', row) as Row<'availabilities'>
-      return only(subjectKey('me', availability.playerId))
+      return only(subjectKey('me', availability.personId))
     }
     case 'invites':
     case 'ties':

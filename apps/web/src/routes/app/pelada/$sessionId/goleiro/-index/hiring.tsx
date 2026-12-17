@@ -6,7 +6,7 @@ import {
   spotsLeft,
   type Centavos,
   type EntryRule,
-  type PlayerId,
+  PlayerId,
   type Session,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
@@ -537,7 +537,7 @@ function Candidates({ call }: { call: KeeperCall }) {
     const player = players.get(id)
     const card = cards.get(id)
     if (!player || !card) return []
-    const post = posts.find((row) => row.post.playerId === id)?.post
+    const post = posts.find((row) => PlayerId.parse(row.post.personId) === id)?.post
     return [{ player, card, post }]
   })
   const title = intl.formatMessage({ id: 'hire.candidates.call' })
@@ -595,7 +595,7 @@ function FreeKeeperList({ session, call }: { session: Session; call: KeeperCall 
   const free = useMemo(
     () =>
       (pages[0]?.posts ?? [])
-        .filter((row) => !asked.has(row.post.playerId))
+        .filter((row) => !asked.has(PlayerId.parse(row.post.personId)))
         .slice(0, freeShown)
         .map((row) => ({ post: row.post, player: faceOfFree(row) })),
     [pages, asked],

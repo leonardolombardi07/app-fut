@@ -7,6 +7,7 @@ What waits for a decision, a date or a backlog row, and ideas for later. Work re
 - **Notifications outside the app**: in-app notices per person, then push, then paid channels (WhatsApp, SMS) with a budget; needs the worker (below).
 - **The model changes** (C30.1 to C30.10), those that touch every handler after C22.8.
 - **Names that hold a Person, inputs and rows together** (after C30.10): `playerId` on calls, applications, availabilities and the club and invitation commands, `addedBy`, `managers`, and `membershipId` meaning "which member" on `removeMember`, `restoreMember` and the attribute commands. A stored rename: shape change, rehearsal, a fold in the row upgrade, and the inputs on a deprecation hop.
+- **Availabilities: drop the old name** (C30.15, once no build that reads a post stored as `playerId` can be rolled back to): drop `player_id` and `availabilities_by_player` from `availabilities`, the old name from its scope check and from `StoredAvailability`'s preprocess.
 - **Remove `updateSession` and `setSessionRules` after 2027-01-15** (C30.9): the release of 2026-12-16 stops the web sending them; the day moves if that release does.
 - **Every refusal says why, beyond conflicts** (after C30.8): `invalid` and `forbidden` refusals still show the code's words; the queries' own refusals (`queries.ts`) carry no reason.
 - **What C30.1 B left** (a game is stamped with its court's size, formations are kept per size): a match lineup at another size offered that size's kept formations (`kept-formations.tsx` steps the lineup alone); both sides lined up at the court's size when a game starts on a smaller court (the rest to the bench); a day's size optional (`Session.playersPerTeam`), its own pair of releases.
@@ -35,7 +36,6 @@ Production is a beta: Google sign-in only, invite only.
 
 - **A worker** (a Postgres queue, scheduled jobs, the OAuth sweep, an outbox publisher), and with it containers instead of Vercel functions (architecture.md section 14).
 - **Ballots as rows, the array arm** (after C30.11's write release): once `20261217_ballot_rows` has run and no build before the write release is served, a later release can drop the array arm (`Poll.ballots`/`votes`, `CompetitionPoll.ballots`, the array branches of `ballots.ts`), with its own shape step.
-- **Availabilities name their Person, the write release** (C30.15, after its learn release at row shape 18 is served everywhere): name the field `personId` in `PlayerAvailability`, raise `rowShape.writes` to 18 and store every post again under the new name in an upgrade; later drop `player_id` from `availabilities` and the old name from its scope check.
 - **The old input names of C30.15** (`playerId` meaning a Person or an applicant, `membershipId` meaning a member): remove them after 2027-01-17, with the `renamedField` checks that hold them.
 - `recordMatch` still takes the goal shape from before C30.4 (`GoalBeforeC304`: an own goal on the team it counts for) from an older web build: remove it once no such build can be served.
 - **The typed store's last two steps**: stop writing `store_rows`, then drop it (`docs/backend.md`, "What later releases remove").

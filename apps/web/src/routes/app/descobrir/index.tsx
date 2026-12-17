@@ -356,7 +356,7 @@ function InboxTab({
 }) {
   const free = useFreePlayers()
   const rows = useMemo(() => free.pages.flatMap((page) => page.posts), [free.pages])
-  const posters = useMemo(() => rows.map((row) => row.post.playerId), [rows])
+  const posters = useMemo(() => rows.map((row) => PlayerId.parse(row.post.personId)), [rows])
   const posterCards = useNetworkCards(posters)
   const allCards = useMemo(() => new Map([...cards, ...posterCards]), [cards, posterCards])
   const players = useMemo(() => {
@@ -423,7 +423,9 @@ function usePanel({
       const player = faces.get(id)
       const card = cards.get(id)
       if (!player || !card) return []
-      return [{ player, card, post: posts.find((row) => row.post.playerId === id)?.post }]
+      return [
+        { player, card, post: posts.find((row) => PlayerId.parse(row.post.personId) === id)?.post },
+      ]
     })
     const [first] = people
     if (first === undefined) return undefined

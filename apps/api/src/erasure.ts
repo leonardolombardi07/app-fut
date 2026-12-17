@@ -543,7 +543,7 @@ async function leftNothing(personId: string): Promise<void> {
       left.push('players')
     if (db.rows('photos').some((row) => row.personId === personId || row.playerId === personId))
       left.push('photos')
-    if (db.rows('availabilities').some((row) => row.playerId === personId))
+    if (db.rows('availabilities').some((row) => row.personId === personId))
       left.push('availabilities')
     const selves = new Set<string>([personId])
     for (const line of db.rows('playerLinks')) {
@@ -585,11 +585,7 @@ async function emptyRemovedRows(personId: string): Promise<void> {
     ],
     ['attachments', `body->>'uploadedBy' = ANY($1::text[])`, selves],
     ['media_files', `body->>'uploadedBy' = ANY($1::text[])`, selves],
-    [
-      'availabilities',
-      `COALESCE(body->>'personId', body->>'playerId') = ANY($1::text[])`,
-      selves,
-    ],
+    ['availabilities', `COALESCE(body->>'personId', body->>'playerId') = ANY($1::text[])`, selves],
     ['call_applications', `body->>'applicantId' = ANY($1::text[])`, selves],
     [
       'vouches',

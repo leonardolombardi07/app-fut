@@ -5,6 +5,7 @@ import {
   GroupId,
   Instant,
   OpenCallId,
+  PersonId,
   PlayerId,
   PollId,
   SessionId,
@@ -265,7 +266,8 @@ export type DayPeriod = z.infer<typeof DayPeriod>
  */
 export const PlayerAvailability = z.object({
   id: AvailabilityId,
-  playerId: PlayerId,
+  /** Whose post it is: a Person (row shape 18, C30.15; stored as `playerId` before). */
+  personId: PersonId,
   role: z.enum(['goalkeeper', 'outfield', 'either']),
   /** 0 is Sunday, as `Date.getDay`. */
   weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
@@ -280,31 +282,32 @@ export const PlayerAvailability = z.object({
 })
 export type PlayerAvailability = z.infer<typeof PlayerAvailability>
 
+/** A post stored before row shape 18 names its Person `playerId`: read under the new name. */
+function underPersonId(row: unknown): unknown {
+  if (typeof row !== 'object' || row === null || 'personId' in row || !('playerId' in row)) {
+    return row
+  }
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [key === 'playerId' ? 'personId' : key, value]),
+  )
+}
+
 /**
  * A post as the store holds it (C30.15, shape 18): whose it is is a Person,
- * named `personId` by the release that writes shape 18 and `playerId` before.
- * Until that release it is read under the old name, so every reader keeps the
- * one shape.
+ * `personId` since the release that writes shape 18. A post stored before
+ * names it `playerId` and is read under the new name, so every reader keeps
+ * the one shape until the upgrade (`20261219_availability_people`) has
+ * stored every post again.
  */
-export const StoredAvailability = z.preprocess(
-  (row: unknown) =>
-    typeof row === 'object' && row !== null && 'personId' in row
-      ? Object.fromEntries(
-          Object.entries(row).map(([key, value]) => [key === 'personId' ? 'playerId' : key, value]),
-        )
-      : row,
-  PlayerAvailability,
-)
+export const StoredAvailability = z.preprocess(underPersonId, PlayerAvailability)
 
 /**
  * A stored row as code that takes rows unparsed reads it (the API's caches,
- * C30.15): a post of shape 18 under the old name; any other row as it is.
+ * C30.15): a post stored before shape 18 under the new name; any other row
+ * as it is.
  */
 export function rowAsRead(resource: string, row: unknown): unknown {
-  if (resource !== 'availabilities' || typeof row !== 'object' || row === null) return row
-  if (!('personId' in row)) return row
-  const parsed = StoredAvailability.safeParse(row)
-  return parsed.success ? parsed.data : row
+  return resource === 'availabilities' ? underPersonId(row) : row
 }
 
 /** How long a post stays up unless withdrawn. */

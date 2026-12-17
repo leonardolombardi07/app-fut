@@ -12,6 +12,7 @@ import {
 import {
   applicantsToPeople,
   applicationsToRows,
+  availabilitiesToPeople,
   ballotsToRows,
   photoUploadersToPeople,
   startOrganizerLogs,
@@ -298,11 +299,20 @@ export const upgrades: readonly Upgrade[] = [
     name: '20261218_application_rows',
     run: applicationsToRows,
   },
+  {
+    /*
+     * C30.15: the release that writes row shape 18 names a post's owner
+     * `personId`; this stores every post again under it, and a post that
+     * names a Player with someone behind it names that Person. A Person, a
+     * guest's Player and an erased person stay. It stops before it writes on
+     * an id that names nobody and on two open posts that would be one
+     * Person's (count both first, the rehearsal's pre-check). A second run
+     * writes nothing.
+     */
+    name: '20261219_availability_people',
+    run: (db, at, facts) => availabilitiesToPeople(db, facts.erased, at),
+  },
 ]
-/*
- * Written ahead, not listed: C30.15's own write release (`writes` 18) stores
- * every post that someone is free under `personId`, with its upgrade.
- */
 
 /** A started championship game as `startMatch` now leaves it, or `undefined` when it already is. */
 function datedByStart(match: Match): Match | undefined {

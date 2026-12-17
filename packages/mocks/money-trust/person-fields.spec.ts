@@ -2,6 +2,7 @@ import {
   applicationRowsOf,
   erasureCommandId,
   ErasureId,
+  Instant,
   MediaFile,
   OpenCall,
   placementOf,
@@ -17,6 +18,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { scopeOfRow } from '@repo/rules/row-scope'
 import { applicantsToPeople, heldCallById } from '@repo/rules/call-applications'
+import { availabilitiesToPeople } from '@repo/rules/availability-people'
 import { harness, ids, people, type Harness } from './fixture'
 
 /*
@@ -276,15 +278,15 @@ describe('a post stored under personId (row shape 18)', () => {
     status: 'open',
   }
 
-  it('is read under the old name by code that takes rows unparsed, and parses to it', () => {
-    expect(rowAsRead('availabilities', post)).toMatchObject({ playerId: people.member })
-    expect(rowAsRead('availabilities', post)).not.toHaveProperty('personId')
-    expect(StoredAvailability.parse(post).playerId).toBe(people.member)
-    /* Any other row, and a post under the old name, is left as it is. */
+  it('reads a post stored before under the new name, unparsed or parsed (the write release)', () => {
     const { personId, ...rest } = post
     const old = { ...rest, playerId: personId }
-    expect(rowAsRead('availabilities', old)).toBe(old)
-    expect(rowAsRead('players', post)).toBe(post)
+    expect(rowAsRead('availabilities', old)).toMatchObject({ personId: people.member })
+    expect(rowAsRead('availabilities', old)).not.toHaveProperty('playerId')
+    expect(StoredAvailability.parse(old).personId).toBe(people.member)
+    /* Any other row, and a post under the new name, is left as it is. */
+    expect(rowAsRead('availabilities', post)).toBe(post)
+    expect(rowAsRead('players', old)).toBe(old)
   })
 
   it("is its Person's scope, as under the old name", () => {
@@ -296,6 +298,86 @@ describe('a post stored under personId (row shape 18)', () => {
     expect(scopeOfRow('availabilities', { ...rest, playerId: personId }, lookup)).toBe(
       `p:${people.member}`,
     )
+  })
+})
+
+describe('the availabilities write release (row shape 18)', () => {
+  const at = Instant.parse('2026-12-09T12:00:00.000Z')
+  const nobody: ReadonlySet<string> = new Set()
+
+  function post(id: string, owner: string, status: 'open' | 'withdrawn' = 'open') {
+    /* As a build before stored it, under the old name, parsed as the store reads it. */
+    return StoredAvailability.parse({
+      id,
+      playerId: owner,
+      role: 'outfield',
+      weekdays: [4],
+      periods: ['evening'],
+      area: 'Tijuca',
+      postedAt: at,
+      until: '2026-12-23T12:00:00.000Z',
+      status,
+    })
+  }
+
+  it("stores a new post under personId, and a person's new post replaces one stored before", () => {
+    const world = harness({ shared: true })
+    world.at(at)
+    world.db.put('availabilities', post('old', people.member))
+    world.db.commit()
+    world.ok(
+      'postAvailability',
+      {
+        availabilityId: 'new',
+        role: 'either',
+        weekdays: [2],
+        periods: ['morning'],
+        area: 'Centro',
+      },
+      'member',
+    )
+    expect(world.db.get('availabilities', 'new')).toMatchObject({ personId: people.member })
+    expect(world.db.get('availabilities', 'new')).not.toHaveProperty('playerId')
+    expect(world.db.get('availabilities', 'old')).toMatchObject({ status: 'withdrawn' })
+    world.ok('withdrawAvailability', { availabilityId: 'new' }, 'member')
+    expect(world.db.get('availabilities', 'new')).toMatchObject({ status: 'withdrawn' })
+  })
+
+  it('names the Person behind a Player, keeps a Person, and writes nothing on a second run', () => {
+    const world = harness({ shared: true })
+    world.at(at)
+    world.db.put('availabilities', post('by-player', elsewhere(world)))
+    world.db.put('availabilities', post('by-person', people.outsider))
+    world.db.put('availabilities', post('lapsed', people.outsider, 'withdrawn'))
+    world.db.commit()
+    expect(availabilitiesToPeople(world.db, nobody, at)).toEqual(['availabilities'])
+    world.db.commit()
+    expect(world.db.get('availabilities', 'by-player')?.personId).toBe(people.member)
+    expect(world.db.get('availabilities', 'by-person')?.personId).toBe(people.outsider)
+    expect(world.db.get('availabilities', 'lapsed')?.personId).toBe(people.outsider)
+    const after = everything(world)
+    availabilitiesToPeople(world.db, nobody, at)
+    world.db.commit()
+    expect(everything(world)).toBe(after)
+  })
+
+  it('stops on an id that names nobody, and on two open posts of one Person, writing nothing', () => {
+    const world = harness({ shared: true })
+    world.at(at)
+    world.db.put('availabilities', post('nobody', 'p-nobody'))
+    world.db.commit()
+    const before = everything(world)
+    expect(() => availabilitiesToPeople(world.db, nobody, at)).toThrow('neither a Person')
+    expect(everything(world)).toBe(before)
+
+    const two = harness({ shared: true })
+    two.at(at)
+    two.db.put('availabilities', post('here', people.member))
+    two.db.put('availabilities', post('there', elsewhere(two)))
+    two.db.commit()
+    const was = everything(two)
+    expect(() => availabilitiesToPeople(two.db, nobody, at)).toThrow('one Person')
+    expect(everything(two)).toBe(was)
   })
 })
 

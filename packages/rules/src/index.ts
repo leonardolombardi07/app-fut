@@ -17,6 +17,7 @@ export { closeDuePolls, closeReads, duePollIds, hasDuePolls, type PollScope } fr
 export { ballotsToRows } from './ballots'
 export { photoUploadersToPeople } from './photo-uploaders'
 export { applicantsToPeople, applicationsToRows, heldCalls } from './call-applications'
+export { availabilitiesToPeople } from './availability-people'
 export { answerQuery, linkOfferOf, type QueryResponse } from './queries'
 export {
   actorFrom,

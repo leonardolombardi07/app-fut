@@ -486,12 +486,16 @@ function take(resource: string, records: readonly Record_[]): void {
     const before = held.get(key)
     if (before !== undefined && before.version >= version) continue
     const gone = record.gone === true
-    /* A post of shape 18 is read under the old name until this build writes it (C30.15). */
-    const body = rowAsRead(resource, JSON.parse(text(record, 'body')))
+    /*
+     * A post stored before shape 18 is read under its new name (C30.15), and
+     * compared as stored: written again, it is a change.
+     */
+    const stored: unknown = JSON.parse(text(record, 'body'))
+    const body = rowAsRead(resource, stored)
     const scope = text(record, 'scope')
     held.set(key, {
       row: gone ? undefined : body,
-      canonical: gone ? null : canonical(body),
+      canonical: gone ? null : canonical(stored),
       version,
       scope,
       deletion: deletionOf(resource, key, record),
