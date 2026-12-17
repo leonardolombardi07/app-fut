@@ -118,7 +118,7 @@ const cache = createIntlCache()
  */
 const byZone = new Map<string, IntlShape>()
 
-function intlIn(timeZone: string): IntlShape {
+export function intlIn(timeZone: string): IntlShape {
   const known = byZone.get(timeZone)
   if (known) return known
   const made = withShortCuts(

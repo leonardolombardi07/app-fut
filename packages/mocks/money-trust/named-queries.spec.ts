@@ -623,3 +623,73 @@ describe("a page's copy of a query agents are offered", () => {
     expect(answeredTo.get('receiptsOnPage')).toBeGreaterThan(0)
   })
 })
+
+describe("a pelada's preview by its id (C26.6b)", () => {
+  /* Holding the link is the permission: everyone asks alike, signed out included. */
+  const readers = [null, 'outsider', 'otherAdmin', 'member', 'teen', 'admin'] as const
+
+  function preview(world: Harness, sessionId: string, as: Person | null) {
+    return world.query('sessionPreview', { sessionId }, as)
+  }
+
+  it('tells anyone holding the link when and where, and nothing else', () => {
+    const world = harness()
+    world.ok('renameSession', { sessionId: ids.ahead, name: 'Racha secreto' }, 'admin')
+    const told = {
+      status: 200,
+      body: {
+        result: {
+          startsAt: '2026-12-17T22:00:00.000Z',
+          timeZone: groupTimeZone(undefined),
+          durationMinutes: null,
+          venue: { name: 'Arena', neighborhood: 'Tijuca' },
+        },
+      },
+    }
+    for (const as of readers) {
+      const response = preview(world, ids.ahead, as)
+      expect(response, String(as)).toEqual(told)
+      /* No name, group, person, address or money: only the four facts above. */
+      const said = JSON.stringify(response)
+      for (const hidden of [
+        'Racha secreto',
+        'Quinta',
+        group,
+        ids.ahead,
+        ...Object.values(people),
+      ]) {
+        expect(said, `${String(as)}: ${hidden}`).not.toContain(hidden)
+      }
+    }
+  })
+
+  it('follows the day when it is moved', () => {
+    const world = harness()
+    world.ok(
+      'setSessionTiming',
+      {
+        sessionId: ids.ahead,
+        before: { startsAt: '2026-12-17T22:00:00.000Z', durationMinutes: null },
+        after: { startsAt: '2026-12-18T21:30:00.000Z', durationMinutes: 120 },
+      },
+      'admin',
+    )
+    expect(preview(world, ids.ahead, null)).toMatchObject({
+      status: 200,
+      body: { result: { startsAt: '2026-12-18T21:30:00.000Z', durationMinutes: 120 } },
+    })
+  })
+
+  it('answers an unknown, a called-off and a removed pelada alike, with nothing', () => {
+    const world = harness()
+    const nothing = preview(world, 'session-none', null)
+    expect(nothing).toMatchObject({ status: 404 })
+    world.ok('cancelSession', { sessionId: ids.ahead }, 'admin')
+    world.ok('deleteSession', { sessionId: ids.otherLive }, 'otherAdmin')
+    for (const as of readers) {
+      expect(preview(world, 'session-none', as), String(as)).toEqual(nothing)
+      expect(preview(world, ids.ahead, as), String(as)).toEqual(nothing)
+      expect(preview(world, ids.otherLive, as), String(as)).toEqual(nothing)
+    }
+  })
+})

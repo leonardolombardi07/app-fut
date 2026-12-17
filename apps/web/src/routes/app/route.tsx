@@ -27,6 +27,7 @@ import { AppSkeleton, RailSkeleton, skeletonDrawnFor } from './-route/shell-skel
 import { useHistoryTrail } from './-shared/history-trail'
 import { IndicatorHomeProvider } from './-shared/queue/indicator-home'
 import { pageHead } from '@/lib/head'
+import { sharedPreviewOf } from '../__root'
 import { appCard } from '@/lib/link-preview/cards'
 import { currentPlayerId } from '@/lib/data/account'
 import { prototypeEnabled } from '@/lib/data/prototype'
@@ -37,7 +38,8 @@ import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/d
  * Signed-in area, rendered in the browser only: its data and the viewer's cookie are read there.
  * So the server answers every address under it with this head alone, and a
  * link pasted in a chat gets the card of the kind of screen it leads to (a
- * scoreboard, a caixa), told from the address: nothing of the screen itself.
+ * scoreboard, a caixa), told from the address: nothing of the screen itself,
+ * but for a pelada's own screen, whose day, time and place the root asks for.
  * In the browser each screen's own head then names it in the tab.
  */
 /** The longest the layout waits for the device's kept answers. */
@@ -45,7 +47,12 @@ const keptAnswersWaitMs = 300
 
 export const Route = createFileRoute('/app')({
   head: ({ matches }) =>
-    pageHead({ hidden: true, card: appCard(matches.at(-1)?.pathname ?? '/app') }),
+    pageHead({
+      hidden: true,
+      card: appCard(matches.at(-1)?.pathname ?? '/app'),
+      /* A pelada's screen: when and where, which the root asked the server for. */
+      shared: sharedPreviewOf(matches),
+    }),
   ssr: false,
   /* Only the page can tell (the cookie), and only these two small files are needed for it in the first script. */
   beforeLoad: () => {

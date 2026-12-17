@@ -7,6 +7,7 @@ What a chat app or search engine shows for a link to the app, and why. The code 
 **A preview never says more than the page itself says to someone who is not signed in.** A chat app fetches the address with no cookie, so the server answers it as it answers a stranger; and whatever it answers is copied into a conversation, where it stays. So:
 
 - A screen behind sign-in previews as its **kind** (a pelada, a scoreboard, a caixa), never as its content: no group, no person, no score, no amount.
+- **One exception, a pelada's own screen** (`/app/pelada/{id}`; owner's decision, 2026-12-17): whoever holds its link learns when and where it is, its day, time, duration, venue and neighbourhood, and nothing else: not its name, group, people, counts or money. Its areas (`placar`, `caixa`, `resenha`) keep their cards. A called-off or removed pelada says nothing.
 - A minor is never named, money never appears, ties never appear. None of the three is in any query a preview reads.
 - A picture is asked of the API **as no one**, even when a signed-in browser asks for it, because a picture is kept and handed to everyone alike.
 
@@ -34,11 +35,12 @@ A card is a kind of page (`link-preview/cards.ts`): its register, its page's nam
 
 - **A card wears the register of the screen it opens.** Celebration (ink, volt, the scoreboard's type) only where the app uses it: the scoreboard, recaps, rankings, media, championship tables. Everything else is calm, and always where money, people, discipline or sign-in are near: a caixa's, a player's or a championship's discipline card never carries volt.
 - **A screen under `/app` gets its card from its address** (`appCard`), in the `/app` route's head, the only head the server runs there (the area renders in the browser). A screen no pattern names gets `plain`, never `brand`: an unknown screen may be near money or a minor.
+- **A pelada's own screen also gets its facts** (section 1's exception): the root route, rendered on the server for every page, asks for them only at `/app/pelada/{id}` (its `loader`, a branch the browser build drops), and the `/app` head passes them on as `shared`. Its title is the weekday and time, its text the date, duration and place, as the pelada's card on the group's home says them, on its group's clock.
 - Players, venues, open calls and Descobrir items have no public page: each previews as its kind.
 
 ### What the server makes from data
 
-`link-preview/preview.ts`, server only, asks the API's public named queries through `api-link/ask.ts`: `championship` (name, dates, place, whether it is over and who won; the description leads with the champion) and `sessionAt` (a pelada's name and nothing else, only from the address its organizers chose). A preview adds nothing to who reads what.
+`link-preview/preview.ts`, server only, asks the API's public named queries through `api-link/ask.ts`: `championship` (name, dates, place, whether it is over and who won; the description leads with the champion), `sessionAt` (a pelada's name and nothing else, only from the address its organizers chose) and `sessionPreview` (a pelada's start, clock, duration, venue and neighbourhood by its id, the same for every reader). A preview adds nothing to who reads what beyond section 1's exception.
 
 ### Structured data
 
@@ -49,7 +51,7 @@ Only where a search engine may index (Google ignores data on a `noindex` page): 
 One set of templates (`link-preview/share-image.tsx`: Satori lays out, resvg draws, with the brand's fonts in the bundle), two kinds of picture:
 
 - **The cards are files**, drawn before the build by `node apps/web/scripts/share-cards.ts` into `apps/web/public/og/{card}-{hash}.png` and committed, with `cards.gen.ts` naming them. A file is served by the CDN in milliseconds and cannot fail. The hash is of the card's SVG and the engine's version (the SVG is the same on every platform, since no system font is loaded). **`pnpm check` refuses stale pictures** (`share-cards.ts --check`): after changing a card, its texts, the tokens, fonts or templates, run the script and commit what it writes.
-- **A picture made from data is drawn on request by the web app's server**: `/og/c/{id}/{version}.png` and `/og/p/{address}/{version}.png`, the version a hash of everything drawn (including `drawing` from `cards.gen.ts`, so a template change moves every address).
+- **A picture made from data is drawn on request by the web app's server**: `/og/c/{id}/{version}.png`, `/og/p/{address}/{version}.png` and `/og/s/{id}/{version}.png` (a pelada's day and place, calm), the version a hash of everything drawn (including `drawing` from `cards.gen.ts`, so a template change moves every address).
 
 Rejected: drawing in the API (fonts, templates and texts are the frontend's); `@vercel/og` (a tie to one host for nothing); a headless browser (a large function and seconds of cold start); draw on write into a bucket (a worker and a queue to save 150 ms; revisit only if pictures ever show people's photos); an outside image service (sends championships' names to a third party).
 
@@ -64,7 +66,7 @@ Rejected: drawing in the API (fonts, templates and texts are the frontend's); `@
 ### Fallbacks
 
 - The API answers with no result: the page keeps its card.
-- The API cannot be reached: the page fails with 503 rather than hang.
+- The API cannot be reached: the page fails with 503 rather than hang. Not a pelada's screen in the app: it waits 1.5 s at most for its facts, then keeps its card, since the shell must never fail for a preview.
 - A picture cannot be drawn: 503 `no-store`, and the reader shows the text alone.
 - Every picture has alt text: the words drawn on it.
 
@@ -80,7 +82,7 @@ Rejected: drawing in the API (fonts, templates and texts are the frontend's); `@
 Every tag and picture has been read from the server's HTML locally (`pnpm local`'s seed carries a published championship and a named pelada). **Open: no real unfurl has been seen.** A chat app cannot reach a private machine and Vercel's previews are behind sign-in, so the proof is on the production address after a release.
 
 1. On the phone, in WhatsApp's conversation with yourself, **type or paste the link and wait** two seconds before sending: the preview is made while you type.
-2. One link each: `/`, a published championship, `/p/{slug}` of a named pelada, an invite, and from inside the app a pelada, its `placar`, its `resenha` and a caixa.
+2. One link each: `/`, a published championship, `/p/{slug}` of a named pelada, an invite, and from inside the app a pelada (its day, time and place), its `placar`, its `resenha` and a caixa.
 3. Check for each: the large picture (not a small square), the right card, the title without the product's name twice, the description not cut mid-word.
 4. Repeat one link in iMessage, Telegram and Instagram direct.
 5. Tools: Facebook's Sharing Debugger and LinkedIn's Post Inspector show the tags and picture; Google's Rich Results Test on `/` and a championship shows the JSON-LD; Telegram's `@WebpageBot` refreshes its copy.
@@ -102,3 +104,4 @@ If the first share of a new championship shows no picture and the second does, a
 2. **A public page for a game of a published championship** (`/c/{address}/jogo/{id}`): `match` is already public for those games; the final's link would preview its score on the scoreboard card.
 3. **A public venue page.** The venue directory is public and has no page of its own; it would carry `Place` data and a venue card.
 4. **The group's pelada link naming the group.** `/app/grupo/{id}/pelada` previews as a pelada. Naming the group needs an address its organizers chose (a stored shape), as `/p/{slug}` names a pelada; the next date is left out for good, as WhatsApp would keep the first week's.
+5. **Decided, 2026-12-17: a pelada's own screen says when and where.** Anyone holding `/app/pelada/{id}` learns its day, time, duration, venue and neighbourhood (section 1). Its name stays out, though `/p/{slug}` says it: one link, one rule.

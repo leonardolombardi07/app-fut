@@ -56,6 +56,7 @@ import { Route as AppPeladaSessionIdIndexRouteImport } from './routes/app/pelada
 import { Route as AppVoceEstatisticasIndexRouteImport } from './routes/app/voce/estatisticas/index'
 import { Route as OgCIdFileRouteImport } from './routes/og/c/$id/$file'
 import { Route as OgPAddressFileRouteImport } from './routes/og/p/$address/$file'
+import { Route as OgSIdFileRouteImport } from './routes/og/s/$id/$file'
 import { Route as AppCampeonatosCompetitionIdAgendaIndexRouteImport } from './routes/app/campeonatos/$competitionId/agenda/index'
 import { Route as AppCampeonatosCompetitionIdArtilhariaIndexRouteImport } from './routes/app/campeonatos/$competitionId/artilharia/index'
 import { Route as AppCampeonatosCompetitionIdCaixaIndexRouteImport } from './routes/app/campeonatos/$competitionId/caixa/index'
@@ -340,6 +341,11 @@ const OgCIdFileRoute = OgCIdFileRouteImport.update({
 const OgPAddressFileRoute = OgPAddressFileRouteImport.update({
   id: '/og/p/$address/$file',
   path: '/og/p/$address/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OgSIdFileRoute = OgSIdFileRouteImport.update({
+  id: '/og/s/$id/$file',
+  path: '/og/s/$id/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCampeonatosCompetitionIdAgendaIndexRoute =
@@ -664,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/p/$address/': typeof PAddressIndexRoute
   '/og/c/$id/$file': typeof OgCIdFileRoute
   '/og/p/$address/$file': typeof OgPAddressFileRoute
+  '/og/s/$id/$file': typeof OgSIdFileRoute
   '/app/campeonatos/$competitionId/': typeof AppCampeonatosCompetitionIdIndexRoute
   '/app/campeonatos/novo/': typeof AppCampeonatosNovoIndexRoute
   '/app/grupo/$groupId/': typeof AppGrupoGroupIdIndexRoute
@@ -755,6 +762,7 @@ export interface FileRoutesByTo {
   '/p/$address': typeof PAddressIndexRoute
   '/og/c/$id/$file': typeof OgCIdFileRoute
   '/og/p/$address/$file': typeof OgPAddressFileRoute
+  '/og/s/$id/$file': typeof OgSIdFileRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdIndexRoute
   '/app/campeonatos/novo': typeof AppCampeonatosNovoIndexRoute
   '/app/grupo/$groupId': typeof AppGrupoGroupIdIndexRoute
@@ -852,6 +860,7 @@ export interface FileRoutesById {
   '/p/$address/': typeof PAddressIndexRoute
   '/og/c/$id/$file': typeof OgCIdFileRoute
   '/og/p/$address/$file': typeof OgPAddressFileRoute
+  '/og/s/$id/$file': typeof OgSIdFileRoute
   '/app/campeonatos/$competitionId/': typeof AppCampeonatosCompetitionIdIndexRoute
   '/app/campeonatos/novo/': typeof AppCampeonatosNovoIndexRoute
   '/app/grupo/$groupId/': typeof AppGrupoGroupIdIndexRoute
@@ -950,6 +959,7 @@ export interface FileRouteTypes {
     | '/p/$address/'
     | '/og/c/$id/$file'
     | '/og/p/$address/$file'
+    | '/og/s/$id/$file'
     | '/app/campeonatos/$competitionId/'
     | '/app/campeonatos/novo/'
     | '/app/grupo/$groupId/'
@@ -1041,6 +1051,7 @@ export interface FileRouteTypes {
     | '/p/$address'
     | '/og/c/$id/$file'
     | '/og/p/$address/$file'
+    | '/og/s/$id/$file'
     | '/app/campeonatos/$competitionId'
     | '/app/campeonatos/novo'
     | '/app/grupo/$groupId'
@@ -1137,6 +1148,7 @@ export interface FileRouteTypes {
     | '/p/$address/'
     | '/og/c/$id/$file'
     | '/og/p/$address/$file'
+    | '/og/s/$id/$file'
     | '/app/campeonatos/$competitionId/'
     | '/app/campeonatos/novo/'
     | '/app/grupo/$groupId/'
@@ -1224,6 +1236,7 @@ export interface RootRouteChildren {
   PAddressIndexRoute: typeof PAddressIndexRoute
   OgCIdFileRoute: typeof OgCIdFileRoute
   OgPAddressFileRoute: typeof OgPAddressFileRoute
+  OgSIdFileRoute: typeof OgSIdFileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1555,6 +1568,13 @@ declare module '@tanstack/react-router' {
       path: '/og/p/$address/$file'
       fullPath: '/og/p/$address/$file'
       preLoaderRoute: typeof OgPAddressFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og/s/$id/$file': {
+      id: '/og/s/$id/$file'
+      path: '/og/s/$id/$file'
+      fullPath: '/og/s/$id/$file'
+      preLoaderRoute: typeof OgSIdFileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/campeonatos/$competitionId/agenda/': {
@@ -2126,6 +2146,7 @@ const rootRouteChildren: RootRouteChildren = {
   PAddressIndexRoute: PAddressIndexRoute,
   OgCIdFileRoute: OgCIdFileRoute,
   OgPAddressFileRoute: OgPAddressFileRoute,
+  OgSIdFileRoute: OgSIdFileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
