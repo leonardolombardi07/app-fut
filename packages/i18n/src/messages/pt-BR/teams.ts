@@ -24,7 +24,6 @@ export const teams = {
     'Goleiros que não são de nenhum time e jogam por quem estiver em campo. Cada jogo já mostra quem vai em cada gol, e dá para trocar antes de começar. Jogos, vitórias e gols sofridos contam pelo lado em que cada um jogou.',
   'keepers.empty': 'Nenhum. Um goleiro que joga por todos os times fica aqui.',
   'keepers.add': 'Adicionar goleiro',
-  'keepers.remove': 'Tirar {name} dos goleiros',
   'keepers.swap': 'Trocar goleiros',
   'board.share.team': 'Também no {team}',
   'board.trade': 'Trocar com…',
