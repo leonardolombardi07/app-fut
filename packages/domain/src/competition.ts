@@ -19,11 +19,17 @@ import {
 } from './ids'
 import { TeamSize, squadOf } from './lineup'
 import { Markdown } from './markdown'
-import { MatchReinforcements, tallyPlayers, type Match, type MatchEvent } from './match'
+import {
+  MatchKeepers,
+  MatchReinforcements,
+  tallyPlayers,
+  type Match,
+  type MatchEvent,
+} from './match'
 import { Centavos } from './money'
 import { isKnownTimeZone } from './zoned-time'
 import { VenueUses } from './place'
-import { BoardTeam } from './session'
+import { BoardTeam, SharedKeepers } from './session'
 
 /*
  * A championship: its teams, an ordered list of stages, and the rulings made
@@ -459,6 +465,11 @@ export const Competition = z
      * Read it through `competitionPlayers`, which adds the rosters.
      */
     players: z.array(PlayerId).max(maxCompetitionPlayers).optional(),
+    /**
+     * Goalkeepers of the whole championship, on no roster: one goes in each
+     * goal per game (`MatchPlan.keepers` names them, else `keepersFor`). Absent: none.
+     */
+    keepers: SharedKeepers.optional(),
     /** Players on the pitch per team, goalkeeper included. */
     playersPerTeam: TeamSize,
     /**
@@ -500,9 +511,15 @@ export type Competition = z.infer<typeof Competition>
  * default: a championship is made of the people the organizer picked.
  */
 export function competitionPlayers(
-  competition: Pick<Competition, 'players' | 'teams'>,
+  competition: Pick<Competition, 'players' | 'teams' | 'keepers'>,
 ): PlayerId[] {
-  return [...new Set([...(competition.players ?? []), ...competition.teams.flatMap(teamRoster)])]
+  return [
+    ...new Set([
+      ...(competition.players ?? []),
+      ...(competition.keepers ?? []),
+      ...competition.teams.flatMap(teamRoster),
+    ]),
+  ]
 }
 
 /**
@@ -641,6 +658,11 @@ export const MatchPlan = z.object({
    * from outside lending a hand (`reinforcement.ts`). Absent: none.
    */
   reinforcements: MatchReinforcements.optional(),
+  /**
+   * Which of the championship's goalkeepers keeps each goal in this game,
+   * over the default (`keepersFor`). Absent: the default.
+   */
+  keepers: MatchKeepers.optional(),
 })
 export type MatchPlan = z.infer<typeof MatchPlan>
 
@@ -656,6 +678,7 @@ export function planOf(match: Match): MatchPlan {
     postponed: context?.postponed ?? null,
     refereeId: context?.refereeId ?? null,
     reinforcements: context?.reinforcements ?? { home: [], away: [] },
+    ...(context?.keepers === undefined ? {} : { keepers: context.keepers }),
   }
 }
 
@@ -674,7 +697,9 @@ export function samePlan(a: MatchPlan, b: MatchPlan): boolean {
     a.courtId === b.courtId &&
     a.postponed === b.postponed &&
     a.refereeId === b.refereeId &&
-    sameReinforcements(a.reinforcements, b.reinforcements)
+    sameReinforcements(a.reinforcements, b.reinforcements) &&
+    a.keepers?.home === b.keepers?.home &&
+    a.keepers?.away === b.keepers?.away
   )
 }
 

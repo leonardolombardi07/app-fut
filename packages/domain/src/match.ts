@@ -54,6 +54,14 @@ export const MatchReinforcements = z.object({
 })
 export type MatchReinforcements = z.infer<typeof MatchReinforcements>
 
+/** A shared goalkeeper named for each goal of one game (`MatchPlan.keepers`). */
+export const MatchKeepers = z
+  .object({ home: PlayerId.optional(), away: PlayerId.optional() })
+  .refine((keepers) => keepers.home === undefined || keepers.home !== keepers.away, {
+    message: 'A goalkeeper keeps one goal',
+  })
+export type MatchKeepers = z.infer<typeof MatchKeepers>
+
 export type Side = 'home' | 'away'
 export const sides: readonly Side[] = ['home', 'away']
 
@@ -122,6 +130,8 @@ const MatchContext = z.discriminatedUnion('kind', [
      * the bench), marked. Absent: none.
      */
     reinforcements: MatchReinforcements.optional(),
+    /** The championship's goalkeepers named for this game's goals, while it is ahead. Absent: the default. */
+    keepers: MatchKeepers.optional(),
     /**
      * Taken when the match starts: a roster that changes later never changes
      * who played. Absent while the match is still to be played.

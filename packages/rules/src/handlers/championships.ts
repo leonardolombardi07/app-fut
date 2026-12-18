@@ -157,6 +157,9 @@ function applyPlan(ctx: Context, match: Match, plan: MatchPlan): void {
   if (asked === undefined || asked.home.length + asked.away.length === 0) {
     delete context.reinforcements
   } else context.reinforcements = asked
+  const keepers = plan.keepers
+  if (keepers?.home === undefined && keepers?.away === undefined) delete context.keepers
+  else context.keepers = keepers
   const next: Match = {
     ...match,
     homeTeamId: plan.homeTeamId,

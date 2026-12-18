@@ -17,6 +17,8 @@ import {
   type GroupId,
   type Instant,
   isPlayEvent,
+  keeperHistoryOf,
+  keepersOf,
   type Lineup,
   type Match,
   matchEdits,
@@ -33,6 +35,7 @@ import {
   reinforcementsOf,
   resetTargets,
   samePlace,
+  seatSharedKeepers,
   type Row,
   type Session,
   sessionMatchOf,
@@ -58,6 +61,7 @@ import {
   allow,
   allowMatch,
   checkInPlaces,
+  competitionMatches,
   type Context,
   eventBase,
   found,
@@ -369,9 +373,10 @@ function namedBy(line: CommandData<'amendEvent'>['content']): (PlayerId | undefi
 
 /**
  * Both teams as they are when the game starts, with the reforcos asked for
- * it: what it will always say about who played.
+ * it and the championship's shared goalkeepers, one in each goal: what it
+ * will always say about who played.
  */
-function sidesOf(competition: Competition, match: Match) {
+function sidesOf(ctx: Context, competition: Competition, match: Match) {
   function side(teamId: TeamId, which: Side) {
     const team = found(
       competition.teams.find((row) => row.id === teamId),
@@ -382,9 +387,27 @@ function sidesOf(competition: Competition, match: Match) {
     const rival = competition.teams.find((row) => row.id === otherId)
     const other = new Set(rival === undefined ? [] : teamRoster(rival))
     const asked = askedReinforcements(match, which).filter((id) => !other.has(id))
-    return sideOf(sideAtKickOff(team, asked), competitionTeamOrdinal(competition, team.id))
+    return sideAtKickOff(team, asked)
   }
-  return { home: side(match.homeTeamId, 'home'), away: side(match.awayTeamId, 'away') }
+  const keepers = keepersOf(competition)
+  const seated = seatSharedKeepers({
+    home: side(match.homeTeamId, 'home'),
+    away: side(match.awayTeamId, 'away'),
+    keepers,
+    played:
+      keepers.length === 0
+        ? []
+        : keeperHistoryOf(
+            competitionMatches(ctx, competition.id),
+            (id) => matchLog(ctx, id),
+            match.id,
+          ),
+    named: match.context.kind === 'competition' ? match.context.keepers : undefined,
+  })
+  return {
+    home: sideOf(seated.home, competitionTeamOrdinal(competition, match.homeTeamId)),
+    away: sideOf(seated.away, competitionTeamOrdinal(competition, match.awayTeamId)),
+  }
 }
 
 /** The handlers of this area, spread into `handlers` in `backend.ts`. */
@@ -861,7 +884,7 @@ export const matchesHandlers = {
        * the schedule show it on the day it was played. The championship's dates are not
        * checked: they bound planning, and a start is a fact that is never refused.
        */
-      const context = { ...match.context, sides: sidesOf(competition, match) }
+      const context = { ...match.context, sides: sidesOf(ctx, competition, match) }
       delete context.postponed
       ctx.db.put('matches', {
         ...match,

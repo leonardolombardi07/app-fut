@@ -11,6 +11,7 @@ What waits for a decision, a date or a backlog row, and ideas for later. Work re
 - **Every refusal says why, beyond conflicts** (after C30.8): `invalid` and `forbidden` refusals still show the code's words; the queries' own refusals (`queries.ts`) carry no reason.
 - **What C30.1 B left** (a game is stamped with its court's size, formations are kept per size): a match lineup at another size offered that size's kept formations (`kept-formations.tsx` steps the lineup alone); both sides lined up at the court's size when a game starts on a smaller court (the rest to the bench); a day's size optional (`Session.playersPerTeam`), its own pair of releases.
 - **The fixed pelada link** (`/app/grupo/{id}/pelada`): owner to decide whether its preview should name the group or date, and whether there is one link per usual day (each needs a stored shape).
+- **Shared goalkeepers**: release A (reads row shape 19) then release B (writes it); the owner tries B locally before it merges.
 - **Security review**: what is open, including the invite codes' second step, is in [reviews/2026-12-12-security.md](reviews/2026-12-12-security.md).
 
 ## Before leaving beta

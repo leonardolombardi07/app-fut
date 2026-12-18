@@ -290,7 +290,7 @@ Each area has its own URL; areas a viewer may not use are filtered out. Shared l
 ### Who plays a championship
 
 - **The championship's people** are who the organizer signed up, on a team or waiting, plus everyone on a roster (`competitionPlayers`). Nothing is taken from the group by default. Taking off someone on a roster is refused.
-- **Its teams are edited on the pelada's board**, without attendance, only while registration is open and no game is played; rosters change only through `editCompetitionTeams`, confirmed first, and never share a player.
+- **Its teams are edited on the pelada's board**, without attendance, only while registration is open and no game is played; rosters change only through `editCompetitionTeams`, confirmed first, and never share a player. A goalkeeper who plays for every team is a shared goalkeeper, on no roster (section 18, "Shared goalkeepers").
 - A new season carries over who was waiting; players move with their team.
 
 Rejected: rosters with no list (someone picked but not placed would be lost); the whole group by default.
@@ -426,10 +426,20 @@ The general view of a session is **many matches, different teams in each**. One 
 - **Colours are a team's shirts** (up to three; no bibs); a match keeps the shirt each side wore.
 - A **past lineup is fixed** by an appended lineup event; a change during play is a **substitution**, replayed over the starting side. Neither moves the board.
 - **Who counts as having played**: a side's whole squad until a substitution is logged; then the starters and whoever came in.
-- A **lineup** is one value (formation, a slot per place, bench), so membership and position cannot disagree. A player may be in two session teams (a floating keeper), never on both sides of one match.
+- A **lineup** is one value (formation, a slot per place, bench), so membership and position cannot disagree. A player may be in two session teams, never on both sides of one match; a goalkeeper who plays for every team is a shared goalkeeper instead (below).
 - **A team keeps several formations**, per size (`formations.bySize`, C30.1): an edit touches the lineup's size and keeps the others; `resizeTeam` takes up what was kept for the new size and starts that shape for a team kept in one size (release B; release A only read it). A team kept in one size and never resized stays in it: that is the same thing said for one size.
 
 Rejected: matches pointing at session teams by id (a re-mix rewrites who played); a team row per mix; team versions.
+
+### Shared goalkeepers
+
+- **A goalkeeper who keeps goal for whoever plays belongs to no team** (`shared-keepers.ts`): a day's and a championship's `keepers`, in order. Teams are made and balanced without them.
+- **Each match puts one in each goal**, as a member of the side, never a reforco: the sides remember it, so games, wins and goals conceded follow the side they kept goal for, and nothing else reads the list for the past.
+- **Who keeps which goal** (`keepersFor`): whoever is named for it (a pelada's next-match picks, a championship game's plan `keepers`); then, in a pelada, a team that played the last match keeps its goalkeeper; then whoever waited longest, fewer games, the list's order, the home goal first. A swap is a tap; nobody is refused, a stale name is not read.
+- A shared goalkeeper is on no team: `changeTeams` and `changeCompetitionTeams` change the list with the teams, so moving someone between a team and the list is one write. In a championship they are among its people (`competitionPlayers`).
+- **Stored since shape 19**, in two releases: A reads the fields, keeps them through every write and seats them at a championship game's kick-off; B writes them.
+
+Rejected: one goalkeeper on several rosters (every game would still have to choose which listed goalkeeper keeps which goal, and a rolled-back build would refuse every roster edit); a shared goalkeeper as a reforco of every match (a mark that says he lends a hand to a team not his).
 
 ### People are seated where they play
 

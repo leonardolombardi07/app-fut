@@ -38,6 +38,20 @@ export const SessionMinutes = z
   .max(maxSessionHours * 60)
 export type SessionMinutes = z.infer<typeof SessionMinutes>
 
+/** The most goalkeepers a day or a championship keeps apart from its teams. */
+export const maxSharedKeepers = 6
+
+/**
+ * Goalkeepers who belong to no team and keep goal for whichever side plays
+ * (architecture.md 18, "Shared goalkeepers"): in order, each once. Who kept
+ * goal in a match is read from its sides, never from here.
+ */
+export const SharedKeepers = z
+  .array(PlayerId)
+  .max(maxSharedKeepers)
+  .refine((ids) => new Set(ids).size === ids.length, 'A goalkeeper is listed once')
+export type SharedKeepers = z.infer<typeof SharedKeepers>
+
 /** One match day: a pool of players, many teams formed and re-formed, many matches. */
 export const Session = z.object({
   id: SessionId,
@@ -77,6 +91,8 @@ export const Session = z.object({
   rotation: RotationRules.optional(),
   /** Confirmed places. Answers beyond it wait in line. Absent: no limit, nobody waits. */
   capacity: z.number().int().positive().optional(),
+  /** Goalkeepers of the whole day, on no team: one goes in each goal per match. Absent: none. */
+  keepers: SharedKeepers.optional(),
   courtCost: Centavos,
   status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
 })
