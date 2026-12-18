@@ -124,7 +124,7 @@ export type RotationInput = {
   played: readonly PlayedMatch[]
   playersPerTeam: TeamSize
   /**
-   * The day's goals are kept by its shared goalkeepers, who are not among
+   * Both goals are kept by the day's shared goalkeepers (two or more), who are not among
    * `players` (architecture.md 18, "Shared goalkeepers"): a side fills one
    * place fewer, never looks for a goalkeeper, and leaves its goal for them.
    */

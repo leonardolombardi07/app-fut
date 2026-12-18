@@ -213,7 +213,7 @@ export function useMatchUp({
       played,
       playersPerTeam: session.playersPerTeam,
       rules,
-      goalKept: keepers.length > 0,
+      goalKept: squad.goalKept === true,
       balance: balanceRules(bonds, squad.poolIds, 1),
       /* A match written afterwards never makes a team up. */
       ...(mode === 'live' ? { outsideTeamId } : {}),
@@ -392,8 +392,11 @@ export function useMatchUp({
    * reforco of this match, however the side was put together.
    */
   const { home: ruledHome, away: ruledAway, keepAsTeams } = plan.sides ?? proposed
-  const seatsNobody = plan.sides !== undefined || selected?.choice.kind === 'bare'
-  /* A shared goalkeeper named for a side, by a swap or a move in Posicoes, keeps its goal. */
+  const seatsNobody = plan.sides === undefined && selected?.choice.kind === 'bare'
+  /*
+   * A shared goalkeeper named for a side, by a swap or a move in Posicoes,
+   * keeps its goal; then whoever sides spelled out by hand have in goal.
+   */
   const keepersNamed = useMemo((): KeeperPick => {
     const listed = new Set(keepers)
     const named: KeeperPick = {}
@@ -402,8 +405,19 @@ export function useMatchUp({
       if (pick.teamId === ruledHome.id && named.home === undefined) named.home = pick.playerId
       else if (pick.teamId === ruledAway.id && named.away === undefined) named.away = pick.playerId
     }
+    if (plan.sides) {
+      const home = plan.sides.home.lineup.slots[0] ?? null
+      const away = plan.sides.away.lineup.slots[0] ?? null
+      const taken = new Set([named.home, named.away])
+      if (named.home === undefined && home !== null && listed.has(home) && !taken.has(home)) {
+        named.home = home
+      }
+      if (named.away === undefined && away !== null && listed.has(away) && !taken.has(away)) {
+        named.away = away
+      }
+    }
     return named
-  }, [plan.picks, keepers, ruledHome.id, ruledAway.id])
+  }, [plan.picks, plan.sides, keepers, ruledHome.id, ruledAway.id])
   /* Where people were placed by hand stands over whoever the rules pick. */
   const homeSheet = plan.sides ? ruledHome : placedBy(plan, ruledHome)
   const awaySheet = plan.sides ? ruledAway : placedBy(plan, ruledAway)
@@ -421,7 +435,7 @@ export function useMatchUp({
       home: withLoansMarked(homeSheet, teams, keepAsTeams),
       away: withLoansMarked(away, teams, keepAsTeams),
     }
-    /* Only the score, or both sides spelled out by hand: nobody is seated for them. */
+    /* Only the score: nobody is seated for it. */
     if (keepers.length === 0 || seatsNobody) return { ...marked, keepAsTeams, keeperPick: {} }
     const seated = seatSharedKeepers({
       ...marked,

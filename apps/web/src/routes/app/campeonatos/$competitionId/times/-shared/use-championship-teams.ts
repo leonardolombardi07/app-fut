@@ -39,7 +39,7 @@ export function useChampionshipTeams(
       return person?.available === true && !shared.has(id) ? [person] : []
     })
     const poolIds = pool.map((person) => person.id)
-    return shared.size === 0
+    return shared.size < 2
       ? { byId: groupSquad.byId, pool, poolIds }
       : { byId: groupSquad.byId, pool, poolIds, goalKept: true }
   }, [groupSquad, competition])

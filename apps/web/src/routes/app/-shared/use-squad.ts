@@ -30,7 +30,7 @@ export type Squad = {
   /** In the order they confirmed: the last ones wait first. */
   pool: readonly SquadPlayer[]
   poolIds: readonly PlayerId[]
-  /** The goals are kept by shared goalkeepers (`withoutKeepers`): a team needs no goalkeeper of its own. */
+  /** Both goals of every match are kept by shared goalkeepers (`withoutKeepers`, two or more): a team needs none of its own. */
   goalKept?: true
 }
 
@@ -110,5 +110,9 @@ export function withoutKeepers(squad: Squad, keepers: readonly PlayerId[]): Squa
   if (keepers.length === 0) return squad
   const shared = new Set(keepers)
   const pool = squad.pool.filter((person) => !shared.has(person.id))
-  return { byId: squad.byId, pool, poolIds: pool.map((person) => person.id), goalKept: true }
+  const poolIds = pool.map((person) => person.id)
+  /* One alone keeps one goal: the other side still needs a goalkeeper of its own. */
+  return keepers.length < 2
+    ? { byId: squad.byId, pool, poolIds }
+    : { byId: squad.byId, pool, poolIds, goalKept: true }
 }
