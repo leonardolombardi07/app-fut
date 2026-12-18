@@ -8,17 +8,26 @@ import {
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
-import { BigNumber, Chapter, Facts, Kicker, Lead, Legend, type Fact } from '../chapter'
+import { BigNumber, Chapter, Facts, Kicker, Lead, Legend, Standing, type Fact } from '../chapter'
 import { useMonths } from '../months'
+import { type Standings } from '../places'
+import { useStandingWords } from '../standing-words'
 
 function useRate(): (value: number) => string {
   const intl = useIntl()
   return (value) => intl.formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-export function Results({ results }: { results: RetrospectiveResults }) {
+export function Results({
+  results,
+  standings,
+}: {
+  results: RetrospectiveResults
+  standings: Standings
+}) {
   const intl = useIntl()
   const format = useFormat()
+  const words = useStandingWords()
   const { games, won, drawn, lost, rate, bestRun, minutes } = results
   const facts: Fact[] = []
   if (bestRun >= 2) {
@@ -26,6 +35,7 @@ export function Results({ results }: { results: RetrospectiveResults }) {
       id: 'run',
       label: intl.formatMessage({ id: 'retrospective.results.run' }),
       value: intl.formatMessage({ id: 'retrospective.results.run.value' }, { count: bestRun }),
+      note: words.short(standings('bestRun')),
     })
   }
   if (minutes !== undefined) {
@@ -33,6 +43,7 @@ export function Results({ results }: { results: RetrospectiveResults }) {
       id: 'minutes',
       label: intl.formatMessage({ id: 'retrospective.results.minutes' }),
       value: format.duration(minutes),
+      note: words.short(standings('minutes')),
     })
   }
   const parts = [
@@ -95,9 +106,16 @@ export function Results({ results }: { results: RetrospectiveResults }) {
         value={intl.formatNumber(games)}
         unit={intl.formatMessage({ id: 'retrospective.results.number' }, { count: games })}
       />
+      <Standing lines={[words.long('games', standings('games'))]} />
       <Lead>
         <FormattedMessage id="retrospective.results.lead" values={{ rate: format.percent(rate) }} />
       </Lead>
+      <Standing
+        lines={[
+          words.long('pointsRate', standings('pointsRate')),
+          won === 0 ? undefined : words.long('won', standings('won')),
+        ]}
+      />
       <Facts facts={facts} />
     </Chapter>
   )
@@ -171,10 +189,17 @@ function MonthsChart({ attack }: { attack: RetrospectiveAttack }) {
   )
 }
 
-export function Attack({ attack }: { attack: RetrospectiveAttack }) {
+export function Attack({
+  attack,
+  standings,
+}: {
+  attack: RetrospectiveAttack
+  standings: Standings
+}) {
   const intl = useIntl()
   const format = useFormat()
   const rate = useRate()
+  const words = useStandingWords()
   const { goals, assists, hatTricks, perGame, minutesPerGoal } = attack
   const served = goals === 0
   /* With every day undated there is nothing to draw. */
@@ -185,6 +210,7 @@ export function Attack({ attack }: { attack: RetrospectiveAttack }) {
       id: 'perGame',
       label: intl.formatMessage({ id: 'retrospective.attack.perGame' }),
       value: rate(perGame),
+      note: words.short(standings('goalsPerGame')),
     })
   }
   if (minutesPerGoal !== null) {
@@ -192,6 +218,7 @@ export function Attack({ attack }: { attack: RetrospectiveAttack }) {
       id: 'minutes',
       label: intl.formatMessage({ id: 'retrospective.attack.minutes' }),
       value: format.duration(minutesPerGoal),
+      note: words.short(standings('minutesPerGoal')),
     })
   }
   if (hatTricks > 0) {
@@ -202,6 +229,7 @@ export function Attack({ attack }: { attack: RetrospectiveAttack }) {
         { id: 'retrospective.attack.hatTricks.value' },
         { count: hatTricks },
       ),
+      note: words.short(standings('hatTricks')),
     })
   }
   return (
@@ -216,6 +244,9 @@ export function Attack({ attack }: { attack: RetrospectiveAttack }) {
           { count: served ? assists : goals },
         )}
       />
+      <Standing
+        lines={[words.long(served ? 'assists' : 'goals', standings(served ? 'assists' : 'goals'))]}
+      />
       <Lead>
         {served ? (
           <FormattedMessage id="retrospective.attack.lead.assists" />
@@ -225,14 +256,19 @@ export function Attack({ attack }: { attack: RetrospectiveAttack }) {
           <FormattedMessage id="retrospective.attack.lead.both" values={{ assists }} />
         )}
       </Lead>
+      {/* The assists the lead adds to the goals above. */}
+      {served || assists === 0 ? null : (
+        <Standing lines={[words.long('assists', standings('assists'))]} />
+      )}
       <Facts facts={facts} />
     </Chapter>
   )
 }
 
-export function InGoal({ goal }: { goal: RetrospectiveGoal }) {
+export function InGoal({ goal, standings }: { goal: RetrospectiveGoal; standings: Standings }) {
   const intl = useIntl()
   const rate = useRate()
+  const words = useStandingWords()
   const { games, cleanSheets, conceded } = goal
   const clean = cleanSheets > 0
   return (
@@ -247,6 +283,8 @@ export function InGoal({ goal }: { goal: RetrospectiveGoal }) {
           { count: clean ? cleanSheets : games },
         )}
       />
+      {/* Games in goal are no contest: whoever went most often is no better keeper. */}
+      {clean ? <Standing lines={[words.long('cleanSheets', standings('cleanSheets'))]} /> : null}
       <Lead>
         {clean ? (
           <FormattedMessage id="retrospective.goal.lead.clean" values={{ games }} />
@@ -256,6 +294,7 @@ export function InGoal({ goal }: { goal: RetrospectiveGoal }) {
       </Lead>
       <Facts
         facts={[
+          /* No place for the goals let in: the fewest would go to whoever kept goal least. */
           {
             id: 'conceded',
             label: intl.formatMessage({ id: 'retrospective.goal.conceded' }),
@@ -265,6 +304,7 @@ export function InGoal({ goal }: { goal: RetrospectiveGoal }) {
             id: 'perGame',
             label: intl.formatMessage({ id: 'retrospective.goal.perGame' }),
             value: rate(conceded / games),
+            note: words.short(standings('concededPerGame')),
           },
         ]}
       />

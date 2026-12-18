@@ -16,6 +16,32 @@ export const retrospective = {
   'retrospective.previous': 'Capítulo anterior',
   'retrospective.region': 'Capítulos da retrospectiva',
 
+  /*
+   * Where a figure puts them among the group's players of the year, read from
+   * the Rankings tab's lists. The lower half is told only by how many it is
+   * ahead of; the bottom is never told.
+   */
+  'retrospective.standing':
+    '{told, select, first {Líder do grupo em {metric}} sharedFirst {Divide a liderança do grupo em {metric}} shared {Divide o {place}º lugar do grupo em {metric}} place {{place}º do grupo em {metric}} other {À frente de {ahead} no grupo em {metric}}}',
+  'retrospective.standing.short':
+    '{shared, select, yes {{place}º, dividido} other {{place}º no grupo}}',
+  'retrospective.standing.metric.sessions': 'peladas',
+  'retrospective.standing.metric.days': 'dias de jogo',
+  'retrospective.standing.metric.games': 'jogos',
+  'retrospective.standing.metric.won': 'vitórias',
+  'retrospective.standing.metric.pointsRate': 'aproveitamento',
+  'retrospective.standing.metric.bestRun': 'sequência de vitórias',
+  'retrospective.standing.metric.minutes': 'tempo em campo',
+  'retrospective.standing.metric.goals': 'gols',
+  'retrospective.standing.metric.assists': 'assistências',
+  'retrospective.standing.metric.goalsPerGame': 'gols por jogo',
+  'retrospective.standing.metric.minutesPerGoal': 'menos minutos por gol',
+  'retrospective.standing.metric.hatTricks': 'jogos de três gols ou mais',
+  'retrospective.standing.metric.cleanSheets': 'jogos sem sofrer gol',
+  'retrospective.standing.metric.concededPerGame': 'menos gols sofridos por jogo',
+  'retrospective.standing.metric.crowns': 'votações de melhor do dia',
+  'retrospective.standing.metric.bestGoals': 'votações de gol mais bonito do dia',
+
   'retrospective.cover.title': 'Abertura',
   'retrospective.cover.kicker': 'Retrospectiva',
   'retrospective.cover.soFar': 'O ano até aqui, em {group}.',

@@ -114,7 +114,29 @@ export function Lead({ children }: { children: ReactNode }) {
   )
 }
 
-export type Fact = { id: string; label: string; value: string }
+/**
+ * Where the figures above put them in the group, one short line each; an
+ * empty one is left out, and with none there is nothing.
+ */
+export function Standing({ lines }: { lines: readonly (string | undefined)[] }) {
+  const told = lines.filter((line): line is string => line !== undefined && line !== '')
+  if (told.length === 0) return null
+  return (
+    <ul
+      data-testid="retro-standing"
+      className="retro-rise flex flex-col gap-1 font-teletext text-xl leading-tight tracking-wider uppercase @3xl/retro:text-2xl"
+    >
+      {told.map((line) => (
+        <li key={line} className="retro-accent">
+          {line}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** `note`: where the value puts them in the group, short; empty for nothing to tell. */
+export type Fact = { id: string; label: string; value: string; note?: string }
 
 export function Facts({ facts }: { facts: readonly Fact[] }) {
   if (facts.length === 0) return null
@@ -128,6 +150,11 @@ export function Facts({ facts }: { facts: readonly Fact[] }) {
           <dd className="font-display text-2xl leading-none uppercase @3xl/retro:text-3xl">
             {fact.value}
           </dd>
+          {fact.note === undefined || fact.note === '' ? null : (
+            <dd className="retro-quiet font-teletext text-base leading-none tracking-wider uppercase">
+              {fact.note}
+            </dd>
+          )}
         </div>
       ))}
     </dl>

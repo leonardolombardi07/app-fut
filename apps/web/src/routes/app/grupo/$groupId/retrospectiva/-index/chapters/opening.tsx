@@ -11,9 +11,21 @@ import { ArrowDown } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { photoSrcSet, photoUrl, useToday } from '@/lib/data'
-import { BigNumber, Chapter, Facts, isLongName, Kicker, Lead, Legend, type Fact } from '../chapter'
+import {
+  BigNumber,
+  Chapter,
+  Facts,
+  isLongName,
+  Kicker,
+  Lead,
+  Legend,
+  Standing,
+  type Fact,
+} from '../chapter'
 import { useGoTo } from '../go-to'
 import { useMonths } from '../months'
+import { type Standings } from '../places'
+import { useStandingWords } from '../standing-words'
 
 export function Cover({
   player,
@@ -94,8 +106,17 @@ function Portrait({ player }: { player: Player }) {
   )
 }
 
-export function Presence({ presence, name }: { presence: RetrospectivePresence; name: string }) {
+export function Presence({
+  presence,
+  name,
+  standings,
+}: {
+  presence: RetrospectivePresence
+  name: string
+  standings: Standings
+}) {
   const intl = useIntl()
+  const words = useStandingWords()
   const months = useMonths()
   const { peladas, groupPeladas, matchDays, calendar, longestStreak } = presence
   const played = retrospectiveMonths.map(
@@ -133,6 +154,8 @@ export function Presence({ presence, name }: { presence: RetrospectivePresence; 
     })
   }
   const cupsOnly = peladas === 0
+  /* The figure told is their peladas, or with none their days of championship. */
+  const counted = cupsOnly ? 'days' : 'sessions'
   return (
     <Chapter
       id="presence"
@@ -210,6 +233,7 @@ export function Presence({ presence, name }: { presence: RetrospectivePresence; 
           { count: cupsOnly ? matchDays : peladas },
         )}
       />
+      <Standing lines={[words.long(counted, standings(counted))]} />
       <Lead>
         {cupsOnly ? (
           <FormattedMessage id="retrospective.presence.lead.competition" />

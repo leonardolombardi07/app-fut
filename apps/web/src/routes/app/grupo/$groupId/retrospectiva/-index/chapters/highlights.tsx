@@ -17,6 +17,8 @@ import { TeamMark } from '@/lib/team-mark'
 import { occasionLink } from '../../../../../-shared/stats/occasion'
 import { Chapter, Kicker, Lead } from '../chapter'
 import { useDayWords } from '../day-words'
+import { type Standings } from '../places'
+import { useStandingWords } from '../standing-words'
 
 function DayLink({ day }: { day: PlayerHistoryDay }) {
   return (
@@ -188,25 +190,38 @@ export function BestGame({ best }: { best: RetrospectiveBestGame }) {
   )
 }
 
-export function Honours({ honours }: { honours: RetrospectiveHonours }) {
+export function Honours({
+  honours,
+  standings,
+}: {
+  honours: RetrospectiveHonours
+  standings: Standings
+}) {
   const intl = useIntl()
+  const words = useStandingWords()
   const { crowns, bestGoals, titles } = honours
   function times(count: number): string {
     return intl.formatMessage({ id: 'retrospective.honours.times' }, { count })
   }
-  const rows: { id: string; icon: ReactNode; text: string; count?: string }[] = titles.map(
-    (title) => ({
-      id: title.competitionId,
-      icon: <Trophy />,
-      text: intl.formatMessage({ id: 'retrospective.honours.titleWon' }, { name: title.name }),
-    }),
-  )
+  /* A title is the team's, and one of a kind: it takes no place. */
+  const rows: {
+    id: string
+    icon: ReactNode
+    text: string
+    count?: string
+    place?: string | undefined
+  }[] = titles.map((title) => ({
+    id: title.competitionId,
+    icon: <Trophy />,
+    text: intl.formatMessage({ id: 'retrospective.honours.titleWon' }, { name: title.name }),
+  }))
   if (crowns > 0) {
     rows.push({
       id: 'crowns',
       icon: <Crown />,
       text: intl.formatMessage({ id: 'retrospective.honours.crowns' }),
       count: times(crowns),
+      place: words.long('crowns', standings('crowns')),
     })
   }
   if (bestGoals > 0) {
@@ -215,6 +230,7 @@ export function Honours({ honours }: { honours: RetrospectiveHonours }) {
       icon: <Sparkles />,
       text: intl.formatMessage({ id: 'retrospective.honours.bestGoals' }),
       count: times(bestGoals),
+      place: words.long('bestGoals', standings('bestGoals')),
     })
   }
   return (
@@ -234,8 +250,15 @@ export function Honours({ honours }: { honours: RetrospectiveHonours }) {
             >
               {row.icon}
             </span>
-            <span className="min-w-0 flex-1 font-stencil text-2xl leading-none break-words uppercase @3xl/retro:text-5xl">
-              {row.text}
+            <span className="flex min-w-0 flex-1 flex-col gap-2">
+              <span className="font-stencil text-2xl leading-none break-words uppercase @3xl/retro:text-5xl">
+                {row.text}
+              </span>
+              {row.place === undefined ? null : (
+                <span className="retro-accent font-teletext text-lg leading-tight tracking-wider uppercase @3xl/retro:text-2xl">
+                  {row.place}
+                </span>
+              )}
             </span>
             {row.count === undefined ? null : (
               <span className="shrink-0 font-stencil text-6xl leading-none text-volt tabular-nums @3xl/retro:text-8xl">
