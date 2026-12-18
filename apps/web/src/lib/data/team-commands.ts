@@ -2,12 +2,17 @@ import {
   SessionId,
   TeamId,
   reverseChanges,
+  sameKeepers,
   teamChanges,
   type BoardTeam,
+  type KeepersChange,
+  type PlayerId,
+  type Session,
   type TeamChange,
 } from '@repo/domain'
 import { newId } from './clock'
 import { puts, removes, sendWaiting } from './send-waiting'
+import { rowNow } from './subjects/rows'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
 /* A session's teams: optimistic and compare-and-set (architecture.md 9, 19). */
@@ -42,14 +47,40 @@ export function boardTeam({
   }
 }
 
+/** The session with its shared goalkeepers as the handler writes them. */
+function withKeepers(session: Session, keepers: readonly PlayerId[]): Session {
+  const next: Session = { ...session, keepers: [...keepers] }
+  if (keepers.length === 0) delete next.keepers
+  return next
+}
+
 /** Resolves to whether the API took them. */
-function applyTeamChanges(sessionId: SessionId, changes: readonly TeamChange[]): Promise<boolean> {
-  if (changes.length === 0) return Promise.resolve(true)
+function applyTeamChanges(
+  sessionId: SessionId,
+  changes: readonly TeamChange[],
+  keepers?: KeepersChange,
+): Promise<boolean> {
+  if (changes.length === 0 && keepers === undefined) return Promise.resolve(true)
   /* Put whole: a field taken off, such as its colours, must go. */
   const rows = changes.flatMap(({ teamId, after }) =>
     after === null ? removes('teams', teamId) : puts('teams', { ...after, sessionId }),
   )
-  return sendWaiting('changeTeams', { sessionId, changes: [...changes] }, rows).saved
+  const session = keepers && rowNow('sessions', sessionId)
+  if (keepers && session) rows.push(...puts('sessions', withKeepers(session, keepers.after)))
+  return sendWaiting(
+    'changeTeams',
+    { sessionId, changes: [...changes], ...(keepers === undefined ? {} : { keepers }) },
+    rows,
+  ).saved
+}
+
+/** A change of the shared goalkeepers, or none when the list stays as it was. */
+export function keepersChange(
+  before: readonly PlayerId[],
+  after: readonly PlayerId[] | undefined,
+): KeepersChange | undefined {
+  if (after === undefined || sameKeepers(before, after)) return undefined
+  return { before: [...before], after: [...after] }
 }
 
 /**
@@ -63,15 +94,21 @@ export function editTeams(input: {
   before: readonly BoardTeam[]
   after: readonly BoardTeam[]
   removed?: RemovedLabel
+  /** The day's shared goalkeepers as seen and as they become; absent, they stay. */
+  keepers?: { before: readonly PlayerId[]; after: readonly PlayerId[] }
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
   const changes = teamChanges(input.before.map(boardTeam), input.after.map(boardTeam))
-  if (changes.length === 0) return Promise.resolve(true)
-  const saved = applyTeamChanges(sessionId, changes)
+  const keepers = input.keepers && keepersChange(input.keepers.before, input.keepers.after)
+  if (changes.length === 0 && keepers === undefined) return Promise.resolve(true)
+  const saved = applyTeamChanges(sessionId, changes, keepers)
   const { removed } = input
   if (removed !== undefined) {
+    const back = keepers && { before: keepers.after, after: keepers.before }
     void saved.then((applied) => {
-      if (applied) showRemoved(removed, () => applyTeamChanges(sessionId, reverseChanges(changes)))
+      if (applied) {
+        showRemoved(removed, () => applyTeamChanges(sessionId, reverseChanges(changes), back))
+      }
     })
   }
   return saved

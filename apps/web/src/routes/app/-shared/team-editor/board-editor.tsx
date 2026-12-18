@@ -28,9 +28,12 @@ import { type BoardAdding } from '../team-board/adding'
 import { ShareLineups } from '../share/share-lineups'
 import { sessionOf, type BoardPlace } from '../team-board/board-place'
 import { type BoardStatus } from '../team-board/board-status'
+import { SharedKeepers } from './shared-keepers'
 import {
+  asSharedKeeper,
   duplicated,
   newTeamLook,
+  notSharedKeeper,
   sortedAll,
   reformed,
   shared as sharedInto,
@@ -100,7 +103,13 @@ export function BoardEditor({
   status,
   help,
   floatingActions = false,
+  keepers,
 }: {
+  /**
+   * The shared goalkeepers, on no team, shown above the teams. Absent where
+   * there are none to have (a draft). `squad` leaves them out of its pool.
+   */
+  keepers?: { of: 'session' | 'competition'; list: readonly PlayerId[] } | undefined
   above?: ReactNode
   /** The owner's own control at the start of the toolbar, before the view. */
   lead?: ReactNode
@@ -481,8 +490,32 @@ export function BoardEditor({
         </div>
       ) : null}
 
+      {keepers ? (
+        <SharedKeepers
+          of={keepers.of}
+          keepers={keepers.list}
+          squad={squad}
+          onAdd={
+            editable
+              ? (playerId) => {
+                  const edit = asSharedKeeper(teams, squad, playerId, keepers.list)
+                  if (edit) void commit(edit)
+                }
+              : undefined
+          }
+          onRemove={
+            editable
+              ? (playerId) => {
+                  void commit(notSharedKeeper(teams, playerId, keepers.list))
+                }
+              : undefined
+          }
+        />
+      ) : null}
+
       {view === 'board' ? (
         <TeamBoard
+          keepers={keepers?.list}
           groupId={groupId}
           place={pages}
           shares={place.kind === 'session'}

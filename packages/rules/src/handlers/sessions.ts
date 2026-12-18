@@ -28,6 +28,9 @@ import {
   sessionPlaces,
   type SessionTiming,
   sessionTimingOf,
+  keepersOf,
+  keepersOnTeams,
+  sameKeepers,
   squadOf,
   storedUses,
   type TeamDraft,
@@ -565,12 +568,27 @@ export const sessionsHandlers = {
     )
     if (twice) refuse('conflict', 'This team is already on the board', { id: 'already' })
     if (after.size > maxBoardTeams) refuse('conflict', 'Too many teams', { id: 'full' })
-    mayPlay(ctx, session, joining)
+    /* The day's shared goalkeepers change with the teams, compare-and-set (architecture.md 18). */
+    const keepers = input.keepers
+    if (keepers && !sameKeepers(keepersOf(session), keepers.before)) {
+      refuse('conflict', 'Someone changed the goalkeepers', { id: 'changed', subject: 'team' })
+    }
+    const listed = keepers ? keepers.after : keepersOf(session)
+    if (keepersOnTeams([...after.values()], listed).length > 0) {
+      refuse('invalid', 'A shared goalkeeper is on no team')
+    }
+    const before = new Set(keepersOf(session))
+    mayPlay(ctx, session, [...joining, ...listed.filter((id) => !before.has(id))])
 
     /* Everything is checked: nothing above wrote. */
     for (const change of input.changes) {
       if (change.after === null) ctx.db.remove('teams', change.teamId)
       else ctx.db.put('teams', { ...change.after, sessionId: session.id })
+    }
+    if (keepers) {
+      const next: Session = { ...session, keepers: [...keepers.after] }
+      if (keepers.after.length === 0) delete next.keepers
+      ctx.db.put('sessions', next)
     }
   },
   planNextMatch(ctx, input) {

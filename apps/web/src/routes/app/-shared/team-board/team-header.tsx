@@ -313,8 +313,12 @@ export function TeamHeader({
   const intl = useIntl()
   const { lineup } = team
   const { unknown } = levelOf(lineup, squad)
-  const free = lineup.slots.filter((id) => id === null).length
+  /* A goal left for the shared goalkeepers is not a place to fill. */
+  const free =
+    lineup.slots.filter((id) => id === null).length -
+    (squad.goalKept === true && lineup.slots[0] === null ? 1 : 0)
   const keeperless =
+    squad.goalKept !== true &&
     squadOf(lineup).length > 0 &&
     !squadOf(lineup).some((id) => squad.byId.get(id)?.position === 'goalkeeper')
   const openLabel = intl.formatMessage({ id: 'board.team.open' }, { team: teamName(team) })

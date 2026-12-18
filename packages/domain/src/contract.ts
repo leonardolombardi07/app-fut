@@ -196,6 +196,7 @@ import { GoalTarget, RotationRules } from './rotation-rules'
 import { Playstyles } from './playstyle'
 import {
   Attendance,
+  KeepersChange,
   MatchLength,
   Session,
   SessionName,
@@ -1075,19 +1076,25 @@ export const commands = {
    * overwrite each other, and the way back is the same command reversed.
    */
   changeTeams: command({
-    input: z.object({
-      sessionId: SessionId,
-      changes: z
-        .array(TeamChange)
-        .min(1)
-        .max(maxBoardTeams)
-        .refine(
-          (changes) => new Set(changes.map((change) => change.teamId)).size === changes.length,
-          {
-            message: 'A team changes once',
-          },
-        ),
-    }),
+    input: z
+      .object({
+        sessionId: SessionId,
+        changes: z
+          .array(TeamChange)
+          .max(maxBoardTeams)
+          .refine(
+            (changes) => new Set(changes.map((change) => change.teamId)).size === changes.length,
+            {
+              message: 'A team changes once',
+            },
+          ),
+        /** The day's shared goalkeepers, changed with the teams (architecture.md 18). */
+        keepers: KeepersChange.optional(),
+      })
+      .refine(
+        (input) => input.changes.length > 0 || input.keepers !== undefined,
+        'Something changes',
+      ),
   }),
 
   /**
@@ -1933,17 +1940,23 @@ export const commands = {
    * a game; afterwards it withdraws by a ruling.
    */
   changeCompetitionTeams: command({
-    input: z.object({
-      competitionId: CompetitionId,
-      changes: z
-        .array(TeamChange)
-        .min(1)
-        .max(maxCompetitionTeams * 2)
-        .refine(
-          (changes) => new Set(changes.map((change) => change.teamId)).size === changes.length,
-          { message: 'A team changes once' },
-        ),
-    }),
+    input: z
+      .object({
+        competitionId: CompetitionId,
+        changes: z
+          .array(TeamChange)
+          .max(maxCompetitionTeams * 2)
+          .refine(
+            (changes) => new Set(changes.map((change) => change.teamId)).size === changes.length,
+            { message: 'A team changes once' },
+          ),
+        /** The championship's shared goalkeepers, changed with the rosters (architecture.md 18). */
+        keepers: KeepersChange.optional(),
+      })
+      .refine(
+        (input) => input.changes.length > 0 || input.keepers !== undefined,
+        'Something changes',
+      ),
   }),
   /** Add a game to a table stage by hand. Its opposite is `discardMatch`. */
   scheduleCompetitionMatch: command({

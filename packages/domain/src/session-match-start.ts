@@ -1,6 +1,6 @@
 import { type CommandData, type Row } from './contract'
-import { type TeamId, type VenueId } from './ids'
-import { squadOf, withoutPlayers } from './lineup'
+import { type PlayerId, type TeamId, type VenueId } from './ids'
+import { squadOf, withoutPlayers, type Lineup } from './lineup'
 import { sideOf } from './match'
 import { matchPlaceAt } from './place'
 import { matchTeamSize } from './play'
@@ -130,6 +130,7 @@ export function sessionMatchStarted(
           input.home,
           input.away,
           session.id,
+          session.keepers,
         )
       : [],
   }
@@ -145,10 +146,23 @@ export function teamsAfterMix(
   home: TeamSheet,
   away: TeamSheet,
   sessionId: Row<'sessions'>['id'],
+  keepers: readonly PlayerId[] = [],
 ): Row<'teams'>[] {
   const now = new Map<TeamId, Row<'teams'>>(board.map((team) => [team.id, team]))
+  /* A shared goalkeeper played the match for a side, never joins its team: the goal stays theirs. */
+  const shared = new Set(keepers)
+  function ownLineup(lineup: Lineup): Lineup {
+    if (shared.size === 0) return lineup
+    return {
+      ...lineup,
+      slots: lineup.slots.map((id) => (id !== null && shared.has(id) ? null : id)),
+      bench: lineup.bench.filter((id) => !shared.has(id)),
+    }
+  }
   const written = new Map<TeamId, Row<'teams'>>()
-  const moved = new Set([...squadOf(home.lineup), ...squadOf(away.lineup)])
+  const moved = new Set(
+    [...squadOf(home.lineup), ...squadOf(away.lineup)].filter((id) => !keepers.includes(id)),
+  )
   for (const team of board) {
     if (team.id === home.id || team.id === away.id) continue
     if (!squadOf(team.lineup).some((id) => moved.has(id))) continue
@@ -174,7 +188,7 @@ export function teamsAfterMix(
       ...(avatar === undefined ? {} : { avatar }),
       /* A match plays the lineup in use; the formations kept beside it stay the team's. */
       ...(kept === undefined ? {} : { formations: kept }),
-      lineup: team.lineup,
+      lineup: ownLineup(team.lineup),
       /* Reforcos the team carried stay marked while they stay in it. */
       ...(reinforcementsOf(team).length === 0 ? {} : { reinforcements: reinforcementsOf(team) }),
       sessionId,

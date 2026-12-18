@@ -34,7 +34,15 @@ import {
   type TeamSheet,
 } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { CalendarClock, History, Palette, Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  CalendarClock,
+  History,
+  Palette,
+  Pencil,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -210,7 +218,12 @@ function WithoutGroup({ championship, match }: { championship: Championship; mat
 }
 
 /** As they started, or as the game will start them: with its reforcos and a shared goalkeeper in each goal. */
-function sidesOf(championship: Championship, match: Match, events: readonly MatchEvent[]) {
+function sidesOf(
+  championship: Championship,
+  match: Match,
+  events: readonly MatchEvent[],
+  squad: Squad,
+) {
   const { competition } = championship
   function side(which: Side): { sheet: TeamSheet; started: boolean } | undefined {
     const start = sideStart(match, events, which)
@@ -234,6 +247,7 @@ function sidesOf(championship: Championship, match: Match, events: readonly Matc
       match.id,
     ),
     named: match.context.kind === 'competition' ? match.context.keepers : undefined,
+    ownKeeper: (id) => squad.byId.get(id)?.position === 'goalkeeper',
   })
   return {
     home: { sheet: seated.home, started: false },
@@ -292,7 +306,7 @@ function Game({
   const [lineupsSection, setLineupsSection] = useState<HTMLElement | null>(null)
   const { competition, view: table } = championship
   const events = championship.events.get(match.id) ?? []
-  const sides = sidesOf(championship, match, events)
+  const sides = sidesOf(championship, match, events, squad)
   if (!sides) return <NotFound />
   const home = sides.home.sheet
   const away = sides.away.sheet
@@ -391,6 +405,33 @@ function Game({
     })
   }
 
+  /* The championship's shared goalkeepers in this game's goals, before it starts (architecture.md 18). */
+  const listed = keepersOf(competition)
+  const inGoal = {
+    home: listed.find((id) => id === home.lineup.slots[0]),
+    away: listed.find((id) => id === away.lineup.slots[0]),
+  }
+  const swappable =
+    schedulable && !started && (inGoal.home !== undefined || inGoal.away !== undefined)
+
+  function swapKeepers(): void {
+    void planGames({
+      competitionId: competition.id,
+      plans: [
+        {
+          matchId: match.id,
+          after: {
+            ...plan,
+            keepers: {
+              ...(inGoal.away === undefined ? {} : { home: inGoal.away }),
+              ...(inGoal.home === undefined ? {} : { away: inGoal.home }),
+            },
+          },
+        },
+      ],
+    })
+  }
+
   function openLineups(): void {
     setView('lineups')
     setLineupAsks((count) => count + 1)
@@ -443,6 +484,15 @@ function Game({
             }}
           >
             <Palette aria-hidden="true" />
+          </IconButton>
+        ) : null}
+        {swappable ? (
+          <IconButton
+            label={intl.formatMessage({ id: 'keepers.swap' })}
+            data-testid="game-swap-keepers"
+            onClick={swapKeepers}
+          >
+            <ArrowLeftRight aria-hidden="true" />
           </IconButton>
         ) : null}
         {manages ? (

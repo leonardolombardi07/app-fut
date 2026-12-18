@@ -1,6 +1,7 @@
 import {
   dayLine,
   emptyLineup,
+  keepersOf,
   movePlayer,
   outsideTeamNeeds,
   paletteColours,
@@ -10,6 +11,7 @@ import {
   reinforcementsOf,
   repeatMatch,
   resolveNext,
+  seatSharedKeepers,
   sharedPlayers,
   sideStart,
   squadOf,
@@ -31,6 +33,7 @@ import {
   type NextNote,
   type NextPlan,
   type PreviewSide,
+  type KeeperPick,
   type PlayerId,
   type RotationRules,
   type Session,
@@ -44,7 +47,7 @@ import { useIntl } from 'react-intl'
 import { boardTeam, editTeams, newTeamId, planNextMatch } from '@/lib/data'
 import { balanceRules } from '../../../../-shared/team-editor/suggest-teams'
 import { type SessionPlay } from '../use-session-play'
-import { type Squad } from '../../../../-shared/use-squad'
+import { withoutKeepers, type Squad } from '../../../../-shared/use-squad'
 
 /*
  * Who plays the next match, live or entered later. The default differs on
@@ -136,7 +139,7 @@ function ruleOf(plan: NextPlan): Pick<MatchUpPlan, 'rule' | 'stays'> | undefined
 export function useMatchUp({
   session,
   play,
-  squad,
+  squad: daySquad,
   bonds,
   mode,
   pickTeams = false,
@@ -160,6 +163,12 @@ export function useMatchUp({
 }) {
   const intl = useIntl()
   const { teams, matches, eventsByMatch } = play
+  /*
+   * The day's shared goalkeepers play no part in who plays: they are on no
+   * team and come in only as the keeper of a side (architecture.md 18).
+   */
+  const keepers = keepersOf(session)
+  const squad = useMemo(() => withoutKeepers(daySquad, keepers), [daySquad, keepers])
   const [bareIds] = useState(() => [newTeamId(), newTeamId()] as const)
   const [ownOutsideId] = useState(newTeamId)
   const [local, setLocal] = useState<MatchUpPlan>({})
@@ -204,11 +213,12 @@ export function useMatchUp({
       played,
       playersPerTeam: session.playersPerTeam,
       rules,
+      goalKept: keepers.length > 0,
       balance: balanceRules(bonds, squad.poolIds, 1),
       /* A match written afterwards never makes a team up. */
       ...(mode === 'live' ? { outsideTeamId } : {}),
     }),
-    [squad, teams, played, session.playersPerTeam, rules, bonds, mode, outsideTeamId],
+    [squad, teams, played, session.playersPerTeam, rules, bonds, mode, outsideTeamId, keepers],
   )
 
   /* While a match is being played it is resolved for every result, so one side may be "whoever wins". */
@@ -382,10 +392,22 @@ export function useMatchUp({
    * reforco of this match, however the side was put together.
    */
   const { home: ruledHome, away: ruledAway, keepAsTeams } = plan.sides ?? proposed
+  const seatsNobody = plan.sides !== undefined || selected?.choice.kind === 'bare'
+  /* A shared goalkeeper named for a side, by a swap or a move in Posicoes, keeps its goal. */
+  const keepersNamed = useMemo((): KeeperPick => {
+    const listed = new Set(keepers)
+    const named: KeeperPick = {}
+    for (const pick of plan.picks ?? []) {
+      if (!listed.has(pick.playerId)) continue
+      if (pick.teamId === ruledHome.id && named.home === undefined) named.home = pick.playerId
+      else if (pick.teamId === ruledAway.id && named.away === undefined) named.away = pick.playerId
+    }
+    return named
+  }, [plan.picks, keepers, ruledHome.id, ruledAway.id])
   /* Where people were placed by hand stands over whoever the rules pick. */
   const homeSheet = plan.sides ? ruledHome : placedBy(plan, ruledHome)
   const awaySheet = plan.sides ? ruledAway : placedBy(plan, ruledAway)
-  const pair = useMemo<MatchUpPair>(() => {
+  const pair = useMemo<MatchUpPair & { keeperPick: KeeperPick }>(() => {
     /*
      * One person never plays for both sides of one match, though the board may
      * have them in two teams (owner, 2026-12-11): whatever made the pair (a
@@ -395,12 +417,22 @@ export function useMatchUp({
     const both = new Set(sharedPlayers(homeSheet.lineup, awaySheet.lineup))
     const away =
       both.size === 0 ? awaySheet : { ...awaySheet, lineup: withoutPlayers(awaySheet.lineup, both) }
-    return {
+    const marked = {
       home: withLoansMarked(homeSheet, teams, keepAsTeams),
       away: withLoansMarked(away, teams, keepAsTeams),
-      keepAsTeams,
     }
-  }, [homeSheet, awaySheet, keepAsTeams, teams])
+    /* Only the score, or both sides spelled out by hand: nobody is seated for them. */
+    if (keepers.length === 0 || seatsNobody) return { ...marked, keepAsTeams, keeperPick: {} }
+    const seated = seatSharedKeepers({
+      ...marked,
+      keepers,
+      played,
+      named: keepersNamed,
+      staysWithTeam: true,
+      ownKeeper: (id) => squad.byId.get(id)?.position === 'goalkeeper',
+    })
+    return { home: seated.home, away: seated.away, keepAsTeams, keeperPick: seated.pick }
+  }, [homeSheet, awaySheet, keepAsTeams, teams, keepers, seatsNobody, played, keepersNamed, squad])
 
   /*
    * While a match is being played, "winner stays" has a side nobody knows yet
@@ -430,7 +462,16 @@ export function useMatchUp({
     !resolved.byHand &&
     (selected?.choice.kind === 'winner' ||
       (selected?.choice.kind === 'plan' && selected.choice.plan.kind !== 'repeat'))
-  const needs = follows ? resolved.needs : nothingOwed
+  /* A side with a shared goalkeeper in goal owes no goalkeeper. */
+  const needs = useMemo(
+    () =>
+      follows
+        ? resolved.needs.filter(
+            (need) => need.kind !== 'keeper' || pair.keeperPick[need.side] === undefined,
+          )
+        : nothingOwed,
+    [follows, resolved, pair.keeperPick],
+  )
   const notes = follows ? resolved.notes : nothingSaid
   const changes = follows && shown.home.kind === 'team' ? resolved.changes : nothingChanges
   const startable = follows ? resolved.startable : live === undefined
@@ -698,6 +739,23 @@ export function useMatchUp({
       setPlan({ ...without(plan, 'sides'), ...(sides ? { sides } : {}) })
     },
     pair,
+    /** The day's shared goalkeepers, and which keeps each goal of this match. */
+    keepers: { list: keepers, pick: pair.keeperPick },
+    /** The shared goalkeepers change goals, for this match only. */
+    swapKeepers() {
+      const { home, away } = pair.keeperPick
+      if (home === undefined && away === undefined) return
+      const listed = new Set(keepers)
+      const others = (plan.picks ?? []).filter((pick) => !listed.has(pick.playerId))
+      setPlan({
+        ...plan,
+        picks: [
+          ...others,
+          ...(away === undefined ? [] : [{ teamId: pair.home.id, playerId: away }]),
+          ...(home === undefined ? [] : [{ teamId: pair.away.id, playerId: home }]),
+        ],
+      })
+    },
     /**
      * Both sides as they are shown: while a match is being played one may be
      * "whoever wins", and the other may have places that wait for the losers.

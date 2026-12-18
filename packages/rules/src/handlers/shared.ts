@@ -407,6 +407,7 @@ export function mayPlay(ctx: Context, session: Session, playerIds: readonly Play
     if (team.sessionId !== session.id) continue
     for (const id of squadOf(team.lineup)) known.add(id)
   }
+  for (const id of session.keepers ?? []) known.add(id)
   if (playerIds.some((id) => !known.has(id))) refuse('invalid', 'Not a player of this session')
 }
 

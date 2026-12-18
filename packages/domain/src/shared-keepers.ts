@@ -43,7 +43,8 @@ function inGoal(match: Match, events: readonly MatchEvent[], side: Side): Player
  * it (a name that is not a shared goalkeeper, or named for both goals, is
  * not read). Then, with `staysWithTeam` (a pelada), a team that played the
  * last match keeps whoever kept its goal. Then whoever has waited longest,
- * with fewer games, then the list's order; the home goal first.
+ * with fewer games, then the list's order; the home goal first. A goal its
+ * team's own goalkeeper keeps (`covered`) gets one only when named or kept.
  */
 export function keepersFor(input: {
   keepers: readonly PlayerId[]
@@ -51,6 +52,7 @@ export function keepersFor(input: {
   played: KeeperHistory
   named?: KeeperPick | undefined
   staysWithTeam?: boolean
+  covered?: { home: boolean; away: boolean } | undefined
 }): KeeperPick {
   const { keepers, teams, played, named } = input
   const listed = new Set(keepers)
@@ -95,8 +97,10 @@ export function keepersFor(input: {
         (games.get(a.id) ?? 0) - (games.get(b.id) ?? 0) ||
         a.order - b.order,
     )
-  for (const side of ['home', 'away'] as const)
+  for (const side of ['home', 'away'] as const) {
+    if (input.covered?.[side] === true) continue
     give(side, waiting.find(({ id }) => !taken.has(id))?.id)
+  }
   return pick
 }
 
@@ -148,14 +152,22 @@ export function seatSharedKeepers<Sheet extends TeamSheet>(input: {
   played: KeeperHistory
   named?: KeeperPick | undefined
   staysWithTeam?: boolean
+  /** A goalkeeper of the team's own: one in its goal keeps it unless a shared one is named. */
+  ownKeeper?: ((id: PlayerId) => boolean) | undefined
 }): { home: Sheet; away: Sheet; pick: KeeperPick } {
-  const { home, away, keepers } = input
+  const { home, away, keepers, ownKeeper } = input
   if (keepers.length === 0) return { home, away, pick: {} }
+  const shared = new Set(keepers)
+  function covered(sheet: Sheet): boolean {
+    const id = sheet.lineup.slots[0] ?? null
+    return id !== null && !shared.has(id) && ownKeeper?.(id) === true
+  }
   const pick = keepersFor({
     keepers,
     teams: { home: home.id, away: away.id },
     played: input.played,
     named: input.named,
+    covered: { home: covered(home), away: covered(away) },
     ...(input.staysWithTeam === undefined ? {} : { staysWithTeam: input.staysWithTeam }),
   })
   return {
@@ -174,7 +186,9 @@ export function keepersOnTeams(
   return keepers.filter((id) => onTeams.has(id))
 }
 
-/** The shared goalkeepers as stored: none is no list at all. */
+const noKeepers: readonly PlayerId[] = []
+
+/** The shared goalkeepers as stored: none is no list at all, always the same empty one. */
 export function keepersOf(row: { keepers?: readonly PlayerId[] | undefined }): readonly PlayerId[] {
-  return row.keepers ?? []
+  return row.keepers ?? noKeepers
 }

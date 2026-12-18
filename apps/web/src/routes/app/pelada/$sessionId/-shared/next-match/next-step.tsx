@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { matchResultOf, sideStart, type Bonds, type MatchPlace } from '@repo/domain'
-import { RotateCcw, Settings, X } from 'lucide-react'
+import { ArrowLeftRight, RotateCcw, Settings, X } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -102,6 +102,18 @@ export function NextStep({
                 </p>
               ) : null}
             </div>
+            {!readOnly &&
+            (matchUp.keepers.pick.home !== undefined || matchUp.keepers.pick.away !== undefined) ? (
+              <IconButton
+                label={intl.formatMessage({ id: 'keepers.swap' })}
+                data-testid="next-swap-keepers"
+                onClick={() => {
+                  matchUp.swapKeepers()
+                }}
+              >
+                <ArrowLeftRight aria-hidden="true" />
+              </IconButton>
+            ) : null}
             {!readOnly && matchUp.touched ? (
               <IconButton
                 label={intl.formatMessage({ id: 'nextMatch.reset' })}

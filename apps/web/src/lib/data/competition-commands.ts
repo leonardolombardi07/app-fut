@@ -25,6 +25,7 @@ import {
   type Score,
   type Stage,
   type StageId,
+  type KeepersChange,
   type TeamChange,
   type TeamColours,
   type TeamSize,
@@ -44,7 +45,7 @@ import { saveDecider, type DeciderInput } from './commands'
 import { stamp } from './match-log'
 import { reportStale, send } from './send'
 import { puts, sendWaiting } from './send-waiting'
-import { boardTeam } from './team-commands'
+import { boardTeam, keepersChange } from './team-commands'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
 /*
@@ -161,9 +162,17 @@ export function competitionTeams(competitionId: CompetitionId): BoardTeam[] {
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 }
 
-function applyChanges(competitionId: CompetitionId, changes: readonly TeamChange[]) {
-  if (changes.length === 0) return Promise.resolve(true)
-  return send('changeCompetitionTeams', { competitionId, changes: [...changes] })
+function applyChanges(
+  competitionId: CompetitionId,
+  changes: readonly TeamChange[],
+  keepers?: KeepersChange,
+) {
+  if (changes.length === 0 && keepers === undefined) return Promise.resolve(true)
+  return send('changeCompetitionTeams', {
+    competitionId,
+    changes: [...changes],
+    ...(keepers === undefined ? {} : { keepers }),
+  })
 }
 
 /**
@@ -177,12 +186,16 @@ export async function editCompetitionTeams(input: {
   before: readonly BoardTeam[]
   after: readonly BoardTeam[]
   removed?: RemovedLabel
+  /** The championship's shared goalkeepers as seen and as they become; absent, they stay. */
+  keepers?: { before: readonly PlayerId[]; after: readonly PlayerId[] }
 }): Promise<boolean> {
   const { competitionId, removed } = input
   const changes = teamChanges(input.before.map(boardTeam), input.after.map(boardTeam))
-  if (!(await applyChanges(competitionId, changes))) return false
+  const keepers = input.keepers && keepersChange(input.keepers.before, input.keepers.after)
+  if (!(await applyChanges(competitionId, changes, keepers))) return false
   if (removed !== undefined) {
-    showRemoved(removed, () => applyChanges(competitionId, reverseChanges(changes)))
+    const back = keepers && { before: keepers.after, after: keepers.before }
+    showRemoved(removed, () => applyChanges(competitionId, reverseChanges(changes), back))
   }
   return true
 }

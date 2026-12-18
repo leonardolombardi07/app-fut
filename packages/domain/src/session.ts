@@ -480,6 +480,19 @@ export const TeamChange = z
   )
 export type TeamChange = z.infer<typeof TeamChange>
 
+/**
+ * The shared goalkeepers as they were and as they become, compare-and-set,
+ * beside a change of teams: moving someone between a team and the list is
+ * one write.
+ */
+export const KeepersChange = z.object({ before: SharedKeepers, after: SharedKeepers })
+export type KeepersChange = z.infer<typeof KeepersChange>
+
+/** Whether two lists of shared goalkeepers are the same, order included. */
+export function sameKeepers(a: readonly PlayerId[], b: readonly PlayerId[]): boolean {
+  return a.length === b.length && a.every((id, index) => b[index] === id)
+}
+
 /** The smallest set of changes between two boards: untouched teams are left out. */
 export function teamChanges(
   before: readonly BoardTeam[],

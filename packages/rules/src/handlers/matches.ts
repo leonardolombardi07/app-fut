@@ -257,7 +257,9 @@ function dayToStart(ctx: Context, session: Session): DayToStart {
 /** After a mix the session's teams follow the lineups; whoever joined leaves their old team. */
 function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: TeamSheet): void {
   const board = ctx.db.rows('teams').filter((team) => team.sessionId === session.id)
-  for (const team of teamsAfterMix(board, home, away, session.id)) ctx.db.put('teams', team)
+  for (const team of teamsAfterMix(board, home, away, session.id, session.keepers)) {
+    ctx.db.put('teams', team)
+  }
 }
 
 /** One match at a time per session. */
@@ -403,6 +405,7 @@ function sidesOf(ctx: Context, competition: Competition, match: Match) {
             match.id,
           ),
     named: match.context.kind === 'competition' ? match.context.keepers : undefined,
+    ownKeeper: (id) => ctx.db.get('players', id)?.position === 'goalkeeper',
   })
   return {
     home: sideOf(seated.home, competitionTeamOrdinal(competition, match.homeTeamId)),

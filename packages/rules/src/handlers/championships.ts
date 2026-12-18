@@ -13,6 +13,10 @@ import {
   type CompetitionId,
   competitionPlaces,
   competitionPlayers,
+  keepersOf,
+  keepersOnTeams,
+  registrationOpen,
+  sameKeepers,
   competitionPlayStarted,
   type CompetitionTeam,
   competitionTeamsProblem,
@@ -311,7 +315,7 @@ export const championshipsHandlers = {
       )
       if (input.add.some((id) => !members.has(id))) refuse('invalid', 'Not a player of this group')
     }
-    const rostered = new Set(competition.teams.flatMap(teamRoster))
+    const rostered = new Set([...competition.teams.flatMap(teamRoster), ...keepersOf(competition)])
     if (input.remove.some((id) => rostered.has(id))) {
       refuse('conflict', 'This player is on a team: they leave it first', { id: 'onTeam' })
     }
@@ -374,6 +378,22 @@ export const championshipsHandlers = {
     if (problem === 'closed')
       refuse('conflict', 'Registration is closed', { id: 'closed', subject: 'competition' })
     if (problem !== undefined) refuse('invalid', problem)
+    /* The shared goalkeepers change with the rosters, compare-and-set (architecture.md 18). */
+    const keepers = input.keepers
+    if (keepers && !sameKeepers(keepersOf(competition), keepers.before)) {
+      refuse('conflict', 'Someone changed the goalkeepers', { id: 'changed', subject: 'team' })
+    }
+    const listed = keepers ? keepers.after : keepersOf(competition)
+    if (keepersOnTeams(teams, listed).length > 0) {
+      refuse('invalid', 'A shared goalkeeper is on no roster')
+    }
+    /* A newcomer to the list is a newcomer to the championship: after registration closes, only who it already has. */
+    const signed = new Set(competitionPlayers(competition))
+    const newcomers = listed.filter((id) => !signed.has(id))
+    if (newcomers.length > 0 && !registrationOpen(competition, ctx.now)) {
+      refuse('conflict', 'Registration is closed', { id: 'closed', subject: 'competition' })
+    }
+    joining.push(...newcomers)
     if (competition.groupId !== undefined) {
       const members = new Set(
         membershipsOf(ctx.db)
@@ -382,8 +402,14 @@ export const championshipsHandlers = {
       )
       if (joining.some((id) => !members.has(id))) refuse('invalid', 'Not a player of this group')
     }
-    /* Whoever leaves a team stays signed up, waiting for another one. */
-    ctx.db.put('competitions', { ...competition, teams, players: competitionPlayers(competition) })
+    /* Whoever leaves a team or the goalkeepers stays signed up, waiting for another place. */
+    const next: Competition = { ...competition, teams, players: competitionPlayers(competition) }
+    if (keepers) {
+      next.players = [...new Set([...(next.players ?? []), ...keepers.after])]
+      if (keepers.after.length === 0) delete next.keepers
+      else next.keepers = [...keepers.after]
+    }
+    ctx.db.put('competitions', next)
   },
   scheduleCompetitionMatch(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
@@ -430,10 +456,17 @@ export const championshipsHandlers = {
         before.courtId !== after.courtId ||
         before.postponed !== after.postponed ||
         before.refereeId !== after.refereeId ||
-        !samePlan({ ...before, reinforcements: after.reinforcements }, before)
+        !samePlan({ ...before, reinforcements: after.reinforcements }, before) ||
+        !samePlan({ ...before, keepers: after.keepers }, before)
       if (moved && !edits.has('schedule'))
         refuse('conflict', 'This game was played', { id: 'over', subject: 'match' })
       planFits(ctx, competition, after)
+      /* A goalkeeper named for a goal is one of the shared ones; a stale name is only not read. */
+      const named = [after.keepers?.home, after.keepers?.away].filter((id) => id !== undefined)
+      const listed = new Set(keepersOf(competition))
+      if (!samePlan({ ...before, keepers: after.keepers }, before)) {
+        if (named.some((id) => !listed.has(id))) refuse('invalid', 'Not a shared goalkeeper')
+      }
       /* Only a new date is checked: a game kept where it was, or postponed, stays as it is. */
       if (after.scheduledAt !== null && after.scheduledAt !== before.scheduledAt) {
         gameDateFits(competition, after.scheduledAt)

@@ -35,6 +35,7 @@ import { PlayerMenu, PlayerPanelActions, type PlayerCommands } from './player-ac
 import { CardGhost, CardShadow, PlayerCard, type CardFacts } from './player-card'
 import { PlayerFacts } from './player-facts'
 import {
+  asSharedKeeper,
   cardSortLabels,
   inserted,
   moved,
@@ -99,7 +100,10 @@ export function TeamBoard({
   status,
   teamTips,
   shares = false,
+  keepers,
 }: {
+  /** The shared goalkeepers: present, a card's menu can make someone one. */
+  keepers?: readonly PlayerId[] | undefined
   /**
    * Whether someone may be in two teams at once: a pelada's board, where a
    * player may play for both sides. A championship's rosters never share.
@@ -344,6 +348,14 @@ export function TeamBoard({
       ? {
           share(pick, teamId) {
             const edit = sharedInto(teams, squad, pick, teamId)
+            if (edit) onEdit(edit)
+          },
+        }
+      : {}),
+    ...(onEdit && keepers
+      ? {
+          keeper(pick) {
+            const edit = asSharedKeeper(teams, squad, pick.playerId, keepers)
             if (edit) onEdit(edit)
           },
         }

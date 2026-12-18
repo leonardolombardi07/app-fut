@@ -346,7 +346,7 @@ export const commandDocs = {
   },
   changeTeams: {
     description:
-      "Adds, edits or removes (after null) a session's current teams, compare-and-set per team; all apply or none. Organizers only. Refused on a cancelled session, if a team changed meanwhile, or past the team limit. Use this, not drafts, for the real teams. New ids: id of each team added.",
+      "Adds, edits or removes (after null) a session's current teams, compare-and-set per team; all apply or none. Organizers only. Refused on a cancelled session, if a team changed meanwhile, or past the team limit. Use this, not drafts, for the real teams. keepers (before/after, compare-and-set) sets the day's shared goalkeepers, who are on no team. New ids: id of each team added.",
     destructive: true,
   },
   planNextMatch: {
@@ -719,7 +719,7 @@ export const commandDocs = {
   },
   changeCompetitionTeams: {
     description:
-      "Edits a championship's teams and rosters, compare-and-set per team: change a team, add one while entries are open, or delete one (after null) only before it has games, otherwise use issueRuling with a withdrawal. Organizers only. Refused if a team changed meanwhile or is the wrong size.",
+      "Edits a championship's teams and rosters, compare-and-set per team: change a team, add one while entries are open, or delete one (after null) only before it has games, otherwise use issueRuling with a withdrawal. Organizers only. Refused if a team changed meanwhile or is the wrong size. keepers (before/after, compare-and-set) sets the championship's shared goalkeepers, who are on no roster.",
     destructive: true,
   },
   scheduleCompetitionMatch: {
