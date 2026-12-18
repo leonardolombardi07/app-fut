@@ -43,6 +43,7 @@ import {
   asSharedKeeper,
   cardSortLabels,
   inserted,
+  keeperTraded,
   moved,
   notSharedKeeper,
   shared as sharedInto,
@@ -248,6 +249,10 @@ export function TeamBoard({
   const [pinnedId, setPinnedId] = useState<TeamId>()
   /* Columns folded to a rail, to see the others side by side. Also only a view. */
   const [folded, setFolded] = useState<ReadonlySet<ColumnKey>>(() => new Set())
+  /* A search or a filter on the board opens every column: what it finds is in sight. */
+  function isFolded(column: ColumnKey): boolean {
+    return matches === undefined && folded.has(column)
+  }
   function foldToggle(column: ColumnKey): void {
     const next = new Set(folded)
     if (next.has(column)) next.delete(column)
@@ -384,7 +389,7 @@ export function TeamBoard({
     if (!team) return undefined
     if (team.id !== pick.teamId && squadOf(team.lineup).includes(pick.playerId)) return undefined
     /* A folded team shows no cards: a card dropped on it goes last. */
-    if (folded.has(team.id)) {
+    if (isFolded(team.id)) {
       const all = cardsOf(team).filter((id) => id !== pick.playerId)
       return { kind: 'card', teamId: team.id, index: inSight(team.id, all).length }
     }
@@ -471,7 +476,10 @@ export function TeamBoard({
     ...(onEdit
       ? {
           move(pick, target) {
-            const edit = leaving(pick, moved(teams, squad, pick, target))
+            const edit =
+              keeperList && keeperIds.has(pick.playerId) && target.kind === 'player'
+                ? keeperTraded(teams, squad, pick, target.pick, keeperList)
+                : leaving(pick, moved(teams, squad, pick, target))
             if (edit) onEdit(edit)
           },
           reorder(pick, teamId, index) {
@@ -717,10 +725,10 @@ export function TeamBoard({
           One width always: the column never grows, shrinks or makes the
           teams jump while someone is dragged in or out of it.
         */}
-        {waiting.length === 0 && !editable ? null : folded.has(waitingColumn) ? (
+        {waiting.length === 0 && !editable ? null : isFolded(waitingColumn) ? (
           <Rail
             column={waitingColumn}
-            name={intl.formatMessage({ id: 'board.waiting' })}
+            name={intl.formatMessage({ id: 'board.waiting.count' }, { count: 0 })}
             mark={<Users aria-hidden="true" className="size-5" />}
             count={waiting.length}
             dropping={cardDrop?.teamId === null}
@@ -777,7 +785,7 @@ export function TeamBoard({
                 />
               )}
               <FoldButton
-                name={intl.formatMessage({ id: 'board.waiting' })}
+                name={intl.formatMessage({ id: 'board.waiting.count' }, { count: 0 })}
                 testId="board-waiting"
                 onFold={() => {
                   foldToggle(waitingColumn)
@@ -814,7 +822,7 @@ export function TeamBoard({
           </section>
         )}
 
-        {keepers === undefined || (keepers.list.length === 0 && !editable) ? null : folded.has(
+        {keepers === undefined || (keepers.list.length === 0 && !editable) ? null : isFolded(
             keepersColumn,
           ) ? (
           <Rail
@@ -895,7 +903,7 @@ export function TeamBoard({
                   id !== heldPick.playerId && relationOf(bonds, heldPick.playerId, id) === 'friend',
               ).length
             : 0
-          if (folded.has(team.id)) {
+          if (isFolded(team.id)) {
             return (
               <Fragment key={team.id}>
                 {teamDrop && otherTeamIds[teamDrop.index] === team.id ? columnShadow : null}

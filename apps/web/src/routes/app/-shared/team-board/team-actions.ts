@@ -61,6 +61,33 @@ export function asSharedKeeper(
   return { teams: next, keepers: [...keepers, playerId] }
 }
 
+/**
+ * A shared goalkeeper and someone on a team trade places: the goalkeeper
+ * takes theirs, and they take the goalkeeper's place in the list, off every
+ * team they were on, in one write.
+ */
+export function keeperTraded(
+  teams: BoardTeam[],
+  squad: Squad,
+  pick: BoardPick,
+  other: BoardPick,
+  keepers: readonly PlayerId[],
+): Edit | undefined {
+  const traded = moved(teams, squad, pick, { kind: 'player', pick: other })
+  if (!traded) return undefined
+  let next = traded.teams
+  for (const { id, lineup } of traded.teams) {
+    if (!squadOf(lineup).includes(other.playerId)) continue
+    next =
+      moved(next, squad, { playerId: other.playerId, teamId: id }, { kind: 'waiting' })?.teams ??
+      next
+  }
+  return {
+    teams: next,
+    keepers: keepers.map((id) => (id === pick.playerId ? other.playerId : id)),
+  }
+}
+
 /** A shared goalkeeper back among the people waiting. */
 export function notSharedKeeper(
   teams: BoardTeam[],
