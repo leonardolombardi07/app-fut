@@ -176,6 +176,12 @@
   --pitch-direction: to right;
 }
 
+/* A collapsed board column's name, read bottom to top along its narrow rail. */
+@utility text-sideways {
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+
 /*
  * `--spot-x`, `--spot-y`: 0 to 100 in the team's own frame. Upright the team
  * attacks up; flipped it attacks down; lying down (`flat:`) the upright one

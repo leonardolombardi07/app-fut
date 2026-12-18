@@ -123,6 +123,12 @@ export type RotationInput = {
   /** Finished matches of the session, oldest first. */
   played: readonly PlayedMatch[]
   playersPerTeam: TeamSize
+  /**
+   * Both goals are kept by the day's shared goalkeepers (two or more), who are not among
+   * `players` (architecture.md 18, "Shared goalkeepers"): a side fills one
+   * place fewer, never looks for a goalkeeper, and leaves its goal for them.
+   */
+  goalKept?: boolean
   /** How the day usually decides its next match (`rotationRulesOf`). */
   rules: RotationRules
   balance?: Pick<BalancerInput, 'keepApart' | 'prefer'>
@@ -241,6 +247,9 @@ export function proposeNextMatches(
 
 function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | undefined {
   const { played, playersPerTeam, teams, rules } = input
+  /* A goal kept by a shared goalkeeper is a place nobody here takes. */
+  const goal = input.goalKept === true ? 1 : 0
+  const perSide = playersPerTeam - goal
   /* The criteria of this one match, when someone said them; else the day's. */
   const leaves = overrides.leaves ?? rules.leaves
   const enters = overrides.enters ?? rules.enters
@@ -407,7 +416,7 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     const result = [...chosen]
     if (result.length >= size) return result
     const free = from.filter((id) => !result.includes(id))
-    if (!result.some(isKeeper)) {
+    if (goal === 0 && !result.some(isKeeper)) {
       const keeper = free.find(isKeeper)
       if (keeper !== undefined) result.push(keeper)
     }
@@ -490,10 +499,10 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     }
     const named = pickedFor(teamId).filter(free)
     const theirs = own.filter((id) => free(id) && !named.includes(id))
-    if (named.length + theirs.length > size) {
+    if (named.length + theirs.length > size - goal) {
       return seat(lineupFor(theirs, size, from), named, teamId)
     }
-    const members = topUp([...named, ...theirs], auto.filter(free), size)
+    const members = topUp([...named, ...theirs], auto.filter(free), size - goal)
     return { lineup: lineupFor(members, size, from), queued: [] }
   }
 
@@ -561,12 +570,12 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
       const { lineup } = sides[side]
       if (queued[side].length > 0) needs.push({ kind: 'leaves', side, count: queued[side].length })
       if (squadOf(lineup).length === 0) continue
-      const open = lineup.slots.filter((id) => id === null).length
+      const open = Math.max(0, lineup.slots.filter((id) => id === null).length - goal)
       if (open > 0 && queued[side].length === 0 && spare.length > 0) {
         needs.push({ kind: 'enters', side, count: Math.min(open, spare.length) })
       }
       const inGoal = lineup.slots[0] ?? null
-      if (inGoal === null || !isKeeper(inGoal)) {
+      if (goal === 0 && (inGoal === null || !isKeeper(inGoal))) {
         const other = sides[side === 'home' ? 'away' : 'home'].lineup
         const elsewhere = new Set(squadOf(other))
         if (everyone.some((id) => isKeeper(id) && !elsewhere.has(id))) {
@@ -619,7 +628,7 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
       outsideTeamId !== lastHome?.id &&
       outsideTeamId !== lastAway?.id
     ) {
-      const own = line.filter((id) => !hasTeam(id) && !busy.has(id)).slice(0, playersPerTeam)
+      const own = line.filter((id) => !hasTeam(id) && !busy.has(id)).slice(0, perSide)
       if (own.length >= outsideTeamNeeds(playersPerTeam)) {
         list.push({
           team: {
@@ -669,7 +678,7 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     const reserved = new Set([...theirs].filter((id) => !kept.includes(id)))
     const named = pickedFor(staying.id).filter((id) => !kept.includes(id))
     /* Its free places first: whoever was named, then whoever comes in without being asked. */
-    const open = base.slots.filter((id) => id === null).length
+    const open = Math.max(0, base.slots.filter((id) => id === null).length - goal)
     const theirOwn = new Set(squadOf(outgoing.lineup))
     const filled = topUp(
       [...kept, ...named],
@@ -792,8 +801,8 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
         { home: home.queued, away: away.queued },
       )
     }
-    if (waiting.length < playersPerTeam * 2) return undefined
-    return balanced({ kind: 'bothOut' }, waiting.slice(0, playersPerTeam * 2))
+    if (waiting.length < perSide * 2) return undefined
+    return balanced({ kind: 'bothOut' }, waiting.slice(0, perSide * 2))
   }
 
   function balanced(plan: NextPlan, ids: readonly PlayerId[]): NextMatch | undefined {
@@ -808,7 +817,7 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     })
     const [first, second] = result.teams
     if (!first || !second) return undefined
-    const size = Math.max(2, Math.min(playersPerTeam, Math.ceil(ids.length / 2)))
+    const size = Math.max(2, Math.min(playersPerTeam, Math.ceil(ids.length / 2) + goal))
     return proposal(
       plan,
       { ...lastSides.home, lineup: arrangeLineup(known(first.playerIds), size) },
@@ -821,11 +830,11 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     /* Nobody waited, everybody was in a squad: mix the benches in too. */
     if (waiting.length === 0) return balanced({ kind: 'remix' }, justPlayed)
     const everybody = [...waiting, ...justPlayed]
-    const keepers = everybody.filter(isKeeper).slice(0, 2)
+    const keepers = goal === 1 ? [] : everybody.filter(isKeeper).slice(0, 2)
     const field = everybody.filter((id) => !keepers.includes(id))
     return balanced({ kind: 'remix' }, [
       ...keepers,
-      ...field.slice(0, playersPerTeam * 2 - keepers.length),
+      ...field.slice(0, perSide * 2 - keepers.length),
     ])
   }
 
@@ -1173,6 +1182,7 @@ function resolveByRules(
     played,
     playersPerTeam: input.playersPerTeam,
     rules: input.rules,
+    ...(input.goalKept === undefined ? {} : { goalKept: input.goalKept }),
     ...(input.balance === undefined ? {} : { balance: input.balance }),
     ...(outsideTeamId === undefined ? {} : { outsideTeamId }),
   }

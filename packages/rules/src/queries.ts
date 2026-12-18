@@ -1277,9 +1277,11 @@ const resolvers: { [Name in OwnQueryName]: Resolver<Name> } = {
     for (const competition of ctx.rows('competitions')) {
       if (competition.status !== 'running') continue
       if (competition.groupId === undefined || !groups.has(competition.groupId)) continue
+      /* A shared goalkeeper plays for every team (architecture.md 18). */
+      const everyTeam = (competition.keepers ?? []).some((playerId) => mine.has(playerId))
       const teamIds = new Set(
         competition.teams
-          .filter((team) => teamRoster(team).some((playerId) => mine.has(playerId)))
+          .filter((team) => everyTeam || teamRoster(team).some((playerId) => mine.has(playerId)))
           .map((team) => team.id),
       )
       if (teamIds.size > 0) sides.set(competition.id, { groupId: competition.groupId, teamIds })

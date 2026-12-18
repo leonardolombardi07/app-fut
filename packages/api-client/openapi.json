@@ -11884,7 +11884,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Adds, edits or removes (after null) a session's current teams, compare-and-set per team; all apply or none. Organizers only. Refused on a cancelled session, if a team changed meanwhile, or past the team limit. Use this, not drafts, for the real teams. New ids: id of each team added.",
+        "description": "Adds, edits or removes (after null) a session's current teams, compare-and-set per team; all apply or none. Organizers only. Refused on a cancelled session, if a team changed meanwhile, or past the team limit. Use this, not drafts, for the real teams. keepers (before/after, compare-and-set) sets the day's shared goalkeepers, who are on no team. New ids: id of each team added.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
@@ -11926,7 +11926,6 @@
                         "minLength": 1
                       },
                       "changes": {
-                        "minItems": 1,
                         "maxItems": 16,
                         "type": "array",
                         "items": {
@@ -12511,6 +12510,31 @@
                             "after"
                           ]
                         }
+                      },
+                      "keepers": {
+                        "type": "object",
+                        "properties": {
+                          "before": {
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "after": {
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        },
+                        "required": [
+                          "before",
+                          "after"
+                        ]
                       }
                     },
                     "required": [
@@ -28293,7 +28317,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Edits a championship's teams and rosters, compare-and-set per team: change a team, add one while entries are open, or delete one (after null) only before it has games, otherwise use issueRuling with a withdrawal. Organizers only. Refused if a team changed meanwhile or is the wrong size.",
+        "description": "Edits a championship's teams and rosters, compare-and-set per team: change a team, add one while entries are open, or delete one (after null) only before it has games, otherwise use issueRuling with a withdrawal. Organizers only. Refused if a team changed meanwhile or is the wrong size. keepers (before/after, compare-and-set) sets the championship's shared goalkeepers, who are on no roster.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
@@ -28335,7 +28359,6 @@
                         "minLength": 1
                       },
                       "changes": {
-                        "minItems": 1,
                         "maxItems": 64,
                         "type": "array",
                         "items": {
@@ -28920,6 +28943,31 @@
                             "after"
                           ]
                         }
+                      },
+                      "keepers": {
+                        "type": "object",
+                        "properties": {
+                          "before": {
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "after": {
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        },
+                        "required": [
+                          "before",
+                          "after"
+                        ]
                       }
                     },
                     "required": [

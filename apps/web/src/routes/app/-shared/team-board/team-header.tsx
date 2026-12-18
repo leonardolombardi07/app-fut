@@ -1,9 +1,9 @@
 import { formationText, squadOf, type BoardTeam, type GroupId, type PlayerId } from '@repo/domain'
-import { LayoutPanelTop, ListFilter, Pin, PinOff } from 'lucide-react'
+import { ChevronsLeft, LayoutPanelTop, ListFilter, Pin, PinOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
-import { Menu } from '@/components/ui/menu'
+import { Menu, MenuItem } from '@/components/ui/menu'
 import { Popover } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { TeamPaint } from '@/components/ui/team-paint'
@@ -288,7 +288,10 @@ export function TeamHeader({
   bench,
   status,
   tips,
+  onFold,
 }: {
+  /** Folds the column to a rail. */
+  onFold?: (() => void) | undefined
   /** What the team is doing now, said first under its name. */
   status?: ReactNode
   /** The team's own suggestions, opened from its head. */
@@ -313,8 +316,12 @@ export function TeamHeader({
   const intl = useIntl()
   const { lineup } = team
   const { unknown } = levelOf(lineup, squad)
-  const free = lineup.slots.filter((id) => id === null).length
+  /* A goal left for the shared goalkeepers is not a place to fill. */
+  const free =
+    lineup.slots.filter((id) => id === null).length -
+    (squad.goalKept === true && lineup.slots[0] === null ? 1 : 0)
   const keeperless =
+    squad.goalKept !== true &&
     squadOf(lineup).length > 0 &&
     !squadOf(lineup).some((id) => squad.byId.get(id)?.position === 'goalkeeper')
   const openLabel = intl.formatMessage({ id: 'board.team.open' }, { team: teamName(team) })
@@ -372,6 +379,7 @@ export function TeamHeader({
               onDuplicate={onDuplicate}
               sortable
               filter={{ value: filter, onChange: onFilter }}
+              onFold={onFold}
             />
           ) : (
             /* Who only looks has no team menu, but may still narrow a column. */
@@ -394,6 +402,11 @@ export function TeamHeader({
                 onChange={onFilter}
                 testId={`team-filter-${team.id}`}
               />
+              {onFold ? (
+                <MenuItem icon={<ChevronsLeft />} testId={`team-fold-${team.id}`} onSelect={onFold}>
+                  <FormattedMessage id="board.column.fold" />
+                </MenuItem>
+              ) : null}
             </Menu>
           )}
         </span>

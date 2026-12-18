@@ -221,7 +221,9 @@ export function suggestionsFor(input: {
     }
   }
   const keeperless = playing.filter(
-    (team) => !squadOf(team.lineup).some((id) => squad.byId.get(id)?.position === 'goalkeeper'),
+    (team) =>
+      squad.goalKept !== true &&
+      !squadOf(team.lineup).some((id) => squad.byId.get(id)?.position === 'goalkeeper'),
   )
   if (keeperless.length > 0) list.push({ kind: 'keeper', severity: 'info', teams: keeperless })
 

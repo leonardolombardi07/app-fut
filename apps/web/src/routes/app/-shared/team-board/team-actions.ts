@@ -22,6 +22,8 @@ import {
   type TeamColours,
   type TeamSheet,
   givenName,
+  maxSharedKeepers,
+  squadOf,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { type IntlShape } from 'react-intl'
@@ -36,6 +38,63 @@ export type Edit<Team extends TeamSheet = BoardTeam> = {
   teams: Team[]
   /** Set when the edit deletes or empties a team: its toast offers to put it back. */
   removed?: RemovedLabel
+  /** The shared goalkeepers as they become, with the teams in one write. Absent: they stay. */
+  keepers?: readonly PlayerId[]
+}
+
+/**
+ * Someone made a shared goalkeeper: off every team they were on, at the end
+ * of the list (architecture.md 18, "Shared goalkeepers").
+ */
+export function asSharedKeeper(
+  teams: BoardTeam[],
+  squad: Squad,
+  playerId: PlayerId,
+  keepers: readonly PlayerId[],
+): Edit | undefined {
+  if (keepers.includes(playerId) || keepers.length >= maxSharedKeepers) return undefined
+  let next = teams
+  for (const team of teams) {
+    if (!squadOf(team.lineup).includes(playerId)) continue
+    next = moved(next, squad, { playerId, teamId: team.id }, { kind: 'waiting' })?.teams ?? next
+  }
+  return { teams: next, keepers: [...keepers, playerId] }
+}
+
+/**
+ * A shared goalkeeper and someone on a team trade places: the goalkeeper
+ * takes theirs, and they take the goalkeeper's place in the list, off every
+ * team they were on, in one write.
+ */
+export function keeperTraded(
+  teams: BoardTeam[],
+  squad: Squad,
+  pick: BoardPick,
+  other: BoardPick,
+  keepers: readonly PlayerId[],
+): Edit | undefined {
+  const traded = moved(teams, squad, pick, { kind: 'player', pick: other })
+  if (!traded) return undefined
+  let next = traded.teams
+  for (const { id, lineup } of traded.teams) {
+    if (!squadOf(lineup).includes(other.playerId)) continue
+    next =
+      moved(next, squad, { playerId: other.playerId, teamId: id }, { kind: 'waiting' })?.teams ??
+      next
+  }
+  return {
+    teams: next,
+    keepers: keepers.map((id) => (id === pick.playerId ? other.playerId : id)),
+  }
+}
+
+/** A shared goalkeeper back among the people waiting. */
+export function notSharedKeeper(
+  teams: BoardTeam[],
+  playerId: PlayerId,
+  keepers: readonly PlayerId[],
+): Edit {
+  return { teams, keepers: keepers.filter((id) => id !== playerId) }
 }
 
 /** Whether they keep goal, and where they play: what picks their place in a team they join. */

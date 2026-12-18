@@ -45,6 +45,8 @@ import { TeamShape } from './team-shape'
 import { WaitingDock, WaitingDockItem } from './waiting-dock'
 import { setWaitingLayout, useWaitingLayout } from './waiting-layout'
 import { useTeamName } from '@/lib/team-label'
+import { Faces } from '../stats/faces'
+import { type BoardKeepers } from '../team-board/team-board'
 import { PositionAbbreviation, RoleAbbreviation } from '../position-abbreviation'
 
 const dropButton =
@@ -141,6 +143,7 @@ export function LineupEditor<Team extends TeamSheet>({
   contentClass,
   dock = false,
   floating,
+  goalKeepers,
 }: {
   teams: Team[]
   /** Show only this team. The others still say who is not waiting. */
@@ -180,6 +183,8 @@ export function LineupEditor<Team extends TeamSheet>({
   dock?: boolean
   /** Floats over the editor's foot on a phone; out of the way while a selection's bar is there. */
   floating?: ReactNode
+  /** The shared goalkeepers: while they keep both goals (`squad.goalKept`), an empty goal shows them. */
+  goalKeepers?: BoardKeepers | undefined
 }) {
   const intl = useIntl()
   const called = useTeamName()
@@ -198,6 +203,16 @@ export function LineupEditor<Team extends TeamSheet>({
   const lens = shownLens ?? ownLens
   const read = useLens(lens, squad, form)
   const editable = onEdit !== undefined
+  const keeperFaces = useMemo(
+    () =>
+      new Map(
+        (goalKeepers?.list ?? []).flatMap((id) => {
+          const person = squad.byId.get(id)
+          return person ? [[id, person.player] as const] : []
+        }),
+      ),
+    [goalKeepers?.list, squad.byId],
+  )
   const focused = focusId !== undefined
   const shown = focused
     ? teams.filter((team) => team.id === focusId)
@@ -423,6 +438,53 @@ export function LineupEditor<Team extends TeamSheet>({
       chosen ? 'animate-pulse border-solid' : 'border-dashed',
       over === key || picked || chosen ? 'border-on-pitch' : 'border-pitch-line',
     )
+    /* The goal a shared goalkeeper takes each match: who they are, in place of the role. */
+    const sharedGoal =
+      index === 0 && squad.goalKept === true && goalKeepers !== undefined
+        ? goalKeepers
+        : undefined
+    if (sharedGoal) {
+      const caption = (
+        <>
+          <span
+            className={cn(
+              'flex size-13 items-center justify-center rounded-full border-2',
+              chosen ? 'animate-pulse border-solid' : 'border-dashed',
+              over === key || picked || chosen ? 'border-on-pitch' : 'border-pitch-line',
+            )}
+          >
+            <Faces ids={sharedGoal.list} players={keeperFaces} />
+          </span>
+          <span className="max-w-20 text-center text-xs leading-tight font-semibold">
+            <FormattedMessage id={`keepers.title.${sharedGoal.of}`} />
+          </span>
+          <span className="sr-only">
+            {space}
+            <FormattedMessage id="board.place.free" values={{ team: called(team) }} />
+          </span>
+        </>
+      )
+      const goalClass = 'flex flex-col items-center gap-1 rounded-xl'
+      return picked || editable ? (
+        <button
+          type="button"
+          data-drop={key}
+          aria-pressed={picked ? undefined : chosen}
+          data-testid={`place-${team.id}-${index}`}
+          className={goalClass}
+          onClick={() => {
+            if (picked) apply(picked, key)
+            else setTappedPlace(chosen ? undefined : { teamId: team.id, index })
+          }}
+        >
+          {caption}
+        </button>
+      ) : (
+        <span data-testid={`shared-goal-${team.id}`} className={goalClass}>
+          {caption}
+        </span>
+      )
+    }
     const label = (
       <>
         {editable ? (

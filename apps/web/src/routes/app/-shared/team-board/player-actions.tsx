@@ -14,6 +14,7 @@ import {
   ArrowDown,
   ArrowRightLeft,
   ArrowUp,
+  Hand,
   HeartHandshake,
   User,
   UserMinus,
@@ -41,6 +42,10 @@ export type PlayerCommands = {
   /** What dropping between two cards does. */
   reorder?: (pick: BoardPick, teamId: TeamId, index: number) => void
   share?: (pick: BoardPick, teamId: TeamId) => void
+  /** One of the goalkeepers of every team, off their own (architecture.md 18). */
+  keeper?: (pick: BoardPick) => void
+  /** A shared goalkeeper back among the people waiting: the card is in their column. */
+  unkeep?: (pick: BoardPick) => void
   /** They did not come. */
   absent?: (pick: BoardPick) => void
   ties?: (pick: BoardPick) => void
@@ -62,7 +67,7 @@ export function PlayerMenu({
   /** Choosing who to trade with needs a list: the panel has it. */
   onTrade: () => void
 }) {
-  const { groupId, sessionId, teams, move, reorder, share, absent, ties } = commands
+  const { groupId, sessionId, teams, move, reorder, share, keeper, unkeep, absent, ties } = commands
   const peek = usePeek()
   const teamName = useTeamName()
   const open = destinations(teams, pick)
@@ -206,6 +211,28 @@ export function PlayerMenu({
           <FormattedMessage id="board.leaveTeam" />
         </MenuItem>
       ) : null}
+      {keeper ? (
+        <MenuItem
+          icon={<Hand />}
+          testId="menu-shared-keeper"
+          onSelect={() => {
+            keeper(pick)
+          }}
+        >
+          <FormattedMessage id="board.sharedKeeper" />
+        </MenuItem>
+      ) : null}
+      {unkeep ? (
+        <MenuItem
+          icon={<UserMinus />}
+          testId="menu-not-shared-keeper"
+          onSelect={() => {
+            unkeep(pick)
+          }}
+        >
+          <FormattedMessage id="board.notSharedKeeper" />
+        </MenuItem>
+      ) : null}
       {absent && person.available ? (
         <MenuItem
           icon={<UserX />}
@@ -238,7 +265,7 @@ export function PlayerPanelActions({
   const intl = useIntl()
   const teamName = useTeamName()
   const peek = usePeek()
-  const { groupId, sessionId, teams, move, share, ties } = commands
+  const { groupId, sessionId, teams, move, share, keeper, unkeep, ties } = commands
   const own = teams.find((team) => team.id === pick.teamId)
   const inSquad = own ? squadOf(own.lineup) : []
   const others = teams.flatMap((team) =>
@@ -305,6 +332,30 @@ export function PlayerPanelActions({
               }}
             >
               <FormattedMessage id="board.move.waiting" />
+            </Button>
+          ) : null}
+          {keeper ? (
+            <Button
+              variant="secondary"
+              data-testid="selection-shared-keeper"
+              onClick={() => {
+                keeper(pick)
+                onDone()
+              }}
+            >
+              <FormattedMessage id="board.sharedKeeper" />
+            </Button>
+          ) : null}
+          {unkeep ? (
+            <Button
+              variant="secondary"
+              data-testid="selection-not-shared-keeper"
+              onClick={() => {
+                unkeep(pick)
+                onDone()
+              }}
+            >
+              <FormattedMessage id="board.notSharedKeeper" />
             </Button>
           ) : null}
           {others.length === 0 ? null : (

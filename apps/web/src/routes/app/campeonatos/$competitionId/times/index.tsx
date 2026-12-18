@@ -197,6 +197,7 @@ function Teams({
             waitingOrderLabel="board.waiting.order.signedUp"
             fill
             floatingActions
+            keepers={{ of: 'competition', list: data.keepers }}
             lead={draftsEntry}
             help={
               editable ? (

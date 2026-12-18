@@ -1,4 +1,4 @@
-import { teamSetups, type PlayerId } from '@repo/domain'
+import { keepersOf, teamSetups, type PlayerId } from '@repo/domain'
 import { useMemo, type ReactNode } from 'react'
 import { editTeams, markPresence } from '@/lib/data'
 import { BoardEditor } from '../../../../-shared/team-editor/board-editor'
@@ -9,6 +9,7 @@ import { useBoardAdding } from './board-adding'
 import { DayBoard, type DaySlots } from './day-board'
 import { useParticipants } from './participants'
 import { TeamNamesProvider } from '../../../../-shared/team-names'
+import { withoutKeepers } from '../../../../-shared/use-squad'
 
 /** A pelada day's teams on the shared board, with the day's attendance behind the people waiting. */
 export function TeamEditor({
@@ -30,7 +31,10 @@ export function TeamEditor({
   /** On court: what follows having teams. */
   next?: { label: ReactNode; onNext: () => void }
 }) {
-  const { session, squad, bonds, form, play, roster, can } = day
+  const { session, bonds, form, play, roster, can } = day
+  const keepers = keepersOf(session)
+  /* The day's shared goalkeepers are on no team, so they never wait for one. */
+  const squad = useMemo(() => withoutKeepers(day.squad, keepers), [day.squad, keepers])
   const participants = useParticipants(session.id)
   const setups = useMemo(
     () => teamSetups(squad.pool.length, session.playersPerTeam),
@@ -53,6 +57,7 @@ export function TeamEditor({
       before: saved,
       after: edit.teams,
       ...(edit.removed === undefined ? {} : { removed: edit.removed }),
+      ...(edit.keepers === undefined ? {} : { keepers: { before: keepers, after: edit.keepers } }),
     })
   }
 
@@ -80,6 +85,7 @@ export function TeamEditor({
         commit={commit}
         mayAddTeams
         generates
+        keepers={{ of: 'session', list: keepers }}
         adding={adding}
         onParticipants={participants.open}
         onAbsent={markAbsent}

@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { matchResultOf, sideStart, type Bonds, type MatchPlace } from '@repo/domain'
-import { RotateCcw, Settings, X } from 'lucide-react'
+import { keepersOf, matchResultOf, sideStart, type Bonds, type MatchPlace } from '@repo/domain'
+import { ArrowLeftRight, RotateCcw, Settings, X } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,7 @@ import { scoreText, space } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { buzz } from '../../../../-shared/match/buzz'
 import { peekOver } from '../../../../-shared/peek-over'
-import { type Squad } from '../../../../-shared/use-squad'
+import { withoutKeepers, type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from '../match-up/use-match-up'
 import { type SettingsSection } from '../settings/settings-section'
 import { StartLabel } from './start-label'
@@ -67,6 +67,8 @@ export function NextStep({
   const [settings, setSettings] = useState<SettingsSection>()
   const [starting, setStarting] = useState(false)
   const title = intl.formatMessage({ id: 'nextMatch.title' })
+  /* The shared goalkeepers are seated by the match-up, never offered for a place. */
+  const people = withoutKeepers(squad, keepersOf(session))
 
   const home = last && sideStart(last.match, last.events, 'home')
   const away = last && sideStart(last.match, last.events, 'away')
@@ -102,6 +104,18 @@ export function NextStep({
                 </p>
               ) : null}
             </div>
+            {!readOnly &&
+            (matchUp.keepers.pick.home !== undefined || matchUp.keepers.pick.away !== undefined) ? (
+              <IconButton
+                label={intl.formatMessage({ id: 'keepers.swap' })}
+                data-testid="next-swap-keepers"
+                onClick={() => {
+                  matchUp.swapKeepers()
+                }}
+              >
+                <ArrowLeftRight aria-hidden="true" />
+              </IconButton>
+            ) : null}
             {!readOnly && matchUp.touched ? (
               <IconButton
                 label={intl.formatMessage({ id: 'nextMatch.reset' })}
@@ -138,7 +152,7 @@ export function NextStep({
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
             <div className="@container mx-auto w-full max-w-7xl">
-              <StepBlocks matchUp={matchUp} squad={squad} bonds={bonds} readOnly={readOnly} />
+              <StepBlocks matchUp={matchUp} squad={people} bonds={bonds} readOnly={readOnly} />
             </div>
           </div>
           {readOnly ? null : (

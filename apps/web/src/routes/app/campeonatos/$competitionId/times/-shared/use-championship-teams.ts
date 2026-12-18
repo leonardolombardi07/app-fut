@@ -1,4 +1,4 @@
-import { competitionPlayers, type BoardTeam, type GroupId } from '@repo/domain'
+import { competitionPlayers, keepersOf, type BoardTeam, type GroupId } from '@repo/domain'
 import { useMemo } from 'react'
 import {
   competitionTeams,
@@ -27,13 +27,21 @@ export function useChampionshipTeams(
   const { can } = useStanding(groupId, viewer.playerId)
   const form = useGroupForm(groupId)
   const groupSquad = useGroupSquad(groupId, form)
-  /* Only who was signed up waits for a team, in the order they signed up: never the whole group. */
+  const keepers = keepersOf(competition)
+  /*
+   * Only who was signed up waits for a team, in the order they signed up: never the whole group.
+   * The shared goalkeepers are on no team, so they never wait for one.
+   */
   const squad = useMemo((): Squad => {
+    const shared = new Set(competition.keepers ?? [])
     const pool = competitionPlayers(competition).flatMap((id) => {
       const person = groupSquad.byId.get(id)
-      return person?.available === true ? [person] : []
+      return person?.available === true && !shared.has(id) ? [person] : []
     })
-    return { byId: groupSquad.byId, pool, poolIds: pool.map((person) => person.id) }
+    const poolIds = pool.map((person) => person.id)
+    return shared.size < 2
+      ? { byId: groupSquad.byId, pool, poolIds }
+      : { byId: groupSquad.byId, pool, poolIds, goalKept: true }
   }, [groupSquad, competition])
   const bonds = useGroupBonds(groupId, can('ties.view'))
   const teams = useMemo(
@@ -51,10 +59,11 @@ export function useChampionshipTeams(
       before: competitionTeams(competition.id),
       after: edit.teams,
       ...(edit.removed === undefined ? {} : { removed: edit.removed }),
+      ...(edit.keepers === undefined ? {} : { keepers: { before: keepers, after: edit.keepers } }),
     })
   }
 
-  return { competition, groupId, place, can, form, squad, bonds, teams, editable, commit }
+  return { competition, groupId, place, can, form, squad, bonds, teams, keepers, editable, commit }
 }
 
 export type ChampionshipTeams = ReturnType<typeof useChampionshipTeams>

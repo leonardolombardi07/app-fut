@@ -30,6 +30,8 @@ export type Squad = {
   /** In the order they confirmed: the last ones wait first. */
   pool: readonly SquadPlayer[]
   poolIds: readonly PlayerId[]
+  /** Both goals of every match are kept by shared goalkeepers (`withoutKeepers`, two or more): a team needs none of its own. */
+  goalKept?: true
 }
 
 const unrated: Attributes = {}
@@ -98,4 +100,19 @@ export function useGroupSquad(groupId: GroupId, insights: Pick<GroupForm, 'ratin
       .sort((a, b) => a.name.localeCompare(b.name))
     return { byId, pool, poolIds: pool.map((person) => person.id) }
   }, [players, memberships, insights.ratings])
+}
+
+/**
+ * A squad whose shared goalkeepers wait for no team and are dealt to none
+ * (architecture.md 18, "Shared goalkeepers"); their names stay known.
+ */
+export function withoutKeepers(squad: Squad, keepers: readonly PlayerId[]): Squad {
+  if (keepers.length === 0) return squad
+  const shared = new Set(keepers)
+  const pool = squad.pool.filter((person) => !shared.has(person.id))
+  const poolIds = pool.map((person) => person.id)
+  /* One alone keeps one goal: the other side still needs a goalkeeper of its own. */
+  return keepers.length < 2
+    ? { byId: squad.byId, pool, poolIds }
+    : { byId: squad.byId, pool, poolIds, goalKept: true }
 }
