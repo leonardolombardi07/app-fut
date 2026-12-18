@@ -112,7 +112,24 @@ if (championships.length === 0) {
   process.exit(1)
 }
 
-async function member() {
+/*
+ * The member comes in by a link the organizer opens for this run: the
+ * fixture's own links close on a date, and the run would start failing on
+ * that day whatever the candidate is (2026-12-18).
+ */
+async function openInvite(organizer, groupId) {
+  const opened = await call(
+    '/api/v1/commands/createInvite',
+    {
+      commandId: 'c2720000-0000-4000-9000-000000000005',
+      input: { inviteId: 'rehearsal-game-pages', groupId, requires: 'nothing' },
+    },
+    organizer,
+  )
+  return say(`the organizer opens a link to ${groupId}`, opened)
+}
+
+async function member(organizer) {
   const cookie = await signIn('game-pages@rehearsal.test')
   if (cookie === undefined) return undefined
   const state = JSON.parse((await call('/api/account/state', undefined, cookie, 'GET')).text)
@@ -130,12 +147,13 @@ async function member() {
   ) {
     return undefined
   }
+  if (organizer === undefined || !(await openInvite(organizer, groupId))) return undefined
   const joined = await call(
     '/api/v1/commands/joinByInvite',
     {
       commandId: 'c2720000-0000-4000-9000-000000000001',
       input: {
-        inviteId: 'quinta-aterro',
+        inviteId: 'rehearsal-game-pages',
         playerId: 'c2720000-0000-4000-9000-000000000002',
         membershipId: 'c2720000-0000-4000-9000-000000000003',
         attendanceId: 'c2720000-0000-4000-9000-000000000004',
@@ -223,7 +241,7 @@ const kept =
     : undefined
 const organizer = kept ?? (await signIn('organizer@rehearsal.test'))
 if (organizer !== undefined) await walk('the organizer', organizer)
-const plain = await member()
+const plain = await member(organizer)
 if (plain !== undefined) await walk('a member', plain)
 
 if (longest <= 100) {
