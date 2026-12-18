@@ -6,14 +6,15 @@ import {
   ArrowRight,
   ArrowUpAZ,
   ArrowUpNarrowWide,
+  ChevronsLeft,
+  Columns2,
   Copy,
   Ellipsis,
   Image as ImageIcon,
-  Palette,
   LayoutPanelTop,
+  Palette,
   Shield,
   Swords,
-  Columns2,
   Trash2,
   UserMinus,
   type LucideIcon,
@@ -64,7 +65,10 @@ export function TeamMenu({
   sortable,
   filter,
   tone = 'default',
+  onFold,
 }: {
+  /** Folds the team's column to a rail: on the board only. */
+  onFold?: (() => void) | undefined
   team: BoardTeam
   /** In board order. */
   teams: BoardTeam[]
@@ -117,6 +121,11 @@ export function TeamMenu({
               <FormattedMessage id="board.team.view" />
             </MenuLink>
           )}
+          {onFold ? (
+            <MenuItem icon={<ChevronsLeft />} testId={`team-fold-${team.id}`} onSelect={onFold}>
+              <FormattedMessage id="board.column.fold" />
+            </MenuItem>
+          ) : null}
           <MenuItem
             icon={<ArrowLeft />}
             testId="team-left"

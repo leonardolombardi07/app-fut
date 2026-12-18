@@ -11,6 +11,11 @@ export const teams = {
   'board.moveTo': 'Mover para',
   'board.shareTo': 'Também em',
   'board.sharedKeeper': 'Goleiro de todos os times',
+  'board.notSharedKeeper': 'Tirar dos goleiros',
+  'board.keepers.count': '{count, plural, =0 {Goleiros} one {# goleiro} other {# goleiros}}',
+  'board.column.collapse': 'Recolher {name}',
+  'board.column.fold': 'Recolher coluna',
+  'board.column.expand': 'Abrir {name}',
   'keepers.title.session': 'Goleiros da pelada',
   'keepers.title.competition': 'Goleiros do campeonato',
   'keepers.help.session':

@@ -40,7 +40,7 @@ import {
   sortedTeams,
   type Edit,
 } from '../team-board/team-actions'
-import { TeamBoard } from '../team-board/team-board'
+import { TeamBoard, type BoardKeepers } from '../team-board/team-board'
 import { ZoomControls, useBoardZoom, zoomClass } from '../team-board/board-zoom'
 import { TeamColourEditor } from '../team-board/team-colour'
 import { TeamMenu } from '../team-board/team-menu'
@@ -106,10 +106,11 @@ export function BoardEditor({
   keepers,
 }: {
   /**
-   * The shared goalkeepers, on no team, shown above the teams. Absent where
-   * there are none to have (a draft). `squad` leaves them out of its pool.
+   * The shared goalkeepers, on no team: a column of the board, a strip above
+   * the pitches. Absent where there are none to have (a draft). `squad`
+   * leaves them out of its pool.
    */
-  keepers?: { of: 'session' | 'competition'; list: readonly PlayerId[] } | undefined
+  keepers?: BoardKeepers | undefined
   above?: ReactNode
   /** The owner's own control at the start of the toolbar, before the view. */
   lead?: ReactNode
@@ -199,16 +200,16 @@ export function BoardEditor({
         placed.set(id, placed.get(id) === true || !hiddenTeams.has(team.id))
       }
     }
-    const everyone = new Set([...squad.poolIds, ...placed.keys()])
+    const everyone = new Set([...squad.poolIds, ...(keepers?.list ?? []), ...placed.keys()])
     const shown = [...everyone].filter(
       (id) => placed.get(id) !== false && (matches === undefined || matches(id)),
     ).length
     return { shown, total: everyone.size }
-  }, [teams, squad.poolIds, hiddenTeams, matches])
+  }, [teams, squad.poolIds, keepers?.list, hiddenTeams, matches])
   const filtering = activeCount(filter) > 0
   const search = useBoardSearch(filter.query)
   const area = useRef<HTMLDivElement>(null)
-  /* Who the name typed finds first, in board order: the teams in sight, then who waits. */
+  /* Who the name typed finds first: the teams in sight, then who waits, then the shared goalkeepers. */
   const firstFound = useMemo(() => {
     if (matches === undefined || filter.query.trim() === '') return undefined
     const inTeams = teams
@@ -216,8 +217,8 @@ export function BoardEditor({
       .flatMap((team) => squadOf(team.lineup))
     const placed = new Set(teams.flatMap((team) => squadOf(team.lineup)))
     const waiting = squad.poolIds.filter((id) => !placed.has(id))
-    return [...inTeams, ...waiting].find(matches)
-  }, [matches, filter.query, teams, hiddenTeams, squad.poolIds])
+    return [...inTeams, ...waiting, ...(keepers?.list ?? [])].find(matches)
+  }, [matches, filter.query, teams, hiddenTeams, squad.poolIds, keepers?.list])
   const using = editable && unsaved && next === undefined
   /* A phone's row has no room for the suggestions and the filter beside the pitch's lens or "Usar". */
   const roomy = view === 'board' && !using
@@ -490,7 +491,7 @@ export function BoardEditor({
         </div>
       ) : null}
 
-      {keepers ? (
+      {keepers && view === 'pitch' ? (
         <SharedKeepers
           of={keepers.of}
           keepers={keepers.list}
@@ -515,7 +516,7 @@ export function BoardEditor({
 
       {view === 'board' ? (
         <TeamBoard
-          keepers={keepers?.list}
+          keepers={keepers}
           groupId={groupId}
           place={pages}
           shares={place.kind === 'session'}

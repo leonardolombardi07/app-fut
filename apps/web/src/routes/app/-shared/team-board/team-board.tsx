@@ -1,5 +1,6 @@
 import {
   cardsOf,
+  maxSharedKeepers,
   moveTeam,
   rolesOf,
   squadOf,
@@ -12,11 +13,14 @@ import {
   type TeamId,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { Plus, UserPlus } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, Hand, Plus, UserPlus, Users } from 'lucide-react'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { FieldHelp } from '@/components/ui/field'
+import { IconButton } from '@/components/ui/icon-button'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
+import { TeamMark } from '@/lib/team-mark'
 import { DragGhost } from '../drag/drag-ghost'
 import { useDrag, type Point } from '../drag/use-drag'
 import { usePan } from '../drag/use-pan'
@@ -31,6 +35,7 @@ import { useBoardZoom, zoomClass } from './board-zoom'
 import { cardSize, useCardDisplay } from './card-display'
 import { ColumnFilterCue } from './column-filter'
 import { usePeek } from '../player-peek'
+import { KeeperAdd } from '../team-editor/shared-keepers'
 import { PlayerMenu, PlayerPanelActions, type PlayerCommands } from './player-actions'
 import { CardGhost, CardShadow, PlayerCard, type CardFacts } from './player-card'
 import { PlayerFacts } from './player-facts'
@@ -39,6 +44,7 @@ import {
   cardSortLabels,
   inserted,
   moved,
+  notSharedKeeper,
   shared as sharedInto,
   sortedIds,
   type Edit,
@@ -47,15 +53,26 @@ import { TeamHeader, type BenchCount } from './team-header'
 import { WaitingMenu, type WaitingOrder } from './waiting-menu'
 import { useTeamName } from '@/lib/team-label'
 
+/** A shared goalkeeper's card is on no team, as a waiting one is: `teamId` is null. */
 type Item = { kind: 'card'; pick: BoardPick } | { kind: 'team'; teamId: TeamId }
 /** `index` counts the others in sight: what is dragged is not among them. */
-type Drop = { kind: 'card'; teamId: TeamId | null; index: number } | { kind: 'team'; index: number }
+type Drop =
+  | { kind: 'card'; teamId: TeamId | null; index: number }
+  | { kind: 'team'; index: number }
+  /* Into the shared goalkeepers, last: their order is who is seated first. */
+  | { kind: 'keepers' }
 
 const waitingColumn = 'waiting'
-type ColumnKey = TeamId | typeof waitingColumn
+const keepersColumn = 'keepers'
+type ColumnKey = TeamId | typeof waitingColumn | typeof keepersColumn
+/** The shared goalkeepers, when the board has them: whose they are names the column. */
+export type BoardKeepers = { of: 'session' | 'competition'; list: readonly PlayerId[] }
 /* A column's width follows what its cards show (`cardSize`). */
 const columnClass =
   'relative flex shrink-0 snap-start flex-col rounded-2xl border border-border bg-surface-muted'
+/* Collapsed: a rail as narrow as a button, the whole of it a tap target. */
+const railClass =
+  'relative flex w-14 shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-border bg-surface-muted py-2 md:max-h-full'
 const footerClass =
   'flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-text-muted hover:bg-surface hover:text-text md:min-h-10'
 
@@ -72,6 +89,79 @@ function placesBefore(boxes: DOMRect[], point: number, axis: 'x' | 'y'): number 
   return boxes.filter((box) =>
     axis === 'x' ? box.left + box.width / 2 < point : box.top + box.height / 2 < point,
   ).length
+}
+
+/**
+ * A column folded to a narrow rail: its mark, its name read along it and how
+ * many are in it. Still a place to drop a card on; a tap opens it again.
+ */
+function Rail({
+  column,
+  name,
+  mark,
+  count,
+  dropping,
+  testId,
+  onOpen,
+}: {
+  column: ColumnKey
+  name: string
+  mark: ReactNode
+  count: number
+  dropping: boolean
+  testId: string
+  onOpen: () => void
+}) {
+  const intl = useIntl()
+  return (
+    <section
+      data-column={column}
+      data-folded=""
+      aria-label={name}
+      data-testid={testId}
+      className={cn(railClass, dropping && 'bg-drop')}
+    >
+      <button
+        type="button"
+        aria-expanded={false}
+        aria-label={intl.formatMessage({ id: 'board.column.expand' }, { name })}
+        data-testid={`${testId}-unfold`}
+        className="flex min-h-11 w-full flex-1 flex-col items-center gap-2 rounded-xl px-1 py-1 hover:bg-surface"
+        onClick={onOpen}
+      >
+        <ChevronsRight aria-hidden="true" className="size-4.5 shrink-0" />
+        <span className="flex size-8 shrink-0 items-center justify-center">{mark}</span>
+        <span className="text-sm font-semibold tabular-nums">{count}</span>
+        <span className="text-sideways max-h-64 truncate font-display text-xl leading-none uppercase">
+          {name}
+        </span>
+      </button>
+    </section>
+  )
+}
+
+/** Folds a column to a rail, in its head. */
+function FoldButton({
+  name,
+  testId,
+  onFold,
+}: {
+  name: string
+  testId: string
+  onFold: () => void
+}) {
+  const intl = useIntl()
+  return (
+    <IconButton
+      label={intl.formatMessage({ id: 'board.column.collapse' }, { name })}
+      aria-expanded
+      data-testid={`${testId}-fold`}
+      className="size-11 md:size-9"
+      onClick={onFold}
+    >
+      <ChevronsLeft aria-hidden="true" className="size-4.5" />
+    </IconButton>
+  )
 }
 
 /**
@@ -102,8 +192,12 @@ export function TeamBoard({
   shares = false,
   keepers,
 }: {
-  /** The shared goalkeepers: present, a card's menu can make someone one. */
-  keepers?: readonly PlayerId[] | undefined
+  /**
+   * The shared goalkeepers, in a column of their own after the people
+   * waiting. Present, a card's menu can make someone one. `squad` leaves them
+   * out of its pool and knows their names.
+   */
+  keepers?: BoardKeepers | undefined
   /**
    * Whether someone may be in two teams at once: a pelada's board, where a
    * player may play for both sides. A championship's rosters never share.
@@ -152,6 +246,27 @@ export function TeamBoard({
   const peek = usePeek()
   /* Kept in sight while the others scroll. This person's view, so never saved. */
   const [pinnedId, setPinnedId] = useState<TeamId>()
+  /* Columns folded to a rail, to see the others side by side. Also only a view. */
+  const [folded, setFolded] = useState<ReadonlySet<ColumnKey>>(() => new Set())
+  function foldToggle(column: ColumnKey): void {
+    const next = new Set(folded)
+    if (next.has(column)) next.delete(column)
+    else next.add(column)
+    setFolded(next)
+  }
+  const keeperList = keepers?.list
+  const keeperIds = useMemo(() => new Set(keeperList), [keeperList])
+  function columnOf(pick: BoardPick): ColumnKey {
+    return pick.teamId ?? (keeperIds.has(pick.playerId) ? keepersColumn : waitingColumn)
+  }
+  /*
+   * A shared goalkeeper who goes anywhere leaves the list in the same write:
+   * the server refuses one who is listed and on a team at once.
+   */
+  function leaving(pick: BoardPick, edit: Edit | undefined): Edit | undefined {
+    if (!keeperList || !keeperIds.has(pick.playerId)) return edit
+    return notSharedKeeper(edit?.teams ?? teams, pick.playerId, keeperList)
+  }
   const editable = onEdit !== undefined
   const sessionId = sessionOf(place)
   const size = cardSize(useCardDisplay())
@@ -228,7 +343,10 @@ export function TeamBoard({
     const columns = [...root.querySelectorAll<HTMLElement>('[data-column]')]
     if (item.kind === 'team') {
       const others = columns.filter(
-        ({ dataset }) => dataset.column !== waitingColumn && dataset.column !== item.teamId,
+        ({ dataset }) =>
+          dataset.column !== waitingColumn &&
+          dataset.column !== keepersColumn &&
+          dataset.column !== item.teamId,
       )
       return {
         kind: 'team',
@@ -250,6 +368,10 @@ export function TeamBoard({
       })
     if (!column) return undefined
     const { pick } = item
+    if (column.dataset.column === keepersColumn) {
+      if (keeperList === undefined || keeperIds.has(pick.playerId)) return undefined
+      return keeperList.length < maxSharedKeepers ? { kind: 'keepers' } : undefined
+    }
     if (column.dataset.column === waitingColumn) {
       /* Waiting has no order of its own: it shows where they will really be, in the order shown. */
       const all = ordered([...waiting.filter((id) => id !== pick.playerId), pick.playerId])
@@ -261,6 +383,11 @@ export function TeamBoard({
     const team = teams.find((row) => row.id === column.dataset.column)
     if (!team) return undefined
     if (team.id !== pick.teamId && squadOf(team.lineup).includes(pick.playerId)) return undefined
+    /* A folded team shows no cards: a card dropped on it goes last. */
+    if (folded.has(team.id)) {
+      const all = cardsOf(team).filter((id) => id !== pick.playerId)
+      return { kind: 'card', teamId: team.id, index: inSight(team.id, all).length }
+    }
     /* Only cards in sight are in the column: `land` turns the place into a real one. */
     const cards = [...column.querySelectorAll<HTMLElement>('[data-card]')].filter(
       (card) => card.dataset.card !== pick.playerId,
@@ -286,8 +413,15 @@ export function TeamBoard({
       if (next !== teams) onEdit({ teams: next })
       return
     }
+    if (drop.kind === 'keepers') {
+      if (!keeperList) return
+      const edit = asSharedKeeper(teams, squad, item.pick.playerId, keeperList)
+      if (edit) onEdit(edit)
+      return
+    }
     if (drop.kind !== 'card') return
-    const edit =
+    const edit = leaving(
+      item.pick,
       drop.teamId === null
         ? moved(teams, squad, item.pick, { kind: 'waiting' })
         : inserted(
@@ -296,7 +430,8 @@ export function TeamBoard({
             item.pick,
             drop.teamId,
             cardIndex(item.pick, drop.teamId, drop.index),
-          )
+          ),
+    )
     if (edit) onEdit(edit)
   }
 
@@ -312,13 +447,14 @@ export function TeamBoard({
   const heldPick = held?.item.kind === 'card' ? held.item.pick : undefined
   const heldTeamId = held?.item.kind === 'team' ? held.item.teamId : undefined
   const cardDrop = held?.drop?.kind === 'card' ? held.drop : undefined
+  const keepersDrop = held?.drop?.kind === 'keepers'
   const teamDrop = held?.drop?.kind === 'team' ? held.drop : undefined
 
   /* A player no longer there (someone else's move) closes their panel. */
   const opened =
     openPick &&
     (openPick.teamId === null
-      ? waiting.includes(openPick.playerId)
+      ? waiting.includes(openPick.playerId) || keeperIds.has(openPick.playerId)
       : teams.some(
           (team) => team.id === openPick.teamId && squadOf(team.lineup).includes(openPick.playerId),
         ))
@@ -335,11 +471,11 @@ export function TeamBoard({
     ...(onEdit
       ? {
           move(pick, target) {
-            const edit = moved(teams, squad, pick, target)
+            const edit = leaving(pick, moved(teams, squad, pick, target))
             if (edit) onEdit(edit)
           },
           reorder(pick, teamId, index) {
-            const edit = inserted(teams, squad, pick, teamId, index)
+            const edit = leaving(pick, inserted(teams, squad, pick, teamId, index))
             if (edit) onEdit(edit)
           },
         }
@@ -352,10 +488,10 @@ export function TeamBoard({
           },
         }
       : {}),
-    ...(onEdit && keepers
+    ...(onEdit && keeperList && keeperList.length < maxSharedKeepers
       ? {
           keeper(pick) {
-            const edit = asSharedKeeper(teams, squad, pick.playerId, keepers)
+            const edit = asSharedKeeper(teams, squad, pick.playerId, keeperList)
             if (edit) onEdit(edit)
           },
         }
@@ -371,6 +507,22 @@ export function TeamBoard({
       ? {
           ties(pick) {
             onEditTies(pick.playerId)
+          },
+        }
+      : {}),
+  }
+
+  /* On a shared goalkeeper's card: moves, and the way back to the people waiting. */
+  const keeperCommands: PlayerCommands = {
+    groupId,
+    sessionId,
+    teams,
+    ...(commands.move ? { move: commands.move } : {}),
+    ...(commands.ties ? { ties: commands.ties } : {}),
+    ...(onEdit && keeperList
+      ? {
+          unkeep(pick) {
+            onEdit(notSharedKeeper(teams, pick.playerId, keeperList))
           },
         }
       : {}),
@@ -434,7 +586,7 @@ export function TeamBoard({
         ? {}
         : {
             mark:
-              pick.teamId === null && waitingOrder === 'confirmed'
+              columnOf(pick) === waitingColumn && waitingOrder === 'confirmed'
                 ? mark
                 : { ...mark, turn: undefined },
           }),
@@ -447,12 +599,20 @@ export function TeamBoard({
   }
 
   /** A column's cards, with the shadow where the dragged one would land. */
-  function cardList(teamId: TeamId | null, all: readonly PlayerId[]): ReactNode {
-    const shadowAt = cardDrop?.teamId === teamId ? cardDrop.index : undefined
-    const source = heldPick?.teamId === teamId ? heldPick.playerId : undefined
-    const column = teamId ?? waitingColumn
+  function cardList(column: ColumnKey, all: readonly PlayerId[]): ReactNode {
+    const teamId = column === waitingColumn || column === keepersColumn ? null : column
+    const source = heldPick && columnOf(heldPick) === column ? heldPick.playerId : undefined
     const ids = inSight(column, all)
     const others = ids.filter((id) => id !== source)
+    const shadowAt =
+      column === keepersColumn
+        ? keepersDrop
+          ? others.length
+          : undefined
+        : cardDrop && (cardDrop.teamId ?? waitingColumn) === column
+          ? cardDrop.index
+          : undefined
+    const onKeeper = column === keepersColumn
     const hidden = all.length - ids.length
     return (
       <>
@@ -478,20 +638,20 @@ export function TeamBoard({
                 data-card={playerId}
                 className={cn(
                   'flex shrink-0 flex-col gap-2',
-                  isSource && (cardDrop ? 'hidden' : 'opacity-40'),
+                  isSource && (cardDrop || keepersDrop ? 'hidden' : 'opacity-40'),
                 )}
               >
                 {!isSource && shadowAt === others.indexOf(playerId) ? <CardShadow /> : null}
                 <PlayerCard
                   facts={facts}
-                  testId={`board-player-${teamId ?? 'waiting'}-${playerId}`}
+                  testId={`board-player-${column}-${playerId}`}
                   compare={{ groupId, sessionId }}
                   draggable={editable}
                   menu={
                     <PlayerMenu
                       pick={pick}
                       person={facts.person}
-                      commands={commands}
+                      commands={onKeeper ? keeperCommands : commands}
                       onTrade={() => {
                         setOpenPick(pick)
                       }}
@@ -557,7 +717,19 @@ export function TeamBoard({
           One width always: the column never grows, shrinks or makes the
           teams jump while someone is dragged in or out of it.
         */}
-        {waiting.length > 0 || editable ? (
+        {waiting.length === 0 && !editable ? null : folded.has(waitingColumn) ? (
+          <Rail
+            column={waitingColumn}
+            name={intl.formatMessage({ id: 'board.waiting' })}
+            mark={<Users aria-hidden="true" className="size-5" />}
+            count={waiting.length}
+            dropping={cardDrop?.teamId === null}
+            testId="board-waiting"
+            onOpen={() => {
+              foldToggle(waitingColumn)
+            }}
+          />
+        ) : (
           <section
             data-column={waitingColumn}
             aria-label={intl.formatMessage({ id: 'board.waiting' })}
@@ -604,8 +776,15 @@ export function TeamBoard({
                   }}
                 />
               )}
+              <FoldButton
+                name={intl.formatMessage({ id: 'board.waiting' })}
+                testId="board-waiting"
+                onFold={() => {
+                  foldToggle(waitingColumn)
+                }}
+              />
             </div>
-            {cardList(null, waitingShown)}
+            {cardList(waitingColumn, waitingShown)}
             {adding === undefined || !addingOffers(adding, null) ? null : (
               <div className="p-1">
                 <ColumnAdd
@@ -633,7 +812,80 @@ export function TeamBoard({
               </div>
             ) : null}
           </section>
-        ) : null}
+        )}
+
+        {keepers === undefined || (keepers.list.length === 0 && !editable) ? null : folded.has(
+            keepersColumn,
+          ) ? (
+          <Rail
+            column={keepersColumn}
+            name={intl.formatMessage({ id: `keepers.title.${keepers.of}` })}
+            mark={<Hand aria-hidden="true" className="size-5" />}
+            count={keepers.list.length}
+            dropping={keepersDrop}
+            testId="shared-keepers"
+            onOpen={() => {
+              foldToggle(keepersColumn)
+            }}
+          />
+        ) : (
+          <section
+            data-column={keepersColumn}
+            aria-label={intl.formatMessage({ id: `keepers.title.${keepers.of}` })}
+            data-testid="shared-keepers"
+            className={cn(columnClass, size.column, 'md:max-h-full', keepersDrop && 'bg-drop')}
+          >
+            <div className="flex items-start gap-1 pt-3 pr-2 pb-2 pl-3">
+              <div className="min-w-0 flex-1 pt-1">
+                <h3 className="font-display text-2xl leading-none uppercase">
+                  <FormattedMessage
+                    id="board.keepers.count"
+                    values={{ count: keepers.list.length }}
+                  />
+                </h3>
+                {keepers.list.length === 0 ? (
+                  <p className="mt-1 text-xs text-text-muted">
+                    <FormattedMessage id="keepers.empty" />
+                  </p>
+                ) : null}
+              </div>
+              <FieldHelp
+                label={intl.formatMessage({ id: `keepers.title.${keepers.of}` })}
+                help={intl.formatMessage({ id: `keepers.help.${keepers.of}` })}
+              />
+              <FoldButton
+                name={intl.formatMessage({ id: `keepers.title.${keepers.of}` })}
+                testId="shared-keepers"
+                onFold={() => {
+                  foldToggle(keepersColumn)
+                }}
+              />
+            </div>
+            {cardList(keepersColumn, keepers.list)}
+            {onEdit ? (
+              <div className="p-1">
+                <KeeperAdd
+                  keepers={keepers.list}
+                  squad={squad}
+                  onAdd={(playerId) => {
+                    const edit = asSharedKeeper(teams, squad, playerId, keepers.list)
+                    if (edit) onEdit(edit)
+                  }}
+                  trigger={
+                    <button
+                      type="button"
+                      data-testid="shared-keepers-add-button"
+                      className={footerClass}
+                    >
+                      <Plus aria-hidden="true" className="size-4" />
+                      <FormattedMessage id="keepers.add" />
+                    </button>
+                  }
+                />
+              </div>
+            ) : null}
+          </section>
+        )}
 
         {shownTeams.map((team) => {
           const members = squadOf(team.lineup)
@@ -643,6 +895,24 @@ export function TeamBoard({
                   id !== heldPick.playerId && relationOf(bonds, heldPick.playerId, id) === 'friend',
               ).length
             : 0
+          if (folded.has(team.id)) {
+            return (
+              <Fragment key={team.id}>
+                {teamDrop && otherTeamIds[teamDrop.index] === team.id ? columnShadow : null}
+                <Rail
+                  column={team.id}
+                  name={teamName(team)}
+                  mark={<TeamMark team={team} name={teamName(team)} size="sm" zoomable={false} />}
+                  count={members.length}
+                  dropping={cardDrop?.teamId === team.id}
+                  testId={`team-${team.id}`}
+                  onOpen={() => {
+                    foldToggle(team.id)
+                  }}
+                />
+              </Fragment>
+            )
+          }
           return (
             <Fragment key={team.id}>
               {teamDrop && otherTeamIds[teamDrop.index] === team.id ? columnShadow : null}
@@ -683,6 +953,9 @@ export function TeamBoard({
                     filter={filterOf(team.id)}
                     onFilter={(filter) => {
                       setFilterOf(team.id, filter)
+                    }}
+                    onFold={() => {
+                      foldToggle(team.id)
                     }}
                   />
                 </div>
@@ -738,7 +1011,7 @@ export function TeamBoard({
             <PlayerPanelActions
               pick={opened}
               person={openedPerson}
-              commands={commands}
+              commands={keeperIds.has(opened.playerId) ? keeperCommands : commands}
               nameFor={(pick) => nameOf(squad, pick.playerId)}
               onDone={() => {
                 setOpenPick(undefined)
