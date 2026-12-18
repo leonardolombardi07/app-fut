@@ -843,6 +843,7 @@ One player's year in one group, told as a story: `/app/grupo/$groupId/retrospect
 
 - **Nothing is stored.** `retrospectiveOf` projects the year from the statistics' own answers; who reads the group's statistics reads this, an outsider nothing.
 - **Places come from the Rankings tab's lists**, so the two never disagree, and are told only when they say something.
+- **Almost every figure says where it puts them in the group** (`standingsOf`, beside `placesOf`), from the same lists: never a ranking of its own. A rate counts only from the statistics' minimum of games, a count of nothing is not ranked, a ranking of fewer than four is no contest, and a place shared by more than three says nothing. Ties share a place ("divide o 3º lugar"). The upper half is told by its place; below it only "à frente de N", from three; the bottom never. No place for what is no contest or would shame: a day, a game, positions, partners and rivals, a title, defeats, draws, goals let in, games in goal and streaks of attendance.
 - **A chapter with no data is left out**, never shown as zeros; an empty year says so and offers the player's other years.
 - **Never in it**: money, trust, ties, reviews, or a photo the app would not show (`shownPhoto`, the share card too).
 - **It costs the other pages nothing**: a lazy route with its own messages and CSS.

@@ -17,7 +17,8 @@ import { PosterShare, posterFace } from '../../../../../-shared/stats/poster-sha
 import { Chapter, isLongName, Kicker, Lead } from '../chapter'
 import { useDayWords } from '../day-words'
 import { useGoTo } from '../go-to'
-import { metricOf, styleOf, type Place } from '../places'
+import { metricOf, styleOf, type Place, type StandingId, type Standings } from '../places'
+import { useStandingWords } from '../standing-words'
 
 export function YearStyle({ places }: { places: readonly Place[] }) {
   const intl = useIntl()
@@ -92,6 +93,7 @@ export function YearStyle({ places }: { places: readonly Place[] }) {
 export function Closing({
   story,
   places,
+  standings,
   player,
   players,
   groupId,
@@ -101,6 +103,7 @@ export function Closing({
 }: {
   story: Retrospective
   places: readonly Place[]
+  standings: Standings
   player: Player
   players: ReadonlyMap<PlayerId, Player>
   groupId: GroupId
@@ -112,21 +115,36 @@ export function Closing({
   const intl = useIntl()
   const format = useFormat()
   const dayWords = useDayWords()
+  const words = useStandingWords()
   const { row, results, partners, bestDay } = story
   const name = displayName(player)
   /* With no lineup all year their games are not known, which is not zero. */
   const values = [
-    { id: 'days', value: intl.formatNumber(row.days) },
-    { id: 'games', value: results === undefined ? unknownValue : intl.formatNumber(row.games) },
-    { id: 'wins', value: results === undefined ? unknownValue : intl.formatNumber(row.won) },
-    { id: 'goals', value: intl.formatNumber(row.goals) },
-    { id: 'assists', value: intl.formatNumber(row.assists) },
-    { id: 'rate', value: results === undefined ? unknownValue : format.percent(results.rate) },
-  ] as const
-  const tiles = values.map((tile) => ({
-    ...tile,
-    label: intl.formatMessage({ id: `retrospective.closing.${tile.id}` }),
-    note: '',
+    { id: 'days', value: intl.formatNumber(row.days), ranked: 'days' },
+    {
+      id: 'games',
+      value: results === undefined ? unknownValue : intl.formatNumber(row.games),
+      ranked: 'games',
+    },
+    {
+      id: 'wins',
+      value: results === undefined ? unknownValue : intl.formatNumber(row.won),
+      ranked: 'won',
+    },
+    { id: 'goals', value: intl.formatNumber(row.goals), ranked: 'goals' },
+    { id: 'assists', value: intl.formatNumber(row.assists), ranked: 'assists' },
+    {
+      id: 'rate',
+      value: results === undefined ? unknownValue : format.percent(results.rate),
+      ranked: 'pointsRate',
+    },
+  ] as const satisfies readonly { id: string; value: string; ranked: StandingId }[]
+  /* Each tile's place, short: the share card draws it under the number too. */
+  const tiles = values.map(({ id, value, ranked }) => ({
+    id,
+    value,
+    label: intl.formatMessage({ id: `retrospective.closing.${id}` }),
+    note: words.short(standings(ranked)),
   }))
   const partner = partners?.closestPartners
     .slice(0, 2)
@@ -190,6 +208,11 @@ export function Closing({
                 <dd className="font-stencil text-4xl leading-none text-volt tabular-nums @3xl/retro:text-7xl">
                   {tile.value}
                 </dd>
+                {tile.note === '' ? null : (
+                  <dd className="truncate font-teletext text-sm leading-none tracking-wider text-on-stage-muted uppercase @3xl/retro:text-lg">
+                    {tile.note}
+                  </dd>
+                )}
               </div>
             ))}
           </dl>

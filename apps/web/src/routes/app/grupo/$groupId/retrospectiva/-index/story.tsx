@@ -19,7 +19,7 @@ import { BestDay, BestGame, Honours } from './chapters/highlights'
 import { Cover, Presence } from './chapters/opening'
 import { Partners, Rivals } from './chapters/people'
 import { Attack, InGoal, Positions, Results } from './chapters/play'
-import { placesOf } from './places'
+import { placesOf, standingsOf } from './places'
 import { NothingYet, StorySkeleton } from './states'
 
 /**
@@ -70,6 +70,8 @@ export function Story({
     [stats, history, player.id, minGames, group, year, championships],
   )
   const places = useMemo(() => placesOf(rankings, player.id), [rankings, player.id])
+  /* Where each figure puts them, from the same lists: worked out once, read by every chapter. */
+  const standings = useMemo(() => standingsOf(rankings, player.id), [rankings, player.id])
 
   /* Told whole or not at all: a chapter never appears under who is already reading. */
   if (waiting) return <StorySkeleton />
@@ -93,10 +95,15 @@ export function Story({
     },
   ]
   if (presence !== undefined) {
-    chapters.push({ id: 'presence', body: <Presence presence={presence} name={name} /> })
+    chapters.push({
+      id: 'presence',
+      body: <Presence presence={presence} name={name} standings={standings} />,
+    })
   }
-  if (results !== undefined) chapters.push({ id: 'results', body: <Results results={results} /> })
-  if (attack !== undefined) chapters.push({ id: 'attack', body: <Attack attack={attack} /> })
+  if (results !== undefined)
+    chapters.push({ id: 'results', body: <Results results={results} standings={standings} /> })
+  if (attack !== undefined)
+    chapters.push({ id: 'attack', body: <Attack attack={attack} standings={standings} /> })
   if (bestDay !== undefined) {
     chapters.push({ id: 'bestDay', body: <BestDay best={bestDay} groupId={group.id} /> })
   }
@@ -106,14 +113,16 @@ export function Story({
   if (positions !== undefined) {
     chapters.push({ id: 'positions', body: <Positions positions={positions} /> })
   }
-  if (goal !== undefined) chapters.push({ id: 'goal', body: <InGoal goal={goal} /> })
+  if (goal !== undefined)
+    chapters.push({ id: 'goal', body: <InGoal goal={goal} standings={standings} /> })
   if (partners !== undefined) {
     chapters.push({ id: 'partners', body: <Partners partners={partners} players={players} /> })
   }
   if (rivals !== undefined) {
     chapters.push({ id: 'rivals', body: <Rivals rivals={rivals} players={players} /> })
   }
-  if (honours !== undefined) chapters.push({ id: 'honours', body: <Honours honours={honours} /> })
+  if (honours !== undefined)
+    chapters.push({ id: 'honours', body: <Honours honours={honours} standings={standings} /> })
   chapters.push(
     { id: 'style', body: <YearStyle places={places} /> },
     {
@@ -122,6 +131,7 @@ export function Story({
         <Closing
           story={story}
           places={places}
+          standings={standings}
           player={player}
           players={players}
           groupId={group.id}
