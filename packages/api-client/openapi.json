@@ -29150,6 +29150,19 @@
                               "home",
                               "away"
                             ]
+                          },
+                          "keepers": {
+                            "type": "object",
+                            "properties": {
+                              "home": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "away": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
                           }
                         },
                         "required": [
@@ -29394,6 +29407,19 @@
                                     "home",
                                     "away"
                                   ]
+                                },
+                                "keepers": {
+                                  "type": "object",
+                                  "properties": {
+                                    "home": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "away": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  }
                                 }
                               },
                               "required": [
@@ -29496,6 +29522,19 @@
                                     "home",
                                     "away"
                                   ]
+                                },
+                                "keepers": {
+                                  "type": "object",
+                                  "properties": {
+                                    "home": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "away": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  }
                                 }
                               },
                               "required": [
@@ -42841,6 +42880,14 @@
                                       "minLength": 1
                                     }
                                   },
+                                  "keepers": {
+                                    "maxItems": 6,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
                                   "playersPerTeam": {
                                     "type": "integer",
                                     "minimum": 2,
@@ -43584,6 +43631,20 @@
                                               "home",
                                               "away"
                                             ],
+                                            "additionalProperties": false
+                                          },
+                                          "keepers": {
+                                            "type": "object",
+                                            "properties": {
+                                              "home": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              },
+                                              "away": {
+                                                "type": "string",
+                                                "minLength": 1
+                                              }
+                                            },
                                             "additionalProperties": false
                                           },
                                           "sides": {
@@ -47644,6 +47705,14 @@
                                         "exclusiveMinimum": 0,
                                         "maximum": 9007199254740991
                                       },
+                                      "keepers": {
+                                        "maxItems": 6,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
                                       "courtCost": {
                                         "type": "integer",
                                         "minimum": -9007199254740991,
@@ -48810,6 +48879,20 @@
                                                   ],
                                                   "additionalProperties": false
                                                 },
+                                                "keepers": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "home": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "away": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    }
+                                                  },
+                                                  "additionalProperties": false
+                                                },
                                                 "sides": {
                                                   "type": "object",
                                                   "properties": {
@@ -49546,6 +49629,20 @@
                                                     "home",
                                                     "away"
                                                   ],
+                                                  "additionalProperties": false
+                                                },
+                                                "keepers": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "home": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "away": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    }
+                                                  },
                                                   "additionalProperties": false
                                                 },
                                                 "sides": {
@@ -50415,6 +50512,20 @@
                                                   ],
                                                   "additionalProperties": false
                                                 },
+                                                "keepers": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "home": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "away": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    }
+                                                  },
+                                                  "additionalProperties": false
+                                                },
                                                 "sides": {
                                                   "type": "object",
                                                   "properties": {
@@ -51162,6 +51273,20 @@
                                                     "home",
                                                     "away"
                                                   ],
+                                                  "additionalProperties": false
+                                                },
+                                                "keepers": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "home": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "away": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    }
+                                                  },
                                                   "additionalProperties": false
                                                 },
                                                 "sides": {
@@ -52072,6 +52197,20 @@
                                                     "home",
                                                     "away"
                                                   ],
+                                                  "additionalProperties": false
+                                                },
+                                                "keepers": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "home": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "away": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    }
+                                                  },
                                                   "additionalProperties": false
                                                 },
                                                 "sides": {
@@ -53016,6 +53155,14 @@
                                     "exclusiveMinimum": 0,
                                     "maximum": 9007199254740991
                                   },
+                                  "keepers": {
+                                    "maxItems": 6,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
                                   "courtCost": {
                                     "type": "integer",
                                     "minimum": -9007199254740991,
@@ -53804,6 +53951,20 @@
                                                     "home",
                                                     "away"
                                                   ],
+                                                  "additionalProperties": false
+                                                },
+                                                "keepers": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "home": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "away": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    }
+                                                  },
                                                   "additionalProperties": false
                                                 },
                                                 "sides": {
@@ -55611,6 +55772,14 @@
                                     "type": "integer",
                                     "exclusiveMinimum": 0,
                                     "maximum": 9007199254740991
+                                  },
+                                  "keepers": {
+                                    "maxItems": 6,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
                                   },
                                   "courtCost": {
                                     "type": "integer",
@@ -69339,6 +69508,14 @@
                                   "minLength": 1
                                 }
                               },
+                              "keepers": {
+                                "maxItems": 6,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
                               "playersPerTeam": {
                                 "type": "integer",
                                 "minimum": 2,
@@ -77050,6 +77227,14 @@
                             "type": "integer",
                             "exclusiveMinimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "keepers": {
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
                           },
                           "courtCost": {
                             "type": "integer",

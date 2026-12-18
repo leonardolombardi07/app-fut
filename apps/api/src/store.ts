@@ -223,8 +223,16 @@ const cache = {
  * upgrade `20261219_availability_people` stores every post again under
  * `personId`: a rollback past it is to the learn release or later, which
  * reads either name.
+ *
+ * Shape 19: shared goalkeepers (architecture.md 18, "Shared goalkeepers"): a
+ * session's and a championship's `keepers`, and a championship game's
+ * `keepers` in its plan, all optional. Learned by this release, which reads
+ * them, keeps them through every write and seats them at a game's kick-off,
+ * but has no command that writes them. The release that raises `writes` to 19
+ * adds `keepers` to `changeTeams`, `changeCompetitionTeams` and
+ * `planMatches`. No upgrade: a row without them has none.
  */
-export const rowShape = { reads: 18, writes: 18 } as const
+export const rowShape = { reads: 19, writes: 18 } as const
 
 /** The shape erasures write (shape 14): they stay shut until this build writes it. */
 const erasureShape = 14

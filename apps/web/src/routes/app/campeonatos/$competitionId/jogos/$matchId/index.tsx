@@ -4,12 +4,15 @@ import {
   competitionPlayers,
   effectiveEvents,
   gameReadiness,
+  keeperHistoryOf,
+  keepersOf,
   matchEdits,
   mayResetGame,
   mediaOfMatch,
   planOf,
   reinforcementsOf,
   scoreOf,
+  seatSharedKeepers,
   walkoverOf,
   sideAtKickOff,
   sideStart,
@@ -206,8 +209,9 @@ function WithoutGroup({ championship, match }: { championship: Championship; mat
   )
 }
 
-/** As they started, or as the game will start them. */
-function sidesOf(competition: Competition, match: Match, events: readonly MatchEvent[]) {
+/** As they started, or as the game will start them: with its reforcos and a shared goalkeeper in each goal. */
+function sidesOf(championship: Championship, match: Match, events: readonly MatchEvent[]) {
+  const { competition } = championship
   function side(which: Side): { sheet: TeamSheet; started: boolean } | undefined {
     const start = sideStart(match, events, which)
     if (start) return { sheet: start, started: true }
@@ -217,7 +221,24 @@ function sidesOf(competition: Competition, match: Match, events: readonly MatchE
   }
   const home = side('home')
   const away = side('away')
-  return home && away ? { home, away } : undefined
+  if (!home || !away) return undefined
+  const keepers = keepersOf(competition)
+  if (home.started || away.started || keepers.length === 0) return { home, away }
+  const seated = seatSharedKeepers({
+    home: home.sheet,
+    away: away.sheet,
+    keepers,
+    played: keeperHistoryOf(
+      championship.matches,
+      (id) => championship.events.get(id) ?? [],
+      match.id,
+    ),
+    named: match.context.kind === 'competition' ? match.context.keepers : undefined,
+  })
+  return {
+    home: { sheet: seated.home, started: false },
+    away: { sheet: seated.away, started: false },
+  }
 }
 
 const teamLinkClass =
@@ -271,7 +292,7 @@ function Game({
   const [lineupsSection, setLineupsSection] = useState<HTMLElement | null>(null)
   const { competition, view: table } = championship
   const events = championship.events.get(match.id) ?? []
-  const sides = sidesOf(competition, match, events)
+  const sides = sidesOf(championship, match, events)
   if (!sides) return <NotFound />
   const home = sides.home.sheet
   const away = sides.away.sheet
