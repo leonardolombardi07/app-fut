@@ -13,6 +13,7 @@ export const teams = {
   'board.sharedKeeper': 'Goleiro de todos os times',
   'board.notSharedKeeper': 'Tirar dos goleiros',
   'board.keepers.count': '{count, plural, =0 {Goleiros} one {# goleiro} other {# goleiros}}',
+  'board.keepers.menu': 'Opções dos goleiros',
   'board.column.collapse': 'Recolher {name}',
   'board.column.fold': 'Recolher coluna',
   'board.column.expand': 'Abrir {name}',
@@ -148,7 +149,7 @@ export const teams = {
   'board.column.filter.position': 'Posição',
   'board.column.filter.clear': 'Limpar filtro da coluna',
   'board.column.filtered': 'Só {choices}',
-  'board.waiting.menu': 'Ordenar e filtrar quem espera',
+  'board.waiting.menu': 'Opções de quem espera',
   'board.waiting.order.confirmed': 'Ordem de confirmação',
   'board.waiting.order.signedUp': 'Ordem de inscrição',
 
