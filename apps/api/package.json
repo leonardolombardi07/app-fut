@@ -31,7 +31,7 @@
     "@sentry/core": "11.24.0",
     "better-auth": "1.7.29",
     "drizzle-orm": "1.0.0-rc.6",
-    "hono": "^4.13.23",
+    "hono": "^4.13.26",
     "postgres": "^4.2.0",
     "zod": "^4.6.7"
   },
