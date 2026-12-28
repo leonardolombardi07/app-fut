@@ -2,6 +2,7 @@ import {
   SubjectKey,
   idsNamedBy,
   namedResources,
+  subjectKey,
   subjectOf,
   type ResourceName,
   type SubjectAsked,
@@ -13,6 +14,7 @@ import { ApiRequestError } from '@repo/api-client'
 import { reportCaught } from '@/lib/telemetry'
 import { api, ensureBackend } from '../backend'
 import { onHeard, type Heard } from '../live'
+import { dayOn, gameOn, watchPlay } from '../pace'
 import { currentPlayerId } from '../persona'
 import { prototypeEnabled } from '../prototype'
 import { currentClientId, signedIn } from '../real-api'
@@ -24,6 +26,7 @@ import {
   openCollections,
   dropCollections,
   openedDevice,
+  subjectCollections,
   subjectResources,
   type Marker,
   type MissingMark,
@@ -208,6 +211,7 @@ function start(): void {
   startLeading(currentPlayerId())
   /* What tells `live.ts` that a subject moved: the poll, or another tab's mock. */
   startRealtime()
+  watchPlay(playOnHere)
   opened = openStore()
   onHeard((heard) => {
     /*
@@ -705,6 +709,23 @@ export function holdsOf(key: SubjectKey): number {
   let count = holds.get(key) ?? 0
   for (const held of tabHolds.values()) count += held.get(key) ?? 0
   return count
+}
+
+/** Whether a day or a championship this tab holds is being played (`pace.ts`). */
+function playOnHere(): boolean {
+  const now = Date.now()
+  const { sessions, matches } = subjectCollections()
+  return (
+    sessions?.toArray.some((day) => holds.has(subjectKey('day', day.id)) && dayOn(day, now)) ===
+      true ||
+    matches?.toArray.some(({ context, ...game }) => {
+      const key =
+        context.kind === 'session'
+          ? subjectKey('day', context.sessionId)
+          : subjectKey('cup', context.competitionId)
+      return holds.has(key) && gameOn(game, now)
+    }) === true
+  )
 }
 
 function releaseLater(key: SubjectKey, after = releaseAfterMs): void {

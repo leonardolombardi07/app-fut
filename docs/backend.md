@@ -342,7 +342,8 @@ back".
 - **Accepted: a token outlives a removal by up to 15 minutes** (the vendor checks it only at
   connect and subscribe): which subjects moved, never a row.
 - **The poll tells the same** (`GET /api/v1/changes?since=` answers `moved`, cut by the reader's
-  channels); it is the fallback, every 60 s while the socket is open. `fake` runs in-process for
+  channels); it is the fallback, every 60 s while the socket is open, every 13 minutes on a page at rest
+  (`docs/design/data-loading.md`, section 17). `fake` runs in-process for
   local runs (refused in production); the prototype's tabs use a `BroadcastChannel`.
 
 ### Moving the data, and going back

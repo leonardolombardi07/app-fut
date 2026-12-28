@@ -88,9 +88,10 @@ export function onHeard(listener: Listener): () => void {
 /*
  * The vendor's socket and whether it is trusted (section 17, the pace rule
  * and "A deaf socket"): the poll is fast while no socket is open or the one
- * open is deaf, and only the fallback while one is open and telling. Deaf is
- * kept across reconnects (a new token does not make a refused vendor key
- * work); only something the socket tells clears it.
+ * open is deaf, and only the fallback while one is open and telling (a page at
+ * rest asks seldom either way, `pace.ts`). Deaf is kept across reconnects (a
+ * new token does not make a refused vendor key work); only something the
+ * socket tells clears it.
  */
 let socketOpen = false
 let deaf = false

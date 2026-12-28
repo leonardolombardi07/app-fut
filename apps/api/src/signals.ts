@@ -31,7 +31,7 @@ import { database, text } from './sql'
  * this process: local runs and proofs, never production), else none.
  */
 
-/** A token lives this long; the page asks again a minute before it ends. */
+/** A token lives this long; the page asks again at its next turn of 13 minutes (`pace.ts` in the web app), before it ends. */
 const tokenSeconds = 15 * 60
 
 /** The audience of every token: what the vendor checks it was issued for. */

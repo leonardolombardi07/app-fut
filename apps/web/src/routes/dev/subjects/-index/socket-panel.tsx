@@ -17,9 +17,9 @@ function noSocket(): 'none' {
 }
 
 const explained = {
-  none: 'No socket: the poll keeps its fast pace.',
-  open: 'Socket open and telling: the poll is only the fallback, once a minute.',
-  deaf: 'Socket open but deaf: the poll is back at its fast pace until the socket tells something.',
+  none: 'No socket: the poll keeps its fast pace while the page is in use.',
+  open: 'Socket open and telling: the poll is only the fallback, once a minute while the page is in use.',
+  deaf: 'Socket open but deaf: the poll is back at its fast pace, while the page is in use, until the socket tells something.',
 } as const
 
 export function SocketPanel() {
@@ -30,9 +30,7 @@ export function SocketPanel() {
 
   return (
     <section className="flex flex-col gap-2 @container">
-      <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-        Live socket
-      </h2>
+      <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">Live socket</h2>
       <div className="flex flex-col gap-3 @md:flex-row @md:items-center @md:justify-between">
         <p className="text-sm" data-testid="socket-state" data-state={state}>
           {explained[state]} Found deaf {deafCount} times on this page.

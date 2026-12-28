@@ -32,6 +32,7 @@ import {
 } from '@tanstack/react-query'
 import { use, useEffect, useMemo } from 'react'
 import { onHeard, type Heard } from './live'
+import { gameOn, inUse, onReturn, untilRestTurn, watchPlay } from './pace'
 import { currentPlayerId } from './persona'
 import { useViewer } from './viewer'
 import { prototypeEnabled } from './prototype'
@@ -763,6 +764,19 @@ export async function learnVenues(venueIds: readonly VenueId[]): Promise<void> {
 /** The first answer of each key, settled either way: what a read that must not throw waits for. */
 const firstAnswers = new Map<string, Promise<void>>()
 
+/** How often a screen with nothing to show asks again: seldom while nobody is there (`pace.ts`). */
+function againEvery(): number {
+  return inUse() ? 30_000 : untilRestTurn(Date.now())
+}
+
+/** Someone is back: what is on screen and failed is asked at once, not when a slow turn comes. */
+onReturn(() => {
+  void namedQueryClient.refetchQueries({
+    type: 'active',
+    predicate: (query) => query.state.status === 'error' && query.state.data === undefined,
+  })
+})
+
 /** A kept answer, whether a newer question (another view) is still on its way, and a way to ask again. */
 export type Kept<Value> = { data: Value | undefined; updating: boolean; retry: () => void }
 
@@ -788,7 +802,7 @@ function useKept<Name extends ScreenQuery>(
         return previous !== undefined && keeps(previousQuery?.queryKey[3]) ? previous : undefined
       },
       /* With nothing to show, ask again now and then rather than only on focus. */
-      refetchInterval: (state) => (state.state.data === undefined ? 30_000 : false),
+      refetchInterval: (state) => (state.state.data === undefined ? againEvery() : false),
     },
     namedQueryClient,
   )
@@ -850,6 +864,17 @@ export function useChampionshipPage(address: string): QueryResult<'championshipP
   if (page === undefined) throw new Error('championshipPage: no answer')
   return page
 }
+
+/* A public page holds no subject: its own answer says whether its championship is being played. */
+watchPlay(() => {
+  const now = Date.now()
+  return namedQueryClient
+    .getQueriesData<QueryResult<'championshipPage'>>({
+      queryKey: ['named', 'championshipPage'],
+      type: 'active',
+    })
+    .some(([, page]) => page?.rows.matches.some((game) => gameOn(game, now)))
+})
 
 /** Where a pelada's address leads this reader (`sessionAt`). Waits for its answer. */
 export function useSessionLanding(address: string): QueryResult<'sessionAt'> | undefined {
@@ -1134,7 +1159,7 @@ export function useGroupFactsKept(groupId: GroupId, asked = true): GroupFactsKep
       ...factsPages(viewer, groupId),
       /* Not asked: it stays `waiting`, and the caller draws what it holds. */
       enabled: asked,
-      refetchInterval: (state) => (state.state.data === undefined ? 30_000 : false),
+      refetchInterval: (state) => (state.state.data === undefined ? againEvery() : false),
     },
     namedQueryClient,
   )

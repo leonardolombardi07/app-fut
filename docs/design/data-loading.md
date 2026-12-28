@@ -108,7 +108,7 @@ Which commands are optimistic is architecture.md section 9 (the one list). This 
 
 **A signal is `{ subject, version, origin }`, nothing else.** A page that holds that subject at a lower version asks "since"; one that does not hold it does nothing. `origin` is the page's client id, so a page ignores its own writes. A reconnect, a tab coming back and a returning visit ask the same question, so the vendor needs no message history, and no data or resource name passes through it. Channels, tokens and publishing after commit: `docs/backend.md`, "Signals".
 
-- **The poll stays for good as the fallback**: `GET /api/v1/changes?since=` answers the subjects and versions that moved (`moved`, section 17), with backoff on errors and a cached session lookup. Its pace is section 17's rule: 1.5 s signed in and 5 s for a visitor while no socket is open and telling, about every 60 s while one is.
+- **The poll stays for good as the fallback**: `GET /api/v1/changes?since=` answers the subjects and versions that moved (`moved`, section 17), with backoff on errors and a cached session lookup. Its pace is section 17's rule: on a page in use, 1.5 s signed in and 5 s for a visitor while no socket is open and telling, about every 60 s while one is; on a page at rest, every 13 minutes.
 - **A token is checked only when connecting and subscribing**, so the page opens a new connection with each new token (what a removal costs: `docs/backend.md`, "Signals").
 - **The vendor**, AWS AppSync Events in `sa-east-1`, was chosen for Sao Paulo, tokens our API signs alone (our API is its OpenID Connect issuer, checked per channel at subscribe), publishing over HTTP after commit, a plain WebSocket protocol with no SDK, and the lowest cost at every size. It stays swappable behind the port.
 
@@ -246,7 +246,7 @@ Everything live goes through one function on the device, `heard(subject, version
 |---|---|---|
 | A signal from the vendor | Another page wrote | `origin` is this page's: ignored |
 | A command's `wrote` | This page wrote | Applied in place when held at `from` (H4); an empty `wrote` asks "since" for what is on screen |
-| The poll | Every turn, at once on reconnect, on the tab coming back, on `online` | The same signals the vendor would have carried |
+| The poll | Every turn, at once on reconnect, on the tab coming back, on `online`, on the first touch after a rest | The same signals the vendor would have carried |
 
 Two things listen:
 
@@ -257,13 +257,26 @@ Two things listen:
 
 `GET /api/v1/changes?since=` answers `moved`, the `{ subject, version }` pairs that moved after `since`, cut by the same rule as the token's channels, read from `subject_heads` by version. `changed` (resource names) stays for the untagged named answers. A first ask and a visitor get no `moved`; a cursor ahead of the store or more than 1,000 moved answer `everything`, and the device asks "since" for all it holds. Every read carries `x-change-seq`, named queries and `304`s included; a page's cursor is the lowest among its reads, never from an ask of its own, which could skip what moved between the two.
 
-The pace is one rule: **fast while no live connection is open and telling, slow while one is.** Without a socket the poll asks every 1.5 s signed in and 5 s for a visitor, with its backoff; with a socket open and telling, every 60 s.
+The pace is two rules. On a page in use: **fast while no live connection is open and telling, slow while one is.** Without a socket the poll asks every 1.5 s signed in and 5 s for a visitor, with its backoff; with a socket open and telling, every 60 s. On a page at rest, every 13 minutes, socket or not.
+
+**A page at rest** (`lib/data/pace.ts`). Every ask on a timer is a database query, `/signals` included, and Neon suspends the database only after five minutes with none: until 2026-12-28 one visible, untouched tab kept it awake for as long as it was open, and the month's quota ran out. So:
+
+- **In use** is touched (pointer, key, wheel, finger, focus, coming back on screen) in the last 5 minutes, or showing play. Everything else visible is at rest. The first touch after a rest asks the feed at once, connects at once if there is no socket, and asks again for what failed to load.
+- **Showing play** keeps the pace of a page in use with no touch at all, since a screen on a table at the court is only looked at: a day or a championship this tab holds (or the public page shows) with a day or game not over, from 1 hour before its start to 6 hours after, or a championship game ended within the last hour. **Correctness wins over the saving here**: a tab open on a match day keeps the database awake.
+- **The turns are the clock's**, the same 13-minute marks on every device plus up to 15 s, so any number of pages at rest wake the database once together. The token is renewed on the same marks, in use or not.
+- **Each renewal asks the feed first**, waits 15 s and only then replaces the connection. A new connection starts coverage again (below), so without that ask a socket at rest would never be judged.
+- **At rest with no socket, or a deaf one**, a turn that finds something moved brings the fast pace back for 5 minutes. With a socket that tells, it does not: the socket brings the next move.
+- Failures at rest are tried again quickly a few times (five asks, six connections), then once a turn. A screen with nothing to show asks every 30 s in use and once a turn at rest.
+- **A hidden tab asks nothing**: at its next renewal it lets the socket go, and connects and asks when it comes back.
+
+What is left: a page at rest still wakes the database once a turn, about 5 minutes awake in every 13.
 
 **A deaf socket.** "Open" means open and telling, proven by evidence, not trusted because it subscribed. A socket can subscribe and then hear nothing (a vendor key refused or expired, a wrong host, publishes timing out). So:
 
 - Every signal the socket delivers is noted with its version, this page's own writes included (an echo proves delivery).
 - Each poll answer's `moved` is compared with what the socket told (`untoldBySocket` in `@repo/domain` `deaf-socket.ts`, stated in the money and trust suite). A move the socket has not told within 5 s (`socketGraceMs`) makes it **deaf**: the poll goes back to its fast pace at once, and the page counts it (`deaf` in `client.data`).
 - A socket that subscribed and never delivered anything is judged the same way, by the first slow poll that shows a move.
+- **How long that takes**, from the first move it does not tell: up to about 65 s on a page in use or showing play (the 60 s poll and the grace), up to about 13.5 minutes at rest (the next turn), and about 5 s from a touch after a rest. What moved shows as soon as the feed answers, before the judgement.
 - Only a window the socket covered end to end is judged; the first answer after it subscribes only marks where coverage starts. `everything`, a restored store or an API that names no `moved` start coverage again.
 - Deaf is kept across reconnects, since a new token does not make a refused key work. Only a signal the socket delivers clears it.
 - Being wrong costs only a fast poll. Only `moved` is evidence, never `changed`.

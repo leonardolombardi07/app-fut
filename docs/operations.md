@@ -236,6 +236,9 @@ failure is an outage (the free plan's one monitor; no page check).
   Neon's Launch plan it can go back to 60 s. Free also stops at 5 GB of transfer a month
   (4 GB used by 2026-12-28); both limits start again on the 1st, 00:00 UTC. Health then says
   `unreachable`, and the request line "exceeded the quota".
+- **An open tab wakes it too**: left untouched, once every 13 minutes, all such tabs together
+  (`docs/design/data-loading.md`, section 17, "A page at rest"); in use or on a day being played,
+  all the time. Anything new that asks the API on a timer follows the same turns (`pace.ts`).
 - **Scheduled runs are late or dropped** when GitHub is busy (hence :17): an outage can go unseen
   for more than an hour.
 - **In a public repository** GitHub disables schedules after 60 days without activity; re-enable
@@ -794,7 +797,9 @@ Production publishes through AWS AppSync Events (`SIGNALS=appsync`; `docs/backen
      `subscribe_success` per channel, and `ka` about once a minute;
    - mark a presence on a second device: within about a second the first page shows a `data`
      frame and the change;
-   - the page's `/api/v1/changes` asks drop to about one a minute. If they stay at one every 1.5 s
+   - the page's `/api/v1/changes` asks drop to about one a minute, and once it is left untouched for
+     5 minutes to a few every 13 minutes (not on a day or championship being played). If they stay
+     at one every 1.5 s
      while the socket is subscribed, the page found it deaf: its publishes are not arriving, so
      read step 1.
 

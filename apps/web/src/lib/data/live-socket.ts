@@ -1,6 +1,7 @@
-import { apiPaths, Signal, SignalsConnection } from '@repo/domain'
+import { apiPaths, Signal, SignalsConnection, socketGraceMs } from '@repo/domain'
 import { listenToFakeVendor } from './fake-vendor'
 import { heard, onHeard, setLiveSocket, socketTold } from './live'
+import { inUse, onReturn, untilRestTurn } from './pace'
 import { countOwnSignal } from './subjects/counters'
 import { apiFetch, currentClientId, publicAddress, publicChannelQuery, signedIn } from './real-api'
 
@@ -10,7 +11,7 @@ import { apiFetch, currentClientId, publicAddress, publicChannelQuery, signedIn 
  * AppSync Events with the token the API signed, and subscribes to exactly the
  * channels the token names. Each signal is `heard`, and the change feed is
  * asked at once, so today's lists and the subjects both catch up; while the
- * socket is open the feed only polls as a fallback (`liveSocketOpen`).
+ * socket is open the feed only polls as a fallback (`liveSocketTells`).
  *
  * The trial of 2026-12-11 decided two rules. AppSync checks the token only
  * when connecting and subscribing, never closing a connection whose token
@@ -22,15 +23,21 @@ import { apiFetch, currentClientId, publicAddress, publicChannelQuery, signedIn 
  *
  * Every signal the socket delivers, this page's own included, is noted
  * (`socketTold`): the poll compares it with what moved, and a socket that
- * subscribed but does not tell is deaf (section 17).
+ * subscribed but does not tell is deaf (section 17). A new connection starts
+ * that comparison again, so the feed is asked just before each renewal too:
+ * on a page at rest that is the one ask that judges the old connection.
  */
 
-/** A new token is asked this long before the old one ends. */
+/** A new token is asked at the clock's next turn (`untilRestTurn`), and at the latest this long before the old one ends. */
 const renewBefore = 60_000
 /** The shortest wait before renewing, whatever the clocks say. */
 const renewAtLeast = 10_000
+/** From asking the feed about the old connection to replacing it: the answer (a sleeping database wakes for it), then the socket's grace. */
+const judgeFor = socketGraceMs + 10_000
 /** The longest wait between two tries after failures. */
 const longestBackoff = 60_000
+/** Tries in a row that failed before a page at rest waits for its next turn (`pace.ts`). */
+const quickTries = 6
 /** AppSync's own wait without a keep-alive, when the ack does not say it. */
 const defaultKeepAlive = 300_000
 /** An ack or a subscribe answer that does not come in this long is a failure. */
@@ -126,12 +133,15 @@ export function startLiveSocket(askFeed: () => void): void {
     if (old !== undefined && old.readyState <= WebSocket.OPEN) old.close(1000)
   }
 
-  /** After a failure: try again later, doubling, and only while the page is on screen. */
+  /** After a failure: try again later, doubling, and only while the page is on screen; each try asks the database. */
   function retry(): void {
     close()
     if (stopped) return
     failures += 1
-    const wait = Math.min(longestBackoff, 1000 * 2 ** Math.min(failures, 6))
+    const wait =
+      failures > quickTries && !inUse()
+        ? untilRestTurn(Date.now())
+        : Math.min(longestBackoff, 1000 * 2 ** Math.min(failures, 6))
     if (retryTimer !== undefined) window.clearTimeout(retryTimer)
     retryTimer = window.setTimeout(() => {
       retryTimer = undefined
@@ -175,6 +185,22 @@ export function startLiveSocket(askFeed: () => void): void {
     else open(answer)
   }
 
+  /**
+   * The token is about to end. A hidden page lets the socket go instead of
+   * asking for another: coming back on screen connects and asks what it missed.
+   */
+  function renew(): void {
+    if (document.hidden) {
+      close()
+      return
+    }
+    askFeed()
+    renewTimer = window.setTimeout(() => {
+      renewTimer = undefined
+      void connect()
+    }, judgeFor)
+  }
+
   /** The channels the token names are heard: renew before it ends, and ask what moved meanwhile. */
   function subscribed(expiresAt: string): void {
     failures = 0
@@ -183,12 +209,12 @@ export function startLiveSocket(askFeed: () => void): void {
     askFeed()
     const ends = Date.parse(expiresAt)
     const wait = Number.isFinite(ends)
-      ? Math.max(renewAtLeast, ends - Date.now() - renewBefore)
+      ? Math.max(renewAtLeast, Math.min(ends - Date.now() - renewBefore, untilRestTurn(Date.now())))
       : renewAtLeast
     if (renewTimer !== undefined) window.clearTimeout(renewTimer)
     renewTimer = window.setTimeout(() => {
       renewTimer = undefined
-      void connect()
+      renew()
     }, wait)
   }
 
@@ -282,7 +308,7 @@ export function startLiveSocket(askFeed: () => void): void {
 
   function backOnScreen(): void {
     if (stopped || document.hidden) return
-    /* Back on screen or online with no socket: a new connection, and a new token with it. */
+    /* Back on screen, online or touched after a rest, with no socket: a new connection, and a new token with it. */
     if (fake === undefined && (socket === undefined || socket.readyState > WebSocket.OPEN)) {
       failures = 0
       void connect()
@@ -298,6 +324,7 @@ export function startLiveSocket(askFeed: () => void): void {
   })
   document.addEventListener('visibilitychange', backOnScreen)
   window.addEventListener('online', backOnScreen)
+  onReturn(backOnScreen)
   window.addEventListener('pagehide', close)
   /*
    * Moving within the app to another championship's page, or off one, asks

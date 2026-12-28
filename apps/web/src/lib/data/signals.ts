@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { askAgain } from './named-queries'
 import { heard as heardMoved, heardEverything, liveSocketTells, pollAnswered } from './live'
 import { startLiveSocket } from './live-socket'
+import { inUse, onReturn, restAfter, restTurn, watchTouches } from './pace'
 import { prototypeEnabled } from './prototype'
 import { apiFetch, changeCursor, moveCursor, publicChannelQuery, signedIn } from './real-api'
 import { changesPath, feedVersion, feedVersionParam } from '@repo/domain/wire'
@@ -41,6 +42,8 @@ const signedInEvery = 1_500
 const visitorEvery = 5_000
 /** While a vendor's socket is open and telling, the poll is only its fallback (data-loading.md section 17). */
 const fallbackEvery = 60_000
+/** At rest, asks that failed in a row before the next one waits for the page's next turn. */
+const quickTriesAtRest = 5
 
 /**
  * The seconds a 429 asks to wait (`Retry-After`), between one and five
@@ -82,18 +85,32 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
   let quietUntil = 0
   /** Asks in a row that failed: each one waits longer before the next (`backoffAfter`). */
   let failures = 0
-  /** When the feed was last asked: with a socket open, the next turn waits for `fallbackEvery`. */
+  /** When the feed was last asked: `due` counts from it. */
   let askedAt = 0
+  /** When the feed last said that something this page hears moved. */
+  let movedAt = Number.NEGATIVE_INFINITY
   /** A signal came while the feed was being asked: that answer may predate it, so ask once more. */
   let askAfter = false
   const every = signedIn() ? signedInEvery : visitorEvery
+  /**
+   * Whether the timer asks now (section 17, "The poll by subject, and its
+   * pace"). At rest, what moved brings the usual pace back only where no
+   * socket tells of the next move.
+   */
+  function due(now: number): boolean {
+    const tells = liveSocketTells()
+    if (inUse()) return !tells || now - askedAt >= fallbackEvery
+    if (failures > 0 && failures <= quickTriesAtRest) return true
+    if (!tells && now - movedAt < restAfter) return true
+    return restTurn(now) !== restTurn(askedAt)
+  }
   async function ask(forced = false): Promise<void> {
     /* Nothing until a first list says where the store was; nothing while nobody looks. */
     const since = changeCursor()
     if (asking && forced) askAfter = true
     if (asking || stopped || document.hidden || since === undefined) return
     if (Date.now() < quietUntil) return
-    if (!forced && liveSocketTells() && Date.now() - askedAt < fallbackEvery) return
+    if (!forced && !due(Date.now())) return
     askedAt = Date.now()
     const asked = askedAt
     asking = true
@@ -113,6 +130,9 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
           const heard = feed.data.epoch
           const restored = epoch !== undefined && heard !== undefined && heard !== epoch
           epoch = heard ?? epoch
+          /* An API from before subjects names no `moved`: the resources' names say it. */
+          const said = feed.data.moved ?? feed.data.changed
+          if (restored || feed.data.everything === true || said.length > 0) movedAt = Date.now()
           if (restored) {
             onChange(resourceNames)
             heardEverything()
@@ -168,6 +188,8 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
   /* Back on screen: at once, not at the next turn. */
   document.addEventListener('visibilitychange', backOnScreen)
   window.addEventListener('online', backOnScreen)
+  /* Touched again after a rest: the same. */
+  onReturn(backOnScreen)
   return function unsubscribe() {
     stopped = true
     window.clearInterval(timer)
@@ -202,6 +224,8 @@ export function startRealtime(): void {
   /* Rendering on the server has nobody to hear from. */
   if (listening || typeof window === 'undefined') return
   listening = true
+  /* Before any other listener of the tab coming back: that is a touch too. */
+  watchTouches()
   const changed = new Set<ResourceName>()
   let timer: number | undefined
   subscribe((resources) => {
