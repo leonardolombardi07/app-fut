@@ -221,13 +221,21 @@ answers 200.
 'data-testid="landing-open"'` on `/`. Anything not 200 fails (`ahead` passes); a failure is tried
 once more a minute later. When both fail, GitHub emails **the person who last changed its `cron`
 line**. Skipped with a notice while either variable is unset. Beside it, Sentry's uptime monitor
-"Producao /api/health" (project `app-fut-api`) asks every 60 s (the free plan's one monitor; no
-page check).
+"Producao /api/health" (project `app-fut-api`) asks every hour, and one
+failure is an outage (the free plan's one monitor; no page check).
 
 - **Not more often.** GitHub Free gives about 2,000 Actions minutes a month for CI, previews,
   releases and this, and a job may be billed as a whole minute. Hourly is about 720 minutes a
   month; every 15 minutes would be more than all of it, and releases would stop when it ran out.
   Change the `cron` line only with that sum in mind.
+- **Sentry's monitor stays hourly while Neon is on Free** (every 60 s until 2026-12-28). Each ask
+  through the web app queries the database, and Neon suspends a compute only after 5 idle minutes:
+  asked every minute it never slept, the project used 110 of its 100 CU-hours, and Neon suspended
+  it on 2026-12-27 at 21:04 UTC: every read failed. Always on at 0.25 CU is about 183 CU-hours a
+  month; hourly checks alone are about 15. The price: an outage can go unseen for an hour. On
+  Neon's Launch plan it can go back to 60 s. Free also stops at 5 GB of transfer a month
+  (4 GB used by 2026-12-28); both limits start again on the 1st, 00:00 UTC. Health then says
+  `unreachable`, and the request line "exceeded the quota".
 - **Scheduled runs are late or dropped** when GitHub is busy (hence :17): an outage can go unseen
   for more than an hour.
 - **In a public repository** GitHub disables schedules after 60 days without activity; re-enable
